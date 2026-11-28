@@ -488,6 +488,30 @@ describe("public gzip daily export", () => {
     expect(getRecentPublicDailyExportTimings("US")[0]).toMatchObject({ batchCount: 6, batchWaveCount: 1, batchQueryCount: 6 });
   });
 
+  it("uses a 400-ticker first batch for compact KR exports without adding a query", async () => {
+    const universeRows = Array.from({ length: 1_200 }, (_, index) => ({
+      market: "KRX",
+      code: String(index).padStart(6, "0"),
+      name: "Example Common Stock",
+    }));
+    queryMock
+      .mockResolvedValueOnce({ rows: universeRows })
+      .mockImplementation(async (query) => {
+        const requestedKeys = JSON.parse((query as { values: [string] }).values[0]) as Array<{ market: string; code: string }>;
+        return { rows: [makeBatch(requestedKeys.map(({ market, code }) => makeRow(market, code, "KRW")))] };
+      });
+
+    const response = await getPublicDailyExport("KR", "compact", { bypassResponseCache: true });
+    expect(response.status).toBe(200);
+    await response.arrayBuffer();
+    const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
+      JSON.parse((query as { values: [string] }).values[0]).length,
+    );
+
+    expect(batchSizes).toEqual([400, 500, 300]);
+    expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({ batchCount: 3, batchWaveCount: 1, batchQueryCount: 3 });
+  });
+
   it("shares identical US batch queries across concurrent cold exports", async () => {
     const eligible = { market: "NAS", code: "AAPL", name: "Example Common Stock" };
     const batch = makeRow("NAS", "AAPL", "USD");

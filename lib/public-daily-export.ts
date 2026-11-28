@@ -103,6 +103,7 @@ const EXPORT_CONFIG: Record<ExportMarket, {
     universeTable: "kr_common_stock_universe",
     eligibility: "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false",
     batchSize: EXPORT_BATCH_SIZE,
+    compactFirstBatchSize: 400,
   },
   US: {
     universeTable: "us_common_stock_universe",
