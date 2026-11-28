@@ -1816,3 +1816,13 @@ Immediately before/after operational compact MISS samples, complete body and cor
 | US | 3,870.4→3,215.7 (-16.9%) | 3,794→3,070 (-19.1%) | 2,787→2,155 (-22.7%) | 410→176 (-57.1%) |
 
 The comparison is one unpaired sample/market across process releases, so concurrent DB load, pool use and instance scheduling are uncontrolled; the observed changes are not causal speed estimates. KR batch wall was slower despite lower total, confirming variation. Candidate payloads stayed identical: raw SHA KR `1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4`, US `cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228`; gzip1,113,428/2,643,817B, ticker2,337/5,011, invalid0, max20. Keep provisionally because local replay and both candidate production end-to-end samples were favorable; collect repeated matched MISS timings before attributing the gain, and revert if the signal does not recur.
+
+### gzip 출력 chunkSize 비교 — 2026-11-29
+
+`createGzip`의 `chunkSize`를 현재64KiB에서128/256/512KiB로 바꾸는 후보를 운영 compact payload에서 재생했다. Node v24.14.0, level4/windowBits12/market별 memLevel/default strategy, 같은 ticker batch 경계와 write callback/backpressure 순서를 사용했다. source gzip을 해제한 JSON을 파싱 후 다시 직렬화해 의미상 JSON 동등성은 매 회 확인했지만, 재직렬화는 PostgreSQL 원문 공백을 제거하므로 replay gzip 길이는 운영 기준 길이와 직접 비교하지 않았다.
+
+첫 interleaved replay(각 chunk 크기24회 측정, warmup3회 제외)의 중앙 compression 시간은 KR64/128/256/512KiB에서79.15/77.39/75.40/74.56ms, US에서180.60/177.65/174.13/174.73ms였다. 두 번째 pair replay(28회 측정, warmup3회 제외)에서는64→256KiB가 KR74.88→76.40ms(+2.0%), US180.47→176.78ms(-2.05%)로 갈렸다. 변경은 gzip bytes/hash를 바꾸지 않았으나 KR/US 공통 개선이 재현되지 않아 배포 후보로 채택하지 않는다. 첫 replay의 빠른 값만 근거로 chunk 크기를 올리면 안 된다는 점이 원인이다.
+
+추가로 운영 API compact HIT를 시장별10회 다운로드했다. 모두 HTTP200/HIT이고 gzip 크기는 기준과 같았다. client 완료 중앙값은 KR256.5ms, US493.9ms였지만 범위는 KR189.1–1,088.5ms, US382.9–628.5ms로 넓어 이 표본만으로 서버 코드의 미세한 차이를 판별할 수 없다. 64KiB gzip chunk들을 단일/분할 Node HTTP 응답으로 보내는 loopback 38회 비교 중앙값은 KR2.52/2.89ms, US4.98/6.18ms였다. 이는 캐시 HIT의 단일 buffer 전송을 유지할 근거이며, 작은 loopback 차이를 운영 latency로 일반화하지 않는다.
+
+Node 공식 [zlib 문서](https://nodejs.org/api/zlib.html#memory-usage-tuning)는 `chunkSize`가 내부 output slab 크기에 영향을 주고, 큰 메모리 사용 설정이 호출 수를 줄여 속도에 영향을 줄 수 있다고 설명한다. 위 payload별 반복은 그 설명을 실제 운영 API 성능 개선으로 확인하지 못했으므로 런타임 코드는 그대로 둔다. 다음 후보도 두 시장 모두에서 반복 가능한 MISS 완료시간 또는 gzip 처리 개선이 확인될 때만 배포한다.
