@@ -329,6 +329,10 @@ describe("public gzip daily export", () => {
       batchQueryCount: 1,
       batchQueryCoalescedCount: 0,
       batchWaveCount: 1,
+      batchQuerySamples: [expect.objectContaining({
+        completionMs: expect.any(Number),
+        resultCodeUnits: expect.any(Number),
+      })],
     });
     expect(performanceLog?.[1]).toEqual(expect.objectContaining({
       universeQueryMs: expect.any(Number),
@@ -355,6 +359,8 @@ describe("public gzip daily export", () => {
       poolIdleCountMinObserved: 0,
       poolWaitingCountPeakObserved: 3,
     });
+    expect(getRecentPublicDailyExportTimings("KR")[0]?.batchQuerySamples[0]?.resultCodeUnits)
+      .toBe(makeBatch([makeRow("KOSPI", "005930", "KRW")]).items_json.length);
   });
 
   it("reads precomputed candle summaries without inspecting the candle schema", async () => {

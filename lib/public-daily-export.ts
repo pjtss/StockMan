@@ -31,6 +31,7 @@ type ExportPerformanceMetrics = {
   batchQueryCount: number;
   batchQueryCoalescedCount: number;
   batchWaveCount: number;
+  batchQuerySamples: Array<{ completionMs: number; resultCodeUnits: number }>;
   batchQueryWallMs: number;
   batchQueryDurationMs: number;
   maxBatchQueryMs: number;
@@ -232,6 +233,7 @@ function gzipJsonStream(
           batchQueryCount: metrics.batchQueryCount,
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
+          batchQuerySamples: metrics.batchQuerySamples,
           universeQueryMs: Math.round(metrics.universeQueryMs),
           batchQueryWallMs: Math.round(metrics.batchQueryWallMs),
           batchQueryDurationMs: Math.round(metrics.batchQueryDurationMs),
@@ -264,6 +266,7 @@ function gzipJsonStream(
           batchQueryCount: metrics.batchQueryCount,
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
+          batchQuerySamples: metrics.batchQuerySamples,
           batchQueryWallMs: Math.round(metrics.batchQueryWallMs),
           batchQueryDurationMs: Math.round(metrics.batchQueryDurationMs),
           maxBatchQueryMs: Math.round(metrics.maxBatchQueryMs),
@@ -384,6 +387,7 @@ export async function getPublicDailyExport(
       batchQueryCount: 0,
       batchQueryCoalescedCount: 0,
       batchWaveCount: 0,
+      batchQuerySamples: [],
       batchQueryWallMs: 0,
       batchQueryDurationMs: 0,
       maxBatchQueryMs: 0,
@@ -454,7 +458,16 @@ export async function getPublicDailyExport(
               values: [serializedKeys],
             })));
             if (queryFlight.coalesced) metrics.batchQueryCoalescedCount += 1;
-            return await queryFlight.promise;
+            const result = await queryFlight.promise;
+            const resultCodeUnits = result.rows.reduce((total, row) => {
+              if (typeof row.items_json === "string") return total + row.items_json.length;
+              return total + (typeof row.item_json === "string" ? row.item_json.length : 0);
+            }, 0);
+            metrics.batchQuerySamples.push({
+              completionMs: Math.round(performance.now() - queryStartedAt),
+              resultCodeUnits,
+            });
+            return result;
           } finally {
             const queryDurationMs = performance.now() - queryStartedAt;
             metrics.batchQueryCount += 1;

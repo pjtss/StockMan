@@ -12,6 +12,7 @@ export type CompletedPublicDailyExportTiming = {
   batchQueryCount: number;
   batchQueryCoalescedCount: number;
   batchWaveCount: number;
+  batchQuerySamples: Array<{ completionMs: number; resultCodeUnits: number }>;
   universeQueryMs: number;
   batchQueryWallMs: number;
   batchQueryDurationMs: number;

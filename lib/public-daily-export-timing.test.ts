@@ -13,6 +13,7 @@ const timing = (requestId: string, market: "KR" | "US"): CompletedPublicDailyExp
   batchQueryCount: 1,
   batchQueryCoalescedCount: 0,
   batchWaveCount: 1,
+  batchQuerySamples: [{ completionMs: 1, resultCodeUnits: 100 }],
   universeQueryMs: 1,
   batchQueryWallMs: 1,
   batchQueryDurationMs: 1,
