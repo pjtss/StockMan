@@ -340,7 +340,6 @@ export async function getPublicDailyExport(
       headers: {
         "content-type": "application/gzip",
         "content-disposition": `attachment; filename="daily-candles-${market.toLowerCase()}${format === "compact" ? "-compact" : ""}.json.gz"`,
-        "content-length": String(cached.bytes.byteLength),
         "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
         pragma: "no-cache",
         expires: "0",

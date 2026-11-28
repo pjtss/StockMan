@@ -238,7 +238,6 @@ describe("public gzip daily export", () => {
     expect(first.headers.get("x-public-daily-export-cache")).toBe("MISS");
     expect(second.headers.get("cache-control")).toContain("no-store");
     expect(second.headers.get("x-public-daily-export-cache")).toBe("HIT");
-    expect(second.headers.get("content-length")).toBe(String(firstBytes.length));
     expect(secondBytes).toEqual(firstBytes);
     expect(JSON.parse(gunzipSync(secondBytes).toString("utf8"))).toHaveLength(1);
     expect(queryMock).toHaveBeenCalledTimes(2);

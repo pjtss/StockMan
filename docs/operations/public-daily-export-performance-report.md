@@ -1790,3 +1790,13 @@ US refresh `b15fb7f5` (13:49Z): 5,011 tickers/6 queries; batch wall2,004ms, quer
 After run [46153484184](https://github.com/pjtss/StockMan/actions/runs/46153484184), KR/US MISS→HIT client ms were2,263→213 and3,266→367; matched MISS server/batch/first-ticker ms were KR1,963/1,749/1,465 and US3,144/2,419/316. Seven same-process HITs/market had keep-alive medians189/359ms. Raw SHA, gzip lengths1,113,428/2,643,817B, ticker2,337/5,011 and max20 remained. Client times include transfer. OpenAPI's stale60-second TTL claim is corrected to source's8-minute fresh +60-second stale grace, process-local/no-store. Runtime unchanged.
 
 After run 46156216468, compact MISS timing: KR client/server2,675/2,330ms, batch wall2,023ms, query sum8,272ms, pool acquire154ms/max45, wait peak0, first ticker1,722ms; US3,070/3,001ms,2,287ms/10,325ms, acquire95ms/max80, wait peak5, first ticker292ms. Payload SHA/count/max20 unchanged. Pool acquisition was smaller than query completion; this pair does not justify a concurrency change.
+
+### 2026-11-29 — cache HIT Content-Length 후보 거부
+
+배포된 cache HIT에 gzip buffer의 `byteLength`를 `Content-Length`로 추가했으나 운영 응답에서 해당 헤더가 나타나지 않고 `Transfer-Encoding: chunked`가 유지됐다. 이는 런타임/전송 계층이 stream Response의 길이 헤더를 최종 wire response에 적용하지 않는다는 관측이며, 따라서 프레이밍 변경 후보는 효과가 없어 롤백한다. 단위 테스트에서 생성한 Response 헤더만 확인한 것이 실제 서버 전송 계약을 보장하지 못한 것이 근본 원인이다.
+
+운영 run `46158948516`(commit `29dde3da`)는 Verify, standalone package, upload, Activate 모두 성공했다. 활성화 후 동일 keep-alive socket으로 compact HIT 7회씩 측정: KR median338.6ms(개별 592.3/433.9/338.6/274.1/344.1/337.5/265.4ms), US median688.5ms(710.2/765.6/667.5/694.5/651.0/625.1/688.5ms). 비교 기준 직전 release는 KR189ms, US359ms였으나 다른 시점/부하라 회귀 인과로 해석하지 않는다. 추가 세 표본은 KR median219.7ms, US468.3ms였으며 여전히 `Content-Length` 없음/chunked였다. gzip 해제 payload는 안정된 raw SHA(KR `1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4`, US `cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228`), ticker2,337/5,011, 잘못된 항목0, max20이었다.
+
+후속 방지: stream Response의 단위 헤더 assertion만으로 전송 개선을 승인하지 않는다. 후보마다 배포 후 wire header와 완전한 body 수신시간을 확인하며, target header 미반영 또는 반복 HIT 개선 부재 시 유지하지 않는다. 문서 추가로 보고서가 catalog byte limit에 근접해 360,000→370,000으로 조정하고 API 문서 catalog를 다시 생성한다. 이번 롤백과 문서 수정은 `npm run deploy:verify` 통과 후 커밋/푸시 및 OCI 재배포하며, report 공개 GET을 확인한다.
+
+전체 `npm run deploy:verify`는 성공했다(290 test files passed/1 skipped,1,701 tests passed/3 skipped, typecheck, documentation/API/security/cron audits, production build, standalone HTTP and Chrome smoke). 변경 보고서 크기는361,856B로370,000B catalog 제한 아래다. 롤백 커밋 및 운영 반영/확인은 이어서 진행한다.
