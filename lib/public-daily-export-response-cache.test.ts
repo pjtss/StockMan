@@ -11,7 +11,7 @@ describe("public daily export response cache", () => {
     vi.useRealTimers();
   });
 
-  it("keeps the gzip snapshot fresh for eight minutes and serves stale for 60 more seconds", () => {
+  it("keeps the gzip snapshot fresh for eight minutes and serves stale for five more minutes", () => {
     vi.useFakeTimers();
     const original = new Uint8Array([1, 2, 3]);
     setCachedPublicDailyExport("US", "compact", original);
@@ -29,6 +29,9 @@ describe("public daily export response cache", () => {
     const stale = getCachedPublicDailyExport("US", "compact");
     expect(stale).toEqual({ bytes: new Uint8Array([1, 2, 3]), state: "STALE" });
     stale!.bytes[0] = 7;
+    expect(getCachedPublicDailyExport("US", "compact")).toEqual({ bytes: new Uint8Array([1, 2, 3]), state: "STALE" });
+
+    vi.advanceTimersByTime(4 * 60_000);
     expect(getCachedPublicDailyExport("US", "compact")).toEqual({ bytes: new Uint8Array([1, 2, 3]), state: "STALE" });
 
     vi.advanceTimersByTime(60_000);
