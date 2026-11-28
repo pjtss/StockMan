@@ -12,8 +12,20 @@ describe("warmPublicDailyExportCache", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "info").mockImplementation(() => undefined);
 
-    await expect(warmPublicDailyExportCache("US", "http://127.0.0.1:3000/")).resolves.toEqual({ market: "US", cacheStatus: "MISS", gzipBytes: 3 });
+    await expect(warmPublicDailyExportCache("US", "http://127.0.0.1:3000/")).resolves.toEqual({ market: "US", format: "compact", cacheStatus: "MISS", gzipBytes: 3 });
     expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:3000/api/public/daily-export/us", { signal: expect.any(AbortSignal) });
+  });
+
+  it("warms the requested full response format", async () => {
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2]), {
+      status: 200,
+      headers: { "content-type": "application/gzip", "x-public-daily-export-cache": "MISS" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    await expect(warmPublicDailyExportCache("KR", "http://127.0.0.1:3000", "full")).resolves.toEqual({ market: "KR", format: "full", cacheStatus: "MISS", gzipBytes: 2 });
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:3000/api/public/daily-export/kr?format=full", { signal: expect.any(AbortSignal) });
   });
 
   it("accepts an existing HIT and normalizes the market", async () => {
@@ -23,7 +35,7 @@ describe("warmPublicDailyExportCache", () => {
     })));
     vi.spyOn(console, "info").mockImplementation(() => undefined);
 
-    await expect(warmPublicDailyExportCache(" Kr ")).resolves.toMatchObject({ market: "KR", cacheStatus: "HIT", gzipBytes: 1 });
+    await expect(warmPublicDailyExportCache(" Kr ")).resolves.toMatchObject({ market: "KR", format: "compact", cacheStatus: "HIT", gzipBytes: 1 });
   });
 
   it("rejects invalid markets before issuing a request", async () => {
@@ -31,6 +43,9 @@ describe("warmPublicDailyExportCache", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(warmPublicDailyExportCache("NASDAQ")).rejects.toThrow("market must be kr or us");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await expect(warmPublicDailyExportCache("US", "http://127.0.0.1:3000", "gzip")).rejects.toThrow("format must be compact or full");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

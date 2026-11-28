@@ -10,6 +10,10 @@
 
 API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, 구현은 [`lib/public-daily-export.ts`](../../lib/public-daily-export.ts)를 참조한다.
 
+### 배포 activation에서 full gzip도 사전 가열 — 2026-11-29
+
+기존 activation은 compact 기본 응답만 process cache에 미리 넣었다. 같은 API가 제공하는 `?format=full`의 첫 공개 요청은 직전 운영 계측에서 US client/server4,166.6/3,913ms, KR1,923.3/1,856ms의 cold `MISS`였다. 이후 시장별 full GET을 10회씩 요청해 모두 `HIT`와 기존 payload를 확인했으며, 완료 중앙값은 KR265.6ms(212.4–817.7ms), US541.9ms(489.7–646.0ms)였다. 이번 배포 후보는 activation의 warm helper에 format을 추가하고 KR/US compact/full 네 조합을 순차로 drain하여 process-local response cache를 채운다. 각 payload는 기존 gzip/schema/최대20봉 계약을 유지한다. 현재 운영 gzip 네 개의 합은8,948,748B, 최대 단일 entry3,666,463B로 response cache의 32MiB 전체 및 16MiB entry 제한 이내다. 배포 후 full의 첫 외부 GET이 `HIT`인지, gzip SHA·필드·ticker 수·최대 봉 수가 기존 운영과 동일한지 확인한다. warm failure는 기존처럼 warning 처리하고 release를 유지한다.
+
 ### 운영 공개 API 최신 기준선 확인 — 2026-11-28
 
 운영 공개 compact GET을 순차 호출해 현행 payload와 다운로드 완료시간을 확인했다. KR은 HTTP200/2,073ms, gzip1,113,428B/raw5,142,281B, 2,337 ticker였고 US는 HTTP200/2,561ms, gzip2,643,817B/raw11,041,367B, 5,011 ticker였다. 양쪽 모두 `application/gzip`이었으며 gunzip/JSON 파싱 성공, 필수 `ticker`·`marketCap`·`daily` 구조 유효, 봉 상한20, 구조 위반0이었다. raw SHA는 기존 운영 데이터와 일치했다(KR `1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4`, US `cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228`).

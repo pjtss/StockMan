@@ -3,12 +3,15 @@ import { fileURLToPath } from "node:url";
 
 const MAX_CACHED_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MARKET_CODES = new Set(["kr", "us"]);
+const FORMATS = new Set(["compact", "full"]);
 
-export async function warmPublicDailyExportCache(market, baseUrl = "http://127.0.0.1:3000") {
+export async function warmPublicDailyExportCache(market, baseUrl = "http://127.0.0.1:3000", format = "compact") {
   const normalizedMarket = String(market).trim().toLowerCase();
   if (!MARKET_CODES.has(normalizedMarket)) throw new Error("market must be kr or us");
+  if (!FORMATS.has(format)) throw new Error("format must be compact or full");
 
-  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/public/daily-export/${normalizedMarket}`, {
+  const formatQuery = format === "compact" ? "" : "?format=full";
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/public/daily-export/${normalizedMarket}${formatQuery}`, {
     signal: AbortSignal.timeout(170_000),
   });
   if (!response.ok) {
@@ -34,12 +37,12 @@ export async function warmPublicDailyExportCache(market, baseUrl = "http://127.0
   if (cacheStatus !== "MISS" && cacheStatus !== "HIT") {
     throw new Error(`public daily export cache status was ${cacheStatus}`);
   }
-  console.info(`[deploy] public daily export ${normalizedMarket.toUpperCase()} warm completed`, { cacheStatus, gzipBytes: byteCount });
-  return { market: normalizedMarket.toUpperCase(), cacheStatus, gzipBytes: byteCount };
+  console.info(`[deploy] public daily export ${normalizedMarket.toUpperCase()} ${format} warm completed`, { cacheStatus, gzipBytes: byteCount });
+  return { market: normalizedMarket.toUpperCase(), format, cacheStatus, gzipBytes: byteCount };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  warmPublicDailyExportCache(process.argv[2]).catch((error) => {
+  warmPublicDailyExportCache(process.argv[2], undefined, process.argv[3] ?? "compact").catch((error) => {
     console.error(`[deploy] public daily export cache warm failed: ${error instanceof Error ? error.message : "unknown error"}`);
     process.exitCode = 1;
   });
