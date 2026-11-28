@@ -1841,6 +1841,8 @@ Arrays+상관 LATERAL lookup은 같은 PK index scan1,000회를 유지했다. 2�
 
 ### 2026-11-29 US universe query 분석
 
-full MISS timing은 KR total6.131/universe1.048/batch wall2.935초, US18.100/8.174/8.290초였다. US pool acquire3.470초(max722ms, peak9/idle0/waiting6); client 완료6.783/18.814초. cron 인증 `exportUniverseAnalyzeOnly=true`로 동일 eligibility+정렬을 분석하되 ticker는 반환하지 않는다. OCI run46177741349 성공. `EXPLAIN ANALYZE, BUFFERS`: KR Seq Scan+Sort2,337행/297ms/read5, US5,011행/571ms/read0, temp0. 실행계획은 앞선 US8초 timing을 설명하지 않아 pool/원격 대기 원인은 미확정이다.
+full MISS timing KR: total6.131/universe1.048/batch wall2.935초; US:18.100/8.174/8.290초, pool acquire3.470초(max722ms, peak9/idle0/wait6). Client 완료6.783/18.814초. cron-auth `exportUniverseAnalyzeOnly`는 ticker 비노출. run46177741349 plan: KR Seq Scan+Sort2,337행/297ms/read5; US5,011행/571ms/read0; temp0. 이 계획은 US8초 query를 설명하지 못해 pool/원격 대기 원인은 미확정.
 
-배포 직후 compact MISS는 KR2.881초, US3.150초; 직후 HIT 3회 median은201/415ms이며 bytes 동일. 이를 이용해 activation에서 scheduler 전에 compact GET을 drain하는 best-effort warmer를 추가했다. OCI run46179741349는 성공했으나 첫 postdeploy GET이 MISS였다. 원인은 packaging workflow가 helper 파일을 archive에 복사하지 않은 누락이다. workflow copy와 이를 강제하는 packaging audit를 추가해 재배포한다. API contract는 유지한다.
+compact cold MISS KR2.881초/1,113,428B, US3.150초/2,643,817B; HIT 중앙201/415ms. activation은 timer 전에 localhost GET을 drain한다. run46179741349 후 첫 GET MISS는 archive helper 누락이 원인이었다. workflow copy와 preflight gate를 추가했다.
+
+run46181173815 후 **첫 외부 GET부터 HIT**: KR HTTP200/headers614ms/전체1.082초/2,337 ticker/46,740봉/1,113,428B; US200/161ms/682ms/5,011 ticker/98,500봉/2,643,822B. gunzip JSON의 ticker·marketCap·daily, count, max20 통과. 다른 시점 측정이라 MISS 대비 인과비교는 아니며 release 후 HIT 동작을 확인했다.
