@@ -294,13 +294,11 @@ function gzipJsonStream(
         await write("[");
         await flush();
         let hasWrittenBatch = false;
-        for await (const batchJson of items) {
-          const batchItems = batchJson.startsWith("[") && batchJson.endsWith("]")
-            ? batchJson.slice(1, -1)
-            : batchJson;
+        for await (const batchItems of items) {
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
-          await write(`${hasWrittenBatch ? "," : ""}${batchItems}`);
+          if (hasWrittenBatch) await write(",");
+          await write(batchItems);
           hasWrittenBatch = true;
         }
         activeCompressor.end("]");
@@ -415,8 +413,8 @@ export async function getPublicDailyExport(
           const queryStartedAt = performance.now();
           try {
             const queryName = format === "full"
-              ? `public-daily-export-${market.toLowerCase()}-batch-v2`
-              : `public-daily-export-${market.toLowerCase()}-compact-batch-v2`;
+              ? `public-daily-export-${market.toLowerCase()}-batch-v3`
+              : `public-daily-export-${market.toLowerCase()}-compact-batch-v3`;
             const serializedKeys = JSON.stringify(keys);
             const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
               name: queryName,
@@ -425,7 +423,7 @@ export async function getPublicDailyExport(
         SELECT market, code, name
           FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
       )
-      SELECT '[' || COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') || ']' AS items_json
+      SELECT COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') AS items_json
         FROM requested r
         LEFT JOIN instrument_fundamental_snapshots f
           ON f.market = r.market AND f.code = r.code
@@ -478,7 +476,7 @@ export async function getPublicDailyExport(
           const result = await resultPromise;
           const itemsJson = result.rows[0]?.items_json;
           if (result.rows.length === 1 && typeof itemsJson === "string") {
-            if (itemsJson.length < 2) throw new Error("EMPTY_PUBLIC_DAILY_EXPORT_BATCH");
+            if (itemsJson.length === 0) throw new Error("EMPTY_PUBLIC_DAILY_EXPORT_BATCH");
             yield itemsJson;
           } else {
             for (const row of result.rows) {

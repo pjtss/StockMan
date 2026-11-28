@@ -55,7 +55,7 @@ function makeRow(market: string, code: string, currency: string) {
 }
 
 function makeBatch(rows: Array<{ item_json: string }>) {
-  return { items_json: `[${rows.map((row) => row.item_json).join(",")}]` };
+  return { items_json: rows.map((row) => row.item_json).join(",") };
 }
 
 function fullRequest() {
@@ -125,7 +125,7 @@ describe("public gzip daily export", () => {
     expect(sql).toContain("FROM jsonb_to_recordset($1::jsonb)");
     expect(sql).toContain(`/* public-daily-export-market: ${market.toLowerCase()} */`);
     expect(JSON.stringify(requestParameter)).toContain(code);
-    expect(name).toBe(`public-daily-export-${market.toLowerCase()}-batch-v2`);
+    expect(name).toBe(`public-daily-export-${market.toLowerCase()}-batch-v3`);
     expect(sql).not.toContain(universeTable);
     expect(JSON.stringify(requestParameter)).toContain("Example Common Stock");
     expect(sql).toContain("LEFT JOIN public_daily_export_candle_summaries d");
@@ -133,7 +133,7 @@ describe("public gzip daily export", () => {
     expect(sql).toContain("d.full_candles");
     expect(sql).not.toContain("to_jsonb(c)");
     expect(sql).toContain("json_build_object(");
-    expect(sql).toContain("string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code)");
+    expect(sql).toContain("COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') AS items_json");
     expect(sql).toContain('AS "marketCap"');
     expect(sql).toContain("item(market text, code text, name text)");
     expect(sql).toContain("'market', r.market, 'code', r.code, 'name', r.name");
