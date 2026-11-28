@@ -275,6 +275,7 @@ export async function GET(request: Request) {
     const analyze = analyzeBatch || searchParams.get("exportSummaryAnalyzeOnly") === "true";
     const tickerLimit = analyzeBatch ? 1_000 : analyze ? 100 : 1_000;
     const useArrayInput = searchParams.get("exportSummaryInput") === "arrays";
+    const useLateralSummary = searchParams.get("exportSummaryLookup") === "lateral";
     const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
     const eligibility = market === "KR"
       ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
@@ -299,6 +300,16 @@ export async function GET(request: Request) {
       const requestedValues = useArrayInput
         ? [keys.rows.map((row) => row.market), keys.rows.map((row) => row.code), keys.rows.map((row) => row.name)]
         : [JSON.stringify(keys.rows)];
+      const summaryJoinSql = useLateralSummary
+        ? `LEFT JOIN LATERAL (
+            SELECT summary.market, summary.code, summary.compact_candles, summary.full_candles,
+                   summary.latest_candle_date, summary.data_updated_at, summary.returned_count
+              FROM public_daily_export_candle_summaries summary
+             WHERE summary.market = r.market AND summary.code = r.code
+             LIMIT 1
+          ) d ON TRUE`
+        : `LEFT JOIN public_daily_export_candle_summaries d
+            ON d.market = r.market AND d.code = r.code`;
       const explainOptions = analyze ? "ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON" : "FORMAT JSON";
       const planResult = await pool.query<{ "QUERY PLAN": unknown }>(`EXPLAIN (${explainOptions})
         /* public-daily-export-market: ${market.toLowerCase()} */
@@ -309,8 +320,7 @@ export async function GET(request: Request) {
           FROM requested r
           LEFT JOIN instrument_fundamental_snapshots f
             ON f.market = r.market AND f.code = r.code
-          LEFT JOIN public_daily_export_candle_summaries d
-            ON d.market = r.market AND d.code = r.code
+          ${summaryJoinSql}
           CROSS JOIN LATERAL (
             SELECT json_build_object('market', r.market, 'code', r.code, 'name', r.name) AS ticker,
                    json_build_object(
@@ -328,7 +338,7 @@ export async function GET(request: Request) {
                      )
                    ) AS daily
           ) payload`, requestedValues);
-      return NextResponse.json({ ok: true, market, format, input: useArrayInput ? "arrays" : "jsonb", checkedAt: new Date().toISOString(), plannedTickerCount: keys.rows.length, executed: analyze, plan: planResult.rows[0]?.["QUERY PLAN"] ?? null }, { headers: { "cache-control": "no-store" } });
+      return NextResponse.json({ ok: true, market, format, input: useArrayInput ? "arrays" : "jsonb", summaryLookup: useLateralSummary ? "lateral" : "join", checkedAt: new Date().toISOString(), plannedTickerCount: keys.rows.length, executed: analyze, plan: planResult.rows[0]?.["QUERY PLAN"] ?? null }, { headers: { "cache-control": "no-store" } });
     } catch {
       return NextResponse.json({ ok: false, market, error: "EXPORT_SUMMARY_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
     }

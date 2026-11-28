@@ -228,6 +228,21 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[1]).toEqual([["NAS"], ["TEST"], ["Private Name"]]);
   });
 
+  it("can force a parameterized index lookup for each summary row in the read-only A/B query", async () => {
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name" }] })
+      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Aggregate" } }] }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeBatchOnly=true&exportSummaryInput=arrays&exportSummaryLookup=lateral&format=compact"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", input: "arrays", summaryLookup: "lateral", plannedTickerCount: 1, executed: true });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("LEFT JOIN LATERAL");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("summary.market = r.market AND summary.code = r.code");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("LIMIT 1");
+  });
+
   it("requires authorization before summary export analysis", async () => {
     mocks.authorized = false;
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeOnly=true"));
