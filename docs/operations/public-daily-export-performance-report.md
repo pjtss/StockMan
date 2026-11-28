@@ -1806,4 +1806,13 @@ The gzip writer previously removed the batch array brackets with `slice(1, -1)` 
 
 A production compact payload replay on Node v24.14.0 used the current batch boundaries (KR [500,500,500,500,337], US [100,1000,1000,1000,1000,911]), the deployed gzip options, and30 interleaved rounds per method; first2 rounds were discarded. Compared with combined comma+batch string writes, separate delimiter/body writes reduced median replay time from45.55→41.54ms in KR (-4.01ms/-8.8%) and104.86→99.24ms in US (-5.62ms/-5.4%). Both forms decompressed to the exact production raw SHA and produced identical gzip lengths (1,113,428B KR; 2,643,817B US). This is a local compressor-input microbenchmark only; it does not measure SQL result transfer or end-to-end API improvement. The Node [Writable stream documentation](https://nodejs.org/api/stream.html#writablewritechunk-encoding-callback) supports writing string chunks and callbacks; no nonstandard API is used.
 
-Focused route tests passed25/25, including exact decompressed API payload and the internal batch-query contract. Next run the full deployment verifier, deploy this candidate, and correlate fresh production MISS timing, gzip/raw SHA, ticker counts and max20. Keep only if wire payload remains identical and production complete-body/server timing does not regress; local replay alone is insufficient.
+Focused route tests passed25/25. Full `npm run deploy:verify` also passed (290 test files/1 skipped,1,701 tests/3 skipped, typecheck, docs/API/security/cron audits, production build, standalone HTTP/Chrome smoke). Commit `d5120395` activated successfully in OCI run [46164080369](https://github.com/pjtss/StockMan/actions/runs/46164080369).
+
+Immediately before/after operational compact MISS samples, complete body and correlated server timing were:
+
+| Market | Client ms before→candidate | Server total ms before→candidate | Batch wall ms before→candidate | First ticker ms before→candidate |
+|---|---:|---:|---:|---:|
+| KR | 3,079.1→2,496.9 (-18.9%) | 2,467→2,181 (-11.6%) | 1,886→1,972 (+4.6%) | 1,880→1,702 (-9.5%) |
+| US | 3,870.4→3,215.7 (-16.9%) | 3,794→3,070 (-19.1%) | 2,787→2,155 (-22.7%) | 410→176 (-57.1%) |
+
+The comparison is one unpaired sample/market across process releases, so concurrent DB load, pool use and instance scheduling are uncontrolled; the observed changes are not causal speed estimates. KR batch wall was slower despite lower total, confirming variation. Candidate payloads stayed identical: raw SHA KR `1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4`, US `cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228`; gzip1,113,428/2,643,817B, ticker2,337/5,011, invalid0, max20. Keep provisionally because local replay and both candidate production end-to-end samples were favorable; collect repeated matched MISS timings before attributing the gain, and revert if the signal does not recur.
