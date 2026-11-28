@@ -35,6 +35,17 @@ API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, �
 
 운영 full fresh MISS도 양 시장 각 1건 연결했다. KR client3,457ms/server2,858ms, universe HIT, batch wall1,444ms, pool acquisition 합계725ms/max343ms, post-checkout query completion 합계3,712ms/max1,103ms, first ticker961ms, gzip1,372,455B였다. US client5,321ms/server5,212ms, universe HIT, batch wall1,817ms, acquisition238ms/max102ms, query completion 합계9,645ms/max1,809ms, first ticker402ms, gzip3,324,912B였다. KR pool total peak7/waiting peak0, US peak9/waiting peak6이었다. query completion은 PostgreSQL 실행만이 아니라 결과 직렬화·전송과 driver completion을 포함한다. full payload 각각 2,337/5,011 ticker, raw 8,907,188/18,964,448B였으며 raw SHA는 `6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6`/`51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619`이다. request gzip bytes가 timing ring과 같아 요청을 연결했지만 한 건씩이며 process/database 부하가 통제되지 않아 pool max/concurrency를 바꾸는 근거로 사용하지 않았다. 특히 US waiting peak만으로 pool queue가 batch wall을 유의하게 늘렸다고 단정할 수 없고, KR acquisition은 새 연결 개설 비용과 checkout wait를 분리하지 않는다.
 
+커밋 `cdf2c167`은 local `npm run deploy:verify` 통과 뒤 `oci` branch에 push했고 OCI workflow [46141518207](https://github.com/pjtss/StockMan/actions/runs/46141518207)에서 Verify/Package/Upload/Activate가 모두 성공했다. workflow activation 후 첫 fresh full MISS는 두 시장 모두 HTTP200/MISS였고 gzip level4 응답을 반환했다. 다음 만료 시 stale-while-revalidate가 시작한 두 번째 fresh refresh도 request ID와 gzip bytes로 진단 ring에 연결했다.
+
+| 시장 | level5 직전 MISS client/server | level4 activation 직후 MISS client/server | level4 만료 후 background MISS server | level4 gzip bytes | 직전 대비 client 변화 |
+|---|---:|---:|---:|---:|---:|
+| KR full | 3,457/2,858ms | 2,513/2,273ms | 2,330ms (universe MISS125ms) | 1,525,040 | −944ms (−27.3%) |
+| US full | 5,321/5,212ms | 5,092/5,014ms | 3,514ms (universe MISS645ms) | 3,666,469 first; 3,666,463 second | −229ms (−4.3%) |
+
+level4 배포 첫 요청과 기존 level5 MISS는 sequential/unpaired 표본이며 host와 DB 부하를 통제하지 않았다. 그래도 양쪽에서 관측 완료시간이 더 짧았고, fresh background refresh의 level4 total도 level5 기준보다 짧았다. 두 번째 refresh는 universe miss 비용을 포함하고도 KR 2.330s/US3.514s였다. process CPU delta도 level5 대비 낮았지만 process-wide 지표라 exporter gzip CPU만을 뜻하지 않는다. 데이터 전송량은 KR +152,585B(+11.1%), US 약+341.6KB(+10.3%)로 증가했다. 현재 증거는 level4가 운영 full MISS에서 속도 후보로 유효하다는 방향을 지지하나, 반복/통제된 성능비교를 확정하지는 않는다. speed-first 목표로 full level4를 유지하고 다음 운영 MISS에서도 두 시장 결과를 계속 누적한다. 첫 ticker write는 level5보다 늦게 관측됐다(KR961→1,172/1,564ms, US402→707/1,094ms). 따라서 전체 파일 완료는 빨라졌지만 첫 유효 ticker 도착은 늦어지는 tradeoff가 남아 있다.
+
+refresh 이후 public full HIT는 KR631ms/gzip1,525,040B, US913ms/gzip3,666,463B였다. 두 본문을 gunzip/JSON parse했고 raw SHA는 기존 full payload와 일치했다(KR `6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6`, US `51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619`). ticker 수2,337/5,011, 필수 `ticker`/`marketCap`/`daily` 누락0, `returnedCount` mismatch0, max20이다. 응답은 HTTP200 `application/gzip`, cache HIT. 이번 한 차수에서는 속도/계약 확인을 완료했고 rollback은 필요하지 않았다.
+
 ### Pool acquisition과 PostgreSQL query 실행 시간 분리 계측 후보 — 2026-11-28
 
 현 운영 instrumentation은 `pool.query()` 호출 전체시간과 process-wide pool counter의 순간값만 기록한다. `pool.query()`는 pool connection acquisition과 DB command 결과 대기를 모두 포함하므로 batch wall이 높은 원인을 분리하지 못한다. 최근 운영 샘플에서 US full pool total peak10/waiting peak7이 관측됐으나 exporter-active query 분류는 비어 있었고, 응답 뒤 activity sampling은 query 완료를 놓쳤다.
