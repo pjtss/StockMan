@@ -303,6 +303,17 @@ for attempt in $(seq 1 60); do
   retry_delay=$((attempt < 6 ? attempt * 2 : 10))
   sleep "$retry_delay"
 done
+# Prime the process-local compact gzip snapshots before the scheduled jobs or
+# first public caller can contend for a cold export. Warming is best-effort: a
+# transient market-data/database issue must not roll back an otherwise healthy release.
+stage="export-cache-warm"
+for market in kr us; do
+  if ! timeout --signal=TERM --kill-after=10s 180s runuser -u stockman -- node \
+    "$DEPLOY_PATH/scripts/warm-public-daily-export-cache.mjs" "$market"; then
+    echo "WARNING: public daily export cache warm failed for market=${market}; release remains active" >&2
+  fi
+done
+stage="scheduler-start"
 systemctl enable stockman-cron.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-cron.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-rss.timer

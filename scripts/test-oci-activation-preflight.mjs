@@ -272,6 +272,21 @@ try {
   if (healthProbeSyntax.error) throw healthProbeSyntax.error;
   if (healthProbeSyntax.status !== 0) throw new Error(`Inline Node health probe has invalid syntax: ${healthProbeSyntax.stderr}`);
   if (activationSource.indexOf('if systemctl is-active --quiet stockman.service && probe_stockman_health') > activationSource.indexOf('systemctl enable stockman-cron.timer')) throw new Error("Activation must establish HTTP readiness before starting scheduled database work");
+  const exportWarmStart = activationSource.indexOf('stage="export-cache-warm"');
+  const exportWarmEnd = activationSource.indexOf('systemctl enable stockman-cron.timer', exportWarmStart);
+  const exportWarmBlock = exportWarmStart >= 0 && exportWarmEnd > exportWarmStart ? activationSource.slice(exportWarmStart, exportWarmEnd) : "";
+  if (!exportWarmBlock.includes('for market in kr us') || !exportWarmBlock.includes('warm-public-daily-export-cache.mjs') || !exportWarmBlock.includes('release remains active')) {
+    throw new Error("Activation must best-effort warm both public daily export snapshots before scheduled database work");
+  }
+  const warmFailureCapturePath = path.join(tempRootResolved, "activation-export-warm-failure.txt");
+  const warmFailureHarness = path.join(tempRootResolved, "activation-export-warm-failure-harness.sh");
+  writeFileSync(warmFailureHarness, `set -Eeuo pipefail\nDIAGNOSTIC_CAPTURE='${shellPath(warmFailureCapturePath)}'\nDEPLOY_PATH='/opt/stockman/current'\ntimeout() { printf 'timeout %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; case "$*" in *' us') return 0;; *) return 1;; esac; }\nrunuser() { printf 'runuser %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; }\n${exportWarmBlock}\n`, "utf8");
+  const warmFailureResult = runBash(["-lc", `bash '${shellPath(warmFailureHarness)}'`]);
+  const warmFailureOutput = `${warmFailureResult.stdout}\n${warmFailureResult.stderr}`;
+  const warmFailureCapture = readFileSync(warmFailureCapturePath, "utf8");
+  if (warmFailureResult.status !== 0 || !warmFailureOutput.includes("release remains active") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs kr") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs us")) {
+    throw new Error(`A failed KR cache warm prevented the US warm or release continuation: ${warmFailureOutput} ${warmFailureCapture}`);
+  }
   if (!healthProbeFunction[0].includes('GET /api/health returned HTTP ${response.status}')) throw new Error("Activation must report health response status in readiness diagnostics");
   const diagnosticCapturePath = path.join(tempRootResolved, "activation-error-diagnostics.txt");
   const diagnosticHarness = path.join(tempRootResolved, "activation-error-harness.sh");
@@ -290,7 +305,11 @@ try {
   }
 
   const serviceLoopStart = activationSource.indexOf("for attempt in $(seq 1 60); do");
-  const serviceLoopEnd = activationSource.indexOf("systemctl is-active --quiet stockman-cron.timer", serviceLoopStart);
+  const serviceLoopEndCandidates = [
+    activationSource.indexOf('stage="export-cache-warm"', serviceLoopStart),
+    activationSource.indexOf("systemctl is-active --quiet stockman-cron.timer", serviceLoopStart),
+  ].filter((index) => index >= 0);
+  const serviceLoopEnd = Math.min(...serviceLoopEndCandidates);
   if (serviceLoopStart < 0 || serviceLoopEnd <= serviceLoopStart) throw new Error("Unable to locate service readiness timeout for explicit failure coverage");
   const readinessCapturePath = path.join(tempRootResolved, "activation-readiness-diagnostics.txt");
   const readinessHarness = path.join(tempRootResolved, "activation-readiness-harness.sh");

@@ -1841,6 +1841,6 @@ Arrays+상관 LATERAL lookup은 같은 PK index scan1,000회를 유지했다. 2�
 
 ### 2026-11-29 US universe query 분석
 
-운영 full MISS를 KR/US 각 1회 호출하고 cron 인증 timing GET에서 같은 시각의 요청 ID는 아니지만 완료 시작·종료 시각이 client 호출 구간과 맞는 worker 기록을 읽었다. KR total6.131초/universe1.048초/batch wall2.935초, US total18.100초/universe8.174초/batch wall8.290초였다. US pool acquire 누적3.470초, max722ms, pool peak9/idle min0/waiting peak6으로 경합 신호도 있었다. Client full download는 KR6.783초, US18.814초. 짧은 비통제 표본이라 query 원인·인과 성능은 미확정이다.
+full MISS timing은 KR total6.131/universe1.048/batch wall2.935초, US18.100/8.174/8.290초였다. US pool acquire3.470초(max722ms, peak9/idle0/waiting6); client 완료6.783/18.814초. cron 인증 `exportUniverseAnalyzeOnly=true`로 동일 eligibility+정렬을 분석하되 ticker는 반환하지 않는다. OCI run46177741349 성공. `EXPLAIN ANALYZE, BUFFERS`: KR Seq Scan+Sort2,337행/297ms/read5, US5,011행/571ms/read0, temp0. 실행계획은 앞선 US8초 timing을 설명하지 않아 pool/원격 대기 원인은 미확정이다.
 
-이를 분리하기 위해 cron 인증 내부 진단 `exportUniverseAnalyzeOnly=true`를 추가했다. 운영 export와 같은 보통주 eligibility와 정렬을 대상으로 `EXPLAIN ANALYZE, BUFFERS`만 실행하고 ticker rows는 반환하지 않는다. 인증·read-only·ticker 비노출 테스트23/23 통과. 전체 deploy verification, OCI 배포 후 KR/US 계획을 수집해 index/heap 접근과 실제 실행시간을 확인한다. 이 진단을 배포한 것만으로 runtime 속도 개선을 주장하지 않는다.
+배포 직후 compact cold MISS는 KR2.881초/1,113,428B, US3.150초/2,643,817B였다. 직후 HIT 3회 median은201/415ms로 bytes 동일. 이 차이를 이용해 활성화 시 scheduler 시작 전 localhost 공개 compact GET 두 건을 순차 drain하는 best-effort process-cache warmer를 추가한다(시장당 최대180초, 실패 시 배포 지속). API 계약은 바꾸지 않는다. 전체 검증·OCI 배포·운영 post-deploy HIT 검증 후 효과를 이어 기록한다.
