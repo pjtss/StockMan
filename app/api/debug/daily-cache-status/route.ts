@@ -274,6 +274,7 @@ export async function GET(request: Request) {
     const analyzeBatch = searchParams.get("exportSummaryAnalyzeBatchOnly") === "true";
     const analyze = analyzeBatch || searchParams.get("exportSummaryAnalyzeOnly") === "true";
     const tickerLimit = analyzeBatch ? 1_000 : analyze ? 100 : 1_000;
+    const useArrayInput = searchParams.get("exportSummaryInput") === "arrays";
     const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
     const eligibility = market === "KR"
       ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
@@ -292,12 +293,17 @@ export async function GET(request: Request) {
          ORDER BY u.market, u.code
          LIMIT ${tickerLimit}`);
       if (keys.rows.length === 0) return NextResponse.json({ ok: false, market, error: "EXPORT_SUMMARY_UNIVERSE_EMPTY" }, { status: 503, headers: { "cache-control": "no-store" } });
+      const requestedRowsSql = useArrayInput
+        ? "SELECT market, code, name FROM unnest($1::text[], $2::text[], $3::text[]) AS item(market, code, name)"
+        : "SELECT market, code, name FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)";
+      const requestedValues = useArrayInput
+        ? [keys.rows.map((row) => row.market), keys.rows.map((row) => row.code), keys.rows.map((row) => row.name)]
+        : [JSON.stringify(keys.rows)];
       const explainOptions = analyze ? "ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON" : "FORMAT JSON";
       const planResult = await pool.query<{ "QUERY PLAN": unknown }>(`EXPLAIN (${explainOptions})
         /* public-daily-export-market: ${market.toLowerCase()} */
         WITH requested AS (
-          SELECT market, code, name
-            FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
+          ${requestedRowsSql}
         )
         SELECT '[' || COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') || ']' AS items_json
           FROM requested r
@@ -321,8 +327,8 @@ export async function GET(request: Request) {
                        'returnedCount', COALESCE(d.returned_count, 0)::int
                      )
                    ) AS daily
-          ) payload`, [JSON.stringify(keys.rows)]);
-      return NextResponse.json({ ok: true, market, format, checkedAt: new Date().toISOString(), plannedTickerCount: keys.rows.length, executed: analyze, plan: planResult.rows[0]?.["QUERY PLAN"] ?? null }, { headers: { "cache-control": "no-store" } });
+          ) payload`, requestedValues);
+      return NextResponse.json({ ok: true, market, format, input: useArrayInput ? "arrays" : "jsonb", checkedAt: new Date().toISOString(), plannedTickerCount: keys.rows.length, executed: analyze, plan: planResult.rows[0]?.["QUERY PLAN"] ?? null }, { headers: { "cache-control": "no-store" } });
     } catch {
       return NextResponse.json({ ok: false, market, error: "EXPORT_SUMMARY_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
     }

@@ -214,6 +214,20 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[0]).toContain("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)");
   });
 
+  it("compares the bounded summary query with three typed input arrays", async () => {
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name" }] })
+      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Aggregate" } }] }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeBatchOnly=true&exportSummaryInput=arrays&format=compact"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", input: "arrays", plannedTickerCount: 1, executed: true });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("unnest($1::text[], $2::text[], $3::text[])");
+    expect(mocks.query.mock.calls[1]?.[1]).toEqual([["NAS"], ["TEST"], ["Private Name"]]);
+  });
+
   it("requires authorization before summary export analysis", async () => {
     mocks.authorized = false;
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeOnly=true"));
