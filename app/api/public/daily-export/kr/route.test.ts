@@ -488,7 +488,7 @@ describe("public gzip daily export", () => {
     expect(getRecentPublicDailyExportTimings("US")[0]).toMatchObject({ batchCount: 6, batchWaveCount: 1, batchQueryCount: 6 });
   });
 
-  it("uses a 400-ticker first batch for compact KR exports without adding a query", async () => {
+  it("keeps 500-ticker batches for compact KR exports", async () => {
     const universeRows = Array.from({ length: 1_200 }, (_, index) => ({
       market: "KRX",
       code: String(index).padStart(6, "0"),
@@ -508,7 +508,7 @@ describe("public gzip daily export", () => {
       JSON.parse((query as { values: [string] }).values[0]).length,
     );
 
-    expect(batchSizes).toEqual([400, 500, 300]);
+    expect(batchSizes).toEqual([500, 500, 200]);
     expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({ batchCount: 3, batchWaveCount: 1, batchQueryCount: 3 });
   });
 
