@@ -200,6 +200,10 @@ try {
   writeFileSync(path.join(switchPreviousPath, "release-marker.txt"), "stale-previous-release\n", "utf8");
   writeFileSync(path.join(switchTempPath, "release-marker.txt"), "incoming-release\n", "utf8");
   const activationSource = readFileSync(activationScript, "utf8");
+  const deploymentWorkflowSource = readFileSync(path.resolve(".github/workflows/deploy-oci.yml"), "utf8");
+  if (!deploymentWorkflowSource.includes('cp scripts/warm-public-daily-export-cache.mjs "$release_dir/scripts/warm-public-daily-export-cache.mjs"')) {
+    throw new Error("OCI standalone package must include the deployment cache-warm helper invoked by stockman-activate");
+  }
   const marketImportStart = activationSource.indexOf('if [ -f "$TEMP_PATH/data/market-impact-events.json" ]');
   const marketImportEnd = activationSource.indexOf('rm -f "$RELEASE"', marketImportStart);
   if (marketImportStart < 0 || marketImportEnd <= marketImportStart) throw new Error("Unable to locate market-impact import gate for deployment regression coverage");
