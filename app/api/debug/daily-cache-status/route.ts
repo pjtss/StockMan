@@ -270,6 +270,28 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, market, error: "EXPORT_STORAGE_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
     }
   }
+  if (searchParams.get("exportUniverseAnalyzeOnly") === "true") {
+    const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
+    const eligibility = market === "KR"
+      ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
+      : `u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`;
+    try {
+      const planResult = await getPool().query<{ "QUERY PLAN": unknown }>(`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)
+        SELECT u.market, u.code, u.name
+          FROM ${universeTable} u
+         WHERE ${eligibility}
+         ORDER BY u.market, u.code`);
+      return NextResponse.json({
+        ok: true,
+        market,
+        checkedAt: new Date().toISOString(),
+        executed: true,
+        plan: planResult.rows[0]?.["QUERY PLAN"] ?? null,
+      }, { headers: { "cache-control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, market, error: "EXPORT_UNIVERSE_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
   if (searchParams.get("exportSummaryPlanOnly") === "true" || searchParams.get("exportSummaryAnalyzeOnly") === "true" || searchParams.get("exportSummaryAnalyzeBatchOnly") === "true") {
     const analyzeBatch = searchParams.get("exportSummaryAnalyzeBatchOnly") === "true";
     const analyze = analyzeBatch || searchParams.get("exportSummaryAnalyzeOnly") === "true";

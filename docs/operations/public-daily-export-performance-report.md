@@ -1838,3 +1838,9 @@ Node 공식 [zlib 문서](https://nodejs.org/api/zlib.html#memory-usage-tuning)�
 같은 1,000키를 JSONB와 typed arrays로 cache-warm interleaved 5회 실행했다. median은 KR56.339/105.436ms, US87.068/109.518ms(JSONB/arrays). Arrays plan은 summary9,057행 Seq Scan+Hash Join을 택했고 JSONB는 summary PK index scan1,000회였다(shared read/temp0). Arrays가 느려 API 입력 변경은 기각했다.
 
 Arrays+상관 LATERAL lookup은 같은 PK index scan1,000회를 유지했다. 2회 interleaved 실행의 warm median은 첫 pair KR JSONB62.996/LATERAL70.142ms, US93.044/94.817ms였고, 재측정은 KR95.197/48.732ms, US91.458/93.375ms로 갈렸다. KR 방향이 재현되지 않고 US 개선도 없어 query rewrite를 채택하지 않는다. 진단은 cron 인증·최대1,000키·ticker 비노출 단위검사로 제한하며 production export SQL/API는 바꾸지 않았다.
+
+### 2026-11-29 US universe query 분석
+
+운영 full MISS를 KR/US 각 1회 호출하고 cron 인증 timing GET에서 같은 시각의 요청 ID는 아니지만 완료 시작·종료 시각이 client 호출 구간과 맞는 worker 기록을 읽었다. KR total6.131초/universe1.048초/batch wall2.935초, US total18.100초/universe8.174초/batch wall8.290초였다. US pool acquire 누적3.470초, max722ms, pool peak9/idle min0/waiting peak6으로 경합 신호도 있었다. Client full download는 KR6.783초, US18.814초. 짧은 비통제 표본이라 query 원인·인과 성능은 미확정이다.
+
+이를 분리하기 위해 cron 인증 내부 진단 `exportUniverseAnalyzeOnly=true`를 추가했다. 운영 export와 같은 보통주 eligibility와 정렬을 대상으로 `EXPLAIN ANALYZE, BUFFERS`만 실행하고 ticker rows는 반환하지 않는다. 인증·read-only·ticker 비노출 테스트23/23 통과. 전체 deploy verification, OCI 배포 후 KR/US 계획을 수집해 index/heap 접근과 실제 실행시간을 확인한다. 이 진단을 배포한 것만으로 runtime 속도 개선을 주장하지 않는다.

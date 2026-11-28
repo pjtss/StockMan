@@ -79,6 +79,31 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.readServerJournal).not.toHaveBeenCalled();
   });
 
+  it("analyzes the exact eligible exporter universe query without returning ticker data", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Index Scan", "Index Name": "us_common_stock_universe_active_common_idx", "Actual Rows": 5011, "Shared Read Blocks": 2 } }] }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportUniverseAnalyzeOnly=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toMatchObject({ ok: true, market: "US", executed: true });
+    expect(JSON.stringify(body)).not.toMatch(/ticker|Private Name|TEST/);
+    expect(mocks.query).toHaveBeenCalledTimes(1);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("FROM us_common_stock_universe u");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("is_inverse=false");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("DEPOSITARY");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("ORDER BY u.market, u.code");
+    expect(mocks.query.mock.calls[0]?.[0]).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
+  });
+
+  it("requires cron authorization before exporter universe analysis", async () => {
+    mocks.authorized = false;
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportUniverseAnalyzeOnly=true"));
+    expect(response.status).toBe(401);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("requires authorization before exporter activity queries", async () => {
     mocks.authorized = false;
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportActivityOnly=true"));
