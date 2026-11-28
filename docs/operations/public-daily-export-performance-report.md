@@ -1826,3 +1826,11 @@ The comparison is one unpaired sample/market across process releases, so concurr
 추가로 운영 API compact HIT를 시장별10회 다운로드했다. 모두 HTTP200/HIT이고 gzip 크기는 기준과 같았다. client 완료 중앙값은 KR256.5ms, US493.9ms였지만 범위는 KR189.1–1,088.5ms, US382.9–628.5ms로 넓어 이 표본만으로 서버 코드의 미세한 차이를 판별할 수 없다. 64KiB gzip chunk들을 단일/분할 Node HTTP 응답으로 보내는 loopback 38회 비교 중앙값은 KR2.52/2.89ms, US4.98/6.18ms였다. 이는 캐시 HIT의 단일 buffer 전송을 유지할 근거이며, 작은 loopback 차이를 운영 latency로 일반화하지 않는다.
 
 Node 공식 [zlib 문서](https://nodejs.org/api/zlib.html#memory-usage-tuning)는 `chunkSize`가 내부 output slab 크기에 영향을 주고, 큰 메모리 사용 설정이 호출 수를 줄여 속도에 영향을 줄 수 있다고 설명한다. 위 payload별 반복은 그 설명을 실제 운영 API 성능 개선으로 확인하지 못했으므로 런타임 코드는 그대로 둔다. 다음 후보도 두 시장 모두에서 반복 가능한 MISS 완료시간 또는 gzip 처리 개선이 확인될 때만 배포한다.
+
+### Cache HIT 응답 바디 어댑터 비교 — 2026-11-29
+
+캐시 HIT에서 단일 gzip `Buffer`를 한 항목 Web stream으로 감싸는 코드를 `Response(buffer)`로 대체하는 후보를 운영 compact 본문으로 40회 비교했다(시장별 warmup2회 제외, 같은 Node 프로세스에서 완전 소비). 기존 adapter/direct Buffer 중앙값은 KR0.66/1.22ms, US1.85/3.55ms였고 매 출력은 동일했다. direct 방식이 느려 유지하지 않는다. 이는 Web adapter microbenchmark이며 OCI 전송 개선을 뜻하지 않는다.
+
+동일 작업의 fresh compact MISS는 KR client/server2,324/2,100ms, batch1,677ms·5 queries, gzip1,113,428B/raw5,142,281B; US4,429/4,303ms, batch3,594ms·6 queries, gzip2,643,817B/raw11,041,367B였다. ticker2,337/5,011, 필수 필드, max20, raw SHA 계약은 정상(invalid0). full MISS client는 KR1,792ms/1,525,040B, US2,653ms/3,666,463B였다. 시장별 단일 순차 표본이라 속도 순위나 원인 귀속 근거는 아니다.
+
+기존 100-key analyze는 KR38.489ms/US5.598ms, shared read0/temp I/O0였으나 운영 batch 비용을 대표하지 못한다. 기존 1,000-key plan은 파라미터 실제 길이와 무관하게 `jsonb_to_recordset`을 100행으로 추정하고 양 시장에서 동일한 예상 plan을 냈다. 이에 인증된 진단에 정확히 1,000개까지 실행하는 단일 batch analyze 옵션을 추가하고 route test로 한도·인증·ticker 비노출을 확인했다. 운영 API 계약은 바꾸지 않았다. PostgreSQL 공식 문서상 `EXPLAIN ANALYZE`는 SELECT를 실행하되 결과 전송을 측정하지 않으므로 이 결과로 DB 구간만 분리해 해석한다([공식 문서](https://www.postgresql.org/docs/current/sql-explain.html)). 실제 DB analyze 결과를 확인한 후에만 runtime 후보를 선정한다.

@@ -199,6 +199,21 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[1]?.[0]).toContain('"code":"TEST"');
   });
 
+  it("analyzes at most one production-sized 1,000-key summary batch when explicitly requested", async () => {
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name" }] })
+      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Aggregate" } }] }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeBatchOnly=true&format=compact"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", format: "compact", plannedTickerCount: 1, executed: true });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("LIMIT 1000");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)");
+  });
+
   it("requires authorization before summary export analysis", async () => {
     mocks.authorized = false;
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeOnly=true"));

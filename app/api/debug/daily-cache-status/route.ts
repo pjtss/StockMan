@@ -270,9 +270,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, market, error: "EXPORT_STORAGE_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
     }
   }
-  if (searchParams.get("exportSummaryPlanOnly") === "true" || searchParams.get("exportSummaryAnalyzeOnly") === "true") {
-    const analyze = searchParams.get("exportSummaryAnalyzeOnly") === "true";
-    const tickerLimit = analyze ? 100 : 1_000;
+  if (searchParams.get("exportSummaryPlanOnly") === "true" || searchParams.get("exportSummaryAnalyzeOnly") === "true" || searchParams.get("exportSummaryAnalyzeBatchOnly") === "true") {
+    const analyzeBatch = searchParams.get("exportSummaryAnalyzeBatchOnly") === "true";
+    const analyze = analyzeBatch || searchParams.get("exportSummaryAnalyzeOnly") === "true";
+    const tickerLimit = analyzeBatch ? 1_000 : analyze ? 100 : 1_000;
     const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
     const eligibility = market === "KR"
       ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
