@@ -62,10 +62,14 @@ Compact 대비 기본 v2의 실제 운영 gzip 감소는 KR4,756B(0.463%), US11,
 
 HIT 완료시간은 시장과 형식 사이에서 뚜렷하고 일관된 순위를 보이지 않는다. 요청 경로별 네트워크·TLS·외부 traffic 및 측정 noise를 통제하지 않았으므로 이를 v2의 latency 개선 효과라고 주장하지 않는다. 확인 가능한 이득은 응답 gzip/raw 크기 및 JSON.parse 전 입력 byte 감소이며, 5회 측정은 2026-11-30의 운영 표본이지 p95/지속 부하 테스트가 아니다.
 
-Activation workflow 로그에서는 KR/US `compact` warm이 `terminated`로 실패했다는 경고가 남았고 release activation은 계속됐다. 따라서 최초 schema 검증에서 legacy compact는 `MISS`였다. 해당 GET은 성공해 process cache에 저장됐으며 이후 검증 GET과 5회 HIT 표본에서는 모두 HIT였다. warm script가 다른 두 형식을 예열하고 구체 오류를 경고만으로 넘기는 동작은 관찰된 개선 과제다. default v2가 정상 warm됐는지는 activation 로그의 KR/US v2 `MISS` warm 완료와 postdeploy HIT로 확인했다. 다음 개선에서는 warm 수행 중단의 원인을 조사하고, warm 필수 실패가 activation에 미치는 정책 및 관측성을 설계하되 현재 report로 확인된 정상 API schema를 유지한다.
+수정 전 activation log에서 KR/US `compact` warm은 `terminated`였고 PostgreSQL SQLSTATE는 출력되지 않았다. 코드/실행 방식 조사에서 compact와 compact-v2가 named prepared statement/query-flight 이름을 공유하면서 서로 다른 SQL을 사용한 충돌 원인을 찾았다. compact만 schema JSON 필드를 추가하고 있었으며 node-postgres는 named statement를 connection별로 cache한다([공식 query 문서](https://node-postgres.com/features/queries#prepared-statements)). `lib/public-daily-export.ts`에서 query name을 format마다 분리하고 route tests가 full/compact/compact-v2 이름을 각각 검사하도록 수정했다. 운영 재배포의 activation warm completed 로그와 모든 public format의 cache HIT를 통해 해결을 검증할 예정이다. activation 결과는 best-effort이므로 warm 실패 시 release는 유지되며 로그는 warning을 남긴다.
 
 ## Implementation and delivery
 
 코드는 `compact-v2`를 기본값으로 하고 명시적 `format=compact`와 `format=full`의 기존 응답 형식을 유지한다. v2는 compact 배치 크기/동시성 및 gzip 설정을 공유한다. 프로세스 캐시는 여섯 시장/형식 응답을 지원하며 OCI activation/warm timer는 KR·US 세 형식을 순차 예열한다. 이 배포에서 v2와 full 예열은 로그에 성공으로 남았지만 compact 예열은 `terminated` 경고로 종료됐다. 이후 public GET에서 compact가 MISS로 생성된 뒤 HIT로 확인됐다. 운영 API 데이터 계약은 수정 배포 후 검증을 통과했다.
 
 초기 commit `3d7bf748`의 workflow [46273947890](https://github.com/pjtss/StockMan/actions/runs/46273947890)은 배포 단계까지 성공했지만, 사후 schema 검사에서 compact-v2 기본 응답이 full object candle을 반환하는 문제를 발견했다. 수정 commit `58b7055d`는 `npm run deploy:verify` 통과 뒤 branch/`oci`에 push됐고 [OCI workflow 46276637621](https://github.com/pjtss/StockMan/actions/runs/46276637621) Verify·Package·Upload·Activate 모두 성공했다. 수정 후 운영 GET의 gzip decode, schema, 20봉 상한, default/v2 hash 및 tuple/full 값 parity가 통과했다. 상세 실패와 수정 근거는 위 표와 DEVELOPMENT_LOG에 기록했다. 남은 개선 항목은 activation 로그에서 관찰된 legacy compact cache warm `terminated`의 원인 조사다.
+
+### prepared statement format 이름 분리 후속
+
+format별 SQL이 달라질 수 있으므로 준비문 이름 및 query-flight coalescing 키를 형식마다 고유하게 한다. 수정은 `public-daily-export-{market}-{format}-batch-v4` 이름을 사용하며 full/compact/compact-v2 회귀 검증을 추가했다. route test 34/34 통과. 전체 deploy verification, OCI 배포 및 운영 예열 완료 확인은 이번 수정 검증 후 추가한다.

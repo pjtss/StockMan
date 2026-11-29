@@ -140,7 +140,7 @@ describe("public gzip daily export", () => {
     expect(sql).toContain("FROM jsonb_to_recordset($1::jsonb)");
     expect(sql).toContain(`/* public-daily-export-market: ${market.toLowerCase()} */`);
     expect(JSON.stringify(requestParameter)).toContain(code);
-    expect(name).toBe(`public-daily-export-${market.toLowerCase()}-batch-v3`);
+    expect(name).toBe(`public-daily-export-${market.toLowerCase()}-full-batch-v4`);
     expect(sql).not.toContain(universeTable);
     expect(JSON.stringify(requestParameter)).toContain("Example Common Stock");
     expect(sql).toContain("LEFT JOIN public_daily_export_candle_summaries d");
@@ -185,6 +185,7 @@ describe("public gzip daily export", () => {
     const raw = gunzipSync(compressed).toString("utf8");
     const payload = JSON.parse(raw);
     const sql = (queryMock.mock.calls[1]?.[0] as { text: string }).text;
+    const name = (queryMock.mock.calls[1]?.[0] as { name: string }).name;
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/gzip");
@@ -203,6 +204,7 @@ describe("public gzip daily export", () => {
     expect(Object.keys(payload[0])).toEqual(["ticker", "marketCap", "daily"]);
     expect(raw).toBe(JSON.stringify(payload));
     expect(sql).toContain("d.compact_candles");
+    expect(name).toBe("public-daily-export-kr-compact-batch-v4");
   });
 
   it("defaults to compact-v2 tuple values without repeated candle schema metadata", async () => {
@@ -221,6 +223,7 @@ describe("public gzip daily export", () => {
     const compressed = Buffer.from(await response.arrayBuffer());
     const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
     const sql = (queryMock.mock.calls[1]?.[0] as { text: string }).text;
+    const name = (queryMock.mock.calls[1]?.[0] as { name: string }).name;
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain("daily-candles-kr-compact-v2.json.gz");
@@ -230,6 +233,7 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
     expect(sql).toContain("d.compact_candles");
+    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v4");
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {

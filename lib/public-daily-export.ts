@@ -448,9 +448,9 @@ export async function getPublicDailyExport(
         const chunkPromises = chunks.slice(offset, offset + concurrency).map(async (keys) => {
           const queryStartedAt = performance.now();
           try {
-            const queryName = format === "full"
-              ? `public-daily-export-${market.toLowerCase()}-batch-v3`
-              : `public-daily-export-${market.toLowerCase()}-compact-batch-v3`;
+            // node-postgres caches a named prepared statement per connection.
+            // compact and compact-v2 have different SQL text, so they must not share a name.
+            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v4`;
             const serializedKeys = JSON.stringify(keys);
             const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
               name: queryName,
