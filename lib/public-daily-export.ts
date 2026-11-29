@@ -10,11 +10,11 @@ import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query
 import { minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
 
 type ExportMarket = PublicDailyExportMarket;
-export type PublicDailyExportFormat = "full" | "compact";
+export type PublicDailyExportFormat = "full" | "compact" | "compact-v2";
 
 const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
-  KR: { compact: 5, full: 5 },
-  US: { compact: 5, full: 5 },
+  KR: { compact: 5, "compact-v2": 5, full: 5 },
+  US: { compact: 5, "compact-v2": 5, full: 5 },
 };
 
 export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
@@ -355,7 +355,7 @@ function errorResponse() {
 
 export async function getPublicDailyExport(
   market: ExportMarket,
-  format: PublicDailyExportFormat = "compact",
+  format: PublicDailyExportFormat = "compact-v2",
   options: { bypassResponseCache?: boolean; cacheOnly?: boolean } = {},
 ) {
   const cached = options.bypassResponseCache ? null : getCachedPublicDailyExport(market, format, { copyBytes: false });
@@ -372,7 +372,7 @@ export async function getPublicDailyExport(
       status: 200,
       headers: {
         "content-type": "application/gzip",
-        "content-disposition": `attachment; filename="daily-candles-${market.toLowerCase()}${format === "compact" ? "-compact" : ""}.json.gz"`,
+        "content-disposition": `attachment; filename="daily-candles-${market.toLowerCase()}${format === "full" ? "" : `-${format}`}.json.gz"`,
         "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
         pragma: "no-cache",
         expires: "0",
@@ -387,8 +387,8 @@ export async function getPublicDailyExport(
   const requestStartedAtIso = new Date().toISOString();
   const processCpuUsageStart = process.cpuUsage();
   const { batchSize, compactBatchSize, firstBatchSize, compactFirstBatchSize } = EXPORT_CONFIG[market];
-  const selectedBatchSize = format === "compact" ? compactBatchSize ?? batchSize : batchSize;
-  const selectedFirstBatchSize = format === "compact" ? compactFirstBatchSize ?? firstBatchSize : firstBatchSize;
+  const selectedBatchSize = format !== "full" ? compactBatchSize ?? batchSize : batchSize;
+  const selectedFirstBatchSize = format !== "full" ? compactFirstBatchSize ?? firstBatchSize : firstBatchSize;
   try {
     const pool = getPool();
     const poolDiagnostics: PoolDiagnostics = {
@@ -534,7 +534,7 @@ export async function getPublicDailyExport(
       }
     })();
 
-    const filename = `daily-candles-${market.toLowerCase()}${format === "compact" ? "-compact" : ""}.json.gz`;
+    const filename = `daily-candles-${market.toLowerCase()}${format === "full" ? "" : `-${format}`}.json.gz`;
     const gzipLevel = getPublicDailyExportGzipLevel(market, format);
     return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
       discardOutput: options.cacheOnly,
@@ -558,11 +558,11 @@ export async function getPublicDailyExport(
 }
 
 export function getPublicDailyExportFromRequest(market: ExportMarket, requestedFormat: string | null) {
-  if (requestedFormat !== null && requestedFormat !== "full" && requestedFormat !== "compact") {
+  if (requestedFormat !== null && requestedFormat !== "full" && requestedFormat !== "compact" && requestedFormat !== "compact-v2") {
     return Response.json({ ok: false, error: "INVALID_FORMAT" }, {
       status: 400,
       headers: { "cache-control": "no-store" },
     });
   }
-  return getPublicDailyExport(market, requestedFormat === "full" ? "full" : "compact");
+  return getPublicDailyExport(market, requestedFormat === "full" ? "full" : requestedFormat === "compact" ? "compact" : "compact-v2");
 }

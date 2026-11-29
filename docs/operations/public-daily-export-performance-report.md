@@ -2,6 +2,8 @@
 
 <!-- catalog-description: KR/US 공개 일봉 gzip API의 응답 속도 최적화, OCI 배포별 운영 실측, gzip·응답 계약 검증 및 성능 측정 한계를 기록합니다. -->
 
+2026-11-29 compact-v2 실험과 연속 운영 검증은 [후속 실측 기록](public-daily-export-compact-v2-performance.md)에 보관한다. 본 파일은 문서 카탈로그의 문서별 byte 상한을 지키며 과거 결과를 보존한다.
+
 ## 목적과 범위
 
 사용자 요청에 따라 응답 속도를 우선하여 `GET /api/public/daily-export/kr`와 `GET /api/public/daily-export/us`를 개선하고 운영 서버에서 검증했다. 두 경로는 무인증 공개 GET이며 종목 티커, 시가총액, 일봉 최대 20개를 gzip 파일로 반환한다. 데이터 계약과 활성 보통주 분류 필터, 무캐시 동작은 이번 작업에서 바꾸지 않았다.

@@ -82,8 +82,10 @@ describe("public gzip daily export", () => {
 
   it.each([
     ["KR", "compact", 5],
+    ["KR", "compact-v2", 5],
     ["KR", "full", 5],
     ["US", "compact", 5],
+    ["US", "compact-v2", 5],
     ["US", "full", 5],
   ] as const)("uses configured gzip level for %s %s", (market, format, expectedLevel) => {
     expect(getPublicDailyExportGzipLevel(market, format)).toBe(expectedLevel);
@@ -164,7 +166,7 @@ describe("public gzip daily export", () => {
     expect(queryMock).toHaveBeenCalledTimes(2);
   });
 
-  it("defaults to compact tuples and preserves the full-data fields", async () => {
+  it("keeps compact tuples self-describing when compact is explicitly selected", async () => {
     const compactItem = JSON.parse(makeRow("KOSPI", "005930", "KRW").item_json);
     compactItem.daily = {
       ...compactItem.daily,
@@ -178,7 +180,7 @@ describe("public gzip daily export", () => {
       .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true }] })
       .mockResolvedValueOnce({ rows: [makeBatch([{ item_json: JSON.stringify(compactItem, null, 2) }])] });
 
-    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr"));
+    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr?format=compact"));
     const compressed = Buffer.from(await response.arrayBuffer());
     const raw = gunzipSync(compressed).toString("utf8");
     const payload = JSON.parse(raw);
@@ -201,6 +203,31 @@ describe("public gzip daily export", () => {
     expect(Object.keys(payload[0])).toEqual(["ticker", "marketCap", "daily"]);
     expect(raw).toBe(JSON.stringify(payload));
     expect(sql).toContain("d.compact_candles");
+  });
+
+  it("defaults to compact-v2 tuple values without repeated candle schema metadata", async () => {
+    const compactItem = JSON.parse(makeRow("KOSPI", "005930", "KRW").item_json);
+    compactItem.daily = {
+      ...compactItem.daily,
+      candles: compactItem.daily.candles.map((entry: Record<string, unknown>) =>
+        ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"].map((field) => entry[field]),
+      ),
+    };
+    queryMock
+      .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true }] })
+      .mockResolvedValueOnce({ rows: [makeBatch([{ item_json: JSON.stringify(compactItem, null, 2) }])] });
+
+    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr"));
+    const compressed = Buffer.from(await response.arrayBuffer());
+    const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("daily-candles-kr-compact-v2.json.gz");
+    expect(payload[0].daily.candles).toEqual([["20261124", 100, 110, 95, 105, 1_000, 105_000, "2026-11-24T07:00:00.000Z"]]);
+    expect(payload[0].daily).not.toHaveProperty("candleEncoding");
+    expect(payload[0].daily).not.toHaveProperty("candleFields");
+    expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
+    expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {

@@ -43,6 +43,20 @@ describe("public daily export response cache", () => {
     expect(getCachedPublicDailyExport("US", "full")).toBeNull();
   });
 
+  it("retains all six market/format snapshots without evicting a warmed response", () => {
+    for (const market of ["KR", "US"] as const) {
+      for (const format of ["compact", "compact-v2", "full"] as const) {
+        setCachedPublicDailyExport(market, format, new Uint8Array([1]));
+      }
+    }
+
+    for (const market of ["KR", "US"] as const) {
+      for (const format of ["compact", "compact-v2", "full"] as const) {
+        expect(getCachedPublicDailyExport(market, format)?.state).toBe("HIT");
+      }
+    }
+  });
+
   it("isolates cache reads when the completed exporter buffer transfers ownership", () => {
     const completed = new Uint8Array([4, 5, 6]);
     setCachedPublicDailyExport("US", "compact", completed, { takeOwnership: true });

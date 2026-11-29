@@ -3,7 +3,7 @@ export type PublicDailyExportMarket = "KR" | "US";
 export type CompletedPublicDailyExportTiming = {
   requestId: string;
   market: PublicDailyExportMarket;
-  format: "full" | "compact";
+  format: "full" | "compact" | "compact-v2";
   startedAt: string;
   completedAt: string;
   tickerCount: number;

@@ -294,8 +294,8 @@ try {
   const exportWarmStart = activationSource.indexOf('stage="export-cache-warm"');
   const exportWarmEnd = activationSource.indexOf('systemctl enable stockman-cron.timer', exportWarmStart);
   const exportWarmBlock = exportWarmStart >= 0 && exportWarmEnd > exportWarmStart ? activationSource.slice(exportWarmStart, exportWarmEnd) : "";
-  if (!exportWarmBlock.includes('for market in kr us') || !exportWarmBlock.includes('for format in compact full') || !exportWarmBlock.includes('warm-public-daily-export-cache.mjs') || !exportWarmBlock.includes('release remains active')) {
-    throw new Error("Activation must best-effort warm both public daily export formats for both markets before scheduled database work");
+  if (!exportWarmBlock.includes('for market in kr us') || !exportWarmBlock.includes('for format in compact-v2 compact full') || !exportWarmBlock.includes('warm-public-daily-export-cache.mjs') || !exportWarmBlock.includes('release remains active')) {
+    throw new Error("Activation must best-effort warm all public daily export formats for both markets before scheduled database work");
   }
   const warmFailureCapturePath = path.join(tempRootResolved, "activation-export-warm-failure.txt");
   const warmFailureHarness = path.join(tempRootResolved, "activation-export-warm-failure-harness.sh");
@@ -303,7 +303,7 @@ try {
   const warmFailureResult = runBash(["-lc", `bash '${shellPath(warmFailureHarness)}'`]);
   const warmFailureOutput = `${warmFailureResult.stdout}\n${warmFailureResult.stderr}`;
   const warmFailureCapture = readFileSync(warmFailureCapturePath, "utf8");
-  if (warmFailureResult.status !== 0 || !warmFailureOutput.includes("release remains active") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs kr compact") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs us compact") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs kr full") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs us full")) {
+  if (warmFailureResult.status !== 0 || !warmFailureOutput.includes("release remains active") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs kr compact-v2") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs kr compact") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs us compact-v2") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs us compact") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs kr full") || !warmFailureCapture.includes("warm-public-daily-export-cache.mjs us full")) {
     throw new Error(`A failed KR compact warm prevented another market/format warm or release continuation: ${warmFailureOutput} ${warmFailureCapture}`);
   }
   if (!healthProbeFunction[0].includes('GET /api/health returned HTTP ${response.status}')) throw new Error("Activation must report health response status in readiness diagnostics");
