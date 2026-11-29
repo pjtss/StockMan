@@ -43,6 +43,17 @@ type ExportPerformanceMetrics = {
   batchQueryCoalescedCount: number;
   batchWaveCount: number;
   batchQuerySamples: Array<{ completionMs: number; resultCodeUnits: number }>;
+  jsonMinifyDurationMs: number;
+  gzipInputWriteCallbackDurationMs: number;
+  gzipFlushCallbackDurationMs: number;
+  gzipOutputChunkCount: number;
+  gzipBatchWriteSamples: Array<{
+    batchIndex: number;
+    inputCodeUnits: number;
+    minifiedBytes: number;
+    minifyMs: number;
+    writeCallbackMs: number;
+  }>;
   batchQueryWallMs: number;
   batchQueryDurationMs: number;
   maxBatchQueryMs: number;
@@ -238,6 +249,7 @@ function gzipJsonStream(
       activeCompressor.on("data", (chunk: Buffer) => {
         firstGzipByteAt ??= performance.now();
         gzipBytes += chunk.length;
+        metrics.gzipOutputChunkCount += 1;
         // Retain zlib-owned buffers directly; cache assembly happens once at stream end.
         compressedChunks.push(chunk);
         if (!options.discardOutput) controller.enqueue(chunk);
@@ -266,6 +278,11 @@ function gzipJsonStream(
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
           batchQuerySamples: metrics.batchQuerySamples,
+          jsonMinifyDurationMs: Math.round(metrics.jsonMinifyDurationMs),
+          gzipInputWriteCallbackDurationMs: Math.round(metrics.gzipInputWriteCallbackDurationMs),
+          gzipFlushCallbackDurationMs: Math.round(metrics.gzipFlushCallbackDurationMs),
+          gzipOutputChunkCount: metrics.gzipOutputChunkCount,
+          gzipBatchWriteSamples: metrics.gzipBatchWriteSamples,
           universeQueryMs: Math.round(metrics.universeQueryMs),
           batchQueryWallMs: Math.round(metrics.batchQueryWallMs),
           batchQueryDurationMs: Math.round(metrics.batchQueryDurationMs),
@@ -299,6 +316,11 @@ function gzipJsonStream(
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
           batchQuerySamples: metrics.batchQuerySamples,
+          jsonMinifyDurationMs: timing.jsonMinifyDurationMs,
+          gzipInputWriteCallbackDurationMs: timing.gzipInputWriteCallbackDurationMs,
+          gzipFlushCallbackDurationMs: timing.gzipFlushCallbackDurationMs,
+          gzipOutputChunkCount: timing.gzipOutputChunkCount,
+          gzipBatchWriteSamples: timing.gzipBatchWriteSamples,
           batchQueryWallMs: Math.round(metrics.batchQueryWallMs),
           batchQueryDurationMs: Math.round(metrics.batchQueryDurationMs),
           maxBatchQueryMs: Math.round(metrics.maxBatchQueryMs),
@@ -321,19 +343,44 @@ function gzipJsonStream(
       });
 
       const write = (chunk: string | Buffer) => new Promise<void>((resolve, reject) => {
-        activeCompressor.write(chunk, (error) => error ? reject(error) : resolve());
+        const writeStartedAt = performance.now();
+        activeCompressor.write(chunk, (error) => {
+          metrics.gzipInputWriteCallbackDurationMs += performance.now() - writeStartedAt;
+          if (error) reject(error);
+          else resolve();
+        });
       });
-      const flush = () => new Promise<void>((resolve) => activeCompressor.flush(resolve));
+      const flush = () => new Promise<void>((resolve) => {
+        const flushStartedAt = performance.now();
+        activeCompressor.flush(() => {
+          metrics.gzipFlushCallbackDurationMs += performance.now() - flushStartedAt;
+          resolve();
+        });
+      });
 
       void (async () => {
         await write("[");
         await flush();
         let hasWrittenBatch = false;
+        let batchIndex = 0;
         for await (const batchItems of items) {
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
           if (hasWrittenBatch) await write(",");
-          await write(minifyPublicDailyExportBatch(batchItems));
+          const minifyStartedAt = performance.now();
+          const minifiedBatch = minifyPublicDailyExportBatch(batchItems);
+          const minifyMs = performance.now() - minifyStartedAt;
+          metrics.jsonMinifyDurationMs += minifyMs;
+          const writeStartedAt = performance.now();
+          await write(minifiedBatch);
+          metrics.gzipBatchWriteSamples.push({
+            batchIndex,
+            inputCodeUnits: batchItems.length,
+            minifiedBytes: minifiedBatch.length,
+            minifyMs: Number(minifyMs.toFixed(2)),
+            writeCallbackMs: Number((performance.now() - writeStartedAt).toFixed(2)),
+          });
+          batchIndex += 1;
           hasWrittenBatch = true;
         }
         activeCompressor.end("]");
@@ -420,6 +467,11 @@ export async function getPublicDailyExport(
       batchQueryCoalescedCount: 0,
       batchWaveCount: 0,
       batchQuerySamples: [],
+      jsonMinifyDurationMs: 0,
+      gzipInputWriteCallbackDurationMs: 0,
+      gzipFlushCallbackDurationMs: 0,
+      gzipOutputChunkCount: 0,
+      gzipBatchWriteSamples: [],
       batchQueryWallMs: 0,
       batchQueryDurationMs: 0,
       maxBatchQueryMs: 0,

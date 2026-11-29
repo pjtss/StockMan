@@ -442,6 +442,17 @@ describe("public gzip daily export", () => {
         completionMs: expect.any(Number),
         resultCodeUnits: expect.any(Number),
       })],
+      jsonMinifyDurationMs: expect.any(Number),
+      gzipInputWriteCallbackDurationMs: expect.any(Number),
+      gzipFlushCallbackDurationMs: expect.any(Number),
+      gzipOutputChunkCount: expect.any(Number),
+      gzipBatchWriteSamples: [expect.objectContaining({
+        batchIndex: 0,
+        inputCodeUnits: expect.any(Number),
+        minifiedBytes: expect.any(Number),
+        minifyMs: expect.any(Number),
+        writeCallbackMs: expect.any(Number),
+      })],
     });
     expect(performanceLog?.[1]).toEqual(expect.objectContaining({
       universeQueryMs: expect.any(Number),
