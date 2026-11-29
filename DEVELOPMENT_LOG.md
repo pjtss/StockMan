@@ -1,3 +1,9 @@
+### 2026-11-29 — DB cursor 첫 행 운영 진단 추가
+- 목적: 기존 aggregate 대 일반 row query에서 확인하지 못한 실제 서버 cursor의 첫 행 도착시간과 전체 batch 읽기시간을 같은 운영 payload로 계측한다.
+- 변경 파일: `package.json`, `package-lock.json`, `app/api/debug/daily-cache-status/route.ts`, 해당 route test, 운영 성능 보고서 및 본 로그. 공식 node-postgres `pg-cursor` package를 사용하고 dev typings를 추가했다. cron-authenticated `probeMode=cursor`는 first read1 row, then50 rows를 순차 fetch해 first-row/total/row count/output equivalence만 응답하며 운영 데이터는 반환하지 않는다. 입력 batch 제한과 SELECT-only SQL을 보존하고 실패 시 cursor close와 client release를 수행한다.
+- 검증: route 집중 테스트26/26 및 TypeScript 검사 통과, diff check 성공. 전체 `npm run deploy:verify` 통과: 291 test files passed/1 skipped, 1,717 tests passed/3 skipped; build, typecheck, docs/catalog/API/security/cron audits, standalone HTTP와 Chrome desktop/mobile smoke 성공. Commit/push, OCI 배포, 운영 비교는 순차 수행 후 기록한다.
+- 위험/한계: cursor가 한 DB pool client를 batch 전체 읽기 동안 점유한다. Probe는 결과 일치를 확인하려고 전체 JSON 문자열을 임시로 재조립하므로 production memory 이득이나 gzip streaming backpressure를 재현하지 않는다. 운영 측정에서 first row 및 total API latency가 개선되지 않거나 connection contention이 보이면 production exporter에 반영하지 않는다. Cursor API는 [node-postgres 공식 문서](https://node-postgres.com/apis/cursor)를 기준으로 사용한다.
+
 ### 2026-11-29 — DB 결과 전달 진단 운영 측정
 - 범위/운영 결과: 배포된 cron 인증 전용 `exportSummaryTransferProbe`를 32회 호출했다(시장·형식 4조합 각각 8회, aggregate-first/rows-first 각4회). 모든 비교에서 출력 문자열 동등성과 길이가 일치했다. batch별 UTF-16 길이는 KR full/compact1,891,270/1,085,770, US full/compact883,136/200,124였다.
 - query 완료 중앙값(ms; aggregate-first aggregate/rows, rows-first aggregate/rows): KR full162/238,169/81; KR compact79/57,81/36; US full22/25,21/18; US compact7/7,7/7. 범위는 약6–382ms이며 cache/order/외부 부하 영향을 분리할 수 없다. 행별 query가 일부 조건에서 빠르지만 재현되지 않아 production 전달 방식을 바꿀 근거로는 불충분하다. 이 값은 public endpoint 전체 지연이나 실제 cursor 성능이 아니다.

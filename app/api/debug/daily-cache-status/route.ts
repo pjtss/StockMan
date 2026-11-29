@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import Cursor from "pg-cursor";
 import { getPool } from "@/lib/db";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
@@ -346,6 +347,7 @@ export async function GET(request: Request) {
       const aggregateSql = `SELECT COALESCE(string_agg(item_json, ',' ORDER BY sort_market, sort_code), '') AS items_json FROM (${payloadSql}) exported`;
       const rowsSql = `SELECT item_json FROM (${payloadSql}) exported ORDER BY sort_market, sort_code`;
       const order = searchParams.get("probeOrder") === "rows-first" ? "rows-first" : "aggregate-first";
+      const cursorMode = searchParams.get("probeMode") === "cursor";
       const readAggregate = async () => {
         const startedAt = performance.now();
         const result = await pool.query<{ items_json: string }>(aggregateSql, values);
@@ -356,6 +358,69 @@ export async function GET(request: Request) {
         const result = await pool.query<{ item_json: string }>(rowsSql, values);
         return { durationMs: performance.now() - startedAt, rowCount: result.rows.length, json: result.rows.map((row) => row.item_json).join(",") };
       };
+      const readCursor = async () => {
+        const startedAt = performance.now();
+        const client = await pool.connect();
+        let cursor: Cursor<{ sort_market: string; sort_code: string; item_json: string }> | null = null;
+        let releaseError: Error | undefined;
+        let firstRowMs: number | null = null;
+        let rowCount = 0;
+        const outputParts: string[] = [];
+        try {
+          cursor = client.query(new Cursor<{ sort_market: string; sort_code: string; item_json: string }>(rowsSql, values));
+          const firstRows = await cursor.read(1);
+          firstRowMs = firstRows.length > 0 ? performance.now() - startedAt : null;
+          for (const row of firstRows) {
+            outputParts.push(row.item_json);
+            rowCount += 1;
+          }
+          while (true) {
+            const rows = await cursor.read(50);
+            if (rows.length === 0) break;
+            for (const row of rows) {
+              outputParts.push(row.item_json);
+              rowCount += 1;
+            }
+          }
+        } catch (error) {
+          releaseError = error instanceof Error ? error : new Error("PUBLIC_DAILY_EXPORT_CURSOR_PROBE_FAILED");
+          throw error;
+        } finally {
+          if (cursor) {
+            try {
+              await cursor.close();
+            } catch (error) {
+              releaseError ??= error instanceof Error ? error : new Error("PUBLIC_DAILY_EXPORT_CURSOR_CLOSE_FAILED");
+            }
+          }
+          client.release(releaseError);
+        }
+        return { firstRowMs, durationMs: performance.now() - startedAt, rowCount, json: outputParts.join(",") };
+      };
+      if (cursorMode) {
+        const cursorFirst = searchParams.get("probeOrder") === "cursor-first";
+        const pair = cursorFirst
+          ? await (async () => { const cursor = await readCursor(); const aggregate = await readAggregate(); return { cursor, aggregate }; })()
+          : await (async () => { const aggregate = await readAggregate(); const cursor = await readCursor(); return { aggregate, cursor }; })();
+        return NextResponse.json({
+          ok: true,
+          market,
+          format,
+          checkedAt: new Date().toISOString(),
+          executed: true,
+          probeMode: "cursor",
+          order: cursorFirst ? "cursor-first" : "aggregate-first",
+          tickerCount: keys.rows.length,
+          aggregate: { durationMs: Number(pair.aggregate.durationMs.toFixed(2)), utf16CodeUnits: pair.aggregate.json.length },
+          cursor: {
+            firstRowMs: pair.cursor.firstRowMs === null ? null : Number(pair.cursor.firstRowMs.toFixed(2)),
+            durationMs: Number(pair.cursor.durationMs.toFixed(2)),
+            rowCount: pair.cursor.rowCount,
+            utf16CodeUnits: pair.cursor.json.length,
+          },
+          outputEquivalent: pair.aggregate.json === pair.cursor.json,
+        }, { headers: { "cache-control": "no-store" } });
+      }
       const aggregateResult = order === "rows-first" ? await (async () => { const rows = await readRows(); const aggregate = await readAggregate(); return { rows, aggregate }; })() : await (async () => { const aggregate = await readAggregate(); const rows = await readRows(); return { aggregate, rows }; })();
       const aggregateJson = aggregateResult.aggregate.json;
       const rowJson = aggregateResult.rows.json;

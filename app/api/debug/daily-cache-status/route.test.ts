@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   authorized: true,
   query: vi.fn(),
+  connect: vi.fn(),
   readServerJournal: vi.fn(),
   getRecentPublicDailyExportTimings: vi.fn(),
 }));
 
-vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query }) }));
+vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query, connect: mocks.connect }) }));
 vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: () => mocks.authorized }));
 vi.mock("@/lib/feature-module-settings", () => ({ loadFeatureModuleSettings: vi.fn(async () => ({ enabled: true, startTime: "00:00", endTime: "23:59", activeDays: [1, 2, 3, 4, 5], intervalSeconds: 3600 })) }));
 vi.mock("@/lib/us-daily-global-gate", () => ({ isDailyCandleAutomationEnabled: vi.fn(async () => true) }));
@@ -27,6 +28,7 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
   beforeEach(() => {
     mocks.authorized = true;
     mocks.query.mockReset();
+    mocks.connect.mockReset();
     mocks.readServerJournal.mockReset();
     mocks.getRecentPublicDailyExportTimings.mockReset();
     mocks.readServerJournal.mockResolvedValue({ source: "systemd-journal", units: [] });
@@ -290,11 +292,43 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     }
   });
 
+  it("measures cursor first-row and full-read timing while preserving aggregate output", async () => {
+    const firstItem = '{"ticker":{"market":"NAS","code":"AAA"}}';
+    const secondItem = '{"ticker":{"market":"NAS","code":"BBB"}}';
+    const read = vi.fn()
+      .mockResolvedValueOnce([{ sort_market: "NAS", sort_code: "AAA", item_json: firstItem }])
+      .mockResolvedValueOnce([{ sort_market: "NAS", sort_code: "BBB", item_json: secondItem }])
+      .mockResolvedValueOnce([]);
+    const close = vi.fn(async () => undefined);
+    const release = vi.fn();
+    const cursor = { read, close };
+    const clientQuery = vi.fn(() => cursor);
+    mocks.connect.mockResolvedValue({ query: clientQuery, release } as never);
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "AAA", name: "Private Name A" }, { market: "NAS", code: "BBB", name: "Private Name B" }] })
+      .mockResolvedValueOnce({ rows: [{ items_json: `${firstItem},${secondItem}` }] });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeMode=cursor&probeOrder=cursor-first&format=full"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, probeMode: "cursor", order: "cursor-first", tickerCount: 2, outputEquivalent: true, cursor: { rowCount: 2, utf16CodeUnits: firstItem.length + secondItem.length + 1 } });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("LIMIT 250");
+    expect(mocks.connect).toHaveBeenCalledTimes(1);
+    expect(clientQuery.mock.calls[0]?.[0]).toMatchObject({ text: expect.stringContaining("public-daily-export-transfer-probe"), values: [expect.stringContaining('"code":"AAA"')] });
+    expect(read.mock.calls.map(([count]) => count)).toEqual([1, 50, 50]);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
   it("requires authorization before the bounded transfer probe", async () => {
     mocks.authorized = false;
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true"));
     expect(response.status).toBe(401);
     expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.connect).not.toHaveBeenCalled();
   });
 
   it("requires authorization before summary export analysis", async () => {
