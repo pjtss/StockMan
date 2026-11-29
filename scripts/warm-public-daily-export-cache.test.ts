@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { warmPublicDailyExportCache } from "./warm-public-daily-export-cache.mjs";
+import { warmPublicDailyExportCache, warmPublicDailyExportCaches } from "./warm-public-daily-export-cache.mjs";
 
 describe("warmPublicDailyExportCache", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -36,6 +36,41 @@ describe("warmPublicDailyExportCache", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
 
     await expect(warmPublicDailyExportCache(" Kr ")).resolves.toMatchObject({ market: "KR", format: "compact", cacheStatus: "HIT", gzipBytes: 1 });
+  });
+
+  it("accepts STALE responses while the process schedules its background refresh", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([1, 2]), {
+      status: 200,
+      headers: { "content-type": "application/gzip", "x-public-daily-export-cache": "STALE" },
+    })));
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    await expect(warmPublicDailyExportCache("US", "http://127.0.0.1:3000", "full"))
+      .resolves.toMatchObject({ market: "US", format: "full", cacheStatus: "STALE", gzipBytes: 2 });
+  });
+
+  it("warms all market and format snapshots serially and continues after one failure", async () => {
+    const statuses = ["HIT", "MISS", "STALE", "HIT"];
+    const fetchMock = vi.fn(async () => {
+      const status = statuses.shift();
+      if (status === "MISS") return new Response("unavailable", { status: 503 });
+      return new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { "content-type": "application/gzip", "x-public-daily-export-cache": status },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(warmPublicDailyExportCaches()).rejects.toThrow("1 public daily export cache warm target(s) failed");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://127.0.0.1:3000/api/public/daily-export/kr",
+      "http://127.0.0.1:3000/api/public/daily-export/kr?format=full",
+      "http://127.0.0.1:3000/api/public/daily-export/us",
+      "http://127.0.0.1:3000/api/public/daily-export/us?format=full",
+    ]);
   });
 
   it("rejects invalid markets before issuing a request", async () => {

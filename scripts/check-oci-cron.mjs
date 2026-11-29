@@ -508,6 +508,9 @@ for (const [, label, timeout, endpoint] of matches) {
 const fundamentalsScript = fs.readFileSync(path.resolve("scripts/oci-fundamentals-cron.sh"), "utf8");
 const fundamentalsService = fs.readFileSync(path.resolve("deploy/oci/stockman-fundamentals.service"), "utf8");
 const fundamentalsTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-fundamentals.timer"), "utf8");
+const dailyExportWarmService = fs.readFileSync(path.resolve("deploy/oci/stockman-public-daily-export-warm.service"), "utf8");
+const dailyExportWarmTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-public-daily-export-warm.timer"), "utf8");
+const publicDailyExportCache = fs.readFileSync(path.resolve("lib/public-daily-export-response-cache.ts"), "utf8");
 const nginx = fs.readFileSync(path.resolve("deploy/oci/nginx-stockman.conf"), "utf8");
 const appService = fs.readFileSync(path.resolve("deploy/oci/stockman.service"), "utf8");
 const activation = fs.readFileSync(path.resolve("deploy/oci/stockman-activate"), "utf8");
@@ -550,12 +553,32 @@ if (!/^SupplementaryGroups=systemd-journal$/m.test(appService)
 if (!/OnCalendar=\*:0\/5/.test(fundamentalsTimer) || !/Persistent=true/.test(fundamentalsTimer)) {
   throw new Error("Dedicated fundamentals timer must poll the admin schedule and catch up after downtime");
 }
+if (!/OnBootSec=2min/.test(dailyExportWarmTimer) || !/OnUnitActiveSec=11min/.test(dailyExportWarmTimer)
+  || !/AccuracySec=15s/.test(dailyExportWarmTimer) || !/RandomizedDelaySec=30s/.test(dailyExportWarmTimer)
+  || !dailyExportWarmService.includes("After=stockman.service")
+  || !dailyExportWarmService.includes("Requires=stockman.service")
+  || !dailyExportWarmService.includes("warm-public-daily-export-cache.mjs all")
+  || !/TimeoutStartSec=12min/.test(dailyExportWarmService)
+  || !/const TTL_MS = 8 \* 60_000/.test(publicDailyExportCache)
+  || !/const STALE_GRACE_MS = 5 \* 60_000/.test(publicDailyExportCache)
+  || 11 * 60_000 + 30_000 + 15_000 >= 13 * 60_000) {
+  throw new Error("Public export warm service must trigger within the fixed eight-minute TTL plus five-minute stale grace window");
+}
 for (const required of [
   "stockman-fundamentals.service",
   "stockman-fundamentals.timer",
   "enable stockman-fundamentals.timer",
   "restart stockman-fundamentals.timer",
   "start --no-block stockman-fundamentals.service",
+]) {
+  if (!activation.includes(required)) throw new Error(`Deployment activation is missing ${required}`);
+}
+for (const required of [
+  "stockman-public-daily-export-warm.service",
+  "stockman-public-daily-export-warm.timer",
+  "enable stockman-public-daily-export-warm.timer",
+  "restart stockman-public-daily-export-warm.timer",
+  "is-active --quiet stockman-public-daily-export-warm.timer",
 ]) {
   if (!activation.includes(required)) throw new Error(`Deployment activation is missing ${required}`);
 }
@@ -598,7 +621,10 @@ if (!workflow.includes("terminate-approved-oci-snapshot-holders.mjs")
   || !activation.includes('if [ "$SERVICES_QUIESCED" = "1" ]')) {
   throw new Error("V168 activation must pause DB services, target only the explicitly approved PID, and restore services on failure");
 }
-for (const required of ["oci-fundamentals-cron.sh", "stockman-fundamentals.service", "stockman-fundamentals.timer"]) {
+for (const required of [
+  "oci-fundamentals-cron.sh", "stockman-fundamentals.service", "stockman-fundamentals.timer",
+  "stockman-public-daily-export-warm.service", "stockman-public-daily-export-warm.timer",
+]) {
   if (!workflow.includes(required)) throw new Error(`OCI release packaging is missing ${required}`);
 }
 if (!automationRuns.includes("FUNDAMENTALS_STALE_RUN_AFTER_SECONDS = 5 * 60 * 60") || !automationRuns.includes("module_key = 'instrument-fundamentals'")) {
@@ -633,4 +659,4 @@ if ((automationRuns.match(/CASE WHEN module_key = 'instrument-fundamentals' THEN
   throw new Error("Stale reconciliation and active-run detection must both use the module-specific timeout");
 }
 
-console.log(`OCI cron structure OK (${matches.length} shared endpoints + isolated long-running fundamentals timer)`);
+console.log(`OCI cron structure OK (${matches.length} shared endpoints + isolated fundamentals and public-export-warm timers)`);

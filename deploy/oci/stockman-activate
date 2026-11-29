@@ -4,11 +4,11 @@ stage="initialise"
 SERVICES_QUIESCED=0
 collect_service_diagnostics() {
   local unit
-  for unit in stockman.service stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer \
-    stockman-cron.service stockman-rss.service stockman-fundamentals.service nginx.service; do
+  for unit in stockman.service stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer \
+    stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service nginx.service; do
     systemctl --no-pager --full status "$unit" >&2 || true
   done
-  for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service nginx.service; do
+  for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service nginx.service; do
     journalctl --no-pager -u "$unit" -n 40 >&2 || true
   done
   journalctl --no-pager -u stockman.service -n 80 >&2 || true
@@ -35,7 +35,7 @@ on_error() {
   if [ "$SERVICES_QUIESCED" = "1" ]; then
     echo "Restoring application and scheduler services after failed activation" >&2
     systemctl start stockman.service || true
-    systemctl start stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer || true
+    systemctl start stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer || true
   fi
   if [ "$stage" = "service-restart" ]; then
     collect_service_diagnostics
@@ -102,6 +102,8 @@ required_release_files=(
   deploy/oci/stockman-rss.timer
   deploy/oci/stockman-fundamentals.service
   deploy/oci/stockman-fundamentals.timer
+  deploy/oci/stockman-public-daily-export-warm.service
+  deploy/oci/stockman-public-daily-export-warm.timer
 )
 for required_file in "${required_release_files[@]}"; do
   if [ ! -f "$TEMP_PATH/$required_file" ]; then
@@ -178,10 +180,10 @@ FLYWAY_JDBC_URL="jdbc:postgresql://${DB_HOST_AND_NAME}"
 # migration. on_error restores the existing release and timers if migration fails.
 stage="quiesce-services"
 SERVICES_QUIESCED=1
-for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer; do
+for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer; do
   timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
 done
-for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman.service; do
+for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman.service; do
   timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
 done
 
@@ -281,6 +283,8 @@ install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-rss.service" /etc/systemd/syst
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-rss.timer" /etc/systemd/system/stockman-rss.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-fundamentals.service" /etc/systemd/system/stockman-fundamentals.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-fundamentals.timer" /etc/systemd/system/stockman-fundamentals.timer
+install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-public-daily-export-warm.service" /etc/systemd/system/stockman-public-daily-export-warm.service
+install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-public-daily-export-warm.timer" /etc/systemd/system/stockman-public-daily-export-warm.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl daemon-reload
 # Do not hold the SSH deployment session while systemd waits for the old
 # Next.js process to stop. The service is checked below after the restart job
@@ -322,6 +326,8 @@ timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-rss.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-rss.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-fundamentals.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-fundamentals.timer
+timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-public-daily-export-warm.timer
+timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-public-daily-export-warm.timer
 # Start the first scheduler passes only after app and database readiness are
 # established; otherwise fresh-release work can compete with health queries.
 timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-cron.service
@@ -329,6 +335,7 @@ timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-f
 systemctl is-active --quiet stockman-cron.timer
 systemctl is-active --quiet stockman-rss.timer
 systemctl is-active --quiet stockman-fundamentals.timer
+systemctl is-active --quiet stockman-public-daily-export-warm.timer
 SERVICES_QUIESCED=0
 
 # Keep the reverse proxy upload limit in sync with the application release.

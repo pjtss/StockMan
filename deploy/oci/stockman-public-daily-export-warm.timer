@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep public daily gzip export caches fresh
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=11min
+AccuracySec=15s
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

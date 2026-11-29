@@ -4,6 +4,12 @@ import { fileURLToPath } from "node:url";
 const MAX_CACHED_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MARKET_CODES = new Set(["kr", "us"]);
 const FORMATS = new Set(["compact", "full"]);
+const WARM_TARGETS = [
+  ["kr", "compact"],
+  ["kr", "full"],
+  ["us", "compact"],
+  ["us", "full"],
+];
 
 export async function warmPublicDailyExportCache(market, baseUrl = "http://127.0.0.1:3000", format = "compact") {
   const normalizedMarket = String(market).trim().toLowerCase();
@@ -34,15 +40,37 @@ export async function warmPublicDailyExportCache(market, baseUrl = "http://127.0
   if (byteCount === 0) throw new Error("public daily export returned an empty body");
 
   const cacheStatus = response.headers.get("x-public-daily-export-cache") ?? "UNKNOWN";
-  if (cacheStatus !== "MISS" && cacheStatus !== "HIT") {
+  if (cacheStatus !== "MISS" && cacheStatus !== "HIT" && cacheStatus !== "STALE") {
     throw new Error(`public daily export cache status was ${cacheStatus}`);
   }
   console.info(`[deploy] public daily export ${normalizedMarket.toUpperCase()} ${format} warm completed`, { cacheStatus, gzipBytes: byteCount });
   return { market: normalizedMarket.toUpperCase(), format, cacheStatus, gzipBytes: byteCount };
 }
 
+export async function warmPublicDailyExportCaches(baseUrl = "http://127.0.0.1:3000") {
+  const results = [];
+  const errors = [];
+  for (const [market, format] of WARM_TARGETS) {
+    try {
+      results.push(await warmPublicDailyExportCache(market, baseUrl, format));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown error";
+      errors.push(`${market.toUpperCase()} ${format}: ${message}`);
+      console.error(`[deploy] public daily export ${market.toUpperCase()} ${format} warm failed: ${message}`);
+    }
+  }
+  if (errors.length > 0) {
+    throw new Error(`${errors.length} public daily export cache warm target(s) failed`);
+  }
+  return results;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  warmPublicDailyExportCache(process.argv[2], undefined, process.argv[3] ?? "compact").catch((error) => {
+  const market = process.argv[2];
+  const warming = market === "all"
+    ? warmPublicDailyExportCaches()
+    : warmPublicDailyExportCache(market, undefined, process.argv[3] ?? "compact");
+  warming.catch((error) => {
     console.error(`[deploy] public daily export cache warm failed: ${error instanceof Error ? error.message : "unknown error"}`);
     process.exitCode = 1;
   });

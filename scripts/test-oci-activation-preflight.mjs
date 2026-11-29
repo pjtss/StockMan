@@ -156,6 +156,7 @@ try {
   for (const filename of [
     "stockman.service", "stockman-cron.service", "stockman-cron.timer", "stockman-rss.service", "stockman-rss.timer",
     "stockman-fundamentals.service", "stockman-fundamentals.timer",
+    "stockman-public-daily-export-warm.service", "stockman-public-daily-export-warm.timer",
   ]) {
     writeFileSync(path.join(migrationlessRelease, "deploy", "oci", filename), "test unit\n", "utf8");
   }
@@ -303,7 +304,8 @@ try {
   const capturedDiagnostics = readFileSync(diagnosticCapturePath, "utf8");
   for (const unit of [
     "stockman-cron.timer", "stockman-rss.timer", "stockman-fundamentals.timer",
-    "stockman-cron.service", "stockman-rss.service", "stockman-fundamentals.service", "nginx.service",
+    "stockman-public-daily-export-warm.timer", "stockman-cron.service", "stockman-rss.service", "stockman-fundamentals.service",
+    "stockman-public-daily-export-warm.service", "nginx.service",
   ]) {
     if (!capturedDiagnostics.includes(unit)) throw new Error(`Activation ERR handler omitted diagnostics for ${unit}`);
   }

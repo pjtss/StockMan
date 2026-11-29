@@ -1,0 +1,12 @@
+[Unit]
+Description=Warm Stockman public daily gzip export caches
+After=stockman.service
+Requires=stockman.service
+
+[Service]
+Type=oneshot
+User=stockman
+WorkingDirectory=/opt/stockman/current
+ExecStart=/usr/bin/node /opt/stockman/current/scripts/warm-public-daily-export-cache.mjs all
+TimeoutStartSec=12min
+TimeoutStopSec=30s

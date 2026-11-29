@@ -88,12 +88,17 @@ sudo cp deploy/oci/stockman-cron.service /etc/systemd/system/
 sudo cp deploy/oci/stockman-cron.timer /etc/systemd/system/
 sudo cp deploy/oci/stockman-rss.service /etc/systemd/system/
 sudo cp deploy/oci/stockman-rss.timer /etc/systemd/system/
+sudo cp deploy/oci/stockman-public-daily-export-warm.service /etc/systemd/system/
+sudo cp deploy/oci/stockman-public-daily-export-warm.timer /etc/systemd/system/
 sudo install -o root -g root -m 755 deploy/oci/stockman-activate /usr/local/sbin/stockman-activate
 sudo systemctl daemon-reload
 sudo systemctl enable --now stockman.service
 sudo systemctl enable --now stockman-cron.timer
 sudo systemctl enable --now stockman-rss.timer
+sudo systemctl enable --now stockman-public-daily-export-warm.timer
 ```
+
+공개 일봉 gzip 응답 캐시는 애플리케이션 프로세스 메모리에 저장된다. 새 배포 활성화 시 네 시장/형식 조합을 예열하고, `stockman-public-daily-export-warm.timer`는 앱 준비 2분 뒤 시작한 다음 약11분마다 네 공개 GET을 순서대로 drain한다. 응답 캐시의8분 고정 fresh TTL은 HIT으로 연장되지 않으며, 이 timer는5분 stale grace가 끝나기 전에 `STALE` 조회를 만들어 프로세스 캐시 제거와 다음 사용자 cold `MISS`를 피하는 목적이다. 정상 HIT 회차는 로컬 gzip bytes만 읽어 DB query나 압축을 다시 실행하지 않는다. 사용자가 장시간 호출하지 않아도 주기적으로 `STALE`을 일으켜 백그라운드에서 네 응답을 다시 생성하므로 그때는 DB query와 gzip 작업이 발생한다. cache가 무효화되거나 일부 호출이 실패하면 journal과 다음 회차로 확인한다. 각 결과와 실패는 `stockman-public-daily-export-warm.service` journal에서 확인한다. systemd의 `OnBootSec`/`OnUnitActiveSec`는 각각 부팅·서비스 활성 시점을 기준으로 하는 monotonic timer이며 예약 정확도와 randomized delay가 설정되어 있다([공식 timer 문서](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)).
 
 GitHub Actions가 배포 교체 작업만 수행할 수 있도록 `sudoers`에 다음을 추가합니다.
 
@@ -103,7 +108,7 @@ GitHub Actions는 archive 회귀 검사 전에 `tar --version`을 로그에 남�
 
 Flyway 실패 로그는 사전조건 확인을 `stage=flyway-preflight`, 실제 Docker/Flyway 실행을 `stage=flyway-migrate`로 구분한다. 운영 장애를 분류할 때 Docker CLI·`/etc/stockman/stockman.env`·`DATABASE_URL` 설정 문제와 migration 실행 실패를 이 단계값과 앞선 오류 메시지로 나눠 확인한다.
 
-`stage=service-restart` 실패 시 activation은 web/cron/RSS/fundamentals 서비스 및 timer 상태를 출력하고, 네 개 서비스 journal의 최근 40행을 함께 남긴다. 이 진단 명령 실패는 원래 activation 종료 코드를 덮지 않는다.
+`stage=service-restart` 실패 시 activation은 web/cron/RSS/fundamentals/public-export-warm 서비스 및 timer 상태를 출력하고, 해당 oneshot 서비스 journal의 최근 40행을 함께 남긴다. 이 진단 명령 실패는 원래 activation 종료 코드를 덮지 않는다.
 
 애플리케이션 readiness는 systemd active와 별도로 `GET http://127.0.0.1:3000/api/health` HTTP 200을 요구한다. 이 공개 health route는 DB/schema/Flyway/필수 env 상태를 확인하고 비정상 시 503을 반환하므로, readiness 실패는 포트가 열렸지만 앱의 운영 의존성이 준비되지 않은 상태도 탐지한다.
 

@@ -8,6 +8,34 @@
 
 이 보고서는 2026-11-26~27 운영 API 호출에서 얻은 완료 시간과 파일 크기를 보존한다. 호출 표본이 적고 서버 부하를 통제하지 않았으므로 중앙값 차이를 코드 변경의 확정적 인과 효과나 p95로 해석하지 않는다.
 
+### 2026-11-29 — 운영 gzip HIT 기준 level 1–4 재압축 후보 평가
+
+현재 공개 운영 응답 네 조합을 각각 HTTP200/HIT로 3회 다운로드하고 gzip 해제 및 JSON 파싱을 확인했다. ticker 수는 KR2,337/US5,011이었고 gzip 크기는 KR compact/full1,113,428/1,525,040B, US compact/full2,644,295/3,666,463B였다. client 완료시간 중앙값은 각각406.4/269.3/451.5/693.9ms였다. 세 번의 HIT만으로 안정적인 운영 네트워크 처리율을 단정하지 않는다.
+
+각 실제 raw payload를 로컬 Node.js v24.14.0 `gzipSync`로 level1–4 교차 재압축해 12회 측정하고 앞의2회를 제외했다. windowBits12, 시장별 현재 memLevel, default strategy를 고정했고 매 출력은 gunzip 후 원본 bytes와 같은지 확인했다. level1/2/3/4의 중앙 compression ms는 KR compact28.04/29.19/31.07/35.30, KR full35.55/38.25/41.13/52.86, US compact66.64/69.13/72.57/80.67, US full87.76/93.15/100.49/121.66였다. replay gzip bytes는 같은 순서로 KR compact1,240,533/1,223,355/1,217,523/1,113,421, KR full1,708,789/1,671,939/1,646,973/1,525,033, US compact2,973,582/2,948,017/2,924,517/2,643,810, US full4,082,344/3,967,303/3,940,583/3,666,456였다. replay level4 크기가 운영 gzip과 몇 bytes 다른 이유는 `gzipSync`가 route의 초기 stream flush 및 batch write 경계를 재현하지 않기 때문이므로 후보 크기 비교는 같은 replay 안의 상대치다.
+
+level1은 level4보다 압축 단계에서7.26–33.90ms 빨랐지만 replay 본문을127,112–415,888B(약11–12%) 키웠다. 운영 HIT 완료시간과 크기로 산출한 단순 전송 손익분기 속도는 level1 후보에서 약10.6–23.5MB/s이며, local compressor 시간은 OCI Node22의 CPU 비용이 아니다. HTTP HIT에서는 압축 CPU가 없고 증가한 bytes만 전송하므로 level1은 HIT를 늦춘다. MISS에서도 DB/압축/전송이 겹치고 네트워크별 편차가 있어 이 단순 임계값은 예측치일 뿐이지만, level1–3을 운영 배포해 얻을 안정된 end-to-end 이득은 확인되지 않았다. 따라서 level4를 유지하고 압축 레벨 후보는 배포하지 않는다.
+
+### 2026-11-29 — 초기 gzip flush 종류 후보 기각
+
+구현의 `activeCompressor.flush(resolve)`는 Node.js v22 문서에서 `Z_FULL_FLUSH`가 기본값이다. 같은 문서는 불필요한 premature flush가 압축 효과를 떨어뜨릴 수 있다고 경고한다([공식 API](https://nodejs.org/download/release/v22.23.3/docs/api/zlib.html#zlibflushkind-callback)). 공개 운영 JSON을 받아 원본 byte를 보존하고, exporter의 실제 ticker batch 경계·개별 delimiter write·초기 `[` flush·level4/windowBits12/시장별 memLevel/64KiB chunk를 재현해 기본 full, `Z_SYNC_FLUSH`, `Z_PARTIAL_FLUSH`를 교차 비교했다. 모든 gzip은 gunzip 후 원본 raw SHA/byte와 일치했다.
+
+첫 13-round replay(초기3회 제외)의 full/sync/partial median compression ms는 KR compact45.24/45.21/44.75, KR full75.08/68.75/75.31, US compact117.54/120.12/118.30, US full172.48/174.23/172.09였다. gzip bytes는 각각 KR compact1,113,428/1,113,425/1,113,422, KR full1,525,040/1,525,039/1,525,036, US compact2,643,817/2,643,816/2,643,812, US full3,666,463/3,666,461/3,666,458였다. KR full sync가 처음에는6.33ms 빨라 보였으나 추가 30-round 교차 replay(초기5회 제외)에서 full/sync/partial은87.11/87.37/86.44ms였다. 같은 round 25개 paired 차이에서 sync-full 중앙값은+0.94ms(더 느린 방향), partial-full은+0.49ms였고 sync가 빠른 pair는10/25, partial은12/25뿐이었다. 첫 replay의 KR full 이득은 재현되지 않았다.
+
+공통 속도 개선이 없고 차이는 대부분 측정 잡음 범위이며 현재 출력 bytes 차이는 1–5B에 그친다. 따라서 운영 flush 방식을 변경하지 않는다. 첫 벤치 하네스는 기본 overload 대신 `flush(undefined, callback)`을 호출해 `ERR_INVALID_ARG_TYPE`로 중단됐다. 이는 Node callback overload 사용 오류였고, `flush(callback)` 또는 명시적 kind overload로 고쳐 재실행했으며 제품 코드에는 영향이 없었다. 다음 압축 후보는 처리 단계뿐 아니라 API 전체 완료시간에 재현 가능한 개선이 있을 때만 배포한다.
+
+다음 gzip 후보는 production-equivalent stream replay와 반복된 운영 MISS 완료시간 양쪽에서 전송 증가를 포함한 이득이 확인될 때만 검토한다.
+
+### 2026-11-29 — process cache 만료 전 예약 재생성 후보
+
+공개 gzip response cache는 프로세스 메모리에만 있고 fresh TTL8분 뒤 stale grace5분이 끝나면 제거된다. `HIT`은 고정 TTL을 연장하지 않는다. 배포 직후 외부 호출이 끊겨13분 넘게 지나면 activation warm도 만료되어 다음 사용자가 DB query와 gzip 생성을 모두 기다리는 cold `MISS`를 만날 수 있다. 이미 알려진 cold `MISS` 운영 표본은 API server total 약1.7–3.3초였고, gzip HIT는 순차 3회 표본에서 client 완료 median 약0.27–0.69초였다.
+
+후보는 활성화 뒤 동일 Stockman 프로세스의 네 gzip 경로를 약11분마다 순서대로 호출하는 systemd oneshot/timer다. 앱 부팅 2분 뒤 첫 호출, 이후 `OnUnitActiveSec=11min`, randomized delay30초와 accuracy15초를 둔다. timer의 최대 예약 간격11분45초는13분 stale 제거 경계 안이고 약75초 여유를 남긴다. systemd 문서는 `OnBootSec`와 `OnUnitActiveSec`가 각각 boot와 대상 unit 활성 시점 기준이라고 정의한다([공식 timer 문서](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)).
+
+HIT 요청은 기존 gzip bytes 약8.9MB를 localhost에서 drain하고 TTL을 갱신하지 않으며 DB query/gzip 작업도 하지 않는다. 외부 호출이 없을 때 timer는 stale 경계 전에 각 경로의 `STALE`을 받아 기존 단일 background queue로 네 response를 순차 갱신한다. 따라서 idle 기간에도 약11분마다 DB 조회·gzip 재생성이 발생할 수 있다. 목표는 freshness semantics 변경 없이 완성된 gzip snapshot을 유지해 다음 사용자 cold `MISS`를 피하는 것이며, timer 실패나 refresh가 stale grace를 넘기면 cold `MISS`가 다시 가능하다.
+
+배포 검증 기준: OCI activation에서 timer가 active인지 확인하고, activation warm 이후14분 이상 public route를 호출하지 않은 다음 KR/US compact/full 네 API가 모두 HTTP200/`HIT`인지 검사한다. 각 body는 gunzip/JSON, ticker·marketCap·daily, returnedCount, max20, ticker counts와 기존 raw SHA를 확인한다. 미사용 구간을 실제로 넘기지 못하거나 한 조합이라도 cold `MISS`면 이 개선은 검증 실패다. 이 후보 결과는 배포 후 여기에 추가한다.
+
 API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, 구현은 [`lib/public-daily-export.ts`](../../lib/public-daily-export.ts)를 참조한다.
 
 ### 2026-11-29 — PostgreSQL aggregate sort 대 ordinal sort 운영 A/B
