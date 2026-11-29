@@ -1,8 +1,8 @@
-### 2026-11-29 — US compact 첫 ticker batch 대기시간 후보
-- 목적/범위: 최신 production timing에서 US compact first ticker write가275ms였고 전체 데이터는5,011 ticker다. 현재 첫 batch100을50으로 줄여 첫 aggregate query의 작업량을 줄이되 후속 batch1,000과 총 query 수6개는 유지하는 후보를 구현했다. 공개 payload, 정렬, gzip, ticker universe는 변경하지 않는다.
-- 변경: `lib/public-daily-export.ts`의 US compact first batch100→50, `app/api/public/daily-export/kr/route.test.ts`에서 5,011티커 `[50,1000,1000,1000,1000,961]` 및 2,501티커 경계 `[50,1000,1000,451]`를 확인한다.
-- 로컬 검증: 집중 route suite27/27 통과. 전체 `npm run deploy:verify` 통과(291 test files passed/1 skipped, 1,717 tests passed/3 skipped, production build, typecheck, documentation/API/security/cron audits, standalone HTTP/Chrome smoke).
-- 운영 검증 상태: 배포 후 US compact fresh MISS에서 first ticker, batch wall, server/client total, gzip bytes 및 payload SHA/count/max20을 측정해 이전100행 기준과 비교한 뒤 유지 또는 원복을 결정한다. 아직 성능 이득으로 간주하지 않는다.
+### 2026-11-29 — US compact 첫 ticker batch 후보 재검증 및 롤백
+- 목적/범위: first batch100→50 후보를 최신 성능 작업으로 재검토했다. 기존 운영 보고서에는 같은 후보가 이미 배포되었고 다음 refresh에서 첫 데이터 지연 개선이 재현되지 않아 `100`으로 롤백된 기록이 있었다. 이 근거를 사전에 대조하지 않고 같은 후보를 다시 실험한 것은 반복 작업이다.
+- 후보/결과: commit `cae330fd` 및 OCI run `46224581663`에서 US compact batch `[50,1000,1000,1000,1000,961]`을 배포했다. activation timing first ticker191ms/server total3,596ms/batch wall2,295ms, stale refresh409ms/4,215ms/3,406ms였다. 직전 기록은275ms/3,207ms/2,258ms였으나 단일·비통제 표본이다. 개선은 반복되지 않았고 전체 응답 속도도 입증되지 않아 기존 결정대로100개로 복구한다.
+- 응답 검증: 후보 release에서 KR/US compact/full 네 GET 모두 HTTP200/HIT/`application/gzip`; ticker2,337/2,337/5,011/5,011, raw SHA 일치, 필수 필드·returnedCount·max20 오류0이었다. US compact stale 응답은 gzip2,643,817B, raw11,041,367B, SHA `cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228`, 5,011 ticker/max20이었다.
+- 복구 검증: first batch100 설정 및 회귀 테스트 경계를 복원했다. 집중 suite와 전체 `npm run deploy:verify`를 통과시킨 뒤 OCI에 재배포하고, 운영 네 경로의 gzip/종목/봉 계약을 다시 확인한다. 이 후보는 속도 개선으로 계산하지 않는다.
 
 ### 2026-11-29 — Cursor 결과 전달 운영 측정
 - 배포: `cc916508`의 전체 검증(291 test files passed/1 skipped, 1,717 tests passed/3 skipped, build/typecheck/docs/API/security/cron/standalone/Chrome smoke) 통과. OCI [run 46221942171](https://github.com/pjtss/StockMan/actions/runs/46221942171) Verify/Package/Upload/Activate 모두 성공.
