@@ -2129,3 +2129,31 @@ level5 배포 뒤 같은 운영 raw payload를 production ticker batch/write/flu
 운영 HIT body 속도 표본으로 환산한 level5→7 전송 절감 추정은 KR compact/full 약2.7/2.9ms, US compact/full 약6.5/8.7ms다. 별도 throughput 표본을 이용한 추정치이며 pair 실측이나 end-to-end A/B가 아니다. level6은 최대8.8KB만 줄이면서 압축에5–23ms가 더 들고, level7도 전 경로에서 압축시간 증가가 예상 body 전송 절감보다 크다. 따라서 gzip level은 네 경로 모두5로 유지한다. 다음 후보는 공개 응답의 첫 byte/user completion 또는 반복 cold MISS 총시간에서 개선이 직접 관찰될 때만 고려한다.
 
 이번 측정 기록 배포의 OCI run [46252561854](https://github.com/pjtss/StockMan/actions/runs/46252561854)은 Verify·Package·Upload·Activate 모두 성공했다. 운영 문서 catalog 검색과 원문을 다시 읽어 새 level6·7 표가 제공되는 것을 확인했다(HTTP200, 427,288B). 네 공개 gzip API도 HTTP200/HIT/application-gzip으로 응답했고 gzip 해제, JSON parse, ticker/marketCap/daily.candles 구조 및 max20 검증이 통과했다. gzip bytes는 KR compact/full 1,064,952/1,372,455, US compact/full 2,502,909/3,324,906; raw bytes는 5,142,281/8,907,188/11,041,367/18,964,448다. raw SHA는 이전 운영 기준선과 모두 같고 구조 오류는0이다. 이는 문서 전용 배포 검증이며 latency 개선을 주장하지 않는다.
+
+### gzip 출력 chunkSize 32KiB 후보 — 2026-11-29
+
+현재 `createGzip` 출력 chunkSize64KiB를32KiB로 낮추면 stream completion이 빨라지는지 운영 gzip raw payload로 비교했다. Node v24.14.0에서 level5, windowBits12, 시장별 memLevel, default strategy, ticker batch/write/초기 flush 경계를 고정하고 각 경로24 pair를 교차 측정했다(처음4회 제외, 유효20 pair). 각 생산 gzip을 해제해 원본 byte/SHA와 같은지 확인했다. Node 공식 문서는 chunkSize가 내부 zlib 출력 slab 크기라고 설명하지만, 크기 변경이 애플리케이션 전체 속도를 개선한다고 보장하지 않는다([zlib 문서](https://nodejs.org/api/zlib.html#memory-usage-tuning)).
+
+| 경로 | 32KiB median | 64KiB median | 32KiB−64KiB | 각 출력 gzip bytes |
+|---|---:|---:|---:|---:|
+| KR compact | 78.87ms | 74.67ms | +4.20ms | 1,064,952 |
+| KR full | 99.07ms | 97.22ms | +1.84ms | 1,372,455 |
+| US compact | 148.90ms | 147.75ms | +1.15ms | 2,502,909 |
+| US full | 198.19ms | 198.04ms | +0.15ms | 3,324,906 |
+
+32KiB는 네 경로 모두 더 빠르지 않았고, gzip 크기도 달라지지 않았다. 실시간 API에서 받은 US gzip 크기는 재생산 gzip보다 compact5B, full218B 컸지만, 두 방식 모두 gunzip raw SHA와 JSON 데이터는 운영 기준과 같았다. 이 소수 byte 차이는 cache 생성 중 5초 heartbeat flush 발생 여부 영향일 수 있으며(인과 확인은 안 됨), chunkSize 차이로 계산하지 않는다. 후보를 기각하고 현재64KiB를 유지한다. 코드·route/API 변경과 배포는 없다.
+
+### Nginx→Next.js daily-export upstream keepalive 후보 — 2026-11-29
+
+프로젝트의 Nginx 설정은 Next.js에 직접 `proxy_pass http://127.0.0.1:3000`하고, 일반 경로에는 WebSocket용 `Connection: upgrade`를 설정한다. daily-export 경로에 upstream connection pool은 없었다. Nginx 공식 문서는 HTTP upstream keepalive를 쓰려면 upstream 그룹에 `keepalive`를 설정하고 HTTP/1.1을 사용하며 `Connection` header를 비워야 한다고 설명한다([upstream keepalive](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive), [proxy_set_header](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)). 프로젝트가 운영하는 Node HTTP 서버의 기본 keepalive idle timeout은5초이므로 Node.js 공식 문서를 기준으로 Nginx idle pool은4초로 제한한다([Node.js `server.keepAliveTimeout`](https://nodejs.org/api/http.html#serverkeepalivetimeout)).
+
+기준선은 동일한 Node HTTPS agent(`keepAlive=true`)로 운영 네 경로를 각각 순차 8회 완전히 수신했다. 모두 HTTP/1.1, `Transfer-Encoding: chunked`, `Content-Length` 없음이었다. gzip 해제/JSON parse, ticker·marketCap·daily.candles, returnedCount, 최대20봉을 확인했고 오류는0이었다.
+
+| 경로 | cache 상태 | TTFB 중앙값 | body 중앙값 | 전체 중앙값 | gzip bytes |
+|---|---|---:|---:|---:|---:|
+| KR compact | HIT×8 | 76.5ms | 262.4ms | 338.9ms | 1,064,952 |
+| KR full | STALE×2, HIT×6 | 56.6ms | 340.9ms | 397.5ms | 1,372,455 |
+| US compact | STALE×3, HIT×5 | 51.2ms | 542.2ms | 590.7ms | 2,502,909–2,502,914 |
+| US full | STALE×3, HIT×5 | 54.0ms | 611.5ms | 669.4ms | 3,324,906–3,325,124 |
+
+후보는 `deploy/oci/nginx-stockman.conf`에만 daily-export용 upstream group(`keepalive 8`, `keepalive_timeout 4s`)을 추가하고 해당 location에서 `Connection` header를 제거한다. 일반 라우트와 WebSocket proxy 설정은 유지한다. `scripts/check-oci-cron.mjs`는 이 route-local pool 경계를 회귀 검사한다. 이 변경은 local Nginx/OCI 전체 요청 시간을 아직 입증하지 않았으며, 배포 후 기준선과 동일한 client/payload/protocol로 8회 반복 비교한다. TTFB/body/full completion의 재현 가능한 개선이 없거나 응답 계약·오류율 회귀가 있으면 설정을 되돌린다.
