@@ -2099,3 +2099,18 @@ Commit `2fd1d842`의 OCI run [46245004568](https://github.com/pjtss/StockMan/act
 운영 wire sample은 KR compact/full body 중앙 137.9/311.6ms, US compact/full 357.6/594.8ms였다. compact는 각12회 중 앞의4회가 STALE였고 뒤의8 HIT만 throughput 산출에 사용했다. full은12회 모두 HIT였다. 표의 전송 절감은 gzip 바이트 차이를 이 비통제 HIT throughput 중앙값으로 나눈 추정이며 MISS/refresh end-to-end A/B가 아니다.
 
 일반 HIT는 기존 gzip cache의 immutable bytes를 재사용하고 압축기를 다시 실행하지 않는다. 따라서 반복 호출의 사용자 측은 작은 body로 이득을 얻고, 추가 압축 CPU는 cache miss/background refresh에서 발생한다. 전 형식의 level5 출력은 raw JSON의 gzip 해제 bytes가 운영 baseline과 같았다. 예상 이득/위험의 균형을 운영 trial로 검증하기 위해 gzip level map을 네 조합 모두5로 변경한다. gzip 형식, payload/schema, ticker universe, 시가총액, 일봉20개 상한 및 헤더는 유지한다. cold MISS/refresh 전체 시간이 의미 있게 늘거나 cache warm 기한을 위협하면 해당 조합을 level4로 복귀한다.
+
+### 네 형식 level5 배포 후 운영 검증 — 2026-11-29
+
+Commit c34fa6e2의 OCI run [46249764736](https://github.com/pjtss/StockMan/actions/runs/46249764736)은 전체 Verify, standalone package, upload, Activate가 성공했다. 활성화 후 공개 API 네 경로 모두 HTTP200/HIT/application-gzip이었다. 한 번씩 받은 뒤 반복 완전수신 8회를 추가했고 각 응답 gzip을 해제해 기준 SHA 및 JSON contract를 확인했다.
+
+| 경로 | level4 기준 → 운영 level5 gzip bytes | raw bytes | ticker / candles / max20 | 8 HIT TTFB/body/전체 중앙값 |
+|---|---:|---:|---:|---:|
+| KR compact | 1,113,428 → 1,064,952 (-48,476; -4.35%) | 5,142,281 | 2,337 / 46,740 / 20 | 56.6 / 242.9 / 319.7ms |
+| KR full | 1,525,040 → 1,372,455 (-152,585; -10.01%) | 8,907,188 | 2,337 / 46,740 / 20 | 58.2 / 164.9 / 222.3ms |
+| US compact | 2,643,817 → 2,502,909 (-140,908; -5.33%) | 11,041,367 | 5,011 / 98,500 / 20 | 53.7 / 391.9 / 451.2ms |
+| US full | 3,666,463 → 3,324,912 (-341,551; -9.32%) | 18,964,448 | 5,011 / 98,500 / 20 | 51.5 / 459.1 / 509.8ms |
+
+원문 SHA는 compact/full 순으로 KR 1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4 / 6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6, US cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228 / 51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619로 기존과 일치했다. 필수 ticker/marketCap/daily 누락0, returnedCount 불일치0, max daily20이었다. US full 운영 gzip은 timed heartbeat flush에 따라 exact replay 예상보다6B 차이가 있었지만 raw SHA는 같았다.
+
+8회 HIT 전체 중앙값은 종전 표본보다 일부 경로는 낮고 일부는 높았다. 요청 시점, network 처리량, 기존 표본의 cache 상태가 통제되지 않아 API latency 인과효과를 주장하지 않는다. 확정된 운영 효과는 네 출력 gzip 크기의 감소와 payload byte parity다. cache fill/refresh의 추가 compressor CPU는 로컬 replay 중앙 9.46–25.42ms였으며 OCI MISS 전체시간 및 process CPU 변화는 아직 직접 측정하지 않았다. 이 설정은 trial로 유지하고 후속 repeated MISS/refresh에서 user completion이나 warm timer에 부정적 신호가 반복될 때 해당 level을 조정한다.
