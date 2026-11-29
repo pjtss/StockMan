@@ -1901,4 +1901,6 @@ run46181173815 후 **첫 외부 GET부터 HIT**: KR HTTP200/headers614ms/전체1
 
 ### 2026-11-29 — stale refresh DB pool 직렬화 후보
 
-00:32:33Z 동시 stale 네 요청의 background refresh 시작 간격은0.28초였다. 완료8.22–8.89초, pool waiting 정점12–15, US full pool acquire 누계32.37초(7 queries, 최대5.48초)였다. 이는 process-wide contention 신호이며 다른 DB 작업의 영향을 배제하지 못한다. 후보는 stale 응답을 즉시 반환하고 refresh만 process 내 직렬화한다. 집중 회귀26/26 통과. 다섯 분 grace 안에서 네 키를 갱신할 여유는 있지만 부하·실패 시 마지막 갱신은 늦어질 수 있다. 배포 후 stale 동시 응답과 refresh timings/pool 대기를 비교하고, 갱신이13분 상한에 접근하거나 pool pressure가 줄지 않으면 원복한다.
+00:32:33Z 동시 stale 4건은0.28초 내 시작, 8.22–8.89초 완료. Pool waiting peak12–15, US full acquire32.37초(max5.48초). Process-wide 신호라 다른 DB 작업 영향을 배제하지 못한다. 후보는 stale 즉시 응답을 유지하고 background refresh만 직렬화한다. 집중 회귀26/26 통과. refresh가13분 age 상한에 접근하거나 pool pressure가 줄지 않으면 원복한다.
+
+OCI run [46207999805](https://github.com/pjtss/StockMan/actions/runs/46207999805) 전체 성공, activation00:53:56Z. 만료 후 동시 공개 GET 네 건은 HTTP200/`STALE`; 헤더230–615ms, 본문1,538–5,099ms였다. gzip/JSON 계약, 2,337/5,011 ticker, 필수 필드·max20·returnedCount·raw SHA가 모두 통과했다. 네 refresh는 직렬이며 pool acquire 합계2.315초/max322ms, waiting peak0–5였다(직전 동시 표본51.244초/max5.476초/peak12–15). 단일 비통제 전후 표본으로 전체 latency의 인과 개선을 단정하지 않는다.
