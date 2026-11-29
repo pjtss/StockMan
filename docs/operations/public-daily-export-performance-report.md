@@ -2,7 +2,7 @@
 
 <!-- catalog-description: KR/US 공개 일봉 gzip API의 응답 속도 최적화, OCI 배포별 운영 실측, gzip·응답 계약 검증 및 성능 측정 한계를 기록합니다. -->
 
-2026-11-30 운영 DB의 batch SQL 후보 입력/요약 조회 비교와 적용 현황은 [compact-v2 성능 후속 보고서](./public-daily-export-compact-v2-performance.md#운영-db-batch-sql-성능-후보-2026-11-30)에 상세 기록했다. 해당 결과는 PostgreSQL executor 범위이며 end-to-end API 속도 개선은 운영 배포 뒤 검증한다.
+2026-11-30 운영 DB의 batch SQL 후보, OCI 배포 결과, API parity/hash 및 속도 미입증에 따른 원복 판정은 [compact-v2 성능 후속 보고서](./public-daily-export-compact-v2-performance.md#운영-db-batch-sql-성능-후보-2026-11-30)에 상세 기록했다.
 
 <!-- catalog-description: KR/US 공개 일봉 gzip API의 응답 속도 최적화, OCI 배포별 운영 실측, gzip·응답 계약 검증 및 성능 측정 한계를 기록합니다. -->
 
