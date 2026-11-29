@@ -23,6 +23,17 @@ API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, �
 
 이는 전체 gzip API 응답 시간이 아니라 두 DB query의 완료시간이다. 캐시·실행 순서 편향이 남아 있고 US full에서 ordinal query가 느려 일관된 전체 개선을 입증하지 못했다. 공개 exporter는 변경하지 않았고, 이 진단 결과만으로 성능 개선으로 계산하지 않는다. 실측 보고서 크기가 기존 catalog 문서 상한 400,000B에 근접해 `docs/api/document-catalog.mjs`의 단일 문서 상한을 410,000B로 올려 이 기록이 catalog에 계속 포함되도록 한다.
 
+보고서/catalog 갱신 배포 OCI run [46232847388](https://github.com/pjtss/StockMan/actions/runs/46232847388)도 Verify·Package·Upload·Activate 모두 성공했다. 운영 document catalog 검색에서 이 보고서가 반환되는 것을 확인했다. 뒤이어 네 공개 gzip API를 순차 GET했다. KR/US compact/full 모두 HTTP200, `application/gzip`, gunzip/JSON parse 성공, 필수 `ticker`·`marketCap`·`daily` 구조와 `returnedCount` 일치, 일봉 최대20, 구조 위반0이었다.
+
+| 시장/형식 | gzip bytes | raw bytes | ticker 수 | client 완료시간 | raw SHA-256 |
+|---|---:|---:|---:|---:|---|
+| KR compact | 1,113,428 | 5,142,281 | 2,337 | 589ms | `1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4` |
+| KR full | 1,525,463 | 8,907,188 | 2,337 | 330ms | `6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6` |
+| US compact | 2,644,713 | 11,041,367 | 5,011 | 539ms | `cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228` |
+| US full | 3,666,371 | 18,964,448 | 5,011 | 995ms | `51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619` |
+
+네 raw hash는 기존 기준선과 동일하다. client 완료시간은 형식당 순차 1회뿐이고 앞선 요청이 서버/DB cache를 데웠을 수 있어 성능 개선의 증거로 보지 않는다. 공개 API 구현은 이 배포에서 바뀌지 않았다.
+
 ### 2026-11-29 — Aggregate 대 row 결과 전달 운영 진단 추가
 
 대형 DB 결과 전달을 개선할 근거를 얻기 위해 cron 인증 전용 `exportSummaryTransferProbe=true` 진단을 추가했다. 현재 exporter가 쓰는 JSON 필드 구성과 `row_to_json` 직렬화를 유지하고, 각 시장의 실제 첫 batch 크기(KR500, US full250, US compact100)에서 집계 문자열 1행 반환과 `item_json` 행 반환을 직렬 실행해 각각의 `pool.query` 완료 시간 및 UTF-16 코드 단위 수를 비교한다. `probeOrder=aggregate-first`와 `probeOrder=rows-first`를 번갈아 호출해 순서/DB cache 편향을 살핀다. 출력은 측정값과 결과 동등성만 포함하고 종목 데이터는 반환하지 않는다. SQL은 SELECT만 실행하며 batch 크기는 서버 상수로 제한된다.
