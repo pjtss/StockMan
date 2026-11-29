@@ -292,6 +292,89 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, market, error: "EXPORT_UNIVERSE_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
     }
   }
+  if (searchParams.get("exportSummaryTransferProbe") === "true") {
+    const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
+    const eligibility = market === "KR"
+      ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
+      : `u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`;
+    const format = searchParams.get("format") === "full" ? "full" : "compact";
+    const tickerLimit = market === "US" ? (format === "full" ? 250 : 100) : 500;
+    const candleColumn = format === "compact" ? "compact_candles" : "full_candles";
+    const candleSchema = format === "compact"
+      ? ", 'candleEncoding', 'tuple-v1', 'candleFields', json_build_array('date', 'open', 'high', 'low', 'close', 'volume', 'tradingValue', 'fetchedAt')"
+      : "";
+    try {
+      const pool = getPool();
+      const keys = await pool.query<{ market: string; code: string; name: string }>(`
+        SELECT u.market, u.code, u.name
+          FROM ${universeTable} u
+         WHERE ${eligibility}
+         ORDER BY u.market, u.code
+         LIMIT ${tickerLimit}`);
+      if (keys.rows.length === 0) return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNIVERSE_EMPTY" }, { status: 503, headers: { "cache-control": "no-store" } });
+      const values = [JSON.stringify(keys.rows)];
+      const payloadSql = `
+        /* public-daily-export-transfer-probe */
+        WITH requested AS (
+          SELECT market, code, name
+            FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
+        )
+        SELECT r.market AS sort_market, r.code AS sort_code, row_to_json(payload)::text AS item_json
+          FROM requested r
+          LEFT JOIN instrument_fundamental_snapshots f
+            ON f.market = r.market AND f.code = r.code
+          LEFT JOIN public_daily_export_candle_summaries d
+            ON d.market = r.market AND d.code = r.code
+          CROSS JOIN LATERAL (
+            SELECT json_build_object('market', r.market, 'code', r.code, 'name', r.name) AS ticker,
+                   json_build_object(
+                     'value', CASE WHEN f.market_cap > 0 AND f.market_cap < '1.7976931348623157e308'::double precision THEN f.market_cap ELSE NULL END,
+                     'currency', COALESCE(NULLIF(f.currency, ''), CASE WHEN r.market IN ('KOSPI', 'KOSDAQ') THEN 'KRW' ELSE 'USD' END),
+                     'observedAt', CASE WHEN f.observed_at IS NULL THEN NULL ELSE to_char(f.observed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
+                     'fetchedAt', CASE WHEN f.fetched_at IS NULL THEN NULL ELSE to_char(f.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END
+                   ) AS "marketCap",
+                   json_build_object(
+                     'candles', COALESCE(d.${candleColumn}, '[]'::json)${candleSchema},
+                     'metadata', json_build_object(
+                       'latestCandleDate', d.latest_candle_date,
+                       'dataUpdatedAt', CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
+                       'returnedCount', COALESCE(d.returned_count, 0)::int
+                     )
+                   ) AS daily
+          ) payload
+         `;
+      const aggregateSql = `SELECT COALESCE(string_agg(item_json, ',' ORDER BY sort_market, sort_code), '') AS items_json FROM (${payloadSql}) exported`;
+      const rowsSql = `SELECT item_json FROM (${payloadSql}) exported ORDER BY sort_market, sort_code`;
+      const order = searchParams.get("probeOrder") === "rows-first" ? "rows-first" : "aggregate-first";
+      const readAggregate = async () => {
+        const startedAt = performance.now();
+        const result = await pool.query<{ items_json: string }>(aggregateSql, values);
+        return { durationMs: performance.now() - startedAt, json: result.rows[0]?.items_json ?? "" };
+      };
+      const readRows = async () => {
+        const startedAt = performance.now();
+        const result = await pool.query<{ item_json: string }>(rowsSql, values);
+        return { durationMs: performance.now() - startedAt, rowCount: result.rows.length, json: result.rows.map((row) => row.item_json).join(",") };
+      };
+      const aggregateResult = order === "rows-first" ? await (async () => { const rows = await readRows(); const aggregate = await readAggregate(); return { rows, aggregate }; })() : await (async () => { const aggregate = await readAggregate(); const rows = await readRows(); return { aggregate, rows }; })();
+      const aggregateJson = aggregateResult.aggregate.json;
+      const rowJson = aggregateResult.rows.json;
+      return NextResponse.json({
+        ok: true,
+        market,
+        format,
+        checkedAt: new Date().toISOString(),
+        executed: true,
+        order,
+        tickerCount: keys.rows.length,
+        aggregate: { durationMs: Number(aggregateResult.aggregate.durationMs.toFixed(2)), utf16CodeUnits: aggregateJson.length },
+        rows: { durationMs: Number(aggregateResult.rows.durationMs.toFixed(2)), rowCount: aggregateResult.rows.rowCount, utf16CodeUnits: rowJson.length },
+        outputEquivalent: aggregateJson === rowJson,
+      }, { headers: { "cache-control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
   if (searchParams.get("exportSummaryPlanOnly") === "true" || searchParams.get("exportSummaryAnalyzeOnly") === "true" || searchParams.get("exportSummaryAnalyzeBatchOnly") === "true") {
     const analyzeBatch = searchParams.get("exportSummaryAnalyzeBatchOnly") === "true";
     const analyze = analyzeBatch || searchParams.get("exportSummaryAnalyzeOnly") === "true";

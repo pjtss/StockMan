@@ -10,6 +10,12 @@
 
 API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, 구현은 [`lib/public-daily-export.ts`](../../lib/public-daily-export.ts)를 참조한다.
 
+### 2026-11-29 — Aggregate 대 row 결과 전달 운영 진단 추가
+
+대형 DB 결과 전달을 개선할 근거를 얻기 위해 cron 인증 전용 `exportSummaryTransferProbe=true` 진단을 추가했다. 현재 exporter가 쓰는 JSON 필드 구성과 `row_to_json` 직렬화를 유지하고, 각 시장의 실제 첫 batch 크기(KR500, US full250, US compact100)에서 집계 문자열 1행 반환과 `item_json` 행 반환을 직렬 실행해 각각의 `pool.query` 완료 시간 및 UTF-16 코드 단위 수를 비교한다. `probeOrder=aggregate-first`와 `probeOrder=rows-first`를 번갈아 호출해 순서/DB cache 편향을 살핀다. 출력은 측정값과 결과 동등성만 포함하고 종목 데이터는 반환하지 않는다. SQL은 SELECT만 실행하며 batch 크기는 서버 상수로 제한된다.
+
+이 진단은 query result의 행별 전달 후보를 검증하는 첫 단계다. `pg`가 모든 행을 메모리에 materialize한 뒤 시간을 재므로 실제 cursor/stream으로 DB 결과를 gzip에 직접 연결했을 때의 이득, 메모리, pool 연결 점유, 첫 ticker 지연을 측정하지 않는다. 또한 비교 두 query는 순차 실행이라 각 API 호출 자체가 DB를 추가로 읽고 두 번째 query가 warm-cache 이점을 받을 수 있다. 운영에서는 양 order를 교차해 반복하고 정확한 JSON 코드 단위 수 및 `outputEquivalent=true`를 먼저 확인한다. 의미 있고 반복되는 차이가 확인되어야 cursor 후보를 별도 검토한다. PostgreSQL wire protocol의 `DataRow`/portal 동작은 [공식 protocol flow 문서](https://www.postgresql.org/docs/current/protocol-flow.html), Node `pg-cursor` 인터페이스는 [node-postgres cursor API](https://node-postgres.com/apis/cursor)에 설명돼 있다. 이번 진단 추가 자체는 공개 API 성능 개선으로 계산하지 않는다.
+
 ### 2026-11-29 — sequential compact API observation
 
 Canonical production compact GETs were run sequentially five times per market. All ten responses were HTTP200 `application/gzip`. KR returned `MISS` then four `HIT`s at2,619.1/419.7/252.7/428.6/236.8ms; the four HIT median was336.2ms. US returned `MISS` then four `HIT`s at3,547.5/635.6/517.8/454.4/412.3ms; the HIT median was486.1ms. The gzip sizes remained1,113,428B KR and2,643,817B US across each market's five calls. Gzip-body SHA-256 was stable within each market (`7633ef840c14d38158990415c929caf35fcf67cc9027f8e3fa1d5be0e7659d67` KR; `dc10991435ab03c4450ef554a1a7d28a5e29039f24741f48b1aa83439100a412` US).

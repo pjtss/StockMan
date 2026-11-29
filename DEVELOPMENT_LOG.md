@@ -1,3 +1,9 @@
+### 2026-11-29 — gzip API DB 결과 전달 비교 진단 추가
+- 목적: PostgreSQL 집계 문자열 수신과 행별 JSON 결과 수신 중 어느 경로가 빠른지 운영 실데이터·실제 batch 크기로 비교해 cursor streaming 최적화의 근거를 만든다.
+- 범위/변경: cron 인증 보호 `app/api/debug/daily-cache-status/route.ts`에 `exportSummaryTransferProbe=true` 읽기 전용 진단을 추가했다. 시장별 실제 첫 batch 상한은 KR500, US full250, US compact100이며 입력은 서버에서 조회하고 SQL 파라미터로 전달한다. aggregate와 rows query 완료시간, UTF-16 크기, ticker 수, 두 출력의 동등성만 응답한다. 종목/가격 원문은 반환하지 않는다. `probeOrder`로 실행 순서를 바꿀 수 있다. 공개 gzip API/응답 계약, DB schema/data는 수정하지 않았다.
+- 검증: 진단 집중 테스트25/25 및 `npm run deploy:verify` 통과. 전체 Vitest 291 test files passed/1 skipped, 1,716 tests passed/3 skipped; Next build, typecheck, docs/catalog/API/security/cron checks, standalone HTTP와 Chrome smoke 통과. `git diff --check` 성공. Commit/push/deploy 및 운영 측정은 순차 수행 후 후속 기록한다.
+- 판단 한계/후속: 일반 `pool.query`는 행별 결과도 메모리에 전부 적재하므로 cursor streaming의 최종 이득을 입증하지 않는다. aggregate-first/rows-first 순서를 교차 반복하고 `outputEquivalent=true`인 경우에만 차이를 해석한다. 명확하고 반복되는 개선이 없으면 exporter를 변경하지 않는다. 오류·재발 감지는 응답 status와 출력 동등성 테스트이며, 진단 실패 시 production export path에는 영향이 없다.
+
 ### 2026-11-28 — US 일봉 export 첫 ticker batch 선행
 - 목적/범위: US public gzip export의 first ticker write 시간을 줄이기 위해 순서를 보존하는 첫 DB query batch만 축소하고, 나머지 query batch·payload 계약을 유지한다.
 - 근거: 운영 US compact MISS는 first ticker write2,418ms, universe MISS716ms, batch wall2,291ms, 총3,639ms였다. US full MISS는 first ticker2,628ms/batch wall2,621ms였다. 현재 코드는 앞선 batch 결과를 순서대로 기다린 뒤 ticker JSON을 zlib에 전달하므로 첫 1,000개가 첫 유효 데이터의 지연을 결정한다.

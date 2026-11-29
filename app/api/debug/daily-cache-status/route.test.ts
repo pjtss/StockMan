@@ -268,6 +268,35 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[0]).toContain("LIMIT 1");
   });
 
+  it("compares aggregate and row result delivery for the production batch size without returning ticker data", async () => {
+    const itemJson = '{"ticker":{"market":"NAS","code":"TEST"}}';
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name" }] })
+      .mockResolvedValueOnce({ rows: [{ items_json: itemJson }] })
+      .mockResolvedValueOnce({ rows: [{ item_json: itemJson }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&format=full"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", format: "full", tickerCount: 1, outputEquivalent: true, aggregate: { utf16CodeUnits: itemJson.length }, rows: { rowCount: 1, utf16CodeUnits: itemJson.length } });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query).toHaveBeenCalledTimes(3);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("LIMIT 250");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("string_agg(item_json");
+    expect(mocks.query.mock.calls[2]?.[0]).toContain("SELECT item_json FROM");
+    for (const [sql, values] of mocks.query.mock.calls.slice(1)) {
+      expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
+      expect(values?.[0]).toContain('"code":"TEST"');
+    }
+  });
+
+  it("requires authorization before the bounded transfer probe", async () => {
+    mocks.authorized = false;
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true"));
+    expect(response.status).toBe(401);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("requires authorization before summary export analysis", async () => {
     mocks.authorized = false;
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeOnly=true"));
