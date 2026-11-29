@@ -473,8 +473,12 @@ export async function GET(request: Request) {
       const rawCode = error && typeof error === "object" && "code" in error
         ? (error as { code?: unknown }).code
         : undefined;
+      const rawPosition = error && typeof error === "object" && "position" in error
+        ? Number((error as { position?: unknown }).position)
+        : Number.NaN;
       const diagnosticErrorCode = typeof rawCode === "string" && /^[A-Z0-9_]{1,12}$/.test(rawCode) ? rawCode : undefined;
-      return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE", ...(diagnosticErrorCode ? { diagnosticErrorCode } : {}) }, { status: 503, headers: { "cache-control": "no-store" } });
+      const diagnosticErrorPosition = Number.isSafeInteger(rawPosition) && rawPosition > 0 ? rawPosition : undefined;
+      return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE", ...(diagnosticErrorCode ? { diagnosticErrorCode } : {}), ...(diagnosticErrorPosition ? { diagnosticErrorPosition } : {}) }, { status: 503, headers: { "cache-control": "no-store" } });
     }
   }
   if (searchParams.get("exportSummaryPlanOnly") === "true" || searchParams.get("exportSummaryAnalyzeOnly") === "true" || searchParams.get("exportSummaryAnalyzeBatchOnly") === "true") {

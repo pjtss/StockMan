@@ -324,13 +324,13 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
   it("returns only a safe diagnostic error code when a transfer query fails", async () => {
     mocks.query
       .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "AAA", name: "Private Name" }] })
-      .mockRejectedValueOnce(Object.assign(new Error("sensitive database message"), { code: "42601" }));
+      .mockRejectedValueOnce(Object.assign(new Error("sensitive database message"), { code: "42601", position: "123" }));
 
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeMode=ordinal&probeLimit=1000"));
     const body = await response.json();
 
     expect(response.status).toBe(503);
-    expect(body).toMatchObject({ ok: false, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE", diagnosticErrorCode: "42601" });
+    expect(body).toMatchObject({ ok: false, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE", diagnosticErrorCode: "42601", diagnosticErrorPosition: 123 });
     expect(JSON.stringify(body)).not.toMatch(/sensitive|Private Name|SELECT|FROM/i);
   });
 
