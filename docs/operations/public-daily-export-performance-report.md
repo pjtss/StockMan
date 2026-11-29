@@ -2166,3 +2166,5 @@ level5 배포 뒤 같은 운영 raw payload를 production ticker batch/write/flu
 | US full | 54.0 / 611.5 / 669.4ms (HIT×5, STALE×3) | 61.5 / 756.5 / 818.0ms | +148.6ms | 불리 |
 
 전후 표본은 시점·cache state가 완전히 일치하지 않고, 후보 후 US body 시간이 크게 늘어 network throughput 변동을 배제할 수 없다. KR compact 단일 경로의 유리한 차이를 upstream connection reuse의 인과효과로 해석하지 않는다. 세 경로에서 완료시간 개선이 재현되지 않아 Nginx keepalive 설정과 이에 대한 audit을 롤백한다. public API code, gzip bytes, schema, no-store 및 WebSocket 경로는 변경하지 않는다. 롤백 OCI 배포와 운영 응답 확인 결과는 뒤이어 기록한다.
+
+Rollback commit `e3bb6a8a`의 OCI run [46257148962](https://github.com/pjtss/StockMan/actions/runs/46257148962)은 Verify·Package·Upload·Activate 성공으로 끝났다. activation이 저장소의 기존 Nginx 설정을 재설치하고 `nginx -t` 및 reload를 완료했다. 배포 후 KR/US compact/full 각 1회 public GET은 HTTP200/HIT/`application/gzip`, HTTP/1.1 chunked, Content-Length 없음으로 응답했다. gzip decode/JSON parse, ticker·marketCap·daily.candles, returnedCount와 max20 검사는 전부 통과했고 오류는0이었다. gzip/raw bytes는 KR compact 1,064,952/5,142,281, KR full 1,372,455/8,907,188, US compact 2,502,909/11,041,367, US full 3,324,906/18,964,448이며 raw SHA 네 값은 기존 기준선과 같다. 이 확인은 복구 설정의 배포 및 API 계약 검증이지 지연 개선 주장은 아니다.
