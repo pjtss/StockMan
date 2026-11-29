@@ -2168,3 +2168,16 @@ level5 배포 뒤 같은 운영 raw payload를 production ticker batch/write/flu
 전후 표본은 시점·cache state가 완전히 일치하지 않고, 후보 후 US body 시간이 크게 늘어 network throughput 변동을 배제할 수 없다. KR compact 단일 경로의 유리한 차이를 upstream connection reuse의 인과효과로 해석하지 않는다. 세 경로에서 완료시간 개선이 재현되지 않아 Nginx keepalive 설정과 이에 대한 audit을 롤백한다. public API code, gzip bytes, schema, no-store 및 WebSocket 경로는 변경하지 않는다. 롤백 OCI 배포와 운영 응답 확인 결과는 뒤이어 기록한다.
 
 Rollback commit `e3bb6a8a`의 OCI run [46257148962](https://github.com/pjtss/StockMan/actions/runs/46257148962)은 Verify·Package·Upload·Activate 성공으로 끝났다. activation이 저장소의 기존 Nginx 설정을 재설치하고 `nginx -t` 및 reload를 완료했다. 배포 후 KR/US compact/full 각 1회 public GET은 HTTP200/HIT/`application/gzip`, HTTP/1.1 chunked, Content-Length 없음으로 응답했다. gzip decode/JSON parse, ticker·marketCap·daily.candles, returnedCount와 max20 검사는 전부 통과했고 오류는0이었다. gzip/raw bytes는 KR compact 1,064,952/5,142,281, KR full 1,372,455/8,907,188, US compact 2,502,909/11,041,367, US full 3,324,906/18,964,448이며 raw SHA 네 값은 기존 기준선과 같다. 이 확인은 복구 설정의 배포 및 API 계약 검증이지 지연 개선 주장은 아니다.
+
+### 2026-11-29 — rollback 후 공개 API 3회씩 재측정
+
+보고서 배포 뒤 KR/US compact/full을 3회씩 순차 완전 수신했다. 각 gzip을 해제하고 JSON을 파싱해 최상위 배열, ticker·marketCap·daily, compact 8요소 tuple/full candle object 모양, returnedCount, 최대20봉을 검사했다. HTTP200/HIT, HTTP/1.1 chunked, Content-Length 없음이었고 모든 12개 응답의 계약 오류는0, raw SHA는 기준선과 일치했다.
+
+| 경로 | gzip / raw bytes | 다운로드 전체 중앙값 (범위) | gunzip+parse 중앙값 | ticker / 최대 봉 |
+|---|---:|---:|---:|---:|
+| KR compact | 1,064,952 / 5,142,281 | 207.9ms (194.7–715.6) | 45.9ms | 2,337 / 20 |
+| US compact | 2,503,338 / 11,041,367 | 528.3ms (405.0–543.3) | 93.0ms | 5,011 / 20 |
+| KR full | 1,372,455 / 8,907,188 | 306.2ms (223.0–976.4) | 55.3ms | 2,337 / 20 |
+| US full | 3,324,906 / 18,964,448 | 360.1ms (346.0–472.6) | 129.1ms | 5,011 / 20 |
+
+중앙값은 표본 3개의 중앙값으로, 유효한 처리량/성능 보장값이 아니다. 첫 요청과 일부 응답에 큰 지연 편차가 있었고 전송·호스트 부하를 통제하지 못했다. gzip 출력은 같은 raw JSON을 유지했으며 현재 compact 기본 형식이 full보다 전송량이 작다. 이 측정만으로 API 코드, gzip, 캐시 또는 Nginx 변경을 하지 않는다. 다음 후보는 반복 matched MISS 또는 사용자 완료시간에서 개선이 재현될 때만 시험한다.

@@ -10732,3 +10732,9 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 검증 결과: rollback OCI run `46257148962` Verify/Package/Upload/Activate 성공. activation이 기존 Nginx config 설치 후 `nginx -t`와 reload를 완료했다. 배포 후 KR/US compact/full 각각 public GET을 확인해 HTTP200/HIT/application-gzip, HTTP/1.1 chunked, Content-Length 없음, gzip 해제/JSON parse, ticker·marketCap·daily.candles·count/max20 모두 통과(오류0), raw SHA는 기존 기준선과 일치했다. gzip/raw byte 크기는 KR compact 1,064,952/5,142,281, KR full 1,372,455/8,907,188, US compact 2,502,909/11,041,367, US full 3,324,906/18,964,448.
 - 문서 검증: `npm run docs:catalog:generate`, `npm run docs:catalog:check`(155개 문서/7개 카테고리), `node scripts/check-docs.mjs`, `git diff --check` 통과. 코드 롤백 전 `npm run deploy:verify`도 통과했으며 전체 테스트·빌드 및 운영 실행 smoke 결과는 rollback commit 작업 기록과 workflow에 남아 있다. 이번 마지막 변경은 문서 기록이며 코드 재배포는 하지 않았다.
 - 판정/다음 개선: keepalive는 이번 표본에서 세 경로가 느려졌고 동일 조건 개선이 재현되지 않아 유지하지 않는다. 운영 API 정상 복구는 확인했지만 속도 개선으로 보고하지 않는다. 다음 후보도 실제 완료시간의 반복 개선, 데이터 동일성, API 계약과 기존 검증 게이트 통과를 함께 충족할 때만 적용하고 개별 후보 종료 때마다 운영 배포·검증한다.
+
+### 2026-11-29 — 롤백 후 공개 일봉 API 반복 기준선
+- 목적/범위: Nginx rollback과 보고서 배포 뒤 사용자가 받는 complete gzip download 및 로컬 gunzip/JSON parse를 KR/US compact/full별 3회 확인했다. 운영 API 무인증 GET만 사용했다.
+- 변경/확인 파일: 성능 보고서에 응답 크기, 중앙값/범위, 디코드·파싱 시간 및 검증 결과를 추가했다. 문서 catalog 내 해당 보고서를 유지하기 위해 개별 문서 byte 상한을 435,000→440,000으로 조정했다. API/Next.js/Nginx 코드 변경은 없다.
+- 검증 결과: 12개 응답 전부 HTTP200/HIT/application-gzip/HTTP1.1 chunked, gzip decode/JSON parse, top-level array, ticker·marketCap·daily, compact tuple/full candle 형태, returnedCount 및 max20 검사가 통과했다. 구조 오류0, raw SHA 기준선 일치. 다운로드 전체 중앙값 KR compact/full207.9/306.2ms, US compact/full528.3/360.1ms; 3회뿐이고 큰 편차가 있어 개선 인과를 주장하지 않는다. 보고서·catalog 검증과 배포 결과는 본 항목에 이어 기록한다.
+- 판정/재발감지/다음 개선: fresh request의 첫 연결·전송 편차가 3회 표본에서 드러났으나 서버 원인 분리 자료는 아니다. compact gzip은 full보다 작고 LLM 클라이언트 측 gunzip+JSON parse는 US full 중앙129.1ms였다. API 구현을 임의 변경하지 않고 향후 matched MISS/반복 완료시간으로 후보를 판단한다.
