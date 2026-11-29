@@ -10,6 +10,19 @@
 
 API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, 구현은 [`lib/public-daily-export.ts`](../../lib/public-daily-export.ts)를 참조한다.
 
+### 2026-11-29 — PostgreSQL aggregate sort 대 ordinal sort 운영 A/B
+
+운영 DB의 문자열 key 정렬 비용을 보기 위해 cron 인증 진단 query를 배포했다(OCI run [46230764615](https://github.com/pjtss/StockMan/actions/runs/46230764615)). 1,000 ticker씩 KR/US compact/full의 네 조합에서 기존 `string_agg ORDER BY market, code`와 JSONB 입력 순번 `WITH ORDINALITY` 정렬을 순차 실행하고, 요청 순서를 교차해 조합별 6회(US compact는 최초 pilot 포함 7회) 측정했다. 각 API 응답에서 JSON 문자열 동등성은 모두 `true`였고 크기도 같았다.
+
+| 시장/형식 | 기존 query median | ordinal query median | 차이 |
+|---|---:|---:|---:|
+| US compact | 171ms | 144ms | -15.7% |
+| KR compact | 186ms | 149ms | -19.7% |
+| US full | 200ms | 266ms | +33.0% |
+| KR full | 206ms | 154ms | -25.5% |
+
+이는 전체 gzip API 응답 시간이 아니라 두 DB query의 완료시간이다. 캐시·실행 순서 편향이 남아 있고 US full에서 ordinal query가 느려 일관된 전체 개선을 입증하지 못했다. 공개 exporter는 변경하지 않았고, 이 진단 결과만으로 성능 개선으로 계산하지 않는다. 실측 보고서 크기가 기존 catalog 문서 상한 400,000B에 근접해 `docs/api/document-catalog.mjs`의 단일 문서 상한을 410,000B로 올려 이 기록이 catalog에 계속 포함되도록 한다.
+
 ### 2026-11-29 — Aggregate 대 row 결과 전달 운영 진단 추가
 
 대형 DB 결과 전달을 개선할 근거를 얻기 위해 cron 인증 전용 `exportSummaryTransferProbe=true` 진단을 추가했다. 현재 exporter가 쓰는 JSON 필드 구성과 `row_to_json` 직렬화를 유지하고, 각 시장의 실제 첫 batch 크기(KR500, US full250, US compact100)에서 집계 문자열 1행 반환과 `item_json` 행 반환을 직렬 실행해 각각의 `pool.query` 완료 시간 및 UTF-16 코드 단위 수를 비교한다. `probeOrder=aggregate-first`와 `probeOrder=rows-first`를 번갈아 호출해 순서/DB cache 편향을 살핀다. 출력은 측정값과 결과 동등성만 포함하고 종목 데이터는 반환하지 않는다. SQL은 SELECT만 실행하며 batch 크기는 서버 상수로 제한된다.
