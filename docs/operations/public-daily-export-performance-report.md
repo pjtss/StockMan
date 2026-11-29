@@ -2181,3 +2181,18 @@ Rollback commit `e3bb6a8a`의 OCI run [46257148962](https://github.com/pjtss/Sto
 | US full | 3,324,906 / 18,964,448 | 360.1ms (346.0–472.6) | 129.1ms | 5,011 / 20 |
 
 중앙값은 표본 3개의 중앙값으로, 유효한 처리량/성능 보장값이 아니다. 첫 요청과 일부 응답에 큰 지연 편차가 있었고 전송·호스트 부하를 통제하지 못했다. gzip 출력은 같은 raw JSON을 유지했으며 현재 compact 기본 형식이 full보다 전송량이 작다. 이 측정만으로 API 코드, gzip, 캐시 또는 Nginx 변경을 하지 않는다. 다음 후보는 반복 matched MISS 또는 사용자 완료시간에서 개선이 재현될 때만 시험한다.
+
+### JSON 공백 제거의 in-place Buffer 후보 — 2026-11-29
+
+앞선 string-slice 공백 스캐너는 Node 실행 구간이 길어 기각했다. 이번 후보는 PostgreSQL batch JSON 문자열을 UTF-8 Buffer 하나로 만들고, 따옴표 안의 모든 바이트는 보존하며 따옴표 밖 ASCII JSON 공백(`space`, tab, CR, LF)만 같은 Buffer 안에서 앞으로 덮어쓴다. SQL, 티커 순서, JSON 값·키 순서, public fields, gzip level5, windowBits12, market memLevel, chunk64KiB 및 flush/write 경계는 바꾸지 않는다. gzip 해제 뒤 JSON 구조는 동일하고 raw bytes/SHA는 공백 제거로 달라지는 것이 의도된 결과다.
+
+운영 gzip을 해제한 정확한 raw body의 top-level item ranges를 기존 production batch 크기로 나누고, 현재 `createGzip` stream과 동일하게 opening `[` flush, delimiter writes, batch 순서를 재생했다. Node v24.14.0, level5/windowBits12, KR memLevel8/US9, chunk64KiB에서 기준/후보를 15회 교차 실행해 첫3회를 제외한12 pair 중앙값을 비교했다. 모든 후보를 gunzip 후 JSON parse하여 전체 값·배열·ticker 순서·최대20봉·returnedCount equality를 확인했다.
+
+| 경로 | 기준 → 후보 gzip bytes | stream 기준 → Buffer 변환+gzip 중앙값 | 변환 처리 중앙값 | 최근 운영 body 중앙값에서 추정 전송 절감 |
+|---|---:|---:|---:|---:|
+| KR compact | 1,064,952 → 1,027,399 (-37,553) | 60.17 → 54.11ms (-6.06ms) | 13.75ms | 5.08ms |
+| US compact | 2,502,909 → 2,383,390 (-119,519) | 122.52 → 117.20ms (-5.32ms) | 25.28ms | 19.30ms |
+| KR full | 1,372,455 → 1,224,240 (-148,215) | 72.23 → 76.81ms (+4.58ms) | 18.02ms | 23.03ms |
+| US full | 3,324,906 → 2,853,209 (-471,697) | 192.52 → 169.29ms (-23.23ms) | 40.28ms | 44.11ms |
+
+전송 시간은 직전 3회 HIT에서 관측한 각 경로의 body 중앙값(144.2/404.1/213.3/310.9ms)으로 bytes 차이를 환산한 추정치이지 같은 요청의 전후 실측이 아니다. 그 추정과 stream replay를 합치면 네 경로에서 완료시간 순이득 가능성이 있으며 가장 작은 예상 여유도 약11ms다. 앞서 측정한 HTTP 처리량과 다른 네트워크 환경에서는 효과가 다를 수 있다. full/compact를 포함한 운영 API 후보로 배포해 complete download latency, gzip 크기, JSON value 계약을 검증한다. 운영에서 matched 완료시간 개선이 나타나지 않거나 문자열 경계 검증/계약 오류가 발견되면 제거하고 재배포한다. 재현 방지 회귀검사는 한국어·공백·탭·개행·escaped quote/backslash가 JSON string 안에서 보존되는지와 whitespace-free 입력이 유지되는지 확인한다.

@@ -176,11 +176,12 @@ describe("public gzip daily export", () => {
     };
     queryMock
       .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true }] })
-      .mockResolvedValueOnce({ rows: [makeBatch([{ item_json: JSON.stringify(compactItem) }])] });
+      .mockResolvedValueOnce({ rows: [makeBatch([{ item_json: JSON.stringify(compactItem, null, 2) }])] });
 
     const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr"));
     const compressed = Buffer.from(await response.arrayBuffer());
-    const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
+    const raw = gunzipSync(compressed).toString("utf8");
+    const payload = JSON.parse(raw);
     const sql = (queryMock.mock.calls[1]?.[0] as { text: string }).text;
 
     expect(response.status).toBe(200);
@@ -198,6 +199,7 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
     expect(Object.keys(payload[0])).toEqual(["ticker", "marketCap", "daily"]);
+    expect(raw).toBe(JSON.stringify(payload));
     expect(sql).toContain("d.compact_candles");
   });
 

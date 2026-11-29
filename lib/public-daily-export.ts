@@ -7,6 +7,7 @@ import { recordCompletedPublicDailyExportTiming, type CompletedPublicDailyExport
 import { getCachedPublicDailyExport, setCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
 import { getOrLoadPublicDailyExportUniverse, type PublicDailyExportUniverseCacheStatus } from "@/lib/public-daily-export-universe-cache";
 import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query-flight";
+import { minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
 
 type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact";
@@ -319,7 +320,7 @@ function gzipJsonStream(
         controller.close();
       });
 
-      const write = (chunk: string) => new Promise<void>((resolve, reject) => {
+      const write = (chunk: string | Buffer) => new Promise<void>((resolve, reject) => {
         activeCompressor.write(chunk, (error) => error ? reject(error) : resolve());
       });
       const flush = () => new Promise<void>((resolve) => activeCompressor.flush(resolve));
@@ -332,7 +333,7 @@ function gzipJsonStream(
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
           if (hasWrittenBatch) await write(",");
-          await write(batchItems);
+          await write(minifyPublicDailyExportBatch(batchItems));
           hasWrittenBatch = true;
         }
         activeCompressor.end("]");
