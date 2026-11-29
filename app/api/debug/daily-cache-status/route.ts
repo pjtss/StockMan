@@ -298,14 +298,17 @@ export async function GET(request: Request) {
     const eligibility = market === "KR"
       ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
       : `u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`;
-    const format = searchParams.get("format") === "full" ? "full" : "compact";
+    const requestedFormat = searchParams.get("format");
+    const format = requestedFormat === "full" ? "full" : requestedFormat === "compact" ? "compact" : "compact-v2";
+    const probeInput = searchParams.get("probeInput") === "json" ? "json" : "jsonb";
+    const recordsetFunction = probeInput === "json" ? "json_to_recordset" : "jsonb_to_recordset";
     const defaultTickerLimit = market === "US" ? (format === "full" ? 250 : 100) : 500;
     const requestedLimitText = searchParams.get("probeLimit");
     const tickerLimit = requestedLimitText === null ? defaultTickerLimit : Number(requestedLimitText);
     if (!Number.isSafeInteger(tickerLimit) || tickerLimit < 1 || tickerLimit > 1_000) {
       return NextResponse.json({ ok: false, market, error: "INVALID_EXPORT_TRANSFER_PROBE_LIMIT", maxLimit: 1_000 }, { status: 400, headers: { "cache-control": "no-store" } });
     }
-    const candleColumn = format === "compact" ? "compact_candles" : "full_candles";
+    const candleColumn = format === "full" ? "full_candles" : "compact_candles";
     const candleSchema = format === "compact"
       ? ", 'candleEncoding', 'tuple-v1', 'candleFields', json_build_array('date', 'open', 'high', 'low', 'close', 'volume', 'tradingValue', 'fetchedAt')"
       : "";
@@ -324,8 +327,8 @@ export async function GET(request: Request) {
         WITH requested AS (
           SELECT market, code, name${useOrdinality ? ", input_order" : ""}
             FROM ${useOrdinality
-              ? "ROWS FROM(jsonb_to_recordset($1::jsonb) AS (market text, code text, name text)) WITH ORDINALITY AS item(market, code, name, input_order)"
-              : "jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)"}
+              ? `ROWS FROM(${recordsetFunction}($1::${probeInput}) AS (market text, code text, name text)) WITH ORDINALITY AS item(market, code, name, input_order)`
+              : `${recordsetFunction}($1::${probeInput}) AS item(market text, code text, name text)`}
         )
         SELECT r.market AS sort_market, r.code AS sort_code${useOrdinality ? ", r.input_order AS sort_order" : ""}, row_to_json(payload)::text AS item_json
           FROM requested r
@@ -421,6 +424,7 @@ export async function GET(request: Request) {
           ok: true,
           market,
           format,
+          input: probeInput,
           checkedAt: new Date().toISOString(),
           executed: true,
           probeMode: "cursor",
@@ -445,6 +449,7 @@ export async function GET(request: Request) {
           ok: true,
           market,
           format,
+          input: probeInput,
           checkedAt: new Date().toISOString(),
           executed: true,
           probeMode: "ordinal",
@@ -462,6 +467,7 @@ export async function GET(request: Request) {
         ok: true,
         market,
         format,
+        input: probeInput,
         checkedAt: new Date().toISOString(),
         executed: true,
         order,

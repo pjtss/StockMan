@@ -292,6 +292,29 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     }
   });
 
+  it("compares JSON input parsing with the production JSONB transfer path", async () => {
+    const itemJson = '{"ticker":{"market":"NAS","code":"TEST"}}';
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name" }] })
+      .mockResolvedValueOnce({ rows: [{ items_json: itemJson }] })
+      .mockResolvedValueOnce({ rows: [{ item_json: itemJson }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeInput=json&probeLimit=1000&format=compact-v2"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", format: "compact-v2", input: "json", tickerCount: 1, outputEquivalent: true });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query).toHaveBeenCalledTimes(3);
+    for (const [sql, values] of mocks.query.mock.calls.slice(1)) {
+      expect(sql).toContain("json_to_recordset($1::json)");
+      expect(sql).not.toContain("jsonb_to_recordset");
+      expect(sql).toContain("compact_candles");
+      expect(sql).not.toContain("candleEncoding");
+      expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
+      expect(values?.[0]).toContain('"code":"TEST"');
+    }
+  });
+
   it("compares key ordering with JSONB ordinality at a bounded batch size", async () => {
     const aggregateJson = '{"ticker":{"market":"NAS","code":"AAA"}},{"ticker":{"market":"NAS","code":"BBB"}}';
     mocks.query
