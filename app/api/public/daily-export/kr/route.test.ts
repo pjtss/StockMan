@@ -220,6 +220,7 @@ describe("public gzip daily export", () => {
     const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr"));
     const compressed = Buffer.from(await response.arrayBuffer());
     const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
+    const sql = (queryMock.mock.calls[1]?.[0] as { text: string }).text;
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain("daily-candles-kr-compact-v2.json.gz");
@@ -228,6 +229,7 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily).not.toHaveProperty("candleFields");
     expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
+    expect(sql).toContain("d.compact_candles");
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {

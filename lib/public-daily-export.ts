@@ -478,7 +478,7 @@ export async function getPublicDailyExport(
                  'fetchedAt', CASE WHEN f.fetched_at IS NULL THEN NULL ELSE to_char(f.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END
                  ) AS "marketCap",
                  json_build_object(
-                 'candles', COALESCE(d.${format === "compact" ? "compact_candles" : "full_candles"}, '[]'::json)${compactCandleSchema},
+                 'candles', COALESCE(d.${format === "full" ? "full_candles" : "compact_candles"}, '[]'::json)${compactCandleSchema},
                  'metadata', json_build_object(
                    'latestCandleDate', d.latest_candle_date,
                    'dataUpdatedAt', CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
