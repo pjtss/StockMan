@@ -149,4 +149,18 @@ Node v24.14.0 production-raw replay에서 minifier 생략은 gzip 본문을 KR42
 
 배포 workflow가 만든 cache 이후 8분 경과에 운영 default compact-v2를 stale GET했다. stale gzip 응답은 KR1,316ms/US1,816ms에 수신됐고 양쪽 모두 HTTP200, 기존 gzip snapshot을 반환하며 백그라운드 refresh를 시작했다. 프로세스 내 refresh queue가 두 시장 작업을 직렬화했다. timing ring의 fresh-generation 표본(KR/US universe HIT)은 total2,128/4,385ms, batch query wall1,543/2,622ms, 누적 query duration6,555/12,086ms, pool acquire489/119ms, JSON minify150/407ms, gzip write callback757/2,490ms였다. gzip bytes는1,022,643/2,372,255B로 유지됐으며 hash 및 schema 기준은 이전과 같다. 시장별 n=1, 시점·DB 부하와 서버 작업이 통제되지 않아 이전 release와 속도를 비교해 원인 효과를 주장하지 않는다.
 
-다음 입력 후보는 현재 `jsonb_to_recordset($1::jsonb)` 대신 `json_to_recordset($1::json)`로 batch key 배열을 typed row로 푸는 방식이다. PostgreSQL 공식 문서는 두 함수 모두 JSON 배열 object를 명시한 recordset으로 확장한다고 설명한다([JSON processing functions](https://www.postgresql.org/docs/current/functions-json.htm)). JSONB 변환 단계를 줄여 query completion이 빨라질 수 있다는 가설만 있으며, planner/executor·driver transfer 결과는 운영에서 측정해야 한다. 인증된 `exportSummaryTransferProbe`에 read-only `probeInput=json` 옵션을 추가해 production compact-v2의 실제 first-batch 크기(KR500/US100)와 regular batch 크기(US1000)에서 aggregate/row 출력 시간과 결과 문자열 동등성을 비교한다. 공개 exporter SQL은 아직 변경하지 않았다. 집중 debug route test 30/30 및 전체 `npm run deploy:verify`가 통과했다(292 test files passed/1 skipped, 1,734 tests passed/3 skipped, build/typecheck/docs/API/security/cron 및 standalone HTTP/Chrome desktop/mobile smoke). 이제 commit/push와 OCI 배포를 거쳐 운영 A/B를 진행한다.
+다음 입력 후보는 현재 `jsonb_to_recordset($1::jsonb)` 대신 `json_to_recordset($1::json)`로 batch key 배열을 typed row로 푸는 방식이다. PostgreSQL 공식 문서는 두 함수 모두 JSON 배열 object를 명시한 recordset으로 확장한다고 설명한다([JSON processing functions](https://www.postgresql.org/docs/current/functions-json.htm)). JSONB 변환 단계를 줄여 query completion이 빨라질 수 있다는 가설만 있으며, planner/executor·driver transfer 결과는 운영에서 측정해야 한다. 인증된 `exportSummaryTransferProbe`에 read-only `probeInput=json` 옵션을 추가했다. 집중 debug route test 30/30, 전체 `npm run deploy:verify`(292 test files passed/1 skipped, 1,734 tests passed/3 skipped, build/typecheck/docs/API/security/cron 및 standalone HTTP/Chrome desktop/mobile smoke), OCI workflow [46311653856](https://github.com/pjtss/StockMan/actions/runs/46311653856) Verify·Package·Upload·Activate 및 운영 health HTTP200이 통과했다. 운영 API에서 KR500/US100/US1000 각 8개 matched 순서 교차 쌍(입력당 8회)을 실행해 production compact-v2 키/요약 조회를 aggregate-first와 rows-first로 검증했다. 공개 exporter SQL은 아직 변경하지 않았다.
+
+#### JSON/JSONB 운영 입력 비교 결과 — 2026-11-30
+
+총 48개 read-only probe request(3개 batch 크기 × 8 matched pair × 입력 두 종류)를 직렬 실행했다. 각 응답에서 aggregate 및 row query를 모두 수행했고, 입력별 실행 순서는 pair마다 교차했다. 요청마다 ticker count, row count, aggregate/rows UTF-16 길이, output equivalence를 확인했으며 모든 응답 HTTP200, `outputEquivalent=true`였다. 비교 출력 크기는 KR500 1,021,270 UTF-16 code units, US100 187,224, US1000 2,007,977로 입력 종류 간 동일했다.
+
+운영 exporter가 사용하는 `string_agg` aggregate query의 8회 중앙값은 다음과 같다. paired sum은 각 probe의 aggregate+rows 두 query 완료시간을 더한 값으로, public API 완료시간이나 실제 exporter batch pipeline latency가 아니다.
+
+| 운영 batch | Aggregate JSONB → JSON | 변화 | Rows JSONB → JSON | 변화 | Pair query 합계 JSONB → JSON |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| KR 500 | 98.54 → 142.18 ms | +44.3% 느림 | 94.18 → 99.13 ms | +5.3% 느림 | 182.71 → 221.97 ms |
+| US 100 | 17.39 → 9.93 ms | -43.0% | 10.56 → 7.32 ms | -30.7% | 78.70 → 17.43 ms |
+| US 1,000 | 155.54 → 157.93 ms | +1.5% 느림 | 121.81 → 115.79 ms | -4.9% | 281.75 → 287.00 ms |
+
+각 pair의 aggregate query 비교에서 JSON 입력은 KR 2/8, US100 4/8, US1000 4/8회만 빨랐다. 8회 내에서도 6–305ms(KR), 6–92ms(US100), 108–565ms(US1000)로 시간이 크게 흔들려 중앙값 차이의 일관성을 뒷받침하지 못한다. 단일 probe는 실제 exporter의 named prepared statement 재사용, 다중 batch 동시 실행, gzip streaming을 포함하지 않는다. 따라서 `json_to_recordset` 후보는 속도 개선으로 채택하지 않고 public exporter는 기존 `jsonb_to_recordset`을 유지한다. 운영 public API의 압축 bytes, raw SHA, 필드, 최대 20봉, gzip/cache contract 변경은 없다. 후속 개선은 실제 exporter concurrency와 MISS end-to-end를 보존한 A/B가 두 시장에서 반복 속도 향상을 보일 때만 배포한다.
