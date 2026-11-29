@@ -2156,4 +2156,13 @@ level5 배포 뒤 같은 운영 raw payload를 production ticker batch/write/flu
 | US compact | STALE×3, HIT×5 | 51.2ms | 542.2ms | 590.7ms | 2,502,909–2,502,914 |
 | US full | STALE×3, HIT×5 | 54.0ms | 611.5ms | 669.4ms | 3,324,906–3,325,124 |
 
-후보는 `deploy/oci/nginx-stockman.conf`에만 daily-export용 upstream group(`keepalive 8`, `keepalive_timeout 4s`)을 추가하고 해당 location에서 `Connection` header를 제거한다. 일반 라우트와 WebSocket proxy 설정은 유지한다. `scripts/check-oci-cron.mjs`는 이 route-local pool 경계를 회귀 검사한다. 이 변경은 local Nginx/OCI 전체 요청 시간을 아직 입증하지 않았으며, 배포 후 기준선과 동일한 client/payload/protocol로 8회 반복 비교한다. TTFB/body/full completion의 재현 가능한 개선이 없거나 응답 계약·오류율 회귀가 있으면 설정을 되돌린다.
+후보는 `deploy/oci/nginx-stockman.conf`에 daily-export 전용 upstream group(`keepalive 8`, `keepalive_timeout 4s`)을 잠정 추가하고 해당 location에서 `Connection` header를 제거했다. Commit `d17e2766`의 OCI run [46255942447](https://github.com/pjtss/StockMan/actions/runs/46255942447)은 Verify·Package·Upload·Activate에 성공했고 activation의 `nginx -t`/reload가 완료됐다. 배포 후 동일 Node HTTPS keep-alive client와 경로 순서로 8회 연속 측정했다. 네 응답은 모두 HIT였고 gzip/schema/SHA/max20 검증은 통과했지만 전 경로의 사용자 완료시간 개선은 없었다.
+
+| 경로 | 기준 TTFB/body/전체 (상태) | 후보 TTFB/body/전체 (HIT×8) | 전체 차이 | 판단 |
+|---|---:|---:|---:|---|
+| KR compact | 76.5 / 262.4 / 338.9ms (HIT×8) | 65.1 / 258.3 / 308.7ms | -30.2ms | 유리 신호 |
+| KR full | 56.6 / 340.9 / 397.5ms (HIT×6, STALE×2) | 71.0 / 329.6 / 419.2ms | +21.7ms | 불리 |
+| US compact | 51.2 / 542.2 / 590.7ms (HIT×5, STALE×3) | 54.5 / 630.0 / 699.4ms | +108.7ms | 불리 |
+| US full | 54.0 / 611.5 / 669.4ms (HIT×5, STALE×3) | 61.5 / 756.5 / 818.0ms | +148.6ms | 불리 |
+
+전후 표본은 시점·cache state가 완전히 일치하지 않고, 후보 후 US body 시간이 크게 늘어 network throughput 변동을 배제할 수 없다. KR compact 단일 경로의 유리한 차이를 upstream connection reuse의 인과효과로 해석하지 않는다. 세 경로에서 완료시간 개선이 재현되지 않아 Nginx keepalive 설정과 이에 대한 audit을 롤백한다. public API code, gzip bytes, schema, no-store 및 WebSocket 경로는 변경하지 않는다. 롤백 OCI 배포와 운영 응답 확인 결과는 뒤이어 기록한다.
