@@ -2195,4 +2195,17 @@ Rollback commit `e3bb6a8a`의 OCI run [46257148962](https://github.com/pjtss/Sto
 | KR full | 1,372,455 → 1,224,240 (-148,215) | 72.23 → 76.81ms (+4.58ms) | 18.02ms | 23.03ms |
 | US full | 3,324,906 → 2,853,209 (-471,697) | 192.52 → 169.29ms (-23.23ms) | 40.28ms | 44.11ms |
 
-전송 시간은 직전 3회 HIT에서 관측한 각 경로의 body 중앙값(144.2/404.1/213.3/310.9ms)으로 bytes 차이를 환산한 추정치이지 같은 요청의 전후 실측이 아니다. 그 추정과 stream replay를 합치면 네 경로에서 완료시간 순이득 가능성이 있으며 가장 작은 예상 여유도 약11ms다. 앞서 측정한 HTTP 처리량과 다른 네트워크 환경에서는 효과가 다를 수 있다. full/compact를 포함한 운영 API 후보로 배포해 complete download latency, gzip 크기, JSON value 계약을 검증한다. 운영에서 matched 완료시간 개선이 나타나지 않거나 문자열 경계 검증/계약 오류가 발견되면 제거하고 재배포한다. 재현 방지 회귀검사는 한국어·공백·탭·개행·escaped quote/backslash가 JSON string 안에서 보존되는지와 whitespace-free 입력이 유지되는지 확인한다.
+전송 시간은 직전 3회 HIT에서 관측한 각 경로의 body 중앙값(144.2/404.1/213.3/310.9ms)으로 bytes 차이를 환산한 추정치이지 같은 요청의 전후 실측이 아니다. 그 추정과 stream replay를 합치면 네 경로에서 완료시간 순이득 가능성이 있으며 가장 작은 예상 여유도 약11ms다. 앞서 측정한 HTTP 처리량과 다른 네트워크 환경에서는 효과가 다를 수 있다. 재현 방지 회귀검사는 문자열 안 UTF-8/공백/escape 보존과 whitespace-free 결과를 확인한다.
+
+### in-place 공백 제거 배포 후 운영 실측 — 2026-11-29
+
+Commit `9b34e3c2`의 OCI run [46262189186](https://github.com/pjtss/StockMan/actions/runs/46262189186)은 Verify·Package·Upload·Activate 성공. 운영 KR/US compact/full 각 8회(총32회) GET에서 모두 HTTP200/HIT/`application/gzip`; gzip 해제·JSON parse, ticker·marketCap·daily, candle 형식, returnedCount, 최대20봉 검증 오류0이었다. 경로당 ticker 2,337/5,011, 일봉 46,740/98,500개다.
+
+| 경로 | 기준→운영 gzip bytes | raw bytes | 전체 완료 median (8회) |
+|---|---:|---:|---:|
+| KR compact | 1,064,952→1,027,399 (−3.5%) | 4,665,533 | 182.98ms |
+| US compact | 2,502,909→2,383,390 (−4.8%) | 10,032,797 | 435.51ms |
+| KR full | 1,372,455→1,224,240 (−10.8%) | 7,712,981 | 205.77ms |
+| US full | 3,324,906→2,853,213 (−14.2%) | 16,445,021 | 403.72ms |
+
+기준 gzip은 이전 운영 3회 측정으로, 이번 요청과 부하·연결이 matched되지 않아 완료시간의 인과 비교는 불가하다. 전송/호스트 편차가 큰 관측이며 full 결과에는 기준 306.2/360.1ms 대비 KR 단축, US 지연도 보인다. 확정 이득은 gzip bytes 감소와 계약 유효성이다. 같은 조건 matched 속도 검증이 계속 필요하다.
