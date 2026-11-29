@@ -363,26 +363,33 @@ function gzipJsonStream(
         await flush();
         let hasWrittenBatch = false;
         let batchIndex = 0;
+        let pendingBatchWrite: Promise<void> | null = null;
         for await (const batchItems of items) {
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
-          if (hasWrittenBatch) await write(",");
           const minifyStartedAt = performance.now();
           const minifiedBatch = minifyPublicDailyExportBatch(batchItems);
           const minifyMs = performance.now() - minifyStartedAt;
           metrics.jsonMinifyDurationMs += minifyMs;
+          // Minify the next ready DB batch while zlib processes the previous one.
+          // Keep at most one batch write pending to bound additional memory.
+          if (pendingBatchWrite) await pendingBatchWrite;
+          if (hasWrittenBatch) await write(",");
+          const currentBatchIndex = batchIndex;
           const writeStartedAt = performance.now();
-          await write(minifiedBatch);
-          metrics.gzipBatchWriteSamples.push({
-            batchIndex,
-            inputCodeUnits: batchItems.length,
-            minifiedBytes: minifiedBatch.length,
-            minifyMs: Number(minifyMs.toFixed(2)),
-            writeCallbackMs: Number((performance.now() - writeStartedAt).toFixed(2)),
+          pendingBatchWrite = write(minifiedBatch).then(() => {
+            metrics.gzipBatchWriteSamples.push({
+              batchIndex: currentBatchIndex,
+              inputCodeUnits: batchItems.length,
+              minifiedBytes: minifiedBatch.length,
+              minifyMs: Number(minifyMs.toFixed(2)),
+              writeCallbackMs: Number((performance.now() - writeStartedAt).toFixed(2)),
+            });
           });
           batchIndex += 1;
           hasWrittenBatch = true;
         }
+        if (pendingBatchWrite) await pendingBatchWrite;
         activeCompressor.end("]");
       })().catch((error: unknown) => activeCompressor.destroy(error instanceof Error ? error : new Error("GZIP_STREAM_FAILED")));
     },
