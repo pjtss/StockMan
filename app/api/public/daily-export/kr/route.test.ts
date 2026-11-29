@@ -62,6 +62,10 @@ function fullRequest() {
   return new Request("http://localhost/api/public/daily-export/test?format=full");
 }
 
+function compactRequest() {
+  return new Request("http://localhost/api/public/daily-export/test?format=compact");
+}
+
 function waitForBackgroundStream() {
   return new Promise<void>((resolve) => setTimeout(resolve, 100));
 }
@@ -303,6 +307,45 @@ describe("public gzip daily export", () => {
     resolveBatch?.({ rows: [batch] });
     await waitForBackgroundStream();
     expect(getCachedPublicDailyExport("KR", "full")?.state).toBe("HIT");
+    dateNowSpy.mockRestore();
+  });
+
+  it("serializes background refreshes across formats while stale responses stay immediate", async () => {
+    const eligible = { market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true };
+    const batch = makeRow("KOSPI", "005930", "KRW");
+    queryMock
+      .mockResolvedValueOnce({ rows: [eligible] })
+      .mockResolvedValue({ rows: [makeBatch([batch])] });
+
+    const initialFull = await getKrExport(fullRequest());
+    const initialCompact = await getKrExport(compactRequest());
+    await Promise.all([initialFull.arrayBuffer(), initialCompact.arrayBuffer()]);
+
+    let resolveFirst: ((value: { rows: ReturnType<typeof makeBatch>[] }) => void) | undefined;
+    let resolveSecond: ((value: { rows: ReturnType<typeof makeBatch>[] }) => void) | undefined;
+    queryMock.mockReset();
+    queryMock
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve; }));
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 8 * 60_000 + 1);
+
+    const [staleFull, staleCompact] = await Promise.all([
+      getKrExport(fullRequest()),
+      getKrExport(compactRequest()),
+    ]);
+    expect(staleFull.headers.get("x-public-daily-export-cache")).toBe("STALE");
+    expect(staleCompact.headers.get("x-public-daily-export-cache")).toBe("STALE");
+    await Promise.all([staleFull.arrayBuffer(), staleCompact.arrayBuffer()]);
+    await waitForBackgroundStream();
+    expect(queryMock).toHaveBeenCalledTimes(1);
+
+    resolveFirst?.({ rows: [makeBatch([batch])] });
+    await waitForBackgroundStream();
+    expect(queryMock).toHaveBeenCalledTimes(2);
+    resolveSecond?.({ rows: [makeBatch([batch])] });
+    await waitForBackgroundStream();
+    expect(getCachedPublicDailyExport("KR", "full")?.state).toBe("HIT");
+    expect(getCachedPublicDailyExport("KR", "compact")?.state).toBe("HIT");
     dateNowSpy.mockRestore();
   });
 

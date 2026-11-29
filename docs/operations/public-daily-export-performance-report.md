@@ -1898,3 +1898,7 @@ full MISS timing KR: total6.131/universe1.048/batch wall2.935초; US:18.100/8.17
 compact cold MISS KR2.881초/1,113,428B, US3.150초/2,643,817B; HIT 중앙201/415ms. activation은 timer 전에 localhost GET을 drain한다. run46179741349 후 첫 GET MISS는 archive helper 누락이 원인이었다. workflow copy와 preflight gate를 추가했다.
 
 run46181173815 후 **첫 외부 GET부터 HIT**: KR HTTP200/headers614ms/전체1.082초/2,337 ticker/46,740봉/1,113,428B; US200/161ms/682ms/5,011 ticker/98,500봉/2,643,822B. gunzip JSON의 ticker·marketCap·daily, count, max20 통과. 다른 시점 측정이라 MISS 대비 인과비교는 아니며 release 후 HIT 동작을 확인했다.
+
+### 2026-11-29 — stale refresh DB pool 직렬화 후보
+
+00:32:33Z 동시 stale 네 요청의 background refresh 시작 간격은0.28초였다. 완료8.22–8.89초, pool waiting 정점12–15, US full pool acquire 누계32.37초(7 queries, 최대5.48초)였다. 이는 process-wide contention 신호이며 다른 DB 작업의 영향을 배제하지 못한다. 후보는 stale 응답을 즉시 반환하고 refresh만 process 내 직렬화한다. 집중 회귀26/26 통과. 다섯 분 grace 안에서 네 키를 갱신할 여유는 있지만 부하·실패 시 마지막 갱신은 늦어질 수 있다. 배포 후 stale 동시 응답과 refresh timings/pool 대기를 비교하고, 갱신이13분 상한에 접근하거나 pool pressure가 줄지 않으면 원복한다.

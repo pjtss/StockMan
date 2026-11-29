@@ -120,6 +120,7 @@ const EXPORT_CONFIG: Record<ExportMarket, {
 };
 
 const backgroundRefreshes = new Map<string, Promise<void>>();
+let backgroundRefreshQueue: Promise<void> = Promise.resolve();
 
 function queryEligibleUniverse(pool: Pick<PoolClient, "query">, market: ExportMarket) {
   const { universeTable, eligibility } = EXPORT_CONFIG[market];
@@ -149,7 +150,10 @@ function startBackgroundRefresh(market: ExportMarket, format: PublicDailyExportF
   const refreshKey = `${market}:${format}`;
   if (backgroundRefreshes.has(refreshKey)) return;
 
-  const refresh = (async () => {
+  // Keep stale responses immediate while serializing the four process-local refreshes.
+  // A single export can fan out across the whole PostgreSQL pool; refreshing all
+  // markets/formats at once only queues more pool clients and delays every refresh.
+  const refresh = backgroundRefreshQueue.then(async () => {
     try {
       const response = await getPublicDailyExport(market, format, { bypassResponseCache: true });
       if (response.status !== 200) {
@@ -163,7 +167,8 @@ function startBackgroundRefresh(market: ExportMarket, format: PublicDailyExportF
     } finally {
       backgroundRefreshes.delete(refreshKey);
     }
-  })();
+  });
+  backgroundRefreshQueue = refresh.catch(() => undefined);
   backgroundRefreshes.set(refreshKey, refresh);
 }
 
