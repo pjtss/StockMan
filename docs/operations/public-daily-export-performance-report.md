@@ -2057,4 +2057,16 @@ HIT 응답에서는 대체로 헤더 이후 body 수신이 완료시간의 대�
 
 같은 작업 직후의 HIT wire 측정으로 계산한 body throughput은 KR full 약8.68MB/s, US full 약3.18MB/s였다. US full의341,557B 절감은 이 throughput을 적용하면 약107ms 전송 단축 잠재치이며, replay 압축 추가시간26ms보다 크다. 계산은 전송·압축 overlap과 환경 변동을 무시하므로 성능 보장이 아니다. KR은 전송 잠재 절감 약18ms와 추가 압축 약12ms 차이만 남아 개선 신호가 작다. 이를 바탕으로 compact/KR 설정은 유지하고 US full만 level5 후보로 운영 trial한다. Node 공식 문서도 level별 속도/압축률 tradeoff를 설명한다([Node.js v22 zlib](https://nodejs.org/download/release/latest-jod/docs/api/zlib.html#memory-usage-tuning)).
 
-코드 변경은 `lib/public-daily-export.ts`의 내부 level 선택에 한정해 US full=5, 나머지=4로 했다. gzip 형식, API fields, ticker universe, 최대20봉, response headers는 유지한다. level map focused tests31/31과 전체 `npm run deploy:verify`가 통과했다(291 files passed/1 skipped,1,726 tests passed/3 skipped, typecheck, production build, standalone HTTP 및 Chrome smoke 포함). 배포 후 response gzip 크기와 raw SHA/JSON contract를 확인하고, 가능한 fresh `MISS` 또는 background refresh가 level5 gzip bytes를 생성했는지 operational timing과 함께 검증한다. US full의 body time이 반복해서 줄지 않거나 total MISS가 늘면 기존 level4로 복구 후 재배포한다. 현재는 trial 후보이며 운영 반영 결과는 다음 항목에 이어 기록한다.
+코드 변경은 `lib/public-daily-export.ts`의 내부 level 선택에 한정해 US full=5, 나머지=4로 했다. gzip 형식, API fields, ticker universe, 최대20봉, response headers는 유지한다. level map focused tests31/31과 전체 `npm run deploy:verify`가 통과했다(291 files passed/1 skipped,1,726 tests passed/3 skipped, typecheck, production build, standalone HTTP 및 Chrome smoke 포함). 운영 배포에서 level5 gzip 크기와 raw SHA/JSON contract를 확인했다. HIT 본문 중앙값은 내려갔지만 네트워크 throughput도 변해 지연 개선의 인과는 확정하지 않는다. 반복된 전체 요청에서 level5의 이득이 사라지거나 cold MISS 전체 시간이 늘면 level4 복구를 검토한다.
+### US full level5 배포 및 운영 API 검증 — 2026-11-29
+
+Commit `2fd1d842`의 OCI run [46245004568](https://github.com/pjtss/StockMan/actions/runs/46245004568)은 Verify, Package, SSH, Upload, Activate가 성공했다(활성화09:05:07Z). 직후 공개 API는 네 경로 모두 HTTP200/HIT 및 gzip 해제·JSON contract를 통과했다.
+
+| 경로 | gzip / raw bytes | ticker / candle / max | client median |
+|---|---:|---:|---:|
+| KR compact (3) | 1,113,428 / 5,142,281 | 2,337 / 46,740 / 20 | 827.5ms |
+| KR full (3) | 1,525,040 / 8,907,188 | 2,337 / 46,740 / 20 | 350.2ms |
+| US compact (3) | 2,643,817 / 11,041,367 | 5,011 / 98,500 / 20 | 467.9ms |
+| US full (10) | 3,324,998 / 18,964,448 | 5,011 / 98,500 / 20 | 492.8ms |
+
+각 원문 SHA는 기존 baseline과 같고 required fields/count 검증 오류0이었다. US full은 level4의3,666,463B보다341,465B(9.31%) 작아 실제 배포가 level5 결과를 반환함을 확인했다. 추가10회는 모두 HIT, TTFB 중앙50.2ms, body443.3ms, client 범위408.3–672.4ms였다. 이전 8회 HIT 중앙1,402.6ms보다 낮지만 throughput이3.18→7.50MB/s로 달라 65% 차이를 코드 효과로 귀속하지 않는다. 현 throughput 기준 본문 전송 절감 추정45.5ms는 local replay의 압축 추가시간26.4ms보다 크다. MISS 전체 완료시간과 OCI 압축 CPU는 아직 matched 측정하지 않아 지연 개선은 잠정이다.
