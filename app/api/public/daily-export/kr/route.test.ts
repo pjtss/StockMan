@@ -503,7 +503,7 @@ describe("public gzip daily export", () => {
       JSON.parse((query as { values: [string] }).values[0]).length,
     );
 
-    expect(batchSizes).toEqual([100, 1_000, 1_000, 401]);
+    expect(batchSizes).toEqual([50, 1_000, 1_000, 451]);
     expect(timing?.maxBatchQueryMs).toBeGreaterThanOrEqual(650);
     expect(timing?.timeToFirstTickerWriteMs).toBeLessThan(500);
     expect(payload).toHaveLength(2_501);
@@ -535,7 +535,7 @@ describe("public gzip daily export", () => {
     expect(getRecentPublicDailyExportTimings("US")[0]).toMatchObject({ batchCount: 8, batchWaveCount: 1, batchQueryCount: 8 });
   });
 
-  it("uses the proven 1,000-ticker batches for default compact US exports", async () => {
+  it("uses a 50-ticker first batch and proven 1,000-ticker batches for default compact US exports", async () => {
     const universeRows = Array.from({ length: 5_011 }, (_, index) => ({
       market: "NAS",
       code: `T${String(index).padStart(5, "0")}`,
@@ -555,7 +555,7 @@ describe("public gzip daily export", () => {
       JSON.parse((query as { values: [string] }).values[0]).length,
     );
 
-    expect(batchSizes).toEqual([100, 1_000, 1_000, 1_000, 1_000, 911]);
+    expect(batchSizes).toEqual([50, 1_000, 1_000, 1_000, 1_000, 961]);
     expect(getRecentPublicDailyExportTimings("US")[0]).toMatchObject({ batchCount: 6, batchWaveCount: 1, batchQueryCount: 6 });
   });
 

@@ -112,8 +112,8 @@ const EXPORT_CONFIG: Record<ExportMarket, {
     batchSize: 800,
     // Compact is the default format; production totals did not consistently improve at 800 rows.
     compactBatchSize: 1_000,
-    // Compact uses100 to reduce first-data delay without adding a query at current universe size.
-    compactFirstBatchSize: 100,
+    // Compact starts with50 keys to reduce first-data query work without adding a query at current universe size.
+    compactFirstBatchSize: 50,
     // Full returns to250 to avoid the extra query observed with a100-key first batch.
     firstBatchSize: 250,
   },

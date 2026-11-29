@@ -1,3 +1,9 @@
+### 2026-11-29 — US compact 첫 ticker batch 대기시간 후보
+- 목적/범위: 최신 production timing에서 US compact first ticker write가275ms였고 전체 데이터는5,011 ticker다. 현재 첫 batch100을50으로 줄여 첫 aggregate query의 작업량을 줄이되 후속 batch1,000과 총 query 수6개는 유지하는 후보를 구현했다. 공개 payload, 정렬, gzip, ticker universe는 변경하지 않는다.
+- 변경: `lib/public-daily-export.ts`의 US compact first batch100→50, `app/api/public/daily-export/kr/route.test.ts`에서 5,011티커 `[50,1000,1000,1000,1000,961]` 및 2,501티커 경계 `[50,1000,1000,451]`를 확인한다.
+- 로컬 검증: 집중 route suite27/27 통과. 전체 `npm run deploy:verify` 통과(291 test files passed/1 skipped, 1,717 tests passed/3 skipped, production build, typecheck, documentation/API/security/cron audits, standalone HTTP/Chrome smoke).
+- 운영 검증 상태: 배포 후 US compact fresh MISS에서 first ticker, batch wall, server/client total, gzip bytes 및 payload SHA/count/max20을 측정해 이전100행 기준과 비교한 뒤 유지 또는 원복을 결정한다. 아직 성능 이득으로 간주하지 않는다.
+
 ### 2026-11-29 — Cursor 결과 전달 운영 측정
 - 배포: `cc916508`의 전체 검증(291 test files passed/1 skipped, 1,717 tests passed/3 skipped, build/typecheck/docs/API/security/cron/standalone/Chrome smoke) 통과. OCI [run 46221942171](https://github.com/pjtss/StockMan/actions/runs/46221942171) Verify/Package/Upload/Activate 모두 성공.
 - 측정: UTC03:55–03:57에 cursor mode 16회(시장/형식별4회, 각 order2회), 실제 첫 batch 크기에서 aggregate query와 비교. 모든 결과는 outputEquivalent=true, row/ticker 수 일치, JSON code-unit 길이 일치였다(KR full/compact1,891,270/1,085,770; US full/compact883,136/200,124). Aggregate/cursor total/first-row median(ms): KR full303/325/80, KR compact160/184/87, US full31/46/38, US compact8.4/15.7/6.5. 개별 query는5–1,406ms 사이로 크게 변동하고 query order에 따라 승자가 바뀌었다. Cursor first-row는 ticker 데이터 도착시간이지만 aggregate total과 직접 비교 가능한 지표가 아니다. 이 표본은 total latency 이득을 보이지 않는다.
