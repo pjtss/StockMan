@@ -201,3 +201,11 @@ Commit `7f497c09` OCI workflow [46318489178](https://github.com/pjtss/StockMan/a
 배포 직후 및 다음 stale refresh에서 default compact-v2 fresh generation 기록은 KR total2,403/2,300ms, batch wall1,601/1,998ms, first ticker321/369ms였다. 직전 기존 batch 설정의 운영 fresh 표본은 KR total1,611/1,665ms, batch wall836/1,380ms, first ticker907/1,386ms였다. 새 설정에서 first ticker는 더 일찍 나왔지만 전체 fresh generation 완료와 batch wall은 반복 개선을 보이지 않고 더 느린 값이었다. 표본은 운영시각·cache/universe 상태·동시 DB load가 완전히 matched된 A/B가 아니므로 batch size의 인과 효과나 개선율로 단정하지 않는다. 다만 API를 호출하는 consumer는 압축 파일 전체를 수신·해제해야 사용할 수 있고 first partial ticker만 빨라진 것으로 전체 속도 향상이 성립하지 않는다.
 
 판정: 최초 100 ticker 분리는 early stream signal만 보이고 전체 API fresh completion을 개선한다는 증거가 없었다. 속도 최우선 기준을 충족하지 않아 KR compact/compact-v2의100+560 경계를 철회하고 기존500 ticker batch로 복구한다. 응답 bytes/hash/schema는 그대로이며 rollback도 전체 검증·배포 후 public API 및 timing을 재확인한다. 운영 gzip HITS에서는 server batch 설정이 실행되지 않으므로 HIT latency 변화는 이번 후보의 영향으로 귀속하지 않는다.
+
+#### 500건 batch 복구 배포 후 최종 운영 확인
+
+복구 commit `84b8aa66`의 OCI workflow [46320685983](https://github.com/pjtss/StockMan/actions/runs/46320685983)이 Verify·Package·Upload·Activate 모두 성공했다. rollback release 후 default compact-v2 API를 각 시장5회 interleave GET했다. 10건 전부 HTTP200/HIT/application-gzip, gzip decode와 JSON parse, ticker/marketCap/daily, returnedCount와 candle 개수, tuple 길이8, max20을 확인해 오류가 없었다. raw SHA는 기존과 같은 KR `0eb707a679b98c721d2df57e7eab6388a814f1f943f4850407decf235b1103d8`, US `e6a76861a2b94170ca340bf34766aa19bc6910679ff064c0bb1587042f95c29b`; raw bytes4,394,441/9,451,521, gzip bytes1,022,643/2,372,891이었다. HTTP client completion p50는 KR194.91ms/US370.25ms였으나 candidate release의 별도 시간대 HIT p50와 matched가 아니므로 batch 변경 효과로 해석하지 않는다.
+
+rollback activation의 in-process default compact-v2 fresh warm timing은 KR total3,715ms, first ticker1,798ms, batch wall2,502ms, pool waiting peak4; US total11,411ms, first ticker1,006ms, batch wall7,690ms, pool waiting peak5였다. API bytes/schema는 정상이며 KR/US의 activation 시각과 DB/pool load가 달라 직접 전후 latency 비교값으로 사용하지 않는다. 이는 restored current baseline의 현재 운영 계측이고, 이전 candidate 대비 matched A/B로 rollback 속도 개선을 입증하는 수치는 아니다. batch 경계는 기존500으로 복구된 상태다.
+
+최종 판정: 이 iteration은 KR early-first-batch 후보가 전체 consumer completion을 개선하지 못해 채택되지 않았고, 기준 설정으로 복구·운영 배포했다. 단기 안전 확인은 성공했으며 성능 향상률을 주장하지 않는다. 후속 후보는 실제 full payload completion을 기준으로, 동일 상태의 반복 표본에서 개선이 입증될 때만 반영한다.
