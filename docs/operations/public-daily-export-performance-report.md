@@ -16,6 +16,23 @@ API 사용 계약은 [공개 API 매뉴얼](../../public/api-reference.md)을, �
 
 이 진단은 query result의 행별 전달 후보를 검증하는 첫 단계다. `pg`가 모든 행을 메모리에 materialize한 뒤 시간을 재므로 실제 cursor/stream으로 DB 결과를 gzip에 직접 연결했을 때의 이득, 메모리, pool 연결 점유, 첫 ticker 지연을 측정하지 않는다. 또한 비교 두 query는 순차 실행이라 각 API 호출 자체가 DB를 추가로 읽고 두 번째 query가 warm-cache 이점을 받을 수 있다. 운영에서는 양 order를 교차해 반복하고 정확한 JSON 코드 단위 수 및 `outputEquivalent=true`를 먼저 확인한다. 의미 있고 반복되는 차이가 확인되어야 cursor 후보를 별도 검토한다. PostgreSQL wire protocol의 `DataRow`/portal 동작은 [공식 protocol flow 문서](https://www.postgresql.org/docs/current/protocol-flow.html), Node `pg-cursor` 인터페이스는 [node-postgres cursor API](https://node-postgres.com/apis/cursor)에 설명돼 있다. 이번 진단 추가 자체는 공개 API 성능 개선으로 계산하지 않는다.
 
+OCI 배포 run [46219182531](https://github.com/pjtss/StockMan/actions/runs/46219182531)은 전체 Verify·Package·Upload·Activate 성공으로 완료됐다. 운영에서 32회 probe(각 시장/형식별 8회, order별 4회)를 실행했다. 모든 호출에서 aggregate와 row 결과가 바이트 문자열 기준 동등했고 UTF-16 길이도 일치했다(KR full/compact 1,891,270/1,085,770; US full/compact 883,136/200,124 code units). 시장/형식/order별 4회 query 완료 중앙값은 다음과 같다.
+
+| 시장/형식 | 순서 | aggregate | rows |
+|---|---|---:|---:|
+| KR full | aggregate first | 162ms | 238ms |
+| KR full | rows first | 169ms | 81ms |
+| KR compact | aggregate first | 79ms | 57ms |
+| KR compact | rows first | 81ms | 36ms |
+| US full | aggregate first | 22ms | 25ms |
+| US full | rows first | 21ms | 18ms |
+| US compact | aggregate first | 7ms | 7ms |
+| US compact | rows first | 7ms | 7ms |
+
+왕복 시간이 약6–382ms로 크게 출렁이고, row 방식은 KR 일부 조건에서 빠르지만 KR full/aggregate-first와 US compact에서는 같은 이득이 재현되지 않았다. 두 query의 순서 효과도 일정하지 않아 이 결과로 전체 API 개선률을 주장하거나 exporter를 교체할 수 없다. 공개 응답은 기존 cache HIT gzip을 받아 HTTP200, gunzip/JSON parsing, ticker·marketCap·daily 필드, returnedCount, 최대20봉 계약을 다시 확인한다. 다음 실험은 실제 cursor의 first-row 도착과 stream completion을 측정해야 하며, 성능 효과가 확인되기 전까지 production exporter SQL/전달 방식을 유지한다.
+
+2026-11-29 UTC 운영 공개 API 재검증은 네 응답 모두 HTTP200/HIT/`application/gzip`이었다. 순차 client 완료시간 KR compact/full511/502ms, US compact/full476/1,231ms; gzip 크기1,113,428/1,525,040/2,643,817/3,666,463B. gunzip/JSON parse 뒤 ticker 수2,337/2,337/5,011/5,011, 필수 필드·returnedCount 오류0, 봉 상한20을 확인했고 raw SHA는 기존 운영 기준과 일치했다. 이는 probe 배포 뒤 계약 확인이며 cold MISS 비교가 아니므로 진단 추가의 공개 API 속도 효과는 아니다.
+
 ### 2026-11-29 — sequential compact API observation
 
 Canonical production compact GETs were run sequentially five times per market. All ten responses were HTTP200 `application/gzip`. KR returned `MISS` then four `HIT`s at2,619.1/419.7/252.7/428.6/236.8ms; the four HIT median was336.2ms. US returned `MISS` then four `HIT`s at3,547.5/635.6/517.8/454.4/412.3ms; the HIT median was486.1ms. The gzip sizes remained1,113,428B KR and2,643,817B US across each market's five calls. Gzip-body SHA-256 was stable within each market (`7633ef840c14d38158990415c929caf35fcf67cc9027f8e3fa1d5be0e7659d67` KR; `dc10991435ab03c4450ef554a1a7d28a5e29039f24741f48b1aa83439100a412` US).
