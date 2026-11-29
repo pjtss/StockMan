@@ -66,9 +66,9 @@ HIT 완료시간은 시장과 형식 사이에서 뚜렷하고 일관된 순위�
 
 ## Implementation and delivery
 
-코드는 `compact-v2`를 기본값으로 하고 명시적 `format=compact`와 `format=full`의 기존 응답 형식을 유지한다. v2는 compact 배치 크기/동시성 및 gzip 설정을 공유한다. 프로세스 캐시는 여섯 시장/형식 응답을 지원하며 OCI activation/warm timer는 KR·US 세 형식을 순차 예열한다. 이 배포에서 v2와 full 예열은 로그에 성공으로 남았지만 compact 예열은 `terminated` 경고로 종료됐다. 이후 public GET에서 compact가 MISS로 생성된 뒤 HIT로 확인됐다. 운영 API 데이터 계약은 수정 배포 후 검증을 통과했다.
+코드는 `compact-v2`를 기본값으로 하고 명시적 `format=compact`와 `format=full`의 기존 응답 형식을 유지한다. v2는 compact 배치 크기/동시성 및 gzip 설정을 공유한다. 프로세스 캐시는 여섯 시장/형식 응답을 지원하고 OCI activation/warm timer는 KR·US 세 형식을 순차 예열한다. 첫 compact-v2 배포에서 compact 예열의 `terminated` 경고가 관찰됐으나, 후속 query 이름 분리 뒤 수정 배포 로그에서 여섯 예열이 모두 완료됐고 운영 8개 GET은 HIT 및 parity 검증을 통과했다. 자세한 근거는 아래 후속 절에 기록한다.
 
-초기 commit `3d7bf748`의 workflow [46273947890](https://github.com/pjtss/StockMan/actions/runs/46273947890)은 배포 단계까지 성공했지만, 사후 schema 검사에서 compact-v2 기본 응답이 full object candle을 반환하는 문제를 발견했다. 수정 commit `58b7055d`는 `npm run deploy:verify` 통과 뒤 branch/`oci`에 push됐고 [OCI workflow 46276637621](https://github.com/pjtss/StockMan/actions/runs/46276637621) Verify·Package·Upload·Activate 모두 성공했다. 수정 후 운영 GET의 gzip decode, schema, 20봉 상한, default/v2 hash 및 tuple/full 값 parity가 통과했다. 상세 실패와 수정 근거는 위 표와 DEVELOPMENT_LOG에 기록했다. 남은 개선 항목은 activation 로그에서 관찰된 legacy compact cache warm `terminated`의 원인 조사다.
+초기 commit `3d7bf748`의 workflow [46273947890](https://github.com/pjtss/StockMan/actions/runs/46273947890)은 배포 단계까지 성공했지만, 사후 schema 검사에서 compact-v2 기본 응답이 full object candle을 반환하는 문제를 발견했다. 수정 commit `58b7055d`는 `npm run deploy:verify` 통과 뒤 branch/`oci`에 push됐고 [OCI workflow 46276637621](https://github.com/pjtss/StockMan/actions/runs/46276637621) Verify·Package·Upload·Activate 모두 성공했다. 수정 후 운영 GET의 gzip decode, schema, 20봉 상한, default/v2 hash 및 tuple/full 값 parity가 통과했다. 후속 [query-name 수정 commit `6fabb449`](https://github.com/pjtss/StockMan/commit/6fabb4497a25080d2ceb32004a0756ef3b26a2d4)도 전체 배포 검증과 [OCI workflow 46280681147](https://github.com/pjtss/StockMan/actions/runs/46280681147)을 통과해 예열 6건 및 운영 HIT/parity를 확인했다. 상세 실패와 운영 실측은 위 표와 DEVELOPMENT_LOG에 기록했다. 향후 성능 개선은 gzip 크기 이득 외에 일관된 API latency 향상을 cold MISS 구간별 운영 계측으로 찾아가는 것이다.
 
 ### prepared statement format 이름 분리 후속
 
