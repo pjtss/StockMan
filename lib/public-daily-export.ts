@@ -427,6 +427,8 @@ export async function getPublicDailyExport(
       headers: {
         "content-type": "application/gzip",
         "content-disposition": `attachment; filename="daily-candles-${market.toLowerCase()}${format === "full" ? "" : `-${format}`}.json.gz"`,
+        // Cached snapshots are complete gzip files with a known byte length; use length framing instead of chunked.
+        "content-length": String(cached.bytes.byteLength),
         "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
         pragma: "no-cache",
         expires: "0",
