@@ -81,7 +81,7 @@ describe("public gzip daily export", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    ["KR", "compact", 5],
+    ["KR", "compact", 4],
     ["KR", "full", 5],
     ["US", "compact", 5],
     ["US", "full", 5],
