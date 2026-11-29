@@ -68,6 +68,29 @@ HIT 완료시간은 시장과 형식 사이에서 뚜렷하고 일관된 순위�
 
 코드는 `compact-v2`를 기본값으로 하고 명시적 `format=compact`와 `format=full`의 기존 응답 형식을 유지한다. v2는 compact 배치 크기/동시성 및 gzip 설정을 공유한다. 프로세스 캐시는 여섯 시장/형식 응답을 지원하고 OCI activation/warm timer는 KR·US 세 형식을 순차 예열한다. 첫 compact-v2 배포에서 compact 예열의 `terminated` 경고가 관찰됐으나, 후속 query 이름 분리 뒤 수정 배포 로그에서 여섯 예열이 모두 완료됐고 운영 8개 GET은 HIT 및 parity 검증을 통과했다. 자세한 근거는 아래 후속 절에 기록한다.
 
+## 기본 compact-v2 gzip 속도 후보 재측정 — 2026-11-30
+
+운영 default API(`/api/public/daily-export/{kr,us}`)를 읽기 전용 GET으로 각각 내려받고 원문 gzip을 해제했다. HTTP200이었고 2,337/5,011 ticker, 각 ticker의 `ticker`·`marketCap`·`daily` 필드 및 최대20봉을 확인했다. 원문 raw JSON 크기는 KR4,374,085B/US9,384,127B이며 SHA-256은 앞서 확정한 default v2 기준과 일치했다. 운영 gzip은 KR1,022,643B/US2,372,259B였다. 뒤의 US replay level5 출력은2,372,255B로 4B 차이가 있는데, API의 5초 heartbeat flush 경계에 따른 차이일 수 있으며 원문 SHA는 같았다.
+
+운영 raw JSON을 기존 export batch/write 경계로 나눠 Node.js `createGzip` level1–5를 각15회 교차 실행하고 처음3회 warm-up을 제외한12회 중앙값을 비교했다. `windowBits=12`, KR/US `memLevel=8/9`, `chunkSize=64KiB`, 기본 전략, opening `[` 뒤 flush, batch별 write 및 마지막 `]`를 고정했다. 매 출력은 gunzip 후 source raw JSON 전체 byte와 SHA가 일치했다. Node 공식 문서는 gzip level을 압축 속도와 압축률의 trade-off로 설명한다([zlib API](https://nodejs.org/api/zlib.html#threadpool-usage-and-performance-considerations)).
+
+| 시장 | level | 압축 완료 중앙값 | process CPU 중앙값 | gzip bytes |
+|---|---:|---:|---:|---:|
+| KR | 1 | 92.71ms | 95ms | 1,132,572 |
+| KR | 2 | 96.51ms | 109ms | 1,120,909 |
+| KR | 3 | 94.35ms | 125ms | 1,118,944 |
+| KR | 4 | 103.41ms | 110ms | 1,048,479 |
+| KR | 5 (운영) | 117.97ms | 140ms | 1,022,643 |
+| US | 1 | 200.11ms | 218ms | 2,679,295 |
+| US | 2 | 202.66ms | 234ms | 2,650,811 |
+| US | 3 | 206.89ms | 250ms | 2,645,117 |
+| US | 4 | 224.00ms | 265ms | 2,453,291 |
+| US | 5 (운영) | 260.21ms | 297ms | 2,372,255 |
+
+level1은 level5보다 replay 압축 시간이 KR25.26ms/US60.10ms 짧았지만 gzip 본문은 각각109,929B(10.74%)/307,040B(12.94%) 커졌다. 운영 성능 기록의 HIT 전체 다운로드 중앙값은 KR260.3ms/US482.3ms였다. 이 값과 현재 gzip 크기로 계산한 처리량에 추가 bytes를 대입하면 level1 본문 증가분은 약28ms/62ms다. 서로 다른 요청을 결합한 추정이며 matched A/B가 아니다.
+
+판정: level map을 바꾸지 않았다. 일반 HIT는 cache된 gzip bytes를 그대로 보내므로 낮은 level의 압축 CPU 절감이 없고, 더 큰 본문만 전송한다. MISS/background refresh에서는 level1 압축이 더 빨랐지만 전체 사용자 완료시간에서 추가 wire bytes를 상쇄하는지 운영 matched MISS로 확인하지 못했다. 따라서 level1–3은 API 속도 개선으로 채택하지 않았고 기본 level5를 유지한다. 인증 운영 timing snapshot(2026-11-29 16:36 UTC)에서 compact-v2 생성 `totalElapsedMs`는 KR3,019ms/US5,281ms, `batchQueryWallMs`는2,081/2,787ms였다. 이는 병목이 압축 level 하나에 한정되지 않음을 보여주는 단일 표본이다. CPU delta는 process-wide이므로 개별 요청의 gzip CPU로 해석하지 않는다. 다음 최적화는 반복 matched MISS 또는 운영 단계 계측에서 DB batch/query wall이나 사용자 완료시간이 개선되는 후보로 한정한다.
+
 초기 commit `3d7bf748`의 workflow [46273947890](https://github.com/pjtss/StockMan/actions/runs/46273947890)은 배포 단계까지 성공했지만, 사후 schema 검사에서 compact-v2 기본 응답이 full object candle을 반환하는 문제를 발견했다. 수정 commit `58b7055d`는 `npm run deploy:verify` 통과 뒤 branch/`oci`에 push됐고 [OCI workflow 46276637621](https://github.com/pjtss/StockMan/actions/runs/46276637621) Verify·Package·Upload·Activate 모두 성공했다. 수정 후 운영 GET의 gzip decode, schema, 20봉 상한, default/v2 hash 및 tuple/full 값 parity가 통과했다. 후속 [query-name 수정 commit `6fabb449`](https://github.com/pjtss/StockMan/commit/6fabb4497a25080d2ceb32004a0756ef3b26a2d4)도 전체 배포 검증과 [OCI workflow 46280681147](https://github.com/pjtss/StockMan/actions/runs/46280681147)을 통과해 예열 6건 및 운영 HIT/parity를 확인했다. 상세 실패와 운영 실측은 위 표와 DEVELOPMENT_LOG에 기록했다. 향후 성능 개선은 gzip 크기 이득 외에 일관된 API latency 향상을 cold MISS 구간별 운영 계측으로 찾아가는 것이다.
 
 ### prepared statement format 이름 분리 후속
