@@ -469,8 +469,12 @@ export async function GET(request: Request) {
         rows: { durationMs: Number(aggregateResult.rows.durationMs.toFixed(2)), rowCount: aggregateResult.rows.rowCount, utf16CodeUnits: rowJson.length },
         outputEquivalent: aggregateJson === rowJson,
       }, { headers: { "cache-control": "no-store" } });
-    } catch {
-      return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      const rawCode = error && typeof error === "object" && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+      const diagnosticErrorCode = typeof rawCode === "string" && /^[A-Z0-9_]{1,12}$/.test(rawCode) ? rawCode : undefined;
+      return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE", ...(diagnosticErrorCode ? { diagnosticErrorCode } : {}) }, { status: 503, headers: { "cache-control": "no-store" } });
     }
   }
   if (searchParams.get("exportSummaryPlanOnly") === "true" || searchParams.get("exportSummaryAnalyzeOnly") === "true" || searchParams.get("exportSummaryAnalyzeBatchOnly") === "true") {

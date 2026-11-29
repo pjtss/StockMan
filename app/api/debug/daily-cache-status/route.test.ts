@@ -321,6 +321,19 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
+  it("returns only a safe diagnostic error code when a transfer query fails", async () => {
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "AAA", name: "Private Name" }] })
+      .mockRejectedValueOnce(Object.assign(new Error("sensitive database message"), { code: "42601" }));
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeMode=ordinal&probeLimit=1000"));
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body).toMatchObject({ ok: false, error: "EXPORT_TRANSFER_PROBE_UNAVAILABLE", diagnosticErrorCode: "42601" });
+    expect(JSON.stringify(body)).not.toMatch(/sensitive|Private Name|SELECT|FROM/i);
+  });
+
   it("measures cursor first-row and full-read timing while preserving aggregate output", async () => {
     const firstItem = '{"ticker":{"market":"NAS","code":"AAA"}}';
     const secondItem = '{"ticker":{"market":"NAS","code":"BBB"}}';

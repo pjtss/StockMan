@@ -1,7 +1,8 @@
 ### 2026-11-29 — DB JSON aggregation ordinal sort A/B 진단
 - 목적/범위: 공개 exporter의 DB batch query에서 문자열 `market, code` aggregate sort 비용이 실제로 의미 있는지 검증한다. 기존 JSONB ticker array에 PostgreSQL `WITH ORDINALITY`를 붙여 batch 입력 순번(bigint)으로 `string_agg` 정렬하는 read-only 비교 모드를 추가했다. PostgreSQL 공식 문서상 `WITH ORDINALITY`는 1부터 증가하는 bigint 열을 제공하며, 순서 의존 aggregate는 명시적인 `ORDER BY`를 필요로 한다([SRF](https://www.postgresql.org/docs/current/functions-srf.html), [aggregate](https://www.postgresql.org/docs/current/functions-aggregate.html)).
 - 변경 파일: `app/api/debug/daily-cache-status/route.ts`, 해당 route test. cron 인증을 유지하고 probe limit은1–1,000으로 제한하며 응답은 latency/길이/동등성만 포함한다. 공개 exporter SQL/API, payload, stock master, gzip은 수정하지 않는다.
-- 검증: 집중 진단 suite28/28 통과, TypeScript 검사 통과. 전체 `npm run deploy:verify`, OCI probe 배포 및 운영 A/B는 이어서 수행한다. 각 시장/format에서1,000 ticker로 key-order 대 ordinal-order 양방향 순서를 교차 비교하고, 출력이 바이트 단위로 같으며 반복적인 전체 query 이득이 있을 때만 별도 exporter 변경을 고려한다.
+- 운영 probe 1회는 HTTP503 `EXPORT_TRANSFER_PROBE_UNAVAILABLE`을 반환했다. route가 내부 오류를 일반화해 SQLSTATE를 숨기는 상태라 원인은 미확정이다. 추적용으로 이 cron 인증 route에 allowlist 형식 `[A-Z0-9_]{1,12}`의 오류 코드만 반환하도록 하고 DB 메시지/SQL/종목값은 숨긴다.
+- 검증: 오류 코드 제한 회귀를 포함한 집중 진단 suite29/29 및 TypeScript 검사 통과. 전체 `npm run deploy:verify` 통과 후 follow-up OCI 배포를 수행하고, 안전한 오류 코드를 통해 probe SQL 문제를 확인한 뒤 운영 A/B를 재개한다. 각 시장/format에서1,000 ticker로 key-order 대 ordinal-order 양방향 순서를 교차 비교하고, 출력 바이트 동등성과 반복적인 전체 query 이득이 있을 때만 별도 exporter 변경을 고려한다.
 
 ### 2026-11-29 — US compact 첫 ticker batch 후보 재검증 및 롤백
 - 목적/범위: first batch100→50 후보를 최신 성능 작업으로 재검토했다. 기존 운영 보고서에는 같은 후보가 이미 배포되었고 다음 refresh에서 첫 데이터 지연 개선이 재현되지 않아 `100`으로 롤백된 기록이 있었다. 이 근거를 사전에 대조하지 않고 같은 후보를 다시 실험한 것은 반복 작업이다.
