@@ -2114,3 +2114,16 @@ Commit c34fa6e2의 OCI run [46249764736](https://github.com/pjtss/StockMan/actio
 원문 SHA는 compact/full 순으로 KR 1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4 / 6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6, US cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228 / 51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619로 기존과 일치했다. 필수 ticker/marketCap/daily 누락0, returnedCount 불일치0, max daily20이었다. US full 운영 gzip은 timed heartbeat flush에 따라 exact replay 예상보다6B 차이가 있었지만 raw SHA는 같았다.
 
 8회 HIT 전체 중앙값은 종전 표본보다 일부 경로는 낮고 일부는 높았다. 요청 시점, network 처리량, 기존 표본의 cache 상태가 통제되지 않아 API latency 인과효과를 주장하지 않는다. 확정된 운영 효과는 네 출력 gzip 크기의 감소와 payload byte parity다. cache fill/refresh의 추가 compressor CPU는 로컬 replay 중앙 9.46–25.42ms였으며 OCI MISS 전체시간 및 process CPU 변화는 아직 직접 측정하지 않았다. 이 설정은 trial로 유지하고 후속 repeated MISS/refresh에서 user completion이나 warm timer에 부정적 신호가 반복될 때 해당 level을 조정한다.
+
+### gzip level6·7 후보 재측정 — 2026-11-29
+
+level5 배포 뒤 같은 운영 raw payload를 production ticker batch/write/flush 경계로 replay했다. Node v24.14.0, windowBits12, 운영 memLevel/chunkSize/default strategy를 고정하고 level5/6/7 순서를 교차한24회 비교(첫4회 warm-up 제외, 유효20회)에서 매 출력의 gunzip SHA가 raw 기준과 일치했다.
+
+| 경로 | level5 ms / bytes | level6 ms / bytes (추가시간 / 절감) | level7 ms / bytes (추가시간 / 절감) |
+|---|---:|---:|---:|
+| KR compact | 64.72 / 1,064,952 | 69.59 / 1,063,296 (+4.87ms / 1,656B) | 71.23 / 1,043,357 (+6.50ms / 21,595B) |
+| KR full | 81.30 / 1,372,455 | 96.08 / 1,364,445 (+14.78ms / 8,010B) | 106.33 / 1,358,166 (+25.03ms / 14,289B) |
+| US compact | 137.62 / 2,502,909 | 144.43 / 2,501,202 (+6.81ms / 1,707B) | 145.74 / 2,454,714 (+8.12ms / 48,195B) |
+| US full | 181.05 / 3,324,906 | 203.95 / 3,316,130 (+22.90ms / 8,776B) | 216.32 / 3,274,760 (+35.26ms / 50,146B) |
+
+운영 HIT body 속도 표본으로 환산한 level5→7 전송 절감 추정은 KR compact/full 약2.7/2.9ms, US compact/full 약6.5/8.7ms다. 별도 throughput 표본을 이용한 추정치이며 pair 실측이나 end-to-end A/B가 아니다. level6은 최대8.8KB만 줄이면서 압축에5–23ms가 더 들고, level7도 전 경로에서 압축시간 증가가 예상 body 전송 절감보다 크다. 따라서 gzip level은 네 경로 모두5로 유지한다. 다음 후보는 공개 응답의 첫 byte/user completion 또는 반복 cold MISS 총시간에서 개선이 직접 관찰될 때만 고려한다.
