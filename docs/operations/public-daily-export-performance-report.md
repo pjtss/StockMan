@@ -2127,3 +2127,5 @@ level5 배포 뒤 같은 운영 raw payload를 production ticker batch/write/flu
 | US full | 181.05 / 3,324,906 | 203.95 / 3,316,130 (+22.90ms / 8,776B) | 216.32 / 3,274,760 (+35.26ms / 50,146B) |
 
 운영 HIT body 속도 표본으로 환산한 level5→7 전송 절감 추정은 KR compact/full 약2.7/2.9ms, US compact/full 약6.5/8.7ms다. 별도 throughput 표본을 이용한 추정치이며 pair 실측이나 end-to-end A/B가 아니다. level6은 최대8.8KB만 줄이면서 압축에5–23ms가 더 들고, level7도 전 경로에서 압축시간 증가가 예상 body 전송 절감보다 크다. 따라서 gzip level은 네 경로 모두5로 유지한다. 다음 후보는 공개 응답의 첫 byte/user completion 또는 반복 cold MISS 총시간에서 개선이 직접 관찰될 때만 고려한다.
+
+이번 측정 기록 배포의 OCI run [46252561854](https://github.com/pjtss/StockMan/actions/runs/46252561854)은 Verify·Package·Upload·Activate 모두 성공했다. 운영 문서 catalog 검색과 원문을 다시 읽어 새 level6·7 표가 제공되는 것을 확인했다(HTTP200, 427,288B). 네 공개 gzip API도 HTTP200/HIT/application-gzip으로 응답했고 gzip 해제, JSON parse, ticker/marketCap/daily.candles 구조 및 max20 검증이 통과했다. gzip bytes는 KR compact/full 1,064,952/1,372,455, US compact/full 2,502,909/3,324,906; raw bytes는 5,142,281/8,907,188/11,041,367/18,964,448다. raw SHA는 이전 운영 기준선과 모두 같고 구조 오류는0이다. 이는 문서 전용 배포 검증이며 latency 개선을 주장하지 않는다.
