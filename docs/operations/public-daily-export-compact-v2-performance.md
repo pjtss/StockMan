@@ -193,3 +193,11 @@ DB→Node transfer 가설을 다시 확인하기 위해 US100/US1000 각 6회에
 이 값을 근거로 KR compact/compact-v2의 첫 batch를100으로 낮추고 후속 batch를560으로 조정했다. 현재 production KR universe2,337개에서는 `[100,560,560,560,557]`으로 query 5개 및 한 wave를 유지한다. 첫 batch 결과가 생성되는 즉시 순서대로 stream에 쓰는 기존 동작을 활용해 첫 ticker 도착을 앞당기는 것이 목표다. API payload 필드와 순서, gzip level/헤더/cache, 종목 필터, 20봉 상한은 변경하지 않는다. 전체 user completion과 fresh refresh timing은 배포 후 운영에서 확인하기 전까지 개선으로 확정하지 않는다.
 
 배포 전 집중 route 테스트34/34 및 `npm run deploy:verify`가 통과했다(292 test files passed/1 skipped, 1,734 tests passed/3 skipped; OCI activation preflight, typecheck, production build, docs/API/security/cron audits, standalone HTTP 및 Chrome desktop/mobile smoke). 운영 배포 및 stale→fresh 계측, gzip decode/schema/raw SHA/max20 결과는 다음 절에 사후 기록한다.
+
+#### KR batch 후보 배포 후 운영 검증 및 철회
+
+Commit `7f497c09` OCI workflow [46318489178](https://github.com/pjtss/StockMan/actions/runs/46318489178)은 Verify·Package·Upload·Activate 성공으로 끝났다. 운영 default compact-v2 GET 각5회는 전부 HTTP200/HIT이며 gzip decode, JSON parse, `ticker`·`marketCap`·`daily`, returnedCount/candle count, tuple8 및 max20 검사 오류가 없었다. KR는2,337 ticker, gzip/raw1,022,643/4,394,441B, raw SHA `0eb707a679b98c721d2df57e7eab6388a814f1f943f4850407decf235b1103d8`; US는5,011 ticker,2,372,255/9,451,521B, SHA `e6a76861a2b94170ca340bf34766aa19bc6910679ff064c0bb1587042f95c29b`로 기존 output과 같았다. HIT 전체수신 p50는 KR407.67ms/US634.87ms였으나 이 구간은 batch 설정 변경의 실행경로가 아니며 이전과 matched network 표본도 아니므로 이 변경의 속도 지표로 사용하지 않는다.
+
+배포 직후 및 다음 stale refresh에서 default compact-v2 fresh generation 기록은 KR total2,403/2,300ms, batch wall1,601/1,998ms, first ticker321/369ms였다. 직전 기존 batch 설정의 운영 fresh 표본은 KR total1,611/1,665ms, batch wall836/1,380ms, first ticker907/1,386ms였다. 새 설정에서 first ticker는 더 일찍 나왔지만 전체 fresh generation 완료와 batch wall은 반복 개선을 보이지 않고 더 느린 값이었다. 표본은 운영시각·cache/universe 상태·동시 DB load가 완전히 matched된 A/B가 아니므로 batch size의 인과 효과나 개선율로 단정하지 않는다. 다만 API를 호출하는 consumer는 압축 파일 전체를 수신·해제해야 사용할 수 있고 first partial ticker만 빨라진 것으로 전체 속도 향상이 성립하지 않는다.
+
+판정: 최초 100 ticker 분리는 early stream signal만 보이고 전체 API fresh completion을 개선한다는 증거가 없었다. 속도 최우선 기준을 충족하지 않아 KR compact/compact-v2의100+560 경계를 철회하고 기존500 ticker batch로 복구한다. 응답 bytes/hash/schema는 그대로이며 rollback도 전체 검증·배포 후 public API 및 timing을 재확인한다. 운영 gzip HITS에서는 server batch 설정이 실행되지 않으므로 HIT latency 변화는 이번 후보의 영향으로 귀속하지 않는다.

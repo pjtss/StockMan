@@ -126,10 +126,6 @@ const EXPORT_CONFIG: Record<ExportMarket, {
     universeTable: "kr_common_stock_universe",
     eligibility: "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false",
     batchSize: EXPORT_BATCH_SIZE,
-    // Compact starts with a small ordered batch for earlier stream data, then keeps
-    // the current five-query wave for today's eligible KR universe size.
-    compactBatchSize: 560,
-    compactFirstBatchSize: 100,
   },
   US: {
     universeTable: "us_common_stock_universe",
