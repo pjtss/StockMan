@@ -292,6 +292,35 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     }
   });
 
+  it("compares key ordering with JSONB ordinality at a bounded batch size", async () => {
+    const aggregateJson = '{"ticker":{"market":"NAS","code":"AAA"}},{"ticker":{"market":"NAS","code":"BBB"}}';
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "AAA", name: "Private Name A" }, { market: "NAS", code: "BBB", name: "Private Name B" }] })
+      .mockResolvedValueOnce({ rows: [{ items_json: aggregateJson }] })
+      .mockResolvedValueOnce({ rows: [{ items_json: aggregateJson }] });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeMode=ordinal&probeOrder=ordinal-first&probeLimit=1000&format=compact"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, probeMode: "ordinal", order: "ordinal-first", tickerCount: 2, outputEquivalent: true, aggregate: { utf16CodeUnits: aggregateJson.length }, ordinal: { utf16CodeUnits: aggregateJson.length } });
+    expect(JSON.stringify(body)).not.toContain("Private Name");
+    expect(mocks.query).toHaveBeenCalledTimes(3);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("LIMIT 1000");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("WITH ORDINALITY");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("ORDER BY sort_order");
+    expect(mocks.query.mock.calls[2]?.[0]).toContain("ORDER BY sort_market, sort_code");
+    for (const [sql] of mocks.query.mock.calls.slice(1)) {
+      expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
+    }
+  });
+
+  it("rejects a transfer probe limit above one thousand before querying", async () => {
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeMode=ordinal&probeLimit=1001"));
+    expect(response.status).toBe(400);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("measures cursor first-row and full-read timing while preserving aggregate output", async () => {
     const firstItem = '{"ticker":{"market":"NAS","code":"AAA"}}';
     const secondItem = '{"ticker":{"market":"NAS","code":"BBB"}}';

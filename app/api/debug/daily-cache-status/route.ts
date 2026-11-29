@@ -299,7 +299,12 @@ export async function GET(request: Request) {
       ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false"
       : `u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`;
     const format = searchParams.get("format") === "full" ? "full" : "compact";
-    const tickerLimit = market === "US" ? (format === "full" ? 250 : 100) : 500;
+    const defaultTickerLimit = market === "US" ? (format === "full" ? 250 : 100) : 500;
+    const requestedLimitText = searchParams.get("probeLimit");
+    const tickerLimit = requestedLimitText === null ? defaultTickerLimit : Number(requestedLimitText);
+    if (!Number.isSafeInteger(tickerLimit) || tickerLimit < 1 || tickerLimit > 1_000) {
+      return NextResponse.json({ ok: false, market, error: "INVALID_EXPORT_TRANSFER_PROBE_LIMIT", maxLimit: 1_000 }, { status: 400, headers: { "cache-control": "no-store" } });
+    }
     const candleColumn = format === "compact" ? "compact_candles" : "full_candles";
     const candleSchema = format === "compact"
       ? ", 'candleEncoding', 'tuple-v1', 'candleFields', json_build_array('date', 'open', 'high', 'low', 'close', 'volume', 'tradingValue', 'fetchedAt')"
@@ -314,13 +319,14 @@ export async function GET(request: Request) {
          LIMIT ${tickerLimit}`);
       if (keys.rows.length === 0) return NextResponse.json({ ok: false, market, error: "EXPORT_TRANSFER_PROBE_UNIVERSE_EMPTY" }, { status: 503, headers: { "cache-control": "no-store" } });
       const values = [JSON.stringify(keys.rows)];
-      const payloadSql = `
+      const getPayloadSql = (useOrdinality: boolean) => `
         /* public-daily-export-transfer-probe */
         WITH requested AS (
-          SELECT market, code, name
-            FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
+          SELECT market, code, name${useOrdinality ? ", input_order" : ""}
+            FROM jsonb_to_recordset($1::jsonb)${useOrdinality ? " WITH ORDINALITY" : ""}
+                 AS item(market text, code text, name text${useOrdinality ? ", input_order bigint" : ""})
         )
-        SELECT r.market AS sort_market, r.code AS sort_code, row_to_json(payload)::text AS item_json
+        SELECT r.market AS sort_market, r.code AS sort_code${useOrdinality ? ", r.input_order AS sort_order" : ""}, row_to_json(payload)::text AS item_json
           FROM requested r
           LEFT JOIN instrument_fundamental_snapshots f
             ON f.market = r.market AND f.code = r.code
@@ -344,13 +350,21 @@ export async function GET(request: Request) {
                    ) AS daily
           ) payload
          `;
+      const payloadSql = getPayloadSql(false);
+      const ordinalPayloadSql = getPayloadSql(true);
       const aggregateSql = `SELECT COALESCE(string_agg(item_json, ',' ORDER BY sort_market, sort_code), '') AS items_json FROM (${payloadSql}) exported`;
+      const ordinalAggregateSql = `SELECT COALESCE(string_agg(item_json, ',' ORDER BY sort_order), '') AS items_json FROM (${ordinalPayloadSql}) exported`;
       const rowsSql = `SELECT item_json FROM (${payloadSql}) exported ORDER BY sort_market, sort_code`;
       const order = searchParams.get("probeOrder") === "rows-first" ? "rows-first" : "aggregate-first";
       const cursorMode = searchParams.get("probeMode") === "cursor";
       const readAggregate = async () => {
         const startedAt = performance.now();
         const result = await pool.query<{ items_json: string }>(aggregateSql, values);
+        return { durationMs: performance.now() - startedAt, json: result.rows[0]?.items_json ?? "" };
+      };
+      const readOrdinalAggregate = async () => {
+        const startedAt = performance.now();
+        const result = await pool.query<{ items_json: string }>(ordinalAggregateSql, values);
         return { durationMs: performance.now() - startedAt, json: result.rows[0]?.items_json ?? "" };
       };
       const readRows = async () => {
@@ -419,6 +433,25 @@ export async function GET(request: Request) {
             utf16CodeUnits: pair.cursor.json.length,
           },
           outputEquivalent: pair.aggregate.json === pair.cursor.json,
+        }, { headers: { "cache-control": "no-store" } });
+      }
+      if (searchParams.get("probeMode") === "ordinal") {
+        const ordinalFirst = searchParams.get("probeOrder") === "ordinal-first";
+        const pair = ordinalFirst
+          ? await (async () => { const ordinal = await readOrdinalAggregate(); const aggregate = await readAggregate(); return { ordinal, aggregate }; })()
+          : await (async () => { const aggregate = await readAggregate(); const ordinal = await readOrdinalAggregate(); return { aggregate, ordinal }; })();
+        return NextResponse.json({
+          ok: true,
+          market,
+          format,
+          checkedAt: new Date().toISOString(),
+          executed: true,
+          probeMode: "ordinal",
+          order: ordinalFirst ? "ordinal-first" : "aggregate-first",
+          tickerCount: keys.rows.length,
+          aggregate: { durationMs: Number(pair.aggregate.durationMs.toFixed(2)), utf16CodeUnits: pair.aggregate.json.length },
+          ordinal: { durationMs: Number(pair.ordinal.durationMs.toFixed(2)), utf16CodeUnits: pair.ordinal.json.length },
+          outputEquivalent: pair.aggregate.json === pair.ordinal.json,
         }, { headers: { "cache-control": "no-store" } });
       }
       const aggregateResult = order === "rows-first" ? await (async () => { const rows = await readRows(); const aggregate = await readAggregate(); return { rows, aggregate }; })() : await (async () => { const aggregate = await readAggregate(); const rows = await readRows(); return { aggregate, rows }; })();

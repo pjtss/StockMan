@@ -1,3 +1,8 @@
+### 2026-11-29 — DB JSON aggregation ordinal sort A/B 진단
+- 목적/범위: 공개 exporter의 DB batch query에서 문자열 `market, code` aggregate sort 비용이 실제로 의미 있는지 검증한다. 기존 JSONB ticker array에 PostgreSQL `WITH ORDINALITY`를 붙여 batch 입력 순번(bigint)으로 `string_agg` 정렬하는 read-only 비교 모드를 추가했다. PostgreSQL 공식 문서상 `WITH ORDINALITY`는 1부터 증가하는 bigint 열을 제공하며, 순서 의존 aggregate는 명시적인 `ORDER BY`를 필요로 한다([SRF](https://www.postgresql.org/docs/current/functions-srf.html), [aggregate](https://www.postgresql.org/docs/current/functions-aggregate.html)).
+- 변경 파일: `app/api/debug/daily-cache-status/route.ts`, 해당 route test. cron 인증을 유지하고 probe limit은1–1,000으로 제한하며 응답은 latency/길이/동등성만 포함한다. 공개 exporter SQL/API, payload, stock master, gzip은 수정하지 않는다.
+- 검증: 집중 진단 suite28/28 통과, TypeScript 검사 통과. 전체 `npm run deploy:verify`, OCI probe 배포 및 운영 A/B는 이어서 수행한다. 각 시장/format에서1,000 ticker로 key-order 대 ordinal-order 양방향 순서를 교차 비교하고, 출력이 바이트 단위로 같으며 반복적인 전체 query 이득이 있을 때만 별도 exporter 변경을 고려한다.
+
 ### 2026-11-29 — US compact 첫 ticker batch 후보 재검증 및 롤백
 - 목적/범위: first batch100→50 후보를 최신 성능 작업으로 재검토했다. 기존 운영 보고서에는 같은 후보가 이미 배포되었고 다음 refresh에서 첫 데이터 지연 개선이 재현되지 않아 `100`으로 롤백된 기록이 있었다. 이 근거를 사전에 대조하지 않고 같은 후보를 다시 실험한 것은 반복 작업이다.
 - 후보/결과: commit `cae330fd` 및 OCI run `46224581663`에서 US compact batch `[50,1000,1000,1000,1000,961]`을 배포했다. activation timing first ticker191ms/server total3,596ms/batch wall2,295ms, stale refresh409ms/4,215ms/3,406ms였다. 직전 기록은275ms/3,207ms/2,258ms였으나 단일·비통제 표본이다. 개선은 반복되지 않았고 전체 응답 속도도 입증되지 않아 기존 결정대로100개로 복구한다.
