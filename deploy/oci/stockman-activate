@@ -181,10 +181,14 @@ FLYWAY_JDBC_URL="jdbc:postgresql://${DB_HOST_AND_NAME}"
 stage="quiesce-services"
 SERVICES_QUIESCED=1
 for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer; do
-  timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
+  if systemctl is-active --quiet "$unit"; then
+    timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
+  fi
 done
 for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman.service; do
-  timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
+  if systemctl is-active --quiet "$unit"; then
+    timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
+  fi
 done
 
 stage="terminate-explicitly-approved-snapshot-pid"

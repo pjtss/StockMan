@@ -1,3 +1,10 @@
+### 2026-11-29 — OCI 최초 설치 timer 정지 실패 보정
+- 목적/범위: 공개 일봉 gzip 캐시 예약 워밍 배포가 OCI activation 단계에서 실패한 원인을 추적하고 첫 설치 경로를 보정한다.
+- 실패 근거: commit `bef96f32`의 로컬 `deploy:verify`는 통과했고, OCI run [46237988517](https://github.com/pjtss/StockMan/actions/runs/46237988517)은 Verify/Package/SSH 설정/Upload를 통과한 뒤 Activate에서 exit code 5로 실패했다. 공개 check annotation은 원격 명령 로그를 제공하지 않아 정확한 failing command는 확인할 수 없었다. activation 코드를 대조한 결과 신규 warm timer/service를 unit 파일 설치 전에 `systemctl stop`하는 경로가 확인되었다. 이 unit은 최초 배포 때 미설치이므로 unit-not-found가 원인일 가능성이 높다(로그로 확정되지는 않음).
+- 변경 파일/해결: `deploy/oci/stockman-activate`가 각 timer/service를 `systemctl is-active --quiet`로 확인한 뒤 활성 unit만 정지하도록 변경했다. 최초 설치의 비활성/미설치 unit은 건너뛰며 이미 활성인 운영 unit은 정지한다. `scripts/test-oci-activation-preflight.mjs`에 새 warm timer가 없는 systemd 응답 코드5를 모의하고 활성 앱은 정지되는 첫 설치 회귀 검증을 추가한다.
+- 검증: OCI activation smoke는 성공했다(archive containment, recovery, TERM, diagnostics, readiness). 전체 `npm run deploy:verify`, 수정본 OCI 재배포 및 timer-driven 14분 HIT 검증은 다음 단계에서 기록한다. 원격 실패 로그 권한 제한 때문에 정확한 이전 명령은 아직 미확인이다.
+- 운영 상태: warm timer 개선은 아직 성공 배포/운영 실측되지 않았다. 다음 단계는 전체 검증 후 순차 재배포이며, Activate 실패가 반복되면 workflow 상세 로그와 운영 환경 상태를 확보하기 전 추가 추정 수정은 하지 않는다.
+
 ### 2026-11-29 — DB JSON aggregation ordinal sort A/B 진단
 - 목적/범위: 공개 exporter의 DB batch query에서 문자열 `market, code` aggregate sort 비용이 실제로 의미 있는지 검증한다. 기존 JSONB ticker array에 PostgreSQL `WITH ORDINALITY`를 붙여 batch 입력 순번(bigint)으로 `string_agg` 정렬하는 read-only 비교 모드를 추가했다. PostgreSQL 공식 문서상 `WITH ORDINALITY`는 1부터 증가하는 bigint 열을 제공하며, 순서 의존 aggregate는 명시적인 `ORDER BY`를 필요로 한다([SRF](https://www.postgresql.org/docs/current/functions-srf.html), [aggregate](https://www.postgresql.org/docs/current/functions-aggregate.html)).
 - 변경 파일: `app/api/debug/daily-cache-status/route.ts`, 해당 route test. cron 인증을 유지하고 probe limit은1–1,000으로 제한하며 응답은 latency/길이/동등성만 포함한다. 공개 exporter SQL/API, payload, stock master, gzip은 수정하지 않는다.

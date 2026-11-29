@@ -201,6 +201,20 @@ try {
   writeFileSync(path.join(switchPreviousPath, "release-marker.txt"), "stale-previous-release\n", "utf8");
   writeFileSync(path.join(switchTempPath, "release-marker.txt"), "incoming-release\n", "utf8");
   const activationSource = readFileSync(activationScript, "utf8");
+  const quiesceStart = activationSource.indexOf('for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer; do');
+  const quiesceEnd = activationSource.indexOf('\nstage="terminate-explicitly-approved-snapshot-pid"', quiesceStart);
+  const quiesceBlock = quiesceStart >= 0 && quiesceEnd > quiesceStart ? activationSource.slice(quiesceStart, quiesceEnd) : "";
+  if (!quiesceBlock.includes('if systemctl is-active --quiet "$unit"; then')) {
+    throw new Error("Activation must skip systemd stop for inactive or not-yet-installed units on first deployment");
+  }
+  const quiesceCapturePath = path.join(tempRootResolved, "activation-quiesce.txt");
+  const quiesceHarness = path.join(tempRootResolved, "activation-quiesce-harness.sh");
+  writeFileSync(quiesceHarness, `set -euo pipefail\nDIAGNOSTIC_CAPTURE='${shellPath(quiesceCapturePath)}'\nsystemctl() { printf 'systemctl %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; if [ "$1" = "is-active" ] && [ "$3" = "stockman-public-daily-export-warm.timer" ]; then return 5; fi; if [ "$1" = "is-active" ]; then return 0; fi; }\ntimeout() { printf 'timeout %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; }\n${quiesceBlock}\n`, "utf8");
+  const quiesceResult = runBash(["-lc", `bash '${shellPath(quiesceHarness)}'`]);
+  const quiesceCapture = readFileSync(quiesceCapturePath, "utf8");
+  if (quiesceResult.status !== 0 || quiesceCapture.includes("systemctl stop stockman-public-daily-export-warm.timer") || !quiesceCapture.includes("systemctl stop stockman.service")) {
+    throw new Error(`Activation did not safely skip a missing timer while stopping active services: ${quiesceResult.stderr || quiesceResult.stdout} ${quiesceCapture}`);
+  }
   const deploymentWorkflowSource = readFileSync(path.resolve(".github/workflows/deploy-oci.yml"), "utf8");
   if (!deploymentWorkflowSource.includes('cp scripts/warm-public-daily-export-cache.mjs "$release_dir/scripts/warm-public-daily-export-cache.mjs"')) {
     throw new Error("OCI standalone package must include the deployment cache-warm helper invoked by stockman-activate");
