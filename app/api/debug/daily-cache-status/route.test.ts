@@ -307,7 +307,7 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(JSON.stringify(body)).not.toContain("Private Name");
     expect(mocks.query).toHaveBeenCalledTimes(3);
     expect(mocks.query.mock.calls[0]?.[0]).toContain("LIMIT 1000");
-    expect(mocks.query.mock.calls[1]?.[0]).toContain("WITH ORDINALITY");
+    expect(mocks.query.mock.calls[1]?.[0]).toContain("ROWS FROM(jsonb_to_recordset($1::jsonb) AS (market text, code text, name text)) WITH ORDINALITY");
     expect(mocks.query.mock.calls[1]?.[0]).toContain("ORDER BY sort_order");
     expect(mocks.query.mock.calls[2]?.[0]).toContain("ORDER BY sort_market, sort_code");
     for (const [sql] of mocks.query.mock.calls.slice(1)) {

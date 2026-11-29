@@ -323,8 +323,9 @@ export async function GET(request: Request) {
         /* public-daily-export-transfer-probe */
         WITH requested AS (
           SELECT market, code, name${useOrdinality ? ", input_order" : ""}
-            FROM jsonb_to_recordset($1::jsonb)${useOrdinality ? " WITH ORDINALITY" : ""}
-                 AS item(market text, code text, name text${useOrdinality ? ", input_order bigint" : ""})
+            FROM ${useOrdinality
+              ? "ROWS FROM(jsonb_to_recordset($1::jsonb) AS (market text, code text, name text)) WITH ORDINALITY AS item(market, code, name, input_order)"
+              : "jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)"}
         )
         SELECT r.market AS sort_market, r.code AS sort_code${useOrdinality ? ", r.input_order AS sort_order" : ""}, row_to_json(payload)::text AS item_json
           FROM requested r

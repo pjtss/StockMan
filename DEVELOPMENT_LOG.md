@@ -2,7 +2,7 @@
 - 목적/범위: 공개 exporter의 DB batch query에서 문자열 `market, code` aggregate sort 비용이 실제로 의미 있는지 검증한다. 기존 JSONB ticker array에 PostgreSQL `WITH ORDINALITY`를 붙여 batch 입력 순번(bigint)으로 `string_agg` 정렬하는 read-only 비교 모드를 추가했다. PostgreSQL 공식 문서상 `WITH ORDINALITY`는 1부터 증가하는 bigint 열을 제공하며, 순서 의존 aggregate는 명시적인 `ORDER BY`를 필요로 한다([SRF](https://www.postgresql.org/docs/current/functions-srf.html), [aggregate](https://www.postgresql.org/docs/current/functions-aggregate.html)).
 - 변경 파일: `app/api/debug/daily-cache-status/route.ts`, 해당 route test. cron 인증을 유지하고 probe limit은1–1,000으로 제한하며 응답은 latency/길이/동등성만 포함한다. 공개 exporter SQL/API, payload, stock master, gzip은 수정하지 않는다.
 - 운영 probe 1회는 HTTP503 `EXPORT_TRANSFER_PROBE_UNAVAILABLE`과 PostgreSQL SQLSTATE `42601`을 반환했다. `WITH ORDINALITY`와 `jsonb_to_recordset` 컬럼 정의 결합 구문 오류로 진단되었다. 원문 오류/SQL/종목값은 숨긴 채 정수형 SQL 오류 위치만 제한적으로 노출하도록 보강했다.
-- 검증: 집중 진단 suite29/29 통과. 전체 `npm run deploy:verify`와 후속 OCI 배포 후 구문 위치를 사용해 ordinal SQL을 수정하고, 운영 A/B를 재개한다. 각 시장/format에서1,000 ticker로 key-order 대 ordinal-order 양방향 순서를 교차 비교하고, 출력 바이트 동등성과 반복적인 전체 query 이득이 있을 때만 별도 exporter 변경을 고려한다.
+- 수정 및 검증: 운영 SQL 위치가 `jsonb_to_recordset` FROM 절에 있음을 확인해 기존 프로젝트의 검증된 PostgreSQL 문법인 `ROWS FROM(jsonb_to_recordset(...) AS (...)) WITH ORDINALITY`로 진단 SQL을 수정했다. route 테스트는 해당 형태를 확인한다. 전체 배포 검증 통과 후 OCI에 올려 SQL 실행 및 출력 동등성을 확인한다. 성능 A/B는 SQL 오류가 해결되고 나서 이어간다.
 
 ### 2026-11-29 — US compact 첫 ticker batch 후보 재검증 및 롤백
 - 목적/범위: first batch100→50 후보를 최신 성능 작업으로 재검토했다. 기존 운영 보고서에는 같은 후보가 이미 배포되었고 다음 refresh에서 첫 데이터 지연 개선이 재현되지 않아 `100`으로 롤백된 기록이 있었다. 이 근거를 사전에 대조하지 않고 같은 후보를 다시 실험한 것은 반복 작업이다.
