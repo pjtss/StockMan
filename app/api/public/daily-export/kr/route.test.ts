@@ -4,7 +4,7 @@ import { clearPublicDailyExportResponseCache, getCachedPublicDailyExport } from 
 import { clearPublicDailyExportUniverseCache } from "@/lib/public-daily-export-universe-cache";
 import { clearPublicDailyExportQueryFlights } from "@/lib/public-daily-export-query-flight";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
-import { getPublicDailyExport, warmPublicDailyExportUniverse } from "@/lib/public-daily-export";
+import { getPublicDailyExport, getPublicDailyExportGzipLevel, warmPublicDailyExportUniverse } from "@/lib/public-daily-export";
 
 const { queryMock, poolStats } = vi.hoisted(() => ({
   queryMock: vi.fn(),
@@ -79,6 +79,15 @@ describe("public gzip daily export", () => {
     clearPublicDailyExportQueryFlights();
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["KR", "compact", 4],
+    ["KR", "full", 4],
+    ["US", "compact", 4],
+    ["US", "full", 5],
+  ] as const)("uses configured gzip level for %s %s", (market, format, expectedLevel) => {
+    expect(getPublicDailyExportGzipLevel(market, format)).toBe(expectedLevel);
+  });
 
   it.each([
     ["KR", getKrExport, "kr_common_stock_universe", "005930", "KRW"],

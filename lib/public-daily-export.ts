@@ -11,6 +11,10 @@ import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query
 type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact";
 
+export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
+  return market === "US" && format === "full" ? 5 : 4;
+}
+
 const EXPORT_BATCH_SIZE = 500;
 
 type ExportRow = { item_json?: string; items_json?: string };
@@ -524,7 +528,7 @@ export async function getPublicDailyExport(
     })();
 
     const filename = `daily-candles-${market.toLowerCase()}${format === "compact" ? "-compact" : ""}.json.gz`;
-    const gzipLevel = 4;
+    const gzipLevel = getPublicDailyExportGzipLevel(market, format);
     return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
       discardOutput: options.cacheOnly,
     }), {

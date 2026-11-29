@@ -2005,3 +2005,56 @@ run46181173815 후 **첫 외부 GET부터 HIT**: KR HTTP200/headers614ms/전체1
 00:32:33Z 동시 stale 4건은0.28초 내 시작, 8.22–8.89초 완료. Pool waiting peak12–15, US full acquire32.37초(max5.48초). Process-wide 신호라 다른 DB 작업 영향을 배제하지 못한다. 후보는 stale 즉시 응답을 유지하고 background refresh만 직렬화한다. 집중 회귀26/26 통과. refresh가13분 age 상한에 접근하거나 pool pressure가 줄지 않으면 원복한다.
 
 OCI run [46207999805](https://github.com/pjtss/StockMan/actions/runs/46207999805) 전체 성공, activation00:53:56Z. 만료 후 동시 공개 GET 네 건은 HTTP200/`STALE`; 헤더230–615ms, 본문1,538–5,099ms였다. gzip/JSON 계약, 2,337/5,011 ticker, 필수 필드·max20·returnedCount·raw SHA가 모두 통과했다. 네 refresh는 직렬이며 pool acquire 합계2.315초/max322ms, waiting peak0–5였다(직전 동시 표본51.244초/max5.476초/peak12–15). 단일 비통제 전후 표본으로 전체 latency의 인과 개선을 단정하지 않는다.
+### PostgreSQL JSON 결과 Buffer 직접 입력 후보 조사 — 2026-11-29
+
+속도 개선 후보로 현재 `pg` 드라이버가 `items_json` DataRow를 문자열로 UTF-8 디코드한 뒤 gzip 입력으로 넘기는 경로를 조사했다. 공개 운영 API의 KR/US compact/full gzip을 read-only로 받아 raw payload를 복원하고, 운영 batch 크기(각각 KR500, US compact 100/1000, US full 250/800)대로 분할해 현재 gzip level/windowBits/memLevel/chunkSize/초기 flush 경계를 동일하게 재생했다. 한 경로는 Buffer batch를 UTF-8 문자열로 변환해 쓰고 다른 경로는 원 Buffer를 바로 썼다. 각 조합 14 interleaved rounds 중 처음 2회는 제외했다.
+
+| 조합 | 문자열 decode/write 중앙값 | Buffer 직접 입력 중앙값 | replay 차이 | gzip bytes |
+|---|---:|---:|---:|---:|
+| KR compact | 46.77ms | 37.29ms | -20.3% | 1,113,428 |
+| KR full | 72.20ms | 50.99ms | -29.4% | 1,525,040 |
+| US compact | 102.57ms | 83.58ms | -18.5% | 2,643,817 |
+| US full | 162.54ms | 126.43ms | -22.2% | 3,666,463 |
+
+모든 조합에서 두 경로의 gzip 바이트가 같았고, gunzip 출력도 운영 raw payload와 바이트 단위로 같았다. 운영 `pg@8.20.0` 설치 코드에서 DataRow parser는 JSON 필드를 UTF-8 문자열로 만든다. `binary: true`는 parser 단계 변환을 피하지 않으며 Result 단계에서 문자열로부터 Buffer를 다시 만든다. 따라서 binary query 결과 설정만으로는 후보 효과를 얻지 못한다. [node-postgres parser](https://github.com/brianc/node-postgres/blob/master/packages/pg-protocol/src/parser.ts), [node-postgres connection](https://github.com/brianc/node-postgres/blob/master/packages/pg/lib/connection.js), [node-postgres result](https://github.com/brianc/node-postgres/blob/master/packages/pg/lib/result.js).
+
+
+### Cache 상태별 공개 GET 연속 실측 — 2026-11-29
+
+운영 공개 API 네 경로를 같은 Node 프로세스에서 각각 순차 6회 완전히 읽었다. 매 응답의 gzip 해제·JSON parse·SHA-256·ticker 및 필수 필드·metadata count·20봉 상한을 확인했다. `STALE` 다음 응답은 같은 원문 SHA를 유지했고, 이후 `HIT`로 전환됐다.
+
+| 경로 | Cache 상태 순서 | STALE ms | HIT ms | gzip bytes / rows |
+|---|---|---|---|---|
+| KR compact | STALE×3 → HIT×3 | 581.1, 1,146.7, 657.3 | 311.4, 167.2, 251.0 | 1,113,428 / 2,337 |
+| KR full | STALE×3 → HIT×3 | 1,518.6, 2,414.2, 756.2 | 554.4, 726.6, 450.4 | 1,525,040 / 2,337 |
+| US compact | STALE×3 → HIT×3 | 441.3, 964.6, 1,477.9 | 750.5, 437.8, 426.3 | 2,643,817 / 5,011 |
+| US full | STALE×2 → HIT×4 | 991.9, 1,631.2 | 866.7, 675.7, 570.6, 587.9 | 3,666,463 / 5,011 |
+
+해당 순차 표본의 HIT 중앙값은 KR compact251.0ms, KR full554.4ms, US compact437.8ms, US full631.8ms였다. STALE는 서로 다른 시점의 비통제 표본이라 HIT보다 느린 원인을 cache 상태나 refresh 부하로 귀속할 수 없다. stale 응답이 원래 DB/gzip 생성 없이 기존 buffer를 보내는 경로라는 점도 고려해야 한다. 이 결과는 warm-cache 운용과 응답 계약만 확인하며 timer 주기 변경이나 응답 latency 개선을 증명하지 않는다. 현재 11분 timer 주기를 유지하고, 추가 반복 표본에서 refresh 중 다른 API/내보내기 지연이 연결되어 관측될 때만 refresh scheduling을 다시 비교한다. 런타임 변경·commit/push/deploy 없음.
+### Cache HIT 헤더와 본문 수신 분리 — 2026-11-29
+
+앞선 stale 표본 직후 운영 네 경로를 각각 순차 8회 완전히 수신했다. 모든 응답은 HTTP200, `application/gzip`, `HIT`였고 압축 길이는 기존 값과 일정했다. 전체 body를 소비하기 전 헤더 시각과 이후 body 소비 완료 시각을 분리 기록했다.
+
+| 경로 | TTFB 중앙값 | 헤더 후 body 중앙값 | 전체 중앙값 | gzip bytes |
+|---|---:|---:|---:|---:|
+| KR compact | 53.0ms | 262.1ms | 329.5ms | 1,113,428 |
+| KR full | 50.0ms | 175.8ms | 231.1ms | 1,525,040 |
+| US compact | 50.1ms | 380.6ms | 431.2ms | 2,643,817 |
+| US full | 95.0ms | 1,153.6ms | 1,402.6ms | 3,666,463 |
+
+HIT 응답에서는 대체로 헤더 이후 body 수신이 완료시간의 대부분을 차지했다. 이는 해당 Node client/현재 네트워크 관측에서 gzip 크기와 전송 대역폭이 의미 있다는 근거지만 서버 압축이나 OCI 네트워크가 원인이라고 단독 확정하지 않는다. 특히 US full은 8회 중 상위 지연 1.6–3.9초가 포함되어 편차가 크다. Node v22 공식 문서는 높은 gzip `level`이 압축률을 개선하는 대신 더 오래 걸릴 수 있다고 설명한다([zlib tuning](https://nodejs.org/download/release/latest-jod/docs/api/zlib.html#memory-usage-tuning)).
+
+### US full gzip level4→5 운영 trial — 2026-11-29
+
+운영 KR/US full gzip을 해제한 exact raw bytes와 production batch write/flush 패턴을 유지해 Node v24.14.0에서 levels1–6을 14회 interleaved replay하고 첫 2회는 제외했다. 매 출력은 gunzip 후 source raw와 바이트 동일했다.
+
+| 시장 | Level | 압축 중앙값 | gzip bytes | Level4 대비 bytes | Level4 대비 압축 시간 |
+|---|---:|---:|---:|---:|---:|
+| KR full | 4 | 53.46ms | 1,525,040 | baseline | baseline |
+| KR full | 5 | 65.10ms | 1,372,455 | -152,585 (-10.0%) | +11.64ms (+21.8%) |
+| US full | 4 | 130.51ms | 3,666,463 | baseline | baseline |
+| US full | 5 | 156.92ms | 3,324,906 | -341,557 (-9.3%) | +26.41ms (+20.2%) |
+
+같은 작업 직후의 HIT wire 측정으로 계산한 body throughput은 KR full 약8.68MB/s, US full 약3.18MB/s였다. US full의341,557B 절감은 이 throughput을 적용하면 약107ms 전송 단축 잠재치이며, replay 압축 추가시간26ms보다 크다. 계산은 전송·압축 overlap과 환경 변동을 무시하므로 성능 보장이 아니다. KR은 전송 잠재 절감 약18ms와 추가 압축 약12ms 차이만 남아 개선 신호가 작다. 이를 바탕으로 compact/KR 설정은 유지하고 US full만 level5 후보로 운영 trial한다. Node 공식 문서도 level별 속도/압축률 tradeoff를 설명한다([Node.js v22 zlib](https://nodejs.org/download/release/latest-jod/docs/api/zlib.html#memory-usage-tuning)).
+
+코드 변경은 `lib/public-daily-export.ts`의 내부 level 선택에 한정해 US full=5, 나머지=4로 했다. gzip 형식, API fields, ticker universe, 최대20봉, response headers는 유지한다. level map focused tests31/31과 전체 `npm run deploy:verify`가 통과했다(291 files passed/1 skipped,1,726 tests passed/3 skipped, typecheck, production build, standalone HTTP 및 Chrome smoke 포함). 배포 후 response gzip 크기와 raw SHA/JSON contract를 확인하고, 가능한 fresh `MISS` 또는 background refresh가 level5 gzip bytes를 생성했는지 operational timing과 함께 검증한다. US full의 body time이 반복해서 줄지 않거나 total MISS가 늘면 기존 level4로 복구 후 재배포한다. 현재는 trial 후보이며 운영 반영 결과는 다음 항목에 이어 기록한다.
