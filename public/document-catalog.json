@@ -1081,7 +1081,7 @@
     },
     {
       "id": "operations-public-daily-export-compact-v2-performance",
-      "title": "공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-29",
+      "title": "공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30",
       "category": "operations",
       "format": "md",
       "description": "compact-v2의 LLM token 감소 후보, 구현·전체 검증·OCI 배포와 운영 API parity/속도 실측을 기록합니다.",
@@ -1103,7 +1103,7 @@
       "sourcePath": "docs/operations/public-daily-export-performance-report.md",
       "related": [
         {
-          "title": "공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-29",
+          "title": "공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30",
           "url": "/manuals/operations/public-daily-export-compact-v2-performance.md",
           "sourcePath": "docs/operations/public-daily-export-compact-v2-performance.md"
         }

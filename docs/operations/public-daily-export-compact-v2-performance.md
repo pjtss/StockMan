@@ -1,4 +1,4 @@
-# 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-29
+# 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
 <!-- catalog-description: compact-v2의 LLM token 감소 후보, 구현·전체 검증·OCI 배포와 운영 API parity/속도 실측을 기록합니다. -->
 
@@ -32,10 +32,40 @@ Token counts use `js-tiktoken` 1.0.21 with `o200k_base` and are estimates for th
 
 모든 응답은 HTTP200, `application/gzip`, `Content-Encoding` 없음, ticker KR2,337/US5,011, 최대20봉이었다. 그러나 default/v2가 compact tuple을 반환하지 않았고 gzip 크기가 full과 같아 기본 API 변경 조건을 충족하지 못했다. 이유는 `lib/public-daily-export.ts`에서 `format === "compact"`일 때만 `compact_candles`를 선택한 SQL 조건이었다. `compact-v2`의 배치와 query 이름은 compact였으나 실제 candle SQL 컬럼은 `full_candles`였다. compact는 테스트/운영에서 tuple-v1을 반환했다. Default와 full의 캐시 HIT는 이 잘못된 본문이 warm된 결과다.
 
-이를 `format === "full" ? "full_candles" : "compact_candles"`로 고쳤고 기본 형식 route test가 생성 SQL에 `d.compact_candles`가 있는지 검사하도록 했다. 집중 테스트 34/34 통과. 수정 후 전체 `npm run deploy:verify`도 통과했다: 292 test files passed/1 skipped, 1,733 tests passed/3 skipped, typecheck, Next production build, docs/API/security/cron audits, standalone HTTP와 Chrome desktop/mobile smoke 성공. 생성된 `docs/api/route-inventory.json`, `next-env.d.ts`, `tsconfig.json`은 verify 산출물이어서 변경분을 복원했다. 수정 커밋/푸시와 두 번째 OCI 배포, 운영 tuple/parity 재검증은 아직 진행해야 한다.
+이를 `format === "full" ? "full_candles" : "compact_candles"`로 고쳤고 기본 형식 route test가 생성 SQL에 `d.compact_candles`가 있는지 검사하도록 했다. 집중 테스트 34/34 통과. 수정 후 전체 `npm run deploy:verify`도 통과했다: 292 test files passed/1 skipped, 1,733 tests passed/3 skipped, typecheck, Next production build, docs/API/security/cron audits, standalone HTTP와 Chrome desktop/mobile smoke 성공. 생성된 `docs/api/route-inventory.json`, `next-env.d.ts`, `tsconfig.json`은 verify 산출물이어서 변경분을 복원했다. 수정은 commit `58b7055d`로 배포됐다. [OCI workflow 46276637621](https://github.com/pjtss/StockMan/actions/runs/46276637621)은 Verify·Package·Upload·Activate에 모두 성공했고, 운영 실측과 최종 parity 검증은 아래에 기록한다.
+
+## 수정 후 운영 API 실측 — 2026-11-30
+
+수정 commit `58b7055d` 배포 후 공식 운영 host에서 default, explicit `format=compact-v2`, `format=compact`, `format=full`을 시장별 읽기 전용 GET으로 확인했다. 모든 응답이 HTTP200, `application/gzip`, `Content-Encoding` 없음이었다. 두 시장의 default/v2 candle은 전부 8칸 tuple이고 compact는 `tuple-v1` 및 필드 설명을 포함하며 full은 8개 필드를 가진 객체 candle이다. KR2,337 / US5,011 ticker 각각의 `ticker`, `marketCap`, `daily`, `returnedCount`, 최대20봉을 확인했다. 전체 tuple 값/순서를 full 객체의 date/open/high/low/close/volume/tradingValue/fetchedAt과 대조했고 일치했다. Default와 explicit v2의 gunzip JSON 및 gzip SHA가 시장별 일치했다.
+
+| Market | Format | gzip bytes | Raw JSON bytes | ticker | max candles | Parity/구조 |
+|---|---|---:|---:|---:|---:|---|
+| KR | default compact-v2 | 1,022,643 | 4,394,441 | 2,337 | 20 | 8-value tuple |
+| KR | explicit compact-v2 | 1,022,643 | 4,394,441 | 2,337 | 20 | default와 SHA 동일 |
+| KR | compact | 1,027,399 | 4,665,533 | 2,337 | 20 | self-describing tuple-v1 |
+| KR | full | 1,224,240 | 7,712,981 | 2,337 | 20 | 객체 봉, tuple 값 parity |
+| US | default compact-v2 | 2,372,255 | 9,451,521 | 5,011 | 20 | 8-value tuple |
+| US | explicit compact-v2 | 2,372,255 | 9,451,521 | 5,011 | 20 | default와 SHA 동일 |
+| US | compact | 2,383,390 | 10,032,797 | 5,011 | 20 | self-describing tuple-v1 |
+| US | full | 2,853,209 | 16,445,021 | 5,011 | 20 | 객체 봉, tuple 값 parity |
+
+Compact 대비 기본 v2의 실제 운영 gzip 감소는 KR4,756B(0.463%), US11,135B(0.467%)다. 압축 해제 JSON은 KR271,092B(5.81%), US581,276B(5.79%) 작다. 5회씩 교차 순서를 바꿔 각 시장·format별 gzip HIT 요청을 측정했다. 순서 `(default,compact,full)`은 매 회 회전했다. 클라이언트 TTFB/전체 완료 중앙값은 다음과 같다.
+
+| Market | Format | n | TTFB median | 전체 body 완료 median |
+|---|---|---:|---:|---:|
+| KR | default compact-v2 | 5 | 53.5ms | 260.3ms |
+| KR | compact | 5 | 60.8ms | 281.5ms |
+| KR | full | 5 | 50.8ms | 272.7ms |
+| US | default compact-v2 | 5 | 57.4ms | 482.3ms |
+| US | compact | 5 | 55.2ms | 475.4ms |
+| US | full | 5 | 55.8ms | 471.1ms |
+
+HIT 완료시간은 시장과 형식 사이에서 뚜렷하고 일관된 순위를 보이지 않는다. 요청 경로별 네트워크·TLS·외부 traffic 및 측정 noise를 통제하지 않았으므로 이를 v2의 latency 개선 효과라고 주장하지 않는다. 확인 가능한 이득은 응답 gzip/raw 크기 및 JSON.parse 전 입력 byte 감소이며, 5회 측정은 2026-11-30의 운영 표본이지 p95/지속 부하 테스트가 아니다.
+
+Activation workflow 로그에서는 KR/US `compact` warm이 `terminated`로 실패했다는 경고가 남았고 release activation은 계속됐다. 따라서 최초 schema 검증에서 legacy compact는 `MISS`였다. 해당 GET은 성공해 process cache에 저장됐으며 이후 검증 GET과 5회 HIT 표본에서는 모두 HIT였다. warm script가 다른 두 형식을 예열하고 구체 오류를 경고만으로 넘기는 동작은 관찰된 개선 과제다. default v2가 정상 warm됐는지는 activation 로그의 KR/US v2 `MISS` warm 완료와 postdeploy HIT로 확인했다. 다음 개선에서는 warm 수행 중단의 원인을 조사하고, warm 필수 실패가 activation에 미치는 정책 및 관측성을 설계하되 현재 report로 확인된 정상 API schema를 유지한다.
 
 ## Implementation and delivery
 
-The code changes make `compact-v2` the default, preserve the exact payload schemas of explicit `format=compact` and `format=full`, and share existing compact batch size/concurrency and gzip parameters with v2. The cache admits all six market/format snapshots and the existing warm service covers compact-v2, compact and full for KR/US, sequentially. The combined compressed payload is expected to remain below the process cache's 32MiB total limit; activation log gzip bytes are checked.
+코드는 `compact-v2`를 기본값으로 하고 명시적 `format=compact`와 `format=full`의 기존 응답 형식을 유지한다. v2는 compact 배치 크기/동시성 및 gzip 설정을 공유한다. 프로세스 캐시는 여섯 시장/형식 응답을 지원하며 OCI activation/warm timer는 KR·US 세 형식을 순차 예열한다. 이 배포에서 v2와 full 예열은 로그에 성공으로 남았지만 compact 예열은 `terminated` 경고로 종료됐다. 이후 public GET에서 compact가 MISS로 생성된 뒤 HIT로 확인됐다. 운영 API 데이터 계약은 수정 배포 후 검증을 통과했다.
 
-최초 코드 커밋 `3d7bf748`는 사전 `npm run deploy:verify` 통과 뒤 branch와 `oci`에 push했다. [OCI workflow 46273947890](https://github.com/pjtss/StockMan/actions/runs/46273947890)은 Verify, Package, Upload, Activate 모두 성공했다. 그러나 운영 사후 검증에서 v2/default가 compact tuple 대신 full object candle을 반환하는 오류를 발견해 해당 배포는 schema 검증에 실패했다. 근본 원인은 SQL candle 컬럼 선택에서 `compact-v2`가 `full_candles`를 사용한 것이다. 실패 응답 수치와 회귀 수정은 DEVELOPMENT_LOG 및 아래 운영 결과 섹션에 기록한다. 수정 코드의 전체 검증·별도 배포와 그 뒤 parity 실측 완료 전에는 이 후보를 완료 처리하지 않는다.
+초기 commit `3d7bf748`의 workflow [46273947890](https://github.com/pjtss/StockMan/actions/runs/46273947890)은 배포 단계까지 성공했지만, 사후 schema 검사에서 compact-v2 기본 응답이 full object candle을 반환하는 문제를 발견했다. 수정 commit `58b7055d`는 `npm run deploy:verify` 통과 뒤 branch/`oci`에 push됐고 [OCI workflow 46276637621](https://github.com/pjtss/StockMan/actions/runs/46276637621) Verify·Package·Upload·Activate 모두 성공했다. 수정 후 운영 GET의 gzip decode, schema, 20봉 상한, default/v2 hash 및 tuple/full 값 parity가 통과했다. 상세 실패와 수정 근거는 위 표와 DEVELOPMENT_LOG에 기록했다. 남은 개선 항목은 activation 로그에서 관찰된 legacy compact cache warm `terminated`의 원인 조사다.
