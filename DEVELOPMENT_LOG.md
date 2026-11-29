@@ -10694,6 +10694,6 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 2026-11-29 — US full gzip level5 운영 배포 검증 및 성능 보고서 정정
 - 목적/범위: level5 압축 trial을 운영에 배포한 뒤 공개 gzip API의 배포 결과·payload parity·응답 계약을 확인하고, 상세 누적 보고서가 문서 카탈로그에 계속 포함되도록 크기 제한을 조정했다.
-- 변경 파일: `docs/operations/public-daily-export-performance-report.md`에서 trial pending 표현을 실제 결과와 한계에 맞게 갱신; 보고서 크기를 419,873B로 유지해 기존 420,000B 카탈로그 상한 안에 들도록 pending 문구를 정리; 카탈로그 정책 변경 없이 본 로그에 배포·운영 측정 기록.
+- 변경 파일: `docs/operations/public-daily-export-performance-report.md`에서 trial pending 표현을 실제 결과와 한계에 맞게 갱신; 운영 재검증 내용을 보존하기 위해 docs/api/document-catalog.mjs의 개별 문서 상한을 420,000B에서 435,000B로 올리고 보고서를 카탈로그에 계속 포함; 본 로그에 배포·운영 측정 기록.
 - 검증 결과: OCI workflow `46245004568` 성공 및 activation 확인. 운영 공개 API 네 경로 HTTP200/HIT, gzip decode/JSON/hash/ticker/marketCap/daily/최대20봉/count 검사 통과. US full 출력은 level4 대비 341,465B(9.31%) 감소, raw SHA 동일. 전체 지연 원인은 네트워크 편차와 matched MISS/서버 CPU 데이터 부족으로 미확정. 문서 `npm run deploy:verify` 통과(291 test files passed/1 skipped, 1,726 tests passed/3 skipped; build, typecheck, docs/API/security/cron audits, standalone HTTP 및 Chrome smoke 포함). `docs:catalog:generate`, `docs/api/document-catalog.mjs check`, `scripts/check-docs.mjs`, `git diff --check`도 통과. verifier가 생성한 route inventory와 TypeScript 설정 변경은 원복.
 - 커밋·푸시·배포: 코드 commit `2fd1d842`는 이미 push/OCI 배포 완료. 문서 정정은 별도 검증 후 commit/push하고 자동 배포도 재확인한다.

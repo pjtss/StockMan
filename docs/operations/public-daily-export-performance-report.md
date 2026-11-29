@@ -2070,3 +2070,17 @@ Commit `2fd1d842`의 OCI run [46245004568](https://github.com/pjtss/StockMan/act
 | US full (10) | 3,324,998 / 18,964,448 | 5,011 / 98,500 / 20 | 492.8ms |
 
 각 원문 SHA는 기존 baseline과 같고 required fields/count 검증 오류0이었다. US full은 level4의3,666,463B보다341,465B(9.31%) 작아 실제 배포가 level5 결과를 반환함을 확인했다. 추가10회는 모두 HIT, TTFB 중앙50.2ms, body443.3ms, client 범위408.3–672.4ms였다. 이전 8회 HIT 중앙1,402.6ms보다 낮지만 throughput이3.18→7.50MB/s로 달라 65% 차이를 코드 효과로 귀속하지 않는다. 현 throughput 기준 본문 전송 절감 추정45.5ms는 local replay의 압축 추가시간26.4ms보다 크다. MISS 전체 완료시간과 OCI 압축 CPU는 아직 matched 측정하지 않아 지연 개선은 잠정이다.
+
+
+### 문서 배포 후 운영 gzip API 재검증 — 2026-11-29
+
+문서 커밋 OCI run [46246610837](https://github.com/pjtss/StockMan/actions/runs/46246610837)은 Verify, Package, Upload, Activate가 모두 성공했다. 활성화 뒤 운영 public GET 네 경로를 순차 재호출해 gzip 전체를 해제하고 JSON 구조·SHA와 계약을 확인했다.
+
+| 경로 | HTTP | gzip / raw bytes | ticker / candle / 최대 일봉 | 전체 ms |
+|---|---:|---:|---:|---:|
+| KR compact | 200 | 1,113,428 / 5,142,281 | 2,337 / 46,740 / 20 | 469.2 |
+| KR full | 200 | 1,525,040 / 8,907,188 | 2,337 / 46,740 / 20 | 476.1 |
+| US compact | 200 | 2,643,817 / 11,041,367 | 5,011 / 98,500 / 20 | 324.9 |
+| US full | 200 | 3,324,906 / 18,964,448 | 5,011 / 98,500 / 20 | 480.2 |
+
+모든 응답은 application/gzip; baseline SHA는 순서대로 1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4, 6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6, cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228, 51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619와 일치했다. 필수 필드 누락 및 returnedCount 불일치 모두0. 단회 측정이므로 앞선 반복 HIT 표본의 median을 대체하지 않고 추세·인과 판단에는 쓰지 않는다.
