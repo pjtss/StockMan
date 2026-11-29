@@ -164,3 +164,16 @@ Node v24.14.0 production-raw replay에서 minifier 생략은 gzip 본문을 KR42
 | US 1,000 | 155.54 → 157.93 ms | +1.5% 느림 | 121.81 → 115.79 ms | -4.9% | 281.75 → 287.00 ms |
 
 각 pair의 aggregate query 비교에서 JSON 입력은 KR 2/8, US100 4/8, US1000 4/8회만 빨랐다. 8회 내에서도 6–305ms(KR), 6–92ms(US100), 108–565ms(US1000)로 시간이 크게 흔들려 중앙값 차이의 일관성을 뒷받침하지 못한다. 단일 probe는 실제 exporter의 named prepared statement 재사용, 다중 batch 동시 실행, gzip streaming을 포함하지 않는다. 따라서 `json_to_recordset` 후보는 속도 개선으로 채택하지 않고 public exporter는 기존 `jsonb_to_recordset`을 유지한다. 운영 public API의 압축 bytes, raw SHA, 필드, 최대 20봉, gzip/cache contract 변경은 없다. 후속 개선은 실제 exporter concurrency와 MISS end-to-end를 보존한 A/B가 두 시장에서 반복 속도 향상을 보일 때만 배포한다.
+
+### 2026-11-30 — 운영 HIT 다운로드·클라이언트 decode 단계 측정
+
+최종 운영 revision의 public default compact-v2 GET을 KR/US 각각 3회 interleaved 직렬 호출했다. 6개 응답 모두 HTTP200/HIT였고 gzip signature, gunzip, JSON parse, ticker/marketCap/daily, `returnedCount`, 최대20봉 검사가 통과했다. raw SHA는 기존 기준과 같았다. 이 표본은 cache HIT만 다루며 DB refresh/MISS 시간으로 해석하지 않는다.
+
+| 시장 | n | header 완료 p50 | gzip body 수신 p50 | gunzip p50 | JSON parse p50 | 전체 p50 (범위) | gzip/raw bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| KR | 3 | 67.35ms | 246.97ms | 25.82ms | 28.54ms | 356.37ms (287.55–636.19) | 1,022,643 / 4,394,441B |
+| US | 3 | 60.46ms | 278.40ms | 63.30ms | 150.03ms | 529.86ms (512.06–751.57) | 2,372,490 / 9,451,521B |
+
+각 단계 중앙값은 요청별 중앙값을 따로 계산했으므로 합이 전체 p50과 일치하지 않는다. HTTP/1.1 keep-alive 원시 응답은 `Transfer-Encoding: chunked`, `Content-Length` 없음, gzip 파일을 나타내는 `Content-Type: application/gzip`이었다. chunk framing이 실제 완료시간에 미친 효과는 분리 계측하지 않았고, 이 헤더 관찰만으로 Content-Length 변경을 개선이라고 판단하지 않는다. gzip size가 같은 HIT 세션 안에서는 고정됐으며, 다른 refresh stream에서 같은 raw SHA라도 flush 경계 때문에 몇 바이트 차이가 난 기록이 있다.
+
+이 측정에서는 body 수신이 두 시장 모두 전체 처리에서 큰 구간이고 US JSON parse도 약150ms였다. HIT body는 이미 압축돼 있어 gzip CPU 최적화는 그 요청에서 실행되지 않는다. 기존 level6/7 replay의 추가 압축시간이 bytes 감소분의 전송 추정 이득을 넘는 결과와 함께 보면 현 gzip level5는 유지한다. 다음 API 속도 개선은 실제 fresh MISS에서 `poolAcquire`, 첫 batch 완료, batch wall, stream 완료를 동일한 요청 timing으로 분리해 반복 측정한다. HIT의 network 수신 및 외부 LLM JSON parse 시간은 이 Next.js 서버에서 직접 줄일 수 있는 구간으로 보지 않는다.
