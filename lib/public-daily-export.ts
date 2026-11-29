@@ -13,7 +13,7 @@ type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact";
 
 const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
-  KR: { compact: 4, full: 5 },
+  KR: { compact: 5, full: 5 },
   US: { compact: 5, full: 5 },
 };
 
