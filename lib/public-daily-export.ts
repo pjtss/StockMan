@@ -122,6 +122,19 @@ const EXPORT_CONFIG: Record<ExportMarket, {
 const backgroundRefreshes = new Map<string, Promise<void>>();
 let backgroundRefreshQueue: Promise<void> = Promise.resolve();
 
+async function drainResponseBody(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return;
+
+  try {
+    while (!(await reader.read()).done) {
+      // Discard each chunk; background refresh only needs the side effect that fills the gzip cache.
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function queryEligibleUniverse(pool: Pick<PoolClient, "query">, market: ExportMarket) {
   const { universeTable, eligibility } = EXPORT_CONFIG[market];
   return pool.query<ExportKey>(`
@@ -155,13 +168,15 @@ function startBackgroundRefresh(market: ExportMarket, format: PublicDailyExportF
   // markets/formats at once only queues more pool clients and delays every refresh.
   const refresh = backgroundRefreshQueue.then(async () => {
     try {
-      const response = await getPublicDailyExport(market, format, { bypassResponseCache: true });
+      const response = await getPublicDailyExport(market, format, { bypassResponseCache: true, cacheOnly: true });
       if (response.status !== 200) {
         await response.body?.cancel();
         console.warn(`[API /public/daily-export/${market.toLowerCase()}] stale refresh returned HTTP ${response.status}`);
         return;
       }
-      await response.arrayBuffer();
+      // Reading chunk-by-chunk avoids allocating a second contiguous ArrayBuffer
+      // for a gzip body already assembled into the response cache.
+      await drainResponseBody(response);
     } catch (error) {
       console.warn(`[API /public/daily-export/${market.toLowerCase()}] stale refresh failed:`, error instanceof Error ? error.message : "unknown error");
     } finally {
@@ -177,6 +192,7 @@ function gzipJsonStream(
   level: number,
   metrics: ExportPerformanceMetrics,
   poolDiagnostics: PoolDiagnostics,
+  options: { discardOutput?: boolean } = {},
 ) {
   let compressor: ReturnType<typeof createGzip> | null = null;
   let stopHeartbeat = () => undefined;
@@ -211,9 +227,9 @@ function gzipJsonStream(
       activeCompressor.on("data", (chunk: Buffer) => {
         firstGzipByteAt ??= performance.now();
         gzipBytes += chunk.length;
-        // Retain and enqueue the zlib-owned buffer directly; cache assembly happens once at stream end.
+        // Retain zlib-owned buffers directly; cache assembly happens once at stream end.
         compressedChunks.push(chunk);
-        controller.enqueue(chunk);
+        if (!options.discardOutput) controller.enqueue(chunk);
       });
       activeCompressor.on("error", (error) => {
         stopHeartbeat();
@@ -329,7 +345,7 @@ function errorResponse() {
 export async function getPublicDailyExport(
   market: ExportMarket,
   format: PublicDailyExportFormat = "compact",
-  options: { bypassResponseCache?: boolean } = {},
+  options: { bypassResponseCache?: boolean; cacheOnly?: boolean } = {},
 ) {
   const cached = options.bypassResponseCache ? null : getCachedPublicDailyExport(market, format, { copyBytes: false });
   if (cached) {
@@ -509,7 +525,9 @@ export async function getPublicDailyExport(
 
     const filename = `daily-candles-${market.toLowerCase()}${format === "compact" ? "-compact" : ""}.json.gz`;
     const gzipLevel = 4;
-    return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics), {
+    return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
+      discardOutput: options.cacheOnly,
+    }), {
       status: 200,
       headers: {
         "content-type": "application/gzip",

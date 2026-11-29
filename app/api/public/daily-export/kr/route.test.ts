@@ -247,6 +247,23 @@ describe("public gzip daily export", () => {
     expect(queryMock).toHaveBeenCalledTimes(2);
   });
 
+  it("fills the gzip cache without enqueuing a response body in cache-only mode", async () => {
+    const eligible = { market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true };
+    const batch = makeRow("KOSPI", "005930", "KRW");
+    queryMock
+      .mockResolvedValueOnce({ rows: [eligible] })
+      .mockResolvedValueOnce({ rows: [makeBatch([batch])] });
+
+    const response = await getPublicDailyExport("KR", "full", { bypassResponseCache: true, cacheOnly: true });
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toHaveLength(0);
+
+    const cached = getCachedPublicDailyExport("KR", "full");
+    expect(cached?.state).toBe("HIT");
+    expect(JSON.parse(gunzipSync(cached!.bytes).toString("utf8"))).toEqual([JSON.parse(batch.item_json!)]);
+    expect(getRecentPublicDailyExportTimings("KR")[0]?.gzipBytes).toBeGreaterThan(0);
+  });
+
   it("serves stale gzip immediately and refreshes the snapshot in the background after cache expiry", async () => {
     const eligible = { market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true };
     const batch = makeRow("KOSPI", "005930", "KRW");
@@ -285,7 +302,7 @@ describe("public gzip daily export", () => {
     const batch = makeRow("KOSPI", "005930", "KRW");
     queryMock.mockResolvedValueOnce({ rows: [eligible] }).mockResolvedValueOnce({ rows: [batch] });
     const initial = await getKrExport(fullRequest());
-    await initial.arrayBuffer();
+    const initialBytes = Buffer.from(await initial.arrayBuffer());
 
     let resolveBatch: ((value: { rows: typeof batch[] }) => void) | undefined;
     queryMock.mockClear();
@@ -304,9 +321,14 @@ describe("public gzip daily export", () => {
     await Promise.all([firstStale.arrayBuffer(), secondStale.arrayBuffer()]);
     await waitForBackgroundStream();
     expect(queryMock).toHaveBeenCalledTimes(1); // one shared background batch query; the universe is still warm.
+    const backgroundArrayBufferSpy = vi.spyOn(Response.prototype, "arrayBuffer");
     resolveBatch?.({ rows: [batch] });
     await waitForBackgroundStream();
+    expect(backgroundArrayBufferSpy).not.toHaveBeenCalled();
+    backgroundArrayBufferSpy.mockRestore();
     expect(getCachedPublicDailyExport("KR", "full")?.state).toBe("HIT");
+    expect(Buffer.from(getCachedPublicDailyExport("KR", "full")!.bytes)).toEqual(initialBytes);
+    expect(getRecentPublicDailyExportTimings("KR")[0]?.gzipBytes).toBe(initialBytes.length);
     dateNowSpy.mockRestore();
   });
 
