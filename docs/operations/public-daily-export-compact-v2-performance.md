@@ -70,7 +70,7 @@ HIT 완료시간은 시장과 형식 사이에서 뚜렷하고 일관된 순위�
 
 ## 기본 compact-v2 gzip 속도 후보 재측정 — 2026-11-30
 
-운영 default API(`/api/public/daily-export/{kr,us}`)를 읽기 전용 GET으로 각각 내려받고 원문 gzip을 해제했다. HTTP200이었고 2,337/5,011 ticker, 각 ticker의 `ticker`·`marketCap`·`daily` 필드 및 최대20봉을 확인했다. 원문 raw JSON 크기는 KR4,374,085B/US9,384,127B이며 SHA-256은 앞서 확정한 default v2 기준과 일치했다. 운영 gzip은 KR1,022,643B/US2,372,259B였다. 뒤의 US replay level5 출력은2,372,255B로 4B 차이가 있는데, API의 5초 heartbeat flush 경계에 따른 차이일 수 있으며 원문 SHA는 같았다.
+운영 default API(`/api/public/daily-export/{kr,us}`)를 읽기 전용 GET으로 각각 내려받고 원문 gzip을 해제했다. HTTP200이었고 2,337/5,011 ticker, 각 ticker의 `ticker`·`marketCap`·`daily` 필드 및 최대20봉을 확인했다. 원문 raw JSON 크기는 `Buffer.byteLength` 기준 KR4,394,441B/US9,451,521B이며 SHA-256은 앞서 확정한 default v2 기준과 일치했다. 최초 보고서 초안의 KR4,374,085/US9,384,127은 JavaScript 문자열 `.length`(UTF-16 code unit 수)여서 UTF-8 byte 수보다 작게 기록된 측정 도구 오류였고, 배포 후 byte 길이 대조에서 발견해 교정했다. gzip bytes와 raw SHA에는 영향이 없다. 운영 gzip은 KR1,022,643B/US2,372,259B였다. 뒤의 US replay level5 출력은2,372,255B로 4B 차이가 있는데, API의 5초 heartbeat flush 경계에 따른 차이일 수 있으며 원문 SHA는 같았다.
 
 운영 raw JSON을 기존 export batch/write 경계로 나눠 Node.js `createGzip` level1–5를 각15회 교차 실행하고 처음3회 warm-up을 제외한12회 중앙값을 비교했다. `windowBits=12`, KR/US `memLevel=8/9`, `chunkSize=64KiB`, 기본 전략, opening `[` 뒤 flush, batch별 write 및 마지막 `]`를 고정했다. 매 출력은 gunzip 후 source raw JSON 전체 byte와 SHA가 일치했다. Node 공식 문서는 gzip level을 압축 속도와 압축률의 trade-off로 설명한다([zlib API](https://nodejs.org/api/zlib.html#threadpool-usage-and-performance-considerations)).
 
