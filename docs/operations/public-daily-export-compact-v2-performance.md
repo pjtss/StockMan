@@ -177,3 +177,19 @@ Node v24.14.0 production-raw replay에서 minifier 생략은 gzip 본문을 KR42
 각 단계 중앙값은 요청별 중앙값을 따로 계산했으므로 합이 전체 p50과 일치하지 않는다. HTTP/1.1 keep-alive 원시 응답은 `Transfer-Encoding: chunked`, `Content-Length` 없음, gzip 파일을 나타내는 `Content-Type: application/gzip`이었다. chunk framing이 실제 완료시간에 미친 효과는 분리 계측하지 않았고, 이 헤더 관찰만으로 Content-Length 변경을 개선이라고 판단하지 않는다. gzip size가 같은 HIT 세션 안에서는 고정됐으며, 다른 refresh stream에서 같은 raw SHA라도 flush 경계 때문에 몇 바이트 차이가 난 기록이 있다.
 
 이 측정에서는 body 수신이 두 시장 모두 전체 처리에서 큰 구간이고 US JSON parse도 약150ms였다. HIT body는 이미 압축돼 있어 gzip CPU 최적화는 그 요청에서 실행되지 않는다. 기존 level6/7 replay의 추가 압축시간이 bytes 감소분의 전송 추정 이득을 넘는 결과와 함께 보면 현 gzip level5는 유지한다. 다음 API 속도 개선은 실제 fresh MISS에서 `poolAcquire`, 첫 batch 완료, batch wall, stream 완료를 동일한 요청 timing으로 분리해 반복 측정한다. HIT의 network 수신 및 외부 LLM JSON parse 시간은 이 Next.js 서버에서 직접 줄일 수 있는 구간으로 보지 않는다.
+
+### 2026-11-30 — fresh refresh와 DB pool/query 분리 재측정
+
+다음 stale 주기에서 public KR/US GET을 순차 실행했다. 두 응답 모두 HTTP200/STALE/application-gzip이며 저장된 기존 body를 그대로 수신했다(KR gzip1,022,643B/655ms, US2,372,255B/1,101ms). 각 요청이 background refresh를 시작했고 cron-authenticated timing ring에서 대응하는 fresh generation 완료를 확인했다. KR total1,611ms, universe cache MISS236ms, batch wall836ms, 누적 batch query duration3,735ms, max query836ms, pool acquire 합계374ms/최대124ms, pool waiting peak4, 첫 ticker907ms, minify43ms, gzip write callback 합계688ms. US total2,437ms, universe MISS286ms, batch wall1,371ms, 누적 query duration5,624ms, max query1,370ms, pool acquire 합계91ms/최대75ms, pool waiting peak5, 첫 ticker379ms, minify363ms, gzip callback1,088ms. Output gzip size는 이전 기준과 동일했다. 각 시장 n=1이며 외부 부하, 다른 DB 작업 및 process CPU 공유 때문에 이전 실행과 latency를 직접 비교해 개선률로 주장하지 않는다.
+
+DB→Node transfer 가설을 다시 확인하기 위해 US100/US1000 각 6회에서 production `EXPLAIN ANALYZE`와 기존 aggregate/rows transfer probe를 interleave했다. 모든 입력에서 ticker count, UTF-16 길이(100:187,224, 1,000:2,007,977), aggregate/rows JSON 동등성이 유지됐다. US1000 executor p50 204.35ms, aggregate pool query completion p50 221.92ms, 쌍별 차이 p50 22.04ms였으며 query 최대404.11ms. US100은 executor/query p50 5.06/7.37ms, 쌍별 차이3.04ms였다. probe pair 간 row result 쪽은 최대500.73ms까지 흔들렸으나 실제 public exporter는 aggregate 경로를 쓰므로 이를 aggregate 지연으로 대체 해석하지 않는다. 샘플은 named prepared statement, 실제 batch 동시 fan-out, gzip 완료시간을 재현하지 않는다.
+
+동일 fresh timing에서 KR5개, US6개 batch는 이미 각각 한 번의 concurrent wave로 실행됐고, pool 대기 peak는 있었지만 DB→Node 결과전달의 반복적인 큰 추가 지연은 확인되지 않았다. batch concurrency를 더 늘리면 query wall이나 pool 경쟁이 악화될 수 있고, 낮추면 직렬화로 completion이 늘 수 있어 현재 결과만으로 변경 방향을 정할 수 없다. COPY/streaming 또는 concurrency 변경은 채택하지 않았으며 공개 exporter/API, DB schema/data, gzip 설정 및 응답 계약을 수정하지 않았다. 다음 선택 기준은 같은 운영 refresh 상태에서 여러 fresh generation의 batch wall·pool acquisition·first ticker·전체 completion이 같은 방향으로 반복 개선되는 후보가 있을 때만 작은 변경으로 검증하고, 실제 속도 개선이면 전체 검증 후 배포 및 운영 parity를 확인하는 것이다.
+
+### KR compact 첫 데이터 지연 후보 — 2026-11-30
+
+요청 순서를 교차해 production `exportSummaryTransferProbe`로 KR compact-v2의 첫 batch 후보100건과 기존500건, 이후 batch 후보560건을 각각8회 조회했다. aggregate query completion 중앙값은100건6.67ms(6.25–17.91), 500건59.81ms(29.56–207.78), 560건61.36ms(35.26–281.23)였다. 560건은 기존500건보다 중앙값 약2.6% 느렸지만 출력은 input size별로 반복 동등했고 별도 rows-query probe의 분산도 컸다. 이 probe는 named prepared statement와 동시 production batch, gzip output을 포함하지 않아 completion 개선 예상치는 아니다.
+
+이 값을 근거로 KR compact/compact-v2의 첫 batch를100으로 낮추고 후속 batch를560으로 조정했다. 현재 production KR universe2,337개에서는 `[100,560,560,560,557]`으로 query 5개 및 한 wave를 유지한다. 첫 batch 결과가 생성되는 즉시 순서대로 stream에 쓰는 기존 동작을 활용해 첫 ticker 도착을 앞당기는 것이 목표다. API payload 필드와 순서, gzip level/헤더/cache, 종목 필터, 20봉 상한은 변경하지 않는다. 전체 user completion과 fresh refresh timing은 배포 후 운영에서 확인하기 전까지 개선으로 확정하지 않는다.
+
+배포 전 집중 route 테스트34/34 및 `npm run deploy:verify`가 통과했다(292 test files passed/1 skipped, 1,734 tests passed/3 skipped; OCI activation preflight, typecheck, production build, docs/API/security/cron audits, standalone HTTP 및 Chrome desktop/mobile smoke). 운영 배포 및 stale→fresh 계측, gzip decode/schema/raw SHA/max20 결과는 다음 절에 사후 기록한다.
