@@ -450,21 +450,31 @@ export async function getPublicDailyExport(
           try {
             // node-postgres caches a named prepared statement per connection.
             // compact and compact-v2 have different SQL text, so they must not share a name.
-            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v4`;
+            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v5`;
             const serializedKeys = JSON.stringify(keys);
+            const queryValues = [
+              keys.map((key) => key.market),
+              keys.map((key) => key.code),
+              keys.map((key) => key.name),
+            ];
             const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
               name: queryName,
               text: `/* public-daily-export-market: ${market.toLowerCase()} */
       WITH requested AS (
         SELECT market, code, name
-          FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
+          FROM unnest($1::text[], $2::text[], $3::text[]) AS item(market, code, name)
       )
       SELECT COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') AS items_json
         FROM requested r
         LEFT JOIN instrument_fundamental_snapshots f
           ON f.market = r.market AND f.code = r.code
-        LEFT JOIN public_daily_export_candle_summaries d
-          ON d.market = r.market AND d.code = r.code
+        LEFT JOIN LATERAL (
+          SELECT summary.market, summary.code, summary.compact_candles, summary.full_candles,
+                 summary.latest_candle_date, summary.data_updated_at, summary.returned_count
+            FROM public_daily_export_candle_summaries summary
+           WHERE summary.market = r.market AND summary.code = r.code
+           LIMIT 1
+        ) d ON TRUE
         CROSS JOIN LATERAL (
           SELECT json_build_object('market', r.market, 'code', r.code, 'name', r.name) AS ticker,
                  json_build_object(
@@ -487,7 +497,7 @@ export async function getPublicDailyExport(
                  ) AS daily
         ) payload
               `,
-              values: [serializedKeys],
+              values: queryValues,
             })));
             if (queryFlight.coalesced) metrics.batchQueryCoalescedCount += 1;
             const result = await queryFlight.promise;

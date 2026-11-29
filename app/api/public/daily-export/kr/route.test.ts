@@ -58,6 +58,11 @@ function makeBatch(rows: Array<{ item_json: string }>) {
   return { items_json: rows.map((row) => row.item_json).join(",") };
 }
 
+function getRequestedKeys(query: { values: unknown[] }) {
+  const [markets, codes, names] = query.values as [string[], string[], string[]];
+  return codes.map((code, index) => ({ market: markets[index], code, name: names[index] }));
+}
+
 function fullRequest() {
   return new Request("http://localhost/api/public/daily-export/test?format=full");
 }
@@ -103,9 +108,9 @@ describe("public gzip daily export", () => {
     const compressed = Buffer.from(await response.arrayBuffer());
     const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
     const [eligibilitySql] = queryMock.mock.calls[0] as [string];
-    const [batchQuery] = queryMock.mock.calls[1] as [{ name: string; text: string; values: [string] }];
+    const [batchQuery] = queryMock.mock.calls[1] as [{ name: string; text: string; values: unknown[] }];
     const { name, text: sql, values } = batchQuery;
-    const requestParameter = values[0];
+    const requestParameter = values;
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/gzip");
@@ -137,20 +142,21 @@ describe("public gzip daily export", () => {
     expect(eligibilitySql).toContain(`FROM ${universeTable} u`);
     expect(eligibilitySql).toContain("SELECT u.market, u.code, u.name");
     expect(eligibilitySql).toContain("u.instrument_type='COMMON_STOCK'");
-    expect(sql).toContain("FROM jsonb_to_recordset($1::jsonb)");
+    expect(sql).toContain("FROM unnest($1::text[], $2::text[], $3::text[])");
     expect(sql).toContain(`/* public-daily-export-market: ${market.toLowerCase()} */`);
     expect(JSON.stringify(requestParameter)).toContain(code);
-    expect(name).toBe(`public-daily-export-${market.toLowerCase()}-full-batch-v4`);
+    expect(name).toBe(`public-daily-export-${market.toLowerCase()}-full-batch-v5`);
     expect(sql).not.toContain(universeTable);
     expect(JSON.stringify(requestParameter)).toContain("Example Common Stock");
-    expect(sql).toContain("LEFT JOIN public_daily_export_candle_summaries d");
+    expect(sql).toContain("LEFT JOIN LATERAL (");
+    expect(sql).toContain("FROM public_daily_export_candle_summaries summary");
     expect(sql).toContain("LEFT JOIN instrument_fundamental_snapshots f");
     expect(sql).toContain("d.full_candles");
     expect(sql).not.toContain("to_jsonb(c)");
     expect(sql).toContain("json_build_object(");
     expect(sql).toContain("COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') AS items_json");
     expect(sql).toContain('AS "marketCap"');
-    expect(sql).toContain("item(market text, code text, name text)");
+    expect(sql).toContain("item(market, code, name)");
     expect(sql).toContain("'market', r.market, 'code', r.code, 'name', r.name");
     expect(sql).not.toContain("u.instrument_type='COMMON_STOCK'");
     expect(sql).not.toContain("LIMIT 20");
@@ -204,7 +210,7 @@ describe("public gzip daily export", () => {
     expect(Object.keys(payload[0])).toEqual(["ticker", "marketCap", "daily"]);
     expect(raw).toBe(JSON.stringify(payload));
     expect(sql).toContain("d.compact_candles");
-    expect(name).toBe("public-daily-export-kr-compact-batch-v4");
+    expect(name).toBe("public-daily-export-kr-compact-batch-v5");
   });
 
   it("defaults to compact-v2 tuple values without repeated candle schema metadata", async () => {
@@ -233,7 +239,7 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
     expect(sql).toContain("d.compact_candles");
-    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v4");
+    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v5");
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {
@@ -484,7 +490,7 @@ describe("public gzip daily export", () => {
 
     expect(response.status).toBe(200);
     expect(universeSql).not.toContain("pg_attribute");
-    expect(sql).toContain("LEFT JOIN public_daily_export_candle_summaries d");
+    expect(sql).toContain("FROM public_daily_export_candle_summaries summary");
     expect(sql).toContain("d.full_candles");
     expect(sql).not.toContain("us_recent_daily_candles");
     expect(sql).not.toContain("kr_recent_daily_candles");
@@ -500,7 +506,7 @@ describe("public gzip daily export", () => {
     const response = await getKrExport(fullRequest());
     await response.arrayBuffer();
     const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
-      JSON.parse((query as { values: [string] }).values[0]).length,
+      getRequestedKeys(query as { values: unknown[] }).length,
     );
 
     expect(response.status).toBe(200);
@@ -518,7 +524,7 @@ describe("public gzip daily export", () => {
     const response = await getUsExport(fullRequest());
     await response.arrayBuffer();
     const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
-      JSON.parse((query as { values: [string] }).values[0]).length,
+      getRequestedKeys(query as { values: unknown[] }).length,
     );
 
     expect(response.status).toBe(200);
@@ -535,7 +541,7 @@ describe("public gzip daily export", () => {
     queryMock
       .mockResolvedValueOnce({ rows: universeRows })
       .mockImplementation(async (query) => {
-        const requestedKeys = JSON.parse((query as { values: [string] }).values[0]) as Array<{ market: string; code: string }>;
+        const requestedKeys = getRequestedKeys(query as { values: unknown[] });
         if (requestedKeys.length > 100) await new Promise((resolve) => setTimeout(resolve, 700));
         return { rows: [makeBatch(requestedKeys.map(({ market, code }) => makeRow(market, code, "USD")))] };
       });
@@ -544,7 +550,7 @@ describe("public gzip daily export", () => {
     const payload = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
     const timing = getRecentPublicDailyExportTimings("US")[0];
     const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
-      JSON.parse((query as { values: [string] }).values[0]).length,
+      getRequestedKeys(query as { values: unknown[] }).length,
     );
 
     expect(batchSizes).toEqual([100, 1_000, 1_000, 401]);
@@ -588,7 +594,7 @@ describe("public gzip daily export", () => {
     queryMock
       .mockResolvedValueOnce({ rows: universeRows })
       .mockImplementation(async (query) => {
-        const requestedKeys = JSON.parse((query as { values: [string] }).values[0]) as Array<{ market: string; code: string }>;
+        const requestedKeys = getRequestedKeys(query as { values: unknown[] });
         return { rows: [makeBatch(requestedKeys.map(({ market, code }) => makeRow(market, code, "USD")))] };
       });
 
@@ -596,7 +602,7 @@ describe("public gzip daily export", () => {
     expect(response.status).toBe(200);
     await response.arrayBuffer();
     const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
-      JSON.parse((query as { values: [string] }).values[0]).length,
+      getRequestedKeys(query as { values: unknown[] }).length,
     );
 
     expect(batchSizes).toEqual([100, 1_000, 1_000, 1_000, 1_000, 911]);
@@ -612,7 +618,7 @@ describe("public gzip daily export", () => {
     queryMock
       .mockResolvedValueOnce({ rows: universeRows })
       .mockImplementation(async (query) => {
-        const requestedKeys = JSON.parse((query as { values: [string] }).values[0]) as Array<{ market: string; code: string }>;
+        const requestedKeys = getRequestedKeys(query as { values: unknown[] });
         return { rows: [makeBatch(requestedKeys.map(({ market, code }) => makeRow(market, code, "KRW")))] };
       });
 
@@ -620,7 +626,7 @@ describe("public gzip daily export", () => {
     expect(response.status).toBe(200);
     await response.arrayBuffer();
     const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
-      JSON.parse((query as { values: [string] }).values[0]).length,
+      getRequestedKeys(query as { values: unknown[] }).length,
     );
 
     expect(batchSizes).toEqual([500, 500, 200]);
@@ -645,7 +651,7 @@ describe("public gzip daily export", () => {
     const bodies = Promise.all([first.arrayBuffer(), second.arrayBuffer()]);
     await waitForBackgroundStream();
     expect(queryMock).toHaveBeenCalledTimes(2); // one universe load and one shared candle/fundamental batch.
-    const requestedKeys = JSON.parse((queryMock.mock.calls[1]?.[0] as { values: [string] }).values[0]);
+    const requestedKeys = getRequestedKeys(queryMock.mock.calls[1]?.[0] as { values: unknown[] });
     expect(requestedKeys).toEqual([eligible].map(({ market, code, name }) => ({ market, code, name })));
 
     resolveBatch?.({ rows: [batch] });
@@ -755,7 +761,7 @@ describe("public gzip daily export", () => {
     queryMock
       .mockResolvedValueOnce({ rows: universeRows })
       .mockImplementation(async (query) => {
-        const requestedKeys = JSON.parse((query as { values: [string] }).values[0]) as Array<{ market: string; code: string }>;
+        const requestedKeys = getRequestedKeys(query as { values: unknown[] });
         const requestedCodes = new Set(requestedKeys.map((key) => key.code));
         const batch = universeRows.filter(({ code }) => requestedCodes.has(code));
         return { rows: batch.map(({ market: itemMarket, code }) => makeRow(itemMarket, code, currency)) };
@@ -765,7 +771,7 @@ describe("public gzip daily export", () => {
     const compressed = Buffer.from(await response.arrayBuffer());
     const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
     const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
-      JSON.parse((query as { values: [string] }).values[0]).length,
+      getRequestedKeys(query as { values: unknown[] }).length,
     );
 
     expect(response.status).toBe(200);

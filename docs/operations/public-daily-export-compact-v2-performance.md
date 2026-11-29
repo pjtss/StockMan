@@ -96,3 +96,11 @@ level1은 level5보다 replay 압축 시간이 KR25.26ms/US60.10ms 짧았지만 
 ### prepared statement format 이름 분리 후속
 
 format별 SQL이 달라질 수 있으므로 준비문 이름 및 query-flight coalescing 키를 형식마다 고유하게 한다. 수정은 `public-daily-export-{market}-{format}-batch-v4` 이름을 사용하며 full/compact/compact-v2 회귀 검증을 추가했다. route test 34/34 통과. 전체 `npm run deploy:verify` 성공(292 test files passed/1 skipped, 1,733 tests passed/3 skipped, typecheck, production build, docs/API/security/cron audit, standalone HTTP 및 Chrome desktop/mobile smoke). OCI run [46280681147](https://github.com/pjtss/StockMan/actions/runs/46280681147)이 Verify·Package·Upload·Activate에 성공했고 compact-v2/compact/full 예열 6건과 public API HIT/schema/parity 검증을 모두 완료했다.
+
+### 운영 DB batch SQL 성능 후보 — 2026-11-30
+
+운영 서버의 기존 cron 인증 read-only `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)` 경로에서 현재 eligible universe 첫 1,000 ticker batch에 대해 입력(JSONB recordset / typed arrays)과 summary 조회(join / correlated LATERAL)를 5회 interleaved 비교했다. PostgreSQL executor median은 JSONB+join95.97ms, JSONB+LATERAL90.96ms, arrays+join104.73ms, arrays+LATERAL59.58ms였다. 최저 후보는 JSONB+join 대비37.9% 낮았고 모든 변형에서 temp I/O 및 shared buffer read는0이었다. 이 측정은 DB executor뿐이며 DB→Node 전송, node-postgres decode, gzip stream/API 완료시간을 포함하지 않는다. 기존 로컬 arrays-only 5회는 느렸고 LATERAL pair의 이득도 재현되지 않아 과거 production query 변경은 보류한 바 있다. 이번 production DB 결과에 따라 실제 route에서 재검증하기 위해 SQL을 변경했다.
+
+`lib/public-daily-export.ts`는 요청 키를 세 개의 `text[]` parameter로 보내고 `unnest`로 복원하며, `(market, code)` primary-key 조건을 가진 correlated LATERAL summary lookup을 사용한다. prepared statement 이름은 `batch-v5`로 갱신했다. 시장/티커 정렬, 응답 JSON, candle format, gzip/cache 계약 및 최대20봉은 유지한다. consolidated route tests는 typed-array parameter, SQL, output/schema 및 batching을 확인한다. 수정 후 focused route test 34/34 통과했다.
+
+`npm run deploy:verify` 전체 게이트가 통과했다(292 test files passed/1 skipped, 1,733 tests passed/3 skipped, build/typecheck/docs/API/security/cron audits 및 standalone HTTP/Chrome desktop/mobile smoke). OCI 배포 및 운영 API parity/MISS latency 확인은 아직 진행 전이다. 배포 사후 검사에서는 KR/US compact-v2 gzip decode, raw SHA, UTF-8 byte length, ticker·marketCap·daily, candle tuple 길이8, `returnedCount`, max20을 확인하고 fresh MISS timing의 batch wall/query execution/gzip total을 이전 운영 표본과 비교해야 한다. Production executor 단독 수치를 전체 API의37.9% 향상으로 주장하지 않는다. batch wall이나 전체 MISS가 개선되지 않거나 regression이면 이 후보를 원복한다.
