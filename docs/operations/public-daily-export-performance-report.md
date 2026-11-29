@@ -2084,3 +2084,18 @@ Commit `2fd1d842`의 OCI run [46245004568](https://github.com/pjtss/StockMan/act
 | US full | 200 | 3,324,906 / 18,964,448 | 5,011 / 98,500 / 20 | 480.2 |
 
 모든 응답은 application/gzip; baseline SHA는 순서대로 1341542869a38a0731a0330e728ae45a337851129c9f3d5e9046b81517c229f4, 6ca5306267a18c2d2368a9d2dfa51487730e4e8733a016f02fda907f8113f1a6, cec0b31fa79190e38b539a81ba68ab1cdd57d517099fea2157a25ee0a70ee228, 51d9a4ad05fb2fdc1d57fdf832c0d6eb852f3b72e9b451fe83eb5d599fbeb619와 일치했다. 필수 필드 누락 및 returnedCount 불일치 모두0. 단회 측정이므로 앞선 반복 HIT 표본의 median을 대체하지 않고 추세·인과 판단에는 쓰지 않는다.
+
+### 전 형식 gzip level4→5 운영 속도 후보 — 2026-11-29
+
+사용자 응답시간을 우선해 운영 raw gzip 네 경로를 exact ticker batch/write/initial flush 경계로 재생했다. Node v24.14.0, windowBits12, production memLevel/chunkSize/default strategy를 고정하고 level4/5 순서를 번갈아24 paired rounds 실행(각 회차에서 양쪽 gzip을 gunzip하고 raw SHA 동일 확인)했다. 별도로 운영 공개 API의 최근 HIT 응답을 순차 완전히 소비해 body throughput을 측정했다.
+
+| 경로 | level4→5 gzip bytes | 추가 압축 중앙값 (24 pair) | HIT body 속도 표본 | 전송 절감 추정 |
+|---|---:|---:|---:|---:|
+| KR compact | 1,113,428→1,064,952 (-48,476; -4.4%) | +18.30ms | 8 HIT, 중앙 7.70MiB/s | 약6.0ms |
+| KR full | 1,525,040→1,372,455 (-152,585; -10.0%) | +9.46ms | 12 HIT, 중앙 4.67MiB/s | 약31.1ms |
+| US compact | 2,643,817→2,502,909 (-140,908; -5.3%) | +25.42ms | 8 HIT, 중앙 7.07MiB/s | 약19.0ms |
+| US full | 3,666,463→3,324,906 (-341,557; -9.3%) | +21.58ms | 12 HIT, 중앙 5.49MiB/s | 약59.4ms |
+
+운영 wire sample은 KR compact/full body 중앙 137.9/311.6ms, US compact/full 357.6/594.8ms였다. compact는 각12회 중 앞의4회가 STALE였고 뒤의8 HIT만 throughput 산출에 사용했다. full은12회 모두 HIT였다. 표의 전송 절감은 gzip 바이트 차이를 이 비통제 HIT throughput 중앙값으로 나눈 추정이며 MISS/refresh end-to-end A/B가 아니다.
+
+일반 HIT는 기존 gzip cache의 immutable bytes를 재사용하고 압축기를 다시 실행하지 않는다. 따라서 반복 호출의 사용자 측은 작은 body로 이득을 얻고, 추가 압축 CPU는 cache miss/background refresh에서 발생한다. 전 형식의 level5 출력은 raw JSON의 gzip 해제 bytes가 운영 baseline과 같았다. 예상 이득/위험의 균형을 운영 trial로 검증하기 위해 gzip level map을 네 조합 모두5로 변경한다. gzip 형식, payload/schema, ticker universe, 시가총액, 일봉20개 상한 및 헤더는 유지한다. cold MISS/refresh 전체 시간이 의미 있게 늘거나 cache warm 기한을 위협하면 해당 조합을 level4로 복귀한다.

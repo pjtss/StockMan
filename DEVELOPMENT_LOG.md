@@ -10697,3 +10697,11 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 변경 파일: `docs/operations/public-daily-export-performance-report.md`에서 trial pending 표현을 실제 결과와 한계에 맞게 갱신; 운영 재검증 내용을 보존하기 위해 docs/api/document-catalog.mjs의 개별 문서 상한을 420,000B에서 435,000B로 올리고 보고서를 카탈로그에 계속 포함; 본 로그에 배포·운영 측정 기록.
 - 검증 결과: OCI workflow `46245004568` 성공 및 activation 확인. 운영 공개 API 네 경로 HTTP200/HIT, gzip decode/JSON/hash/ticker/marketCap/daily/최대20봉/count 검사 통과. US full 출력은 level4 대비 341,465B(9.31%) 감소, raw SHA 동일. 전체 지연 원인은 네트워크 편차와 matched MISS/서버 CPU 데이터 부족으로 미확정. 문서 `npm run deploy:verify` 통과(291 test files passed/1 skipped, 1,726 tests passed/3 skipped; build, typecheck, docs/API/security/cron audits, standalone HTTP 및 Chrome smoke 포함). `docs:catalog:generate`, `docs/api/document-catalog.mjs check`, `scripts/check-docs.mjs`, `git diff --check`도 통과. verifier가 생성한 route inventory와 TypeScript 설정 변경은 원복.
 - 커밋·푸시·배포: 코드 commit `2fd1d842`는 이미 push/OCI 배포 완료. 문서 정정은 별도 검증 후 commit/push하고 자동 배포도 재확인한다.
+
+
+### 2026-11-29 — 네 공개 gzip 형식 전송 크기 축소 trial
+- 목적/판정: 사용자 속도를 우선해 KR/US compact/full 네 경로의 반복 cache HIT body 전송을 줄일 후보를 재평가했다. HIT은 이미 압축된 buffer를 재사용하므로 gzip level은 매 HIT의 CPU 비용이 아니다. 추가 압축은 cache fill/refresh 경로에만 든다.
+- 근거: 운영 public GET에서 compact HIT body 중앙 throughput은 KR7.70MiB/s, US7.07MiB/s(각12회 중 8 HIT; 앞 STALE4 제외), full HIT는 KR4.67MiB/s/US5.49MiB/s(각12 HIT). 운영 gzip을 exact raw로 풀고 실제 batch/write/flush boundary, windowBits12, market memLevel, chunk64KiB, default strategy로 Node24 level4/5를 alternating order 24 paired rounds replay했다. source SHA와 각 output gunzip SHA 일치.
+- 결과: level4→5 gzip 감소 KR compact48,476B(4.4%), KR full152,585B(10.0%), US compact140,908B(5.3%), US full341,557B(9.3%). 추가 compressor 중앙시간은 각각18.30/9.46/25.42/21.58ms. 현재 HIT throughput 기반 body transfer 절감 잠재치는 약6.0/31.1/19.0/59.4ms다. 이는 변동성 있는 wire 추정이지 MISS 개선의 증명은 아니다.
+- 코드 변경: `lib/public-daily-export.ts`의 명시적 market/format level map을 KR/US compact/full 모두5로 설정한다. route test에서 네 조합을 확인한다. gzip wire format, uncompressed payload, ticker/marketCap/daily/API 계약은 유지한다. 운영 cold MISS/refresh가 느려지거나 warm freshness를 해치면 원복한다.
+- 문서/검증: 성능 보고서와 본 로그에 replay 및 운영 HIT 측정과 추정 한계를 추가했다. 전체 `npm run deploy:verify`를 실행해 build/test/runtime까지 확인한 뒤 commit/push/OCI activation 및 네 운영 경로의 gzip/raw SHA/schema/max20를 다시 확인한다.

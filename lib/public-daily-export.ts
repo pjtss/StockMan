@@ -11,8 +11,14 @@ import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query
 type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact";
 
+const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
+  KR: { compact: 5, full: 5 },
+  US: { compact: 5, full: 5 },
+};
+
 export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
-  return market === "US" && format === "full" ? 5 : 4;
+  // Cache hits reuse these immutable gzip bytes, so favor transfer size across all public formats.
+  return PUBLIC_EXPORT_GZIP_LEVEL[market][format];
 }
 
 const EXPORT_BATCH_SIZE = 500;
