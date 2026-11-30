@@ -23,8 +23,7 @@ export function getPool(): Pool {
     }
     pool = new Pool({
       connectionString: databaseUrl,
-      // Retain one already-open remote DB client across the 9-minute export warm cycle.
-      ...(isLocalDatabase ? {} : { ssl: { rejectUnauthorized: false }, min: 1 }),
+      ...(isLocalDatabase ? {} : { ssl: { rejectUnauthorized: false } }),
     });
   }
 

@@ -761,3 +761,23 @@ KR에서만 높은 connection acquisition이 한 번 더 관측됐으나, 앞 ge
 공식 [node-postgres Pool API](https://node-postgres.com/apis/pool)는 기본 idleTimeoutMillis가10초이며, min은 idle timeout으로 종료하지 않을 최소 기존 client 수라고 설명한다. min은 그 수까지 연결을 미리 열지 않는다. 이에 OCI 원격 DB Pool에만 min:1을 설정해 이미 생성된 연결 하나가 9분 export warm 주기 사이에 닫히지 않게 하는 후보를 구현했다. localhost 개발 DB에는 기존 설정을 그대로 둔다. 이전 min:5 후보는 운영에서 일관된 이득을 보이지 않아 rollback됐으므로 다시 사용하지 않는다. min:1은 공유 애플리케이션 pool의 원격 DB session 하나를 더 오래 유지하는 부작용이 있어 운영 DB connection usage를 함께 확인한다.
 
 예상 이득은 첫 KR generation의 새 TLS/PostgreSQL connection setup 비용 감소다. 이는 아직 인과가 증명되지 않았으므로 후보 상태다. 다음은 전체 deploy verification 이후 운영 배포하며, 배포 이후 적어도 세 자연 timer cycle에서 KR/US acquire max/sum, waiting peak, total/batch wall, post-cycle DB session count, gzip bytes/raw SHA/schema/max20을 확인한다. KR acquire 또는 total이 반복 개선되지 않거나 US/기타 DB 요청이 악화되거나 session 수가 부담이면 min:0으로 즉시 rollback하고 재검증·재배포한다. 배포 전 API 응답·DB schema·query concurrency·gzip 설정은 변경하지 않았다.
+
+
+### 원격 DB pool min:1 후보 운영 측정 및 원복 — 2026-12-01
+
+후보 commit 794e37c9 OCI workflow [46528717334](https://github.com/pjtss/StockMan/actions/runs/46528717334)은 Verify·Package·Upload·Activate가 모두 성공했다. 배포 직후 health는 HTTP200, KR/US public gzip GET은 HTTP200/HIT, gzip 해제/JSON 구조/ticker·marketCap·daily/최대20봉/8-field tuple 검증 오류0이었다. 이 시점 KR raw4,392,521B/SHA 4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd, gzip998,048B. US raw9,437,203B/SHA 39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1, gzip2,314,780B. US는 latest candle/fetchedAt 갱신으로 기존 raw hash와 달랐으나 schema 및 20-bar bound는 정상이다.
+
+배포 후 natural timer cycle 세 건을 보호된 timing ring에서 확인했다. 비교용 최근 baseline natural generation은 22:09–22:28 UTC의 KR total1,525/3,716/3,383ms, acquire227/6,217/2,182ms; US total2,715/5,195/2,080ms, acquire91/22/192ms였다. 값은 server load와 universe cache state가 matched되지 않은 관측 기준이다.
+
+| 후보 natural cycle | market | total | universe | batch wall | pool acquire 누계 / 최대 | waiting peak | query 누계 | gzip bytes |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| 22:52Z | KR | 4,695ms | HIT | 3,932ms | 3,118 / 625ms | 0 | 14,734ms | 998,048 |
+| 22:52Z | US | 2,295ms | HIT | 1,508ms | 10 / 4ms | 5 | 6,370ms | 2,314,780 |
+| 23:01Z | KR | 2,206ms | MISS | 1,593ms | 2,709 / 700ms | 4 | 3,343ms | 998,048 |
+| 23:01Z | US | 2,178ms | MISS | 1,258ms | 203 / 68ms | 5 | 5,588ms | 2,314,780 |
+| 23:11Z | KR | 2,863ms | HIT | 2,318ms | 2,910 / 586ms | 0 | 해당 없음 | 998,048 |
+| 23:11Z | US | 2,193ms | HIT | 1,513ms | 90 / 77ms | 5 | 해당 없음 | 2,314,780 |
+
+KR acquire는 min:1 배포 뒤 세 cycle에서 약2.7–3.1초로 줄지 않았고 대기열이0인 cycle에서도 높았다. 전체 KR HIT cycle의 median(4,695/2,863ms)은2,863ms이며 baseline HIT 표본의 median은3,383ms지만 n=2 대 n=2, process/DB 부하와 timer 상태가 통제되지 않았고 첫 candidate cycle은 오히려 느렸다. 따라서 15% 차이를 candidate 인과 효과로 판단하지 않는다. KR total 개선은 반복적이지 않으며 직접 acquire 가설은 기각한다. US total도 baseline 대비 개선이 반복되지 않았다.
+
+post-cycle DB visibility는 시점별 visible session2–5, active0–1이며 active exporter query는0이었다. snapshots are not atomic and no DB pool limit issue was observed, but a single retained session did not remove KR acquisition cost. Response schema/data rules were unchanged. Candidate code and test are now reverted to the default min:0; a full deploy verification and OCI rollback deployment follow. Keep one-client retention rejected; do not retry min:1/min:5 without new evidence separating TCP/TLS/connect setup from driver pool checkout.

@@ -11133,3 +11133,8 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 목적: 자연 운영 refresh에서 KR-first pool acquire가 6.2s/2.18s인 반면 대응 US가22/192ms인 반복 패턴을 검증한다. 공식 node-postgres Pool API는 기본 idle timeout10s, min은 idle timeout으로 제거하지 않을 최소 기존 client 수이며 eager connect를 하지 않는다고 설명한다.
 - 변경: lib/db.ts 원격 Pool에만 min:1 설정, localhost 설정은 유지. lib/db.test.ts에 remote Pool 옵션 회귀 검증 추가. 공유 API DB에서 idle connection 한 개가 오래 유지되는 위험을 관찰한다. prior min:5 rollback 후보는 재시도하지 않는다.
 - 사전 근거 및 운영 rollback criteria는 docs/operations/public-daily-export-compact-v2-performance.md. 이제 전체 deploy verification 실행 후 통과 시 OCI에 배포하고, 이후 최소 세 natural timer cycle에서 speed/DB session/payload integrity를 판정한다.
+
+### 2026-12-01 — 원격 DB pool min:1 후보 운영 측정 및 rollback 결정
+- Candidate 794e37c9 OCI workflow46528717334 Verify/Package/Upload/Activate 성공. 배포 직후 health200, KR/US public gzip contract decode/hash/20봉/tuple 검사 오류0.
+- 세 natural cycle KR acquire 누계3,118/2,709/2,910ms, US10/203/90ms. KR HIT candidate total4,695/2,863ms로 baseline HIT sample median3,383ms 대비 반복 개선이 아니고 직접 acquire 비용이 남아 있다. unpaired/low-N 자료라 total 차이를 causal gain으로 주장하지 않는다. 상세 표는 docs/operations/public-daily-export-compact-v2-performance.md.
+- min:1 설정과 회귀 assertion을 원복했다. 다음으로 npm run deploy:verify 후 rollback commit/push/OCI deployment, health/API parity를 확인한다. 새로운 connection-level timing evidence 전까지 min:1/min:5 재시도 금지.

@@ -51,6 +51,5 @@ describe('db.ts', () => {
     await ensureSchema();
     expect(mockClient.query).toHaveBeenCalledWith('SELECT 1');
     expect(mockClient.release).toHaveBeenCalled();
-    expect(mockPool.options).toMatchObject({ min: 1 });
   });
 });
