@@ -413,3 +413,15 @@ Node.js v24.14.0 HTTPS keep-alive client로 공개 KR/US API를 교차 순서로
 판정: production warm/refresh가 5초를 넘는 경우 current full-flush heartbeat보다 sync-flush heartbeat가 두 시장 모두 replay p50·p90과 output bytes를 낮췄다. heartbeat 없음과 비교하면 sync flush는 압축 p50이 KR+0.28ms/US+2.36ms이고 body가47/114B 크므로 heartbeat 자체가 압축 계산만 빠르게 하지는 않는다. 다만 현 5초 주기의 progressive output 시점을 보존하면서 dictionary reset을 피하므로, 기존 동작을 대체하는 API-only 최적화로 `Z_SYNC_FLUSH`를 채택했다. 단순 local replay는 운영 DB/network latency를 재현하지 않으므로 실제 production total 개선 수치로 주장하지 않는다.
 
 수정 위치는 `lib/public-daily-export.ts` heartbeat callback 한 곳이다. gzip format, initial flush, heartbeat 주기, JSON schema, cache policy 및 max20은 그대로다. 다음 검증은 전체 `npm run deploy:verify`와 OCI 활성화 뒤 KR/US fresh warm gzip decode/raw SHA/schema/max20 및 운영 HIT를 확인한다. 새 bytes와 timing이 회귀하거나 gzip parity 실패가 있으면 heartbeat flush kind를 기본값으로 복구하고 다시 전체 검증·배포한다.
+
+
+#### `Z_SYNC_FLUSH` 적용 배포 후 운영 확인 — 2026-12-01
+
+`npm run deploy:verify` 통과 뒤 commit `27efe994`를 `codex/perf-export-process-cpu-20261128`에 push하고, `HEAD:oci`를 순차 push했다. [OCI workflow run 46450260965](https://github.com/pjtss/StockMan/actions/runs/46450260965)은 Verify, Package Next.js standalone, Upload release, Activate release가 모두 성공했다. 활성화 직후 공개 KR/US endpoint가 502를 잠시 반환했으나, 워크플로 성공 후 재조회에서 양쪽 모두 정상 응답했다.
+
+| 운영 API | HTTP/cache | client total | gzip body | gunzip raw | 확인 |
+|---|---|---:|---:|---:|---|
+| KR | 200 / HIT | 2,982ms | 997,483B | 4,392,442B | gzip decode/JSON parse, `ticker`·`marketCap`·`daily`, 20 candles |
+| US | 200 / HIT | 3,277ms | 2,311,852B | 9,437,196B | gzip decode/JSON parse, `ticker`·`marketCap`·`daily`, 20 candles |
+
+응답은 `Content-Type: application/gzip`이고 `Content-Encoding`은 없었다. 이번 확인은 시장별 1회 GET의 uncontrolled network/server latency라 기존 운영 latency 측정과 matched되지 않는다. 배포 후 API 정상성 및 payload parity는 검증했지만 이 수치만으로 sync flush의 production end-to-end 속도 개선을 주장하지 않는다. gzip raw length와 schema/최대 일봉 수는 확인했으며 이번 post-deploy request에서는 raw SHA를 별도로 계산하지 않았다.
