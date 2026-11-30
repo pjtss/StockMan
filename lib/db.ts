@@ -4,8 +4,6 @@ import * as schema from "./schema";
 
 let pool: Pool | null = null;
 
-const MIN_RETAINED_DATABASE_CLIENTS = 5;
-
 export function getPool(): Pool {
   if (!pool) {
     const databaseUrl = process.env.DATABASE_URL;
@@ -26,10 +24,6 @@ export function getPool(): Pool {
     pool = new Pool({
       connectionString: databaseUrl,
       ...(isLocalDatabase ? {} : { ssl: { rejectUnauthorized: false } }),
-      // The public daily export refresh starts with five concurrent KR batch queries.
-      // Keep those established clients across the 9-minute warm cycle instead of
-      // letting node-postgres' 10-second idle timeout close the whole pool.
-      min: MIN_RETAINED_DATABASE_CLIENTS,
     });
   }
 
