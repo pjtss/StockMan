@@ -13,12 +13,12 @@ type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact" | "compact-v2";
 
 const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
-  KR: { compact: 5, "compact-v2": 5, full: 5 },
-  US: { compact: 5, "compact-v2": 5, full: 5 },
+  KR: { compact: 5, "compact-v2": 7, full: 5 },
+  US: { compact: 5, "compact-v2": 7, full: 5 },
 };
 
 export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
-  // Cache hits reuse these immutable gzip bytes, so favor transfer size across all public formats.
+  // Compact-v2 is the default format; its cached gzip bytes are reused by every later HIT.
   return PUBLIC_EXPORT_GZIP_LEVEL[market][format];
 }
 

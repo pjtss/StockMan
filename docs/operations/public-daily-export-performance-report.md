@@ -2225,3 +2225,16 @@ Commit `9b34e3c2`의 OCI run [46262189186](https://github.com/pjtss/StockMan/act
 두 번째 회차 후 공개 GET은 KR HTTP200/HIT, gzip1,022,186B, raw4,394,176B, client431.3ms, SHA `e9246efbaf66be07ab2e7098f2134c8bd693827f375b5c5b9f38a4847111ba6d`; US HTTP200/HIT, gzip2,374,861B, raw9,448,928B, client587.6ms, SHA `29363ff54e07fc89476245733956d109900110949c8c7cd27e3defd902f4ed46`였다. 두 응답 모두 application/gzip, Content-Encoding 없음, gunzip/JSON 성공, 필수 ticker/marketCap/daily 누락0, returnedCount 불일치0, 최대20봉을 통과했다.
 
 HIT는 시장별 n=1이며 network/API load를 통제하지 않았다. 따라서 timer 첫·반복 실행과 cache HIT 및 데이터 계약은 검증했으나 latency 개선률은 주장하지 않는다. 기존 cold MISS의 큰 완료 대기 가능성을 줄이는 설계가 운영 timer에서 두 회 동작한 사실을 확인했다. 남은 위험은 프로세스 재시작, timer 실패, DB/pool 지연이 stale grace를 넘는 경우의 MISS 재발이다. 다음 개선 측정은 timer와 warm GET 실패 신호, cache MISS 비율 및 동조건 반복 API 완료시간을 함께 기록한다.
+
+### 기본 compact-v2 gzip level5→7 속도 재평가 — 2026-11-30
+
+Node.js v24.14.0 공식 문서는 zlib compression level이 속도/압축률 tradeoff이며 높은 level은 더 작은 gzip을 만들지만 압축 시간이 길어진다고 설명하고, 동일 압축 결과를 cache해 중복 작업을 피할 것을 권고한다([Node.js zlib 공식 문서](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#threadpool-usage-and-performance-considerations), [memory usage tuning](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#for-zlib-based-streams)). 앞선 level7 전 형식 trial은 level7 압축비용을 각 일반 요청의 대기시간처럼 transfer 절감치와 비교해 보류했다. 이번에는 기본 compact-v2의 cache HIT 경로와 refresh 비용을 분리해 재평가했다. production gzip GET은 HIT에서 immutable gzip bytes를 재사용하므로 compression은 매 사용자 요청마다 실행되지 않고 cache fill/background refresh에만 실행된다.
+
+현재 운영 KR/US compact-v2 HIT body를 각6회 수신했고 body throughput의 4번째 정렬 표본은 KR3.23MiB/s, US6.44MiB/s였다(짝수 6개에서 상위 median 사용). 각 payload raw bytes를 보존한 채 현재 production batch 경계(KR 500×4+337, US 100+1,000×4+911)로 split하고, Node zlib의 현재 windowBits12, market memLevel, chunkSize64KiB, default strategy 및 opening-bracket flush를 유지한 level5/7 interleaved replay를 각20쌍 수행했다. 모든 output gzip을 해제해 input raw bytes와 byte equality를 확인했다.
+
+| market | level5→7 gzip bytes | 감소율 | 추가 압축 시간 중앙값 | 현 HIT 처리량으로 추정한 본문 전송 절감 |
+|---|---:|---:|---:|---:|
+| KR compact-v2 | 1,022,186→998,085 (−24,101B) | 2.36% | +2.30ms | 약7.1ms |
+| US compact-v2 | 2,374,861→2,315,477 (−59,384B) | 2.50% | +10.99ms | 약8.8ms |
+
+압축 추가 시간은 cache refresh 시 한 번 발생하고, gzip body 절감은 이후 각 HIT에서 반복된다. 따라서 기본 compact-v2에만 level7을 trial 적용하고 compact/full은 level5를 유지한다. 이 결과는 HIT body transfer를 줄일 근거이지 운영 API end-to-end latency A/B가 아니다. 운영 refresh 압축으로 인한 CPU 경쟁, cold MISS 지연, 실제 API latency는 배포 후 검증해야 하며 raw JSON bytes/schema와 ticker/candle 값은 반드시 기존 SHA/계약을 유지해야 한다. 변경 API는 gzip 한 가지, ticker/marketCap/daily 계약과 최대20봉을 유지한다.

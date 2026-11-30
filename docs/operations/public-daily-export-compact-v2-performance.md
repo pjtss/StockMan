@@ -237,3 +237,11 @@ OCI warm timer를 첫 회차 `OnActiveSec=9min`, 반복 `OnUnitInactiveSec=9min`
 ### 복구판 배포 후 운영 API 재검증 — 2026-11-30
 
 복구판 및 보고서 revision `30c2e2a1`의 OCI workflow [46325374197](https://github.com/pjtss/StockMan/actions/runs/46325374197)이 전체 검증·패키징·업로드·활성화에 성공했다. 배포 후 시장별 default compact-v2를 1회 GET했고 둘 다 HTTP200/HIT/application-gzip이었다. KR 수신 1,022,186B, SHA `acfefef1762018e38353ddb81ee330ea9ff9525991887ea9d04dd251161be7f4`, 응답 519ms; US 수신 2,372,589B, SHA `48f9ccc2580ebbfaf4e087a2ddbe5eb6423c7b80795b5ef578fd17a0b3921aba`, 응답 782ms. 각 n=1이며 network timing 개선 주장을 위한 표본으로 쓰지 않는다. 두 body 전체를 gunzip/JSON parse해 KR2,337개·US5,011개 레코드의 ticker, marketCap, daily 필드, returnedCount 일치, 20봉 이하 및 candle tuple 길이8을 모두 확인했고 위반 레코드는 0개였다. wire 헤더는 두 시장 모두 `Content-Length` 없음과 `Transfer-Encoding: chunked`로 후보 기각 판정과 일치한다. 보고서 URL은 HTTP200이며 framework 필터 및 기각 revision 기록을 포함한다.
+
+### 기본 compact-v2 gzip level7 속도 후보 재평가 — 2026-11-30
+
+운영 cache timer는 기본 compact-v2를 9분마다 background refresh하며, 다음 HIT는 압축을 다시 하지 않고 생성된 immutable gzip bytes를 재사용한다. 앞선 level7 평가는 추가 압축 시간과 예상 전송 절감을 동기 사용자 지연처럼 비교했지만 cache 구조에서는 생성비용은 refresh 시에만 들고 bytes 절감은 이후 각 HIT에서 반복된다. Node.js v24.14.0 공식 zlib 문서는 높은 level이 compression은 더 좋고 작업 시간은 길어지며 반복 작업은 cache하라고 설명한다([zlib performance](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#threadpool-usage-and-performance-considerations), [zlib-based stream tuning](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#for-zlib-based-streams)).
+
+현재 운영 compact-v2 gzip을 각 시장6회 수신해 body throughput의 4번째 정렬 표본(짝수 6개에서 상위 median)은 KR3.23MiB/s·US6.44MiB/s였다. 정확한 운영 raw bytes와 batch 경계로 재생한 Node v24.14.0 interleaved 20-pair level5/7 benchmark에서 KR gzip은1,022,186B→998,085B(−24,101B, −2.36%), compression median59.70→62.00ms(+2.30ms)였고 US는2,374,861B→2,315,477B(−59,384B, −2.50%), median132.07→143.06ms(+10.99ms)였다. 예상 HIT 본문 전송 절감은 KR 약7.1ms, US 약8.8ms다. 모든 출력 gzip을 gunzip해 운영 raw bytes와 byte equality를 확인했다.
+
+KR/US default `compact-v2`만 gzip level7로 설정하고 legacy compact/full은5로 유지한다. gzip format, payload, ticker order, cache policy와 최대20봉은 불변이다. 목표는 repeated HIT transfer를 줄이는 것이며, 실제 API end-to-end 개선 여부는 운영 배포 뒤 반복 측정으로 확인한다. refresh CPU와 restart 후 cold MISS에는 compression 추가 시간이 남는다. raw SHA/schema parity 실패 또는 반복 refresh pressure/사용자 완료시간 악화 시 compact-v2만 level5로 복구한다.
