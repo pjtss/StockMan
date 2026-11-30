@@ -253,3 +253,16 @@ commit `5419d2f2`의 OCI workflow [46337979032](https://github.com/pjtss/StockMa
 각 시장 공개 API를 activation 뒤8회, timer refresh 뒤4회 호출해 총12회 검증했다. 모두 HTTP200/HIT/application-gzip; gzip body는 KR998,085B/raw4,394,176B/SHA `e9246efbaf66be07ab2e7098f2134c8bd693827f375b5c5b9f38a4847111ba6d`, US2,315,477B/raw9,448,928B/SHA `29363ff54e07fc89476245733956d109900110949c8c7cd27e3defd902f4ed46`였다. JSON ticker/marketCap/daily fields, 2,337/5,011 ticker count, returnedCount equality 및 daily max20 검증 오류0이다. level5 기준 raw SHA와 일치해 데이터 계약은 바뀌지 않았다.
 
 HIT body median은 배포 후12회에서 KR141.7ms·US262.0ms, timer 후 별도4회에서는200.4ms·231.9ms였다. 비교용 level5 pre-deploy 시료는 다른 시간대 HIT 6회, KR345.1ms·US359.0ms였으며 전송 throughput, network load 및 connection 상태를 통제하지 않았다. 따라서 두 sample set의 observed latency 감소는 level7 효과로 주장하지 않는다. 크기 감소만 확정 비교값이며, gzip bytes가 약2.4–2.5% 감소하고 production timer refresh가 정상 실행한 사실을 확인했다. 다음 단계는 matched HIT body throughput 측정과 level7의 refresh CPU 영향 장기 관찰이다.
+
+### gzip level8/9 후보 기각 — 2026-11-30
+
+운영 compact-v2 gzip을 다시 GET해 정확한 raw bytes를 확보한 뒤 Node.js v24.14.0 `createGzip`에서 level7/8/9를 시장별20회 교차 재생했다. `windowBits=12`, KR/US `memLevel=8/9`, `chunkSize=64KiB`, default strategy, opening bracket flush, 운영 batch 경계(KR 500×4+337, US 100+1,000×4+911), batch callback 대기를 유지했다. JSON top-level 원문을 파싱 후 재직렬화하지 않고 원래 UTF-8 문자열을 batch 경계에 따라 분리했고, 각 결과 gunzip bytes가 운영 raw body와 byte-identical임을 확인했다.
+
+| market | level7 gzip / median / p95 | level8 gzip / median / p95 | level9 gzip / median / p95 |
+|---|---:|---:|---:|
+| KR | 998,085B / 147.32ms / 164.35ms | 997,527B / 158.40ms / 175.27ms | 997,527B / 156.84ms / 185.15ms |
+| US | 2,311,852B / 338.20ms / 353.81ms | 2,310,494B / 346.29ms / 380.33ms | 2,310,492B / 350.45ms / 377.14ms |
+
+level8은 level7보다 gzip을 KR558B(0.056%), US1,358B(0.059%) 줄였지만 생성 중앙시간을 각각11.08ms·8.09ms 늘렸다. level9는 level8보다 KR 크기 감소가 없고 US는2B만 줄면서 생성시간은 각각 level7보다9.52ms·12.25ms 길었다. 참고용 기존 HIT 처리량 KR3.23MiB/s·US6.44MiB/s가 현재도 유지된다고 가정하면 level8의 추가 크기 절감은 HIT당 약0.17ms·0.20ms 수준이며, level8 압축 추가시간을 상쇄하려면 대략 시장별 snapshot당 48/41회 이상의 HIT가 필요하다. 이는 다른 시점의 throughput을 사용한 거친 break-even 추정으로, 현재 트래픽의 실측치가 아니다.
+
+따라서 default compact-v2는 level7을 유지하고 level8/9로 올리지 않는다. 추가 gzip bytes 감소가 너무 작아 각 HIT 완료시간의 실제 이득을 입증하기 어렵고, refresh/cold generation CPU 비용은 증가한다. US에서 현재 운영 gzip과 로컬 level7 replay gzip 크기가311B 차이 나므로 zlib 런타임/운영 경계의 재현 차이도 latency 수치 적용에 남는 위험이다. 이 replay는 압축 레벨 간 상대 방향과 raw parity를 평가했으며, production end-to-end latency 개선을 측정한 것은 아니다. 다음 개선은 matched production HIT byte throughput 또는 cold-MISS 전체 completion의 재현 가능한 감소를 요구한다.
