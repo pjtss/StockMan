@@ -240,7 +240,8 @@ function gzipJsonStream(
       const heartbeat = setInterval(() => {
         if (ended || flushing) return;
         flushing = true;
-        activeCompressor.flush(() => { flushing = false; });
+        // A periodic heartbeat only needs to emit pending bytes; avoid the default Z_FULL_FLUSH, which resets compression history.
+        activeCompressor.flush(zlibConstants.Z_SYNC_FLUSH, () => { flushing = false; });
       }, 5_000);
       stopHeartbeat = () => {
         ended = true;

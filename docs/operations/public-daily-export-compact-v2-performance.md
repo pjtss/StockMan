@@ -178,6 +178,16 @@ Node v24.14.0 production-raw replay에서 minifier 생략은 gzip 본문을 KR42
 
 이 측정에서는 body 수신이 두 시장 모두 전체 처리에서 큰 구간이고 US JSON parse도 약150ms였다. HIT body는 이미 압축돼 있어 gzip CPU 최적화는 그 요청에서 실행되지 않는다. 기존 level6/7 replay의 추가 압축시간이 bytes 감소분의 전송 추정 이득을 넘는 결과와 함께 보면 현 gzip level5는 유지한다. 다음 API 속도 개선은 실제 fresh MISS에서 `poolAcquire`, 첫 batch 완료, batch wall, stream 완료를 동일한 요청 timing으로 분리해 반복 측정한다. HIT의 network 수신 및 외부 LLM JSON parse 시간은 이 Next.js 서버에서 직접 줄일 수 있는 구간으로 보지 않는다.
 
+### Fresh MISS 진단 자료 접근 확인 — 2026-11-30
+
+가장 큰 서버 생성 지연을 줄일 후보를 고르기 위해 인증된 운영 timing 진단 경로의 접근 조건과 로컬 설정 여부를 확인했다. 진단 API는 `CRON_SECRET` 인증을 적용하며 이 작업 worktree에는 프로세스 환경변수와 `.env.local` 모두 해당 값이 없다. 이전 운영 기록의 단일 timing snapshot은 MISS 개선 비교에 충분한 matched 표본이 아니다. 인증을 우회하거나 API cache를 무효화해 운영 부하를 만들지 않았다.
+
+판정: 이번 조사에서는 새 운영 MISS 표본을 얻지 못해 runtime 변경·배포를 하지 않는다. 공개 HIT path에는 매회 추가 복사/압축이 없고, 로컬 DB는 연결 불가 상태였던 기존 검사 결과도 있어 로컬 synthetic MISS를 production 속도 근거로 쓰지 않는다. 다음 개선은 기존 보호된 진단 API가 제공하는 sanitized KR/US `exportTimingsOnly` 표본을 여러 refresh에 걸쳐 모아 batch query wall, minify, gzip write 및 total을 비교한 뒤 사용자 완료시간을 반복 개선하는 API 코드 후보만 적용한다.
+
+추가로 OCI 활성화 workflow 세 건의 공개 로그를 read-only로 대조했다. 각 배포에서 모든 format이 `cacheStatus=MISS`로 실제 생성됐고 운영 gzip bytes도 기록됐다. 순차 warmer가 앞 호출 응답 전체를 drain한 다음 다음 요청으로 넘어가므로 완료 로그 시각 차이는 해당 다음 warm의 전체 fetch/transfer 경과시간 근사치다(앱 내부 stage timing은 아님). KR compact-v2 완료 뒤 KR compact/full, US compact-v2/compact/full의 구간은 workflow `46325374197`에서2.10/3.51/7.09/6.10/5.39초, `46337979032`에서4.01/3.51/4.31/4.08/4.93초, `46430555170`에서8.29/6.70/13.62/5.60/4.18초였다. 서로 다른 배포 시각이므로 matched 실험은 아니며, 특히 US compact-v2 4.31–13.62초의 넓은 변동은 transient DB/host/network 영향과 query shape 어느 쪽으로도 구분할 수 없다. 공개 로그로 확인한 대표 gzip 크기는 KR/US compact-v2 각각998,085/2,315,477B(run `46337979032`) 및997,483/2,312,496B(run `46430555170`)였다.
+
+이 증거로 기존 진단 접근 기록을 보완한다. API 전체 생성/수신에 수초가 걸리는 실제 production MISS가 존재하지만 stage별 같은 요청의 timing이 없으므로 이를 gzip level, SQL 또는 serializer 한 곳에 귀속하지 않는다. 다음 후보는 동일한 API/market/format 및 비슷한 DB 상태에서 보호된 `exportTimingsOnly`의 stage 자료를 확보해 느린 warm 원인을 나눌 수 있을 때만 선정한다. 이번에도 runtime 변경·배포는 없다.
+
 ### 2026-11-30 — fresh refresh와 DB pool/query 분리 재측정
 
 다음 stale 주기에서 public KR/US GET을 순차 실행했다. 두 응답 모두 HTTP200/STALE/application-gzip이며 저장된 기존 body를 그대로 수신했다(KR gzip1,022,643B/655ms, US2,372,255B/1,101ms). 각 요청이 background refresh를 시작했고 cron-authenticated timing ring에서 대응하는 fresh generation 완료를 확인했다. KR total1,611ms, universe cache MISS236ms, batch wall836ms, 누적 batch query duration3,735ms, max query836ms, pool acquire 합계374ms/최대124ms, pool waiting peak4, 첫 ticker907ms, minify43ms, gzip write callback 합계688ms. US total2,437ms, universe MISS286ms, batch wall1,371ms, 누적 query duration5,624ms, max query1,370ms, pool acquire 합계91ms/최대75ms, pool waiting peak5, 첫 ticker379ms, minify363ms, gzip callback1,088ms. Output gzip size는 이전 기준과 동일했다. 각 시장 n=1이며 외부 부하, 다른 DB 작업 및 process CPU 공유 때문에 이전 실행과 latency를 직접 비교해 개선률로 주장하지 않는다.
@@ -314,6 +324,92 @@ rollback commit `4d38410f`의 OCI run [46423587310](https://github.com/pjtss/Sto
 
 동시 4-request round wall은 p50 1,598.4ms/p90 2,071.7ms였다. sequential gzip/raw sizes는 KR997,483/4,392,442B, US2,312,156/9,437,196B; ticker 수는2,336/5,011, raw SHA는 KR `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`, US `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`다. 반환 종목의 `ticker`, `marketCap`, `daily.candles`, `daily.metadata.returnedCount` 및 일봉 최대20개 검사는 모두 통과했다.
 
+이 기준선 문서 commit `de69ba8a`의 OCI run [46430555170](https://github.com/pjtss/StockMan/actions/runs/46430555170)은 Verify/Package/Upload/Activate가 모두 성공했다. 배포 후 health는 HTTP200/내부 responseTime718ms. KR/US API는 각각 HTTP200/HIT/application-gzip, gunzip/JSON/schema/max20/returnedCount 정상, ticker2,336/5,011 및 raw SHA가 위 값과 동일했다. 최신 snapshot gzip은 KR997,483B, US2,312,496B였다. 같은 raw SHA인데 직전 측정 gzip과 US340B 차이는 stream flush/zlib 경계가 달라질 수 있어 용량 상수나 성능 개선으로 주장하지 않는다. 추가 API completion은 KR731ms, US486ms였으며 post-activation 1회라 percentile 비교에는 사용하지 않는다.
+
 rollback 상태의 sequential total p50은 buffering 시험 전 baseline KR252.3ms/US490.2ms와 거의 같은 수준(KR+3.4%, US−0.5%)이었다. 반면 동시 batch wall p50은 이전1,325.3ms보다20.6% 느리고 p90도1,524.4→2,071.7ms로 넓어졌다. 두 시점의 서버/네트워크 부하를 통제하지 못했으며 sequential body p50도 KR199ms/US441ms에서 동시 상황 KR466/937ms로 커졌다. 그러므로 어느 후보의 인과 영향으로 해석하지 않는다. 다만 sequential path에서 network body가 HTTP completion의 큰 몫이고 서버 응답 TTFB는 약50–56ms였다는 현재 표본상 방향은 확인했다. 로컬 gunzip+parse는 별도로 Node client에서 측정한 값이며 사용자 LLM 처리 시간은 아니다. 다음 API 속도 후보는 전송량을 줄일 수 있고 gzip/JSON 계약을 지키는 변경이어야 하며, 운영된 matched payload로 압축비와 생성 CPU를 함께 재현해야 한다. 현재 확인한 gzip level8/9는 추가 bytes 감소가 약0.06%에 불과해 이미 기각 상태로 유지한다.
 
-이 기준선 문서 commit `de69ba8a`의 OCI run [46430555170](https://github.com/pjtss/StockMan/actions/runs/46430555170)은 Verify/Package/Upload/Activate가 모두 성공했다. 배포 후 health는 HTTP200/내부 responseTime718ms. KR/US API는 각각 HTTP200/HIT/application-gzip, gunzip/JSON/schema/max20/returnedCount 정상, ticker2,336/5,011 및 raw SHA가 위 값과 동일했다. 최신 snapshot gzip은 KR997,483B, US2,312,496B였다. 같은 raw SHA인데 직전 측정 gzip과 US340B 차이는 stream flush/zlib 경계가 달라질 수 있어 용량 상수나 성능 개선으로 주장하지 않는다. 추가 API completion은 KR731ms, US486ms였으며 post-activation 1회라 percentile 비교에는 사용하지 않는다.
+### gzip 출력 chunkSize 재측정 및 후보 기각 — 2026-11-30
+
+운영 default compact-v2 KR/US gzip HIT를 한 번씩 받아 해제한 동일 raw bytes로 Node.js v24.14.0의 `createGzip` `chunkSize` 64/128/256KiB를 순서를 섞어 각22회 재생했다(처음2회 warm-up 제외, 시장별·설정별20개 비교 표본). `level=7`, `windowBits=12`, `memLevel=8`, 운영 ticker 경계(KR 500×4+336, US 100+1,000×4+911), 시작 `[` write/flush, batch write callback 대기 및 마지막 `]`를 유지했다. 각 gzip을 gunzip해 원문과 byte equality 및 기존 raw SHA를 확인했다. 같은 시장의 세 chunk size 모두 gzip bytes도 동일했다(KR997,483B, US2,316,706B; US source API gzip bytes와의 차이는 replay 경계/환경이 달라 source 크기 기준으로 쓰지 않는다).
+
+Node.js 공식 문서는 `chunkSize`를 zlib stream의 내부 출력 버퍼 크기로 설명하고 이 값이 추가 stream memory를 차지한다고 명시한다([Node.js v24.14.0 zlib memory tuning](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#for-zlib-based-streams)). 따라서 완료시간뿐 아니라 첫 ticker 출력과 동시 stream 메모리도 후보 판단에 포함했다.
+
+| 시장 | chunkSize | 전체 압축 p50 / p90 | 첫 ticker gzip 출력 p50 / p90 | process CPU p50 | output chunks p50 |
+|---|---:|---:|---:|---:|---:|
+| KR | 64KiB | 119.84 / 146.07ms | 10.38 / 13.93ms | 125ms | 23 |
+| KR | 128KiB | 122.60 / 137.65ms | 16.34 / 18.56ms | 125ms | 15 |
+| KR | 256KiB | 121.58 / 132.35ms | 22.97 / 26.27ms | 125ms | 11 |
+| US | 64KiB | 259.63 / 278.59ms | 4.29 / 5.92ms | 265ms | 44 |
+| US | 128KiB | 255.56 / 281.86ms | 4.25 / 5.80ms | 250ms | 26 |
+| US | 256KiB | 250.68 / 270.41ms | 4.24 / 6.03ms | 265ms | 17 |
+
+256KiB는 US replay p50/p90이 64KiB보다3.4%/2.9% 낮았으나 process CPU 중앙값은 더 낮지 않았고, KR 전체 p50은64KiB보다1.5% 느렸다. KR 첫 ticker gzip 출력은 chunk size가 커질수록 지연되어 256KiB에서64KiB 대비12.59ms(약2.2배) 늦었다. US는 작은 첫 100 ticker 입력이므로 이 first-output 지연 양상이 KR과 달랐다. 표본 내 개별 완료시간 분산도 존재하며, production API server/network completion이나 MISS를 측정한 A/B는 아니다.
+
+판정: 공통 기본 `chunkSize` 변경은 적용하지 않고64KiB를 유지한다. US local replay에서 나타난 완료시간 이득은 두 시장에서 재현되지 않았으며, KR에서는 더 늦은 첫 gzip body output과 소폭 느린 완료가 함께 관찰됐다. 따라서 단일 설정을 키우면 KR 초기 body latency를 악화시킬 수 있고, server RSS 및 동시 요청 영향도 이 replay에서 측정하지 않았다. 이 후보는 성능 개선으로 채택하지 않는다. 후속으로 시장별 상이한 설정을 검토하려면 실제 운영 MISS에서 end-to-end 완료와 first-byte, CPU/memory를 matched 표본으로 검증해야 한다.
+
+### Next.js Route Handler와 native Node HTTP 응답 비교 — 2026-11-30
+
+운영 US compact-v2 gzip HIT를 한 번 받아 같은2,311,852B `Buffer`를 쓰는 로컬 Node.js v24.14.0 HTTP/1.1 keep-alive 서버 두 경로를 교차 비교했다. 기준은 현재 Route Handler와 같은 one-chunk Web `ReadableStream`→`WritableStream` 응답으로, Next.js의 Node response writer처럼 `res.write()`/backpressure/`res.end()`를 사용하고 HTTP chunked framing을 유지했다. 후보는 Node native `res.end(buffer)`와 명시적 `Content-Length`였다. 각 경로 22회 실행하고 처음2회를 버려 n=20을 비교했다. 두 경로의 client 수신 body 길이는 모두2,311,852B였고, source 동일 `Buffer`를 전송했다.
+
+| 경로 | total p50 / p90 | TTFB p50 / p90 | framing |
+|---|---:|---:|---|
+| native `res.end(Buffer)` | 6.712 / 11.176ms | 1.256 / 5.839ms | Content-Length |
+| Web stream → `res.write()` | 7.410 / 9.268ms | 1.659 / 2.967ms | chunked |
+
+native 경로는 local p50에서0.698ms 빨랐지만 p90은1.908ms 느렸고 TTFB p90도 악화됐다. 이 지연은 2.3MB body의 loopback 전송시간이므로 운영 인터넷/Nginx end-to-end 개선량으로 일반화할 수 없다. 실제 API는 HTTP200, `Server: nginx/1.24.0`, HTTP/1.1 keep-alive, `Transfer-Encoding: chunked`, `Content-Length` 없음, TTFB318.5ms/total701.5ms를 한 번 관측했다(n=1; 비교값 아님). Node TLS ALPN handshake는 `http/1.1`을 협상했다.
+
+Node.js 공식 문서는 명시한 `Content-Length`가 기본 chunked transfer encoding을 비활성화한다고 설명한다([Node.js v24.14.0 HTTP](https://nodejs.org/download/release/v24.14.0/docs/api/http.html#messagewritechunk-encoding-callback)). Next.js 15의 Pages API는 Buffer 전송용 `res.send`를 제공하지만, 공식 문서는 Next.js 14 이상에서 Pages API보다 App Router Route Handler를 점진 채택할 것을 권장한다([Next.js 15 API Routes](https://nextjs.org/docs/15/pages/building-your-application/routing/api-routes)). 현 Route Handler에서는 Next.js가 `content-length` 전달을 제거하는 점도 앞선 운영 trial에서 확인했다.
+
+판정: App Router의 두 public route를 Pages API로 이관하지 않는다. local p50의 차이는0.7ms이고 p90 개선이 없으며, 운영 body p50 약0.44초 기준으로 예상할 수 있는 최대 효과도 미미하다. 이전 production wire 측정에서 chunk framing은 body의 약0.20%뿐이었고 route 이관과 회귀 위험을 정당화하지 못한다. 같은 gzip `Buffer`를 직접 전달하는 것으로 확인한 이 benchmark는 생산 route 코드나 Nginx 운용 설정을 변경하지 않았고, deploy도 하지 않았다. 후속으로 검토하려면 동일 서버에서 두 구현을 randomized production matched A/B하고 API completion p50/p90 모두 non-regression 및 반복 가능한 이득을 입증해야 한다.
+
+### Next.js 기본 HTTP compression의 gzip 파일 이중 압축 여부 — 2026-11-30
+
+`next.config.ts`는 `compress` 설정을 지정하지 않았다. Next.js 공식 문서는 서버 기본 동작이 rendered content/static files의 gzip compression이라고 설명한다([Next.js `compress` config](https://nextjs.org/docs/15/app/api-reference/config/next-config-js/compress)). public gzip endpoint가 이 기본 middleware에서 다시 압축되는지 운영 서버로 직접 확인했다. 요청은 `Accept-Encoding: gzip, deflate, br`을 명시하고 KR/US compact-v2 HIT의 전체 body를 수신했다. 추가로 US는 `Accept-Encoding: identity`도 호출해 결과를 대조했다.
+
+모든 응답은 HTTP200/HIT/`Content-Type: application/gzip`, `Content-Encoding` 없음, gzip signature `1f8b0800`이었다. KR body997,483B는 한 번 gunzip해 raw4,392,442B가 됐고, US는 body2,311,852B/raw9,437,196B였다. US `identity` 요청도 동일한2,311,852B gzip body와 raw 길이를 돌려줬다. 즉 API는 HTTP content-coding 협상 대상 JSON이 아니라 gzip 파일 그 자체를 제공하며, Next.js middleware가 이 파일을 gzip으로 한 번 더 감싸지 않았다.
+
+판정: `compress: false`를 설정하지 않는다. 해당 설정은 Next.js의 다른 rendered/API 응답에 대한 기본 gzip도 전역 비활성화할 수 있지만, 대상 public daily-export의 이중 압축이나 그 CPU 비용은 관측되지 않았다. gzip endpoint에서 Next middleware를 별도로 우회할 속도 후보를 찾지 못했고, 코드/응답 계약/설정을 바꾸지 않았으며 배포도 하지 않았다. 재검증은 응답 status, `Content-Encoding`, gzip magic, gzip 해제 raw schema/hash parity를 함께 확인한다.
+
+### 최신 운영 HIT 기준 재측정 — 2026-11-30
+
+현재 운영 default compact-v2 API를 HTTP/1.1 keep-alive 단일 Node client로 KR/US 교차순서 각12회 완전히 수신했다. 첫2회/시장 warm-up으로 제외한 n=10 표본에서 두 시장 모두 HTTP200/HIT/application-gzip, `Content-Encoding` 없음, `Transfer-Encoding: chunked`였다. 각 응답의 gzip을 해제하고 JSON을 파싱해 `ticker`, `marketCap`, `daily.candles`, 8값 candle tuple, `returnedCount` parity 및 최대20봉을 확인했고 위반0이었다.
+
+| 시장 | ticker | gzip / raw bytes | raw SHA-256 | TTFB p50/p90 | 전체 완료 p50/p90 |
+|---|---:|---:|---|---:|---:|
+| KR | 2,336 | 997,483 / 4,392,442B | `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446` | 52.7 / 104.5ms | 343.3 / 550.6ms |
+| US | 5,011 | 2,311,852 / 9,437,196B | `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589` | 55.2 / 150.2ms | 650.3 / 1,457.3ms |
+
+이전 동일 형태 API 측정의 total p50 KR260.8ms/US487.8ms에 비해 이번 p50은343.3/650.3ms였지만 측정 구간의 서버 부하 및 외부 네트워크 상태가 matched되지 않았고 이번 US p90 변동도 컸다. TTFB/total만으로 차이를 application, Nginx 또는 network 중 하나에 귀속할 수 없으므로 이 결과는 최신 관측 기준선이며 회귀 판정이나 개선률이 아니다. HIT 구현은 cache byte buffer를 `copyBytes=false`로 빌리고 단일 stream chunk로 전달한다. 추가 복사나 매 요청 재압축은 코드 경로에 없으므로 다음 속도 탐색은 실제로 바꿀 수 있는 MISS 생성 구간의 계측을 우선한다.
+
+### 운영 HIT 응답 지연 재측정 — 2026-12-01
+
+Node.js v24.14.0 HTTPS keep-alive client로 공개 KR/US API를 교차 순서로 각8회 요청하고 앞2회를 warm-up으로 분리했다. 이 run에서 KR은 n=6 전부 HIT, US는 n=2 STALE/n=4 HIT라 cache state를 따로 요약했다. 두 번째 세트는 새 keep-alive 세션으로 각6회 추가했고 전부 HTTP200/HIT였다. 모든 gzip body를 gunzip해 JSON을 파싱했으며 ticker/필수 `ticker`·`marketCap`·`daily.candles`/max20 위반은0이었다. 아래 percentile은 nearest-rank 방식이다.
+
+| 측정 세트 | 시장/cache | n | TTFB p50 / p90 | 전체 응답 p50 / p90 |
+|---|---|---:|---:|---:|
+| 첫 run, warm-up 제외 | KR HIT | 6 | 55.9 / 130.4ms | 350.7 / 625.5ms |
+| 첫 run, warm-up 제외 | US STALE | 2 | 153.8 / 1,319.8ms | 1,316.8 / 2,557.1ms |
+| 첫 run, warm-up 제외 | US HIT | 4 | 49.2 / 58.4ms | 582.6 / 1,088.9ms |
+| 새 keep-alive run | KR HIT | 6 | 98.2 / 2,419.5ms | 654.4 / 3,816.7ms |
+| 새 keep-alive run | US HIT | 6 | 87.9 / 138ms | 1,091.9 / 1,980.2ms |
+
+모든 응답의 gzip 길이/raw JSON 길이/레코드 수는 KR997,483/4,392,442B/2,336개, US2,311,852/9,437,196B/5,011개였다. 두 세트의 pure HIT 측정 간 지연 차가 크고 KR TTFB에 2.42초 outlier가 있다. 이 지연은 요청 전체/전송 기준선이지 서버 내부 처리시간 비교가 아니다. cache HIT 경로는 저장된 gzip buffer를 직접 반환하고 재압축하지 않는다. matching된 서버 timing 없이 분산을 Next.js API 코드에 귀속할 수 없으므로 런타임 후보를 적용하거나 배포하지 않는다. 후속 운영 측정은 HIT/STALE/MISS를 분리해 같은 연결·시장·cache 상태의 표본과 가능한 경우 인증된 app timing을 함께 비교한다.
+
+### gzip heartbeat flush 방식 최적화 — 2026-12-01
+
+`gzipJsonStream`은 초기 `[` write 뒤 flush해 gzip response bytes를 일찍 내보내고, 5초마다 heartbeat flush를 호출한다. Node.js v24.14.0 공식 문서에 따르면 `zlib.flush()`의 기본은 `Z_FULL_FLUSH`이고 조기 flush는 압축 효율을 떨어뜨릴 수 있다([Node.js zlib flush](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#zlibflushkind-callback)). zlib 공식 매뉴얼은 `Z_FULL_FLUSH`가 `Z_SYNC_FLUSH`처럼 pending output을 내보내면서 compression state를 reset한다고 설명한다([zlib manual](https://www.zlib.net/manual.html#Constants)). Heartbeat는 대기 중인 bytes를 내보낼 목적이므로 주기 호출에서 압축 dictionary를 초기화할 필요가 없는 후보를 측정했다. 초기 flush는 첫 gzip bytes 전달 특성이 달라지지 않도록 유지했다.
+
+운영 KR/US default compact-v2 API에서 raw JSON을 read-only로 받은 뒤 원본 gzip을 해제했다. Node.js v24.14.0에서 실제 level7/windowBits12/market memLevel/64KiB chunk/default strategy와 운영 ticker batch 경계를 사용해 첫 `[` 뒤 기존 full flush를 유지하고, 2·4번째 batch 뒤 heartbeat를 2회 추가해 재생했다. `none`은 heartbeat 없음, `Z_FULL_FLUSH`는 현 구현, `Z_SYNC_FLUSH`는 제안 방식이다. 각 조건12회 교차 replay 중 최초2회를 제외해 조건별 n=10을 계산했다. 모든 gzip을 해제해 운영 raw JSON bytes 및 SHA가 원본과 완전히 같은지 확인했다.
+
+| 시장 | heartbeat | 압축 p50 / p90 | gzip bytes | 현 full flush 대비 |
+|---|---|---:|---:|---:|
+| KR | 없음 | 143.54 / 147.58ms | 997,483 | 기준 |
+| KR | `Z_FULL_FLUSH` | 143.92 / 176.55ms | 998,133 | +0.38 / +28.97ms, +650B |
+| KR | `Z_SYNC_FLUSH` | 143.82 / 159.81ms | 997,530 | −0.10 / −16.74ms, −603B |
+| US | 없음 | 312.01 / 326.94ms | 2,311,852 | 기준 |
+| US | `Z_FULL_FLUSH` | 320.27 / 342.12ms | 2,312,516 | +8.26 / +15.18ms, +664B |
+| US | `Z_SYNC_FLUSH` | 314.37 / 325.23ms | 2,311,966 | −5.90 / −16.89ms, −550B |
+
+판정: production warm/refresh가 5초를 넘는 경우 current full-flush heartbeat보다 sync-flush heartbeat가 두 시장 모두 replay p50·p90과 output bytes를 낮췄다. heartbeat 없음과 비교하면 sync flush는 압축 p50이 KR+0.28ms/US+2.36ms이고 body가47/114B 크므로 heartbeat 자체가 압축 계산만 빠르게 하지는 않는다. 다만 현 5초 주기의 progressive output 시점을 보존하면서 dictionary reset을 피하므로, 기존 동작을 대체하는 API-only 최적화로 `Z_SYNC_FLUSH`를 채택했다. 단순 local replay는 운영 DB/network latency를 재현하지 않으므로 실제 production total 개선 수치로 주장하지 않는다.
+
+수정 위치는 `lib/public-daily-export.ts` heartbeat callback 한 곳이다. gzip format, initial flush, heartbeat 주기, JSON schema, cache policy 및 max20은 그대로다. 다음 검증은 전체 `npm run deploy:verify`와 OCI 활성화 뒤 KR/US fresh warm gzip decode/raw SHA/schema/max20 및 운영 HIT를 확인한다. 새 bytes와 timing이 회귀하거나 gzip parity 실패가 있으면 heartbeat flush kind를 기본값으로 복구하고 다시 전체 검증·배포한다.
