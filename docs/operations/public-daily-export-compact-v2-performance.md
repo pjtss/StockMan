@@ -464,3 +464,23 @@ Node.js v24.14.0 HTTPS keep-alive client로 공개 KR/US API를 교차 순서로
 minifier 후보로 native `Buffer.indexOf`를 사용해 JSON string 구간을 건너뛰는 scanner를 prototype하고 운영 raw JSON의 실제 batch 경계( KR 500×4+336, US 100+1,000×4+911 )에 적용했다. 운영 SQL source text는 직접 읽지 않았으므로 JSON 문자열 밖 comma/colon 뒤에 공백을 추가한 4.82MB/10.35MB synthetic input을 만들고, 기존 byte scanner와 interleaved 15회 replay(warm-up3 제외 n=12)를 비교했다. 출력 batch concat이 운영 compact-v2 raw JSON과 byte-identical인지 매회 확인했다. 기존 scanner p50/p90은 KR32.19/43.43ms, US65.56/72.11ms였고 indexOf prototype은 KR52.38/66.01ms, US114.98/126.19ms로 각각 p50 약63%/75% 느렸다. synthetic spacing이 PostgreSQL source body와 완전히 같은지는 검증되지 않았지만 후보의 상대 열세는 분명해 이 구현을 채택하지 않는다. 기존 minifier 및 API 코드는 유지한다.
 
 현재 운영 측정에서 전체 지연은 DB batch wall, connection wait, JSON/minify/gzip stream의 병렬 처리와 네트워크가 함께 관여한다. batch concurrency를 올리면 이미 관측된 pool waiting을 더 키울 위험이 있고, 낮추면 처리 wave를 늘릴 수 있으므로 이 단일 sample로 변경하지 않는다. 다음 단계는 background refresh가 아닌 동일 request window에서 authenticated timing과 DB activity snapshot을 반복 수집해 pool acquisition/query wall 상관을 확인하는 것이다. 이번 작업은 read-only 조사/문서 반영이며 runtime change와 OCI redeploy는 없다.
+
+
+### 9분 예열 주기의 PostgreSQL Pool cold-acquire 완화 후보 — 2026-12-01
+
+운영 protected diagnostics의 가장 최근 3개 compact-v2 generation은 다음과 같다. Cache state는 `universeCacheStatus`로, response gzip cache HIT/MISS를 뜻하지 않는다.
+
+| Market | 시작시각 UTC | universe | total | batch wall | query acquire 누계 / max | peak pool waiting | gzip bytes |
+|---|---|---|---:|---:|---:|---:|---:|
+| KR | 16:02:08 | HIT | 3,021ms | 1,960ms | 1,387 / 464ms | 4 | 997,483 |
+| US | 16:02:15 | HIT | 3,099ms | 1,808ms | 109 / 90ms | 5 | 2,311,852 |
+| KR | 16:10:40 | MISS | 1,148ms | 805ms | 177 / 97ms | 4 | 997,483 |
+| US | 16:11:35 | MISS | 3,101ms | 1,593ms | 304 / 290ms | 5 | 2,311,852 |
+| KR | 16:20:53 | HIT | 3,678ms | 2,948ms | 6,295 / 1,318ms | 0 | 997,483 |
+| US | 16:21:00 | HIT | 2,834ms | 1,638ms | 96 / 84ms | 5 | 2,311,852 |
+
+`stockman-public-daily-export-warm` target source order is KR compact-v2, KR compact, KR full, then US compact-v2, compact, full. Timer cadence is about9min; the official node-postgres Pool docs specify default `idleTimeoutMillis=10,000ms`. The runtime `getPool()` did not configure `min`, whose default is0. Thus the database sessions may be discarded well before the next timer warm, and the first market's query wave may pay cold connection setup while later market refreshes reuse the pool. This is a hypothesis consistent with KR-first high-acquire samples and US-follow-up low-acquire samples; it is not proven causal because external load, query wall and API total vary and pool counters are process-wide. The later live `exportActivityOnly` snapshot showed two visible DB sessions, zero active, but there is no paired timer-start snapshot.
+
+A targeted runtime candidate sets the shared Next.js API Pool `min` to5. According to the [official node-postgres Pool docs](https://node-postgres.com/apis/pool), `min` does not eagerly open connections; it prevents existing idle clients from being removed below that floor. KR's first export uses five parallel batch queries. This retains up to five already-created idle sessions between timer cycles without increasing `max` or initial connection creation. It affects the shared API database pool, so the operational tradeoff is up to five longer-lived idle PostgreSQL sessions once the pool has served traffic. Current peak pool demand in these samples was5–8 clients across the process, and production database `max_connections` could not be read through the available diagnostics; the local `.env.local` URL points to the separate localhost DB and its read-only connection attempt was refused.
+
+The candidate is in `lib/db.ts`; `lib/db.test.ts` asserts that new Pool configuration keeps `min:5`. It requires full build/test/typecheck/runtime verification and OCI deployment before judging. Baseline over three cycles: KR pool-acquire median1,387ms and total median3,021ms; US acquire median109ms and total median3,099ms. These small, noisy samples are descriptive only. After deploy, collect at least three new timer cycles and compare acquire max/sum, batch wall, total, pool visibility, output gzip/raw SHA/schema/max20. If acquire does not fall repeatedly, overall generation regresses, or retained connections pressure the DB, revert `min:5`, rerun the full verifier, and deploy the rollback.

@@ -10,11 +10,16 @@ const mockClient = {
 
 const mockPool = {
   connect: vi.fn().mockResolvedValue(mockClient),
+  options: null as Record<string, unknown> | null,
 };
 
 vi.mock('pg', () => {
   return {
     Pool: class {
+      constructor(options: Record<string, unknown>) {
+        mockPool.options = options;
+      }
+
       connect() {
         return mockPool.connect();
       }
@@ -46,5 +51,6 @@ describe('db.ts', () => {
     await ensureSchema();
     expect(mockClient.query).toHaveBeenCalledWith('SELECT 1');
     expect(mockClient.release).toHaveBeenCalled();
+    expect(mockPool.options).toMatchObject({ min: 5 });
   });
 });
