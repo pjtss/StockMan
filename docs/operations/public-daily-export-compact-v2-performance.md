@@ -682,7 +682,7 @@ activation 직후 generation timing과 비교 가능한 predeploy 표본은 다�
 | US before 20:03:52Z | 4,274ms | 3,405ms | 582ms | 13,302ms | 해당 없음 | 397ms | 929ms |
 | US after 20:31:01Z | 7,177ms | 5,386ms | 788ms | 15,799ms | 3,882ms | 0ms | 5,140ms |
 
-Postdeploy sample은 market별 1건이고 서버 부하/DB pool 상태가 matched되지 않아 total 차이만으로 인과를 단정하지 않는다. 그러나 candidate의 직접 JSON reconstruction stage가 KR에서 기존 minify보다349ms, US에서3,485ms 더 오래 걸렸고, 13/10B public gzip 절감으로는 이 비용을 상쇄할 수 없다. 따라서 packed tuple의 운영 속도 이득은 입증되지 않았고 오히려 관측된 변환 비용이 커 runtime code를 baseline object JSON + byte minifier로 되돌린다. packed tuple runtime code는 baseline object JSON/minifier path로 되돌렸다. rollback의 `npm run deploy:verify`는 security/docs/API/cron checks, production build, 전체 테스트(292 files passed, 1 skipped; 1,734 tests passed, 3 skipped), typecheck, standalone HTTP/Chrome smoke를 모두 통과했다. 이 항목 작성 시 rollback commit의 OCI push/deployment 및 운영 재측정은 이어서 진행한다. 재현 위험은 activation 시점 단일 표본과 process-wide noise이며, 같은 tuple 확장 구현은 다시 시도하지 않는다. 향후 내부 transfer optimization은 LLM/public payload가 아닌 DB protocol/path에서 Node per-ticker object reconstruction 없이 줄이는 방법만 탐색한다.
+Postdeploy sample은 market별 1건이고 서버 부하/DB pool 상태가 matched되지 않아 total 차이만으로 인과를 단정하지 않는다. 그러나 candidate의 직접 JSON reconstruction stage가 KR에서 기존 minify보다349ms, US에서3,485ms 더 오래 걸렸고, 13/10B public gzip 절감으로는 이 비용을 상쇄할 수 없다. 따라서 packed tuple의 운영 속도 이득은 입증되지 않았고 오히려 관측된 변환 비용이 커 runtime code를 baseline object JSON + byte minifier로 되돌린다. packed tuple runtime code는 baseline object JSON/minifier path로 되돌렸다. rollback의 `npm run deploy:verify`는 security/docs/API/cron checks, production build, 전체 테스트(292 files passed, 1 skipped; 1,734 tests passed, 3 skipped), typecheck, standalone HTTP/Chrome smoke를 모두 통과했다. 이전 packed-tuple rollback은 commit `53a92d68`, OCI workflow [46509553697](https://github.com/pjtss/StockMan/actions/runs/46509553697)로 배포 완료했고, baseline 운영 API parity는 이 보고서의 rollback 확인 항목에 기록했다. 재현 위험은 activation 시점 단일 표본과 process-wide noise이며, 같은 tuple 확장 구현은 다시 시도하지 않는다. 향후 내부 transfer optimization은 LLM/public payload가 아닌 DB protocol/path에서 Node per-ticker object reconstruction 없이 줄이는 방법만 탐색한다.
 
 ### Single-pass packed tuple candidate — deployment and rollback, 2026-12-01
 
@@ -697,4 +697,67 @@ The newest private exportTimingsOnly compact-v2 sample on each worker was captur
 | KR baseline rollback sample | 1,695ms | 996ms | — | 0ms | 423ms | 998,048 |
 | US baseline rollback sample | 3,006ms | 2,061ms | — | 0ms | 346ms | 2,314,343 |
 
-Each candidate generation is one sample, so this does not isolate causality. Still, the scanner alone consumed about1.4s per market, versus346–423ms for the old minifier, while the public gzip body did not shrink. The candidate failed the speed-first criterion and was reverted. The bf6040e1 changes are being reverted; run full build/test/runtime verification, redeploy the rollback, and repeat the API parity/health check before closing this iteration.
+Each candidate generation is one sample, so this does not isolate causality. Still, the scanner alone consumed about1.4s per market, versus346–423ms for the old minifier, while the public gzip body did not shrink. The candidate failed the speed-first criterion. Rollback commit `306d1bbd` OCI workflow [46521308711](https://github.com/pjtss/StockMan/actions/runs/46521308711) succeeded after the full verification gate (292 test files passed/1 skipped; 1,734 tests passed/3 skipped; build, typecheck, documentation/security/cron audits, standalone runtime smoke passed). Operating `/api/health` returned HTTP200. Post-rollback public GETs returned HTTP200/HIT/application-gzip/no Content-Encoding with valid schema and max20. KR raw4,392,521B/SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`/gzip998,048B; US raw9,437,211B/SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`/gzip2,314,343B. Both raw hashes match baseline, and the tuple-expansion timing field is absent from the active runtime. Newest post-rollback generation samples were KR total1,921ms/batch wall895ms/minify501ms and US total5,000ms/wall2,514ms/minify771ms. Each is one sample under unmatched process/database conditions and is not evidence of a speedup; the US value remains noisy/slower than the prior 3,006ms sample. Keep the baseline implementation and do not retry this scanner.
+### gzip deflate strategy 후보 재생 — 기각 — 2026-12-01
+
+Node.js 공식 zlib 문서는 `Z_DEFAULT_STRATEGY`, `Z_FILTERED`, `Z_RLE`, `Z_FIXED`, `Z_HUFFMAN_ONLY`를 지원되는 deflate compression strategy로 열거한다([Node.js v24 zlib constants](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#constants)). 현재 level7/windowBits12/market memLevel/chunkSize64KiB/`Z_DEFAULT_STRATEGY`를 고정하고 strategy만 운영 gzip raw replay에서 교차 비교했다. gzip level·HTTP/API·DB route는 변경하지 않았다.
+
+운영 KR2,336 ticker/4,392,521B/SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`와 US5,011 ticker/9,437,211B/SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`를 공개 API에서 읽었다. JSON을 parse/re-serialize하지 않고 byte scanner로 array item을 분리해 실제 production batch grouping(KR500×4+336, US100+1,000×4+911)으로 다시 압축했다. `level=7`, `windowBits=12`, KR/US `memLevel=8/9`, `chunkSize=64KiB`, opening `[` 뒤 flush, 순차 batch write/callback을 유지했다. 각 strategy 12회 interleaved 실행, 첫2회 제외 n=10. 매 출력 gzip을 해제해 운영 raw bytes와 byte-for-byte 동일함을 확인했다.
+
+| 시장 / strategy | compression p50 | gzip bytes | default 대비 |
+|---|---:|---:|---|
+| KR default | 104.39ms | 998,048B | 기준 |
+| KR filtered | 110.35ms | 974,723B | 5.96ms 느림, 23,325B 감소 |
+| KR RLE | 67.79ms | 2,423,970B | 36.60ms 빠름, 약1.43MB 증가 |
+| KR fixed | 102.96ms | 1,466,737B | 1.43ms 빠름, 468,689B 증가 |
+| KR Huffman-only | 66.45ms | 2,424,255B | 37.94ms 빠름, 약1.43MB 증가 |
+| US default | 224.01ms | 2,314,343B | 기준 |
+| US filtered | 232.56ms | 2,326,648B | 8.55ms 느림, 12,305B 증가 |
+| US RLE | 149.15ms | 5,345,341B | 74.86ms 빠름, 3,030,998B 증가 |
+| US fixed | 247.75ms | 3,408,611B | 23.74ms 느림, 1,094,268B 증가 |
+| US Huffman-only | 129.64ms | 5,342,506B | 94.37ms 빠름, 3,028,163B 증가 |
+
+`Z_FILTERED`는 KR만 압축 크기를 약2.3% 줄였고 계산시간은 늘렸으며, US에는 속도·크기 모두 불리했다. RLE/Huffman-only는 빠른 대신 payload가 약1.43MB/3.03MB 늘어 운영 전달에 불리하다. Fixed는 크기와 시간이 두 시장에서 일관되게 열세였다. 따라서 market-neutral strategy 변경도 KR-only strategy 분기도 사용자 API의 반복 가능한 속도 개선을 입증하지 못해 기각했다. `Z_DEFAULT_STRATEGY` 유지. 입력 raw는 현재 운영 payload와 일치하지만 replay는 운영 Node worker, DB refresh, network를 측정하지 않았으므로 production latency 향상으로 주장하지 않는다. Runtime code/test/deploy 변경은 없다.
+### gzip delimiter write 통합 후보 재생 — 기각 — 2026-12-01
+
+현재 stream은 opening bracket과 batch 간 separator comma를 각각 별도 zlib write로 보낸다. batch 경계별 callback 대기 수를 줄이기 위해 comma byte와 다음 minified batch를 하나의 Buffer로 합쳐 write하는 후보를 production payload replay로 비교했다. 현재 설정(level7, windowBits12, KR/US memLevel8/9, chunkSize64KiB, default strategy), opening bracket 후 flush, 실제 production batch grouping(KR500×4+336, US100+1,000×4+911)은 고정했다. source row는 JSON parse/re-serialize하지 않고 gzip 원문을 byte scanner로 정확히 나눴다.
+
+각 조건을 24회 번갈아 실행하고 첫4회를 제외해 n=20을 비교했다. 모든 결과 gzip을 해제해 source raw bytes와 SHA parity를 검사했다.
+
+| 시장 | separator 방식 | compression p50 | p90 | gzip bytes |
+|---|---|---:|---:|---:|
+| KR | comma와 batch 별도 write | 106.15ms | 111.60ms | 998,048B |
+| KR | comma+batch 1회 write | 104.73ms | 116.80ms | 998,048B |
+| US | comma와 batch 별도 write | 226.11ms | 250.21ms | 2,314,343B |
+| US | comma+batch 1회 write | 230.32ms | 243.53ms | 2,314,343B |
+
+양 시장 모두 median 향상이 반복되지 않았다. KR 후보 p50 −1.42ms 대신 p90 +5.20ms, US 후보 p50 +4.21ms/p90 −6.68ms였다. output size와 데이터는 동일하지만 사용자 완료시간 개선 근거가 없어 runtime 변경 및 배포는 하지 않는다. Production raw와 stream/write 경계는 반영했으나 이 replay는 운영 DB, Node worker CPU scheduling 및 network를 포함하지 않는다. 다음 후보는 새로운 timing evidence가 있을 때만 선정한다.
+
+### 보호된 최신 MISS 세대 stage 재확인 — 2026-12-01
+
+운영의 인증된 read-only `exportTimingsOnly=true` endpoint를 22:17 UTC에 KR/US 각 두 차례 조회했다. 진단 GET은 DB/cache mutation이나 신규 export를 트리거하지 않는다. 두 조회 모두 기존 22:09 UTC generation만 반환했으며, 확인 시점까지 다음 자연 refresh generation은 기록되지 않았다.
+
+| 시장 | generation UTC | total | batch wall | query execution 누계 | pool acquire 누계 | minify | gzip write callback | first ticker | process CPU user/system | gzip bytes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| KR | 22:09:11–12 | 1,525ms | 942ms | 3,776ms | 227ms | 421ms | 864ms | 566ms | 988/173ms | 998,048 |
+| US | 22:09:19–22 | 2,715ms | 2,088ms | 8,063ms | 91ms | 597ms | 1,540ms | 184ms | 1,861/257ms | 2,314,343 |
+
+두 generation 모두 universe cache HIT이며 batch는 KR5개/US6개다. query execution, pool acquisition, minify, gzip write callback은 병렬 batch와 stream에서 중첩되므로 total에 더하지 않는다. 이 단일 세대씩의 최신 sample만으로 CPU·pool·SQL 중 어느 하나를 공통 병목이라고 단정할 수 없고 직전 sample과도 동일 조건 A/B가 아니다. API/DB 설정을 변경하거나 배포하지 않았다. 같은 시점 최신 30분 진단 범위에서 신규 generation이 관측되지 않았으므로 자연 refresh 이후의 반복 비교가 다음 판단 자료다.
+
+운영 전송 프로토콜 후보로 `curl.exe --http2`를 로컬에서 확인하려 했으나 설치된 curl build는 HTTP/2 option을 지원하지 않아 협상 결과를 제공하지 못했다. 이는 서버의 HTTP/2 지원 여부에 대한 증거가 아니며 protocol/config 변경 근거로 쓰지 않는다. 기존 matched HTTP/1.1 HIT 결과는 앞서 기록한 측정 그대로 유지한다.
+
+
+### 다음 자연 MISS 세대 확인 — 연결 대기 outlier 재관측 — 2026-12-01
+
+22:20 UTC protected read-only timing 조회에서 22:18 UTC generation이 새로 기록된 것을 확인했다. 응답 계약·gzip bytes는 유지됐다. KR은 total3,716ms/batch wall2,703ms/pool acquire 누계6,217ms·최대1,531ms/waiting peak4, query execution 누계6,482ms, minify199ms, gzip callback605ms, first ticker2,164ms, process CPU1,310/365ms, gzip998,048B였다. US는 total5,195ms/batch wall2,285ms/acquire22ms·최대12ms/waiting peak5, query execution10,447ms, minify608ms, gzip callback2,393ms, first ticker1,307ms, CPU3,620/307ms, gzip2,318,166B였다. KR batch query completion은1,415–2,703ms, US398–2,284ms였다.
+
+KR에서만 높은 connection acquisition이 한 번 더 관측됐으나, 앞 generation의 KR acquisition227ms와 US91ms에서 동일하지 않았고 US의 현재 waiting peak5도 acquire22ms였다. post-generation exportActivityOnly는 양 시장 모두 visible session3/active0/exporter query0였으며 과거 acquisition을 소급 설명하지 않는다. pool은 공유 기본 설정이고 프로세스 외부 DB 사용량은 이 시점 snapshot에 나타나지 않을 수 있다. 예전 min:5 connection-retention candidate는 운영 배포 후 KR11,996ms total/8,385ms batch wall 같은 큰 변동을 보여 rollback된 기록이 있어 재시도하지 않는다. 현재 표본은 pool 설정 조정의 반복 개선 근거가 되지 않는다. 설정/API/DB/code 변경과 배포는 없다. 다음 natural cycle에서 KR/US acquire max/sum, pool waiting, batch wall 및 total을 계속 비교한다.
+
+
+### 원격 DB pool min:1 후보 — 배포 전 반복 패턴 확인 — 2026-12-01
+
+2026-11-30 22:18Z와 22:28Z natural generation에서 KR이 먼저 실행될 때 pool acquire 누계는6,217ms(max1,531ms), 이후2,182ms(max438ms)였다. 대응 US generation은 각각22ms(max12ms),192ms(max182ms)였다. KR의 pool waiting peak는각각4와0, US는5와5였으므로 단순 queue 포화만으로 설명되지 않는다. 최근 두 cycle에서 첫 KR batch completion은약1.4s/1.2s였고 total은3.7s/3.4s였다. 한정된 n=2 관측이며 기존 timing도 외부 요청·DB 부하를 제어하지 않았다.
+
+공식 [node-postgres Pool API](https://node-postgres.com/apis/pool)는 기본 idleTimeoutMillis가10초이며, min은 idle timeout으로 종료하지 않을 최소 기존 client 수라고 설명한다. min은 그 수까지 연결을 미리 열지 않는다. 이에 OCI 원격 DB Pool에만 min:1을 설정해 이미 생성된 연결 하나가 9분 export warm 주기 사이에 닫히지 않게 하는 후보를 구현했다. localhost 개발 DB에는 기존 설정을 그대로 둔다. 이전 min:5 후보는 운영에서 일관된 이득을 보이지 않아 rollback됐으므로 다시 사용하지 않는다. min:1은 공유 애플리케이션 pool의 원격 DB session 하나를 더 오래 유지하는 부작용이 있어 운영 DB connection usage를 함께 확인한다.
+
+예상 이득은 첫 KR generation의 새 TLS/PostgreSQL connection setup 비용 감소다. 이는 아직 인과가 증명되지 않았으므로 후보 상태다. 다음은 전체 deploy verification 이후 운영 배포하며, 배포 이후 적어도 세 자연 timer cycle에서 KR/US acquire max/sum, waiting peak, total/batch wall, post-cycle DB session count, gzip bytes/raw SHA/schema/max20을 확인한다. KR acquire 또는 total이 반복 개선되지 않거나 US/기타 DB 요청이 악화되거나 session 수가 부담이면 min:0으로 즉시 rollback하고 재검증·재배포한다. 배포 전 API 응답·DB schema·query concurrency·gzip 설정은 변경하지 않았다.
