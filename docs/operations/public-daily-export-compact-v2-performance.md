@@ -425,3 +425,26 @@ Node.js v24.14.0 HTTPS keep-alive client로 공개 KR/US API를 교차 순서로
 | US | 200 / HIT | 3,277ms | 2,311,852B | 9,437,196B | gzip decode/JSON parse, `ticker`·`marketCap`·`daily`, 20 candles |
 
 응답은 `Content-Type: application/gzip`이고 `Content-Encoding`은 없었다. 이번 확인은 시장별 1회 GET의 uncontrolled network/server latency라 기존 운영 latency 측정과 matched되지 않는다. 배포 후 API 정상성 및 payload parity는 검증했지만 이 수치만으로 sync flush의 production end-to-end 속도 개선을 주장하지 않는다. gzip raw length와 schema/최대 일봉 수는 확인했으며 이번 post-deploy request에서는 raw SHA를 별도로 계산하지 않았다.
+
+
+### 현재 운영 payload gzip 레벨 재측정 — 2026-12-01
+
+이번 배포의 current production default KR/US API를 같은 Node.js v24.14.0 HTTPS keep-alive connection에서 교차 12회 호출했다. 시장별 첫2회를 제외한 n=10은 모두 HTTP200/HIT/application-gzip/`Content-Encoding` 없음이었다. gzip 해제 후 필수 `ticker`·`marketCap`·`daily`와 max20을 검사했다. KR은 raw4,392,442B/gzip997,483B/ticker2,336, SHA `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`; US는 raw9,437,196B/gzip2,311,852B/ticker5,011, SHA `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`로 기존 production payload와 일치했다. nearest-rank p50/p90은 KR TTFB52.3/67.2ms, 전체완료176.2/257.2ms; US TTFB51/96.7ms, 전체완료331.8/1,518ms였다. US p90은 1.52초 outlier의 영향이 있어 분산이 크며 이 값은 server-only timing이 아니다.
+
+같은 production raw bytes와 실제 gzip 옵션 (`windowBits=12`, KR/US `memLevel=8/9`, `chunkSize=64KiB`, default strategy), 운영 batch 구성을 써 Node.js v24.14.0에서 level1–9를 각10회 교차 재생하고 warm-up2회를 뺀 n=8의 압축완료시간과 output size를 측정했다. heartbeat 5초 주기는 이번 재생시간보다 길어 발동하지 않았다. 모든 출력은 gunzip해 source raw bytes/SHA와 일치했다.
+
+| level | KR 압축 p50/p90 | KR gzip bytes | US 압축 p50/p90 | US gzip bytes |
+|---:|---:|---:|---:|---:|
+| 1 | 73.97/83.23ms | 1,135,913 | 172.48/188.48ms | 2,683,380 |
+| 2 | 79.61/102.56ms | 1,124,512 | 180.26/196.65ms | 2,645,188 |
+| 3 | 84.86/88.12ms | 1,122,683 | 179.97/208.65ms | 2,639,481 |
+| 4 | 90.17/116.92ms | 1,047,179 | 202.26/220.29ms | 2,438,815 |
+| 5 | 104.73/124.69ms | 1,022,637 | 231.12/237.93ms | 2,362,771 |
+| 6 | 113.29/119.42ms | 1,020,593 | 241.40/262.31ms | 2,359,825 |
+| 7 (운영) | 117.29/147.56ms | 997,483 | 253.29/265.70ms | 2,311,852 |
+| 8 | 128.96/138.16ms | 997,304 | 281.87/289.75ms | 2,310,494 |
+| 9 | 125.09/158.63ms | 997,304 | 286.56/308.47ms | 2,310,492 |
+
+레벨5는 level7 대비 local compress p50이 KR12.56ms, US22.17ms 짧은 대신 gzip body가 각각25,154B와50,919B 커졌다. 반대로 level7은 every cache HIT에서 lower body size를 보장하고, 특히 US gzip은2.2MiB이므로 실제 client network 영향을 받는다. 이번 local generation replay와 uncontrolled public HIT timings은 서로 다른 경로/표본이며 server timing 또는 matched production MISS pair를 제공하지 않는다. 그러므로 gzip level을 바꾸지 않고 level7을 유지한다. 즉시 적용 가능한 반복 이득 후보는 이 실험에서 확인되지 않았다.
+
+다음 후보를 판정하려면 production protected `exportTimingsOnly`에서 fresh compact-v2 generation의 `batchQueryWallMs`, `queryExecutionDurationMs`, `jsonMinifyDurationMs`, gzip write 및 `totalElapsedMs`를 얻어 stage 병목을 확인해야 한다. 이 워크트리에는 `.env.local`/CRON_SECRET이 없어 protected timing endpoint에는 접근할 수 없었다. 운영 token을 로그/질의 문자열에 기록하지 않고, 사용 가능한 승인된 운영 인증 경로에서 timing을 얻은 다음 repeatable API runtime improvement가 확인될 때만 코드를 변경·전체검증·배포한다.
