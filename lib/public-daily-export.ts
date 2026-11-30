@@ -7,7 +7,7 @@ import { recordCompletedPublicDailyExportTiming, type CompletedPublicDailyExport
 import { getCachedPublicDailyExport, setCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
 import { getOrLoadPublicDailyExportUniverse, type PublicDailyExportUniverseCacheStatus } from "@/lib/public-daily-export-universe-cache";
 import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query-flight";
-import { expandPublicDailyExportPackedBatch, minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
+import { minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
 
 type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact" | "compact-v2";
@@ -43,7 +43,6 @@ type ExportPerformanceMetrics = {
   batchQueryCoalescedCount: number;
   batchWaveCount: number;
   batchQuerySamples: Array<{ completionMs: number; resultCodeUnits: number }>;
-  jsonReconstructionDurationMs: number;
   jsonMinifyDurationMs: number;
   gzipInputWriteCallbackDurationMs: number;
   gzipFlushCallbackDurationMs: number;
@@ -280,7 +279,6 @@ function gzipJsonStream(
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
           batchQuerySamples: metrics.batchQuerySamples,
-          jsonReconstructionDurationMs: Math.round(metrics.jsonReconstructionDurationMs),
           jsonMinifyDurationMs: Math.round(metrics.jsonMinifyDurationMs),
           gzipInputWriteCallbackDurationMs: Math.round(metrics.gzipInputWriteCallbackDurationMs),
           gzipFlushCallbackDurationMs: Math.round(metrics.gzipFlushCallbackDurationMs),
@@ -319,7 +317,6 @@ function gzipJsonStream(
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
           batchQuerySamples: metrics.batchQuerySamples,
-          jsonReconstructionDurationMs: timing.jsonReconstructionDurationMs,
           jsonMinifyDurationMs: timing.jsonMinifyDurationMs,
           gzipInputWriteCallbackDurationMs: timing.gzipInputWriteCallbackDurationMs,
           gzipFlushCallbackDurationMs: timing.gzipFlushCallbackDurationMs,
@@ -372,10 +369,8 @@ function gzipJsonStream(
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
           const minifyStartedAt = performance.now();
-          const minifiedBatch = metrics.format === "compact-v2"
-            ? Buffer.from(batchItems, "utf8")
-            : minifyPublicDailyExportBatch(batchItems);
-          const minifyMs = metrics.format === "compact-v2" ? 0 : performance.now() - minifyStartedAt;
+          const minifiedBatch = minifyPublicDailyExportBatch(batchItems);
+          const minifyMs = performance.now() - minifyStartedAt;
           metrics.jsonMinifyDurationMs += minifyMs;
           // Minify the next ready DB batch while zlib processes the previous one.
           // Keep at most one batch write pending to bound additional memory.
@@ -480,7 +475,6 @@ export async function getPublicDailyExport(
       batchQueryCoalescedCount: 0,
       batchWaveCount: 0,
       batchQuerySamples: [],
-      jsonReconstructionDurationMs: 0,
       jsonMinifyDurationMs: 0,
       gzipInputWriteCallbackDurationMs: 0,
       gzipFlushCallbackDurationMs: 0,
@@ -508,25 +502,31 @@ export async function getPublicDailyExport(
       ? `, 'candleEncoding', 'tuple-v1',
                    'candleFields', json_build_array('date', 'open', 'high', 'low', 'close', 'volume', 'tradingValue', 'fetchedAt')`
       : "";
-    const packedTuple = format === "compact-v2";
-    const itemExpression = packedTuple ? "payload.item" : "row_to_json(payload)";
-    const payloadProjection = packedTuple
-      ? `SELECT json_build_array(
-                 r.market, r.code, r.name,
-                 CASE
-                   WHEN f.market_cap > 0
-                    AND f.market_cap < '1.7976931348623157e308'::double precision THEN f.market_cap
-                   ELSE NULL
-                 END,
-                 COALESCE(NULLIF(f.currency, ''), CASE WHEN r.market IN ('KOSPI', 'KOSDAQ') THEN 'KRW' ELSE 'USD' END),
-                 CASE WHEN f.observed_at IS NULL THEN NULL ELSE to_char(f.observed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
-                 CASE WHEN f.fetched_at IS NULL THEN NULL ELSE to_char(f.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
-                 COALESCE(d.compact_candles, '[]'::json),
-                 d.latest_candle_date,
-                 CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
-                 COALESCE(d.returned_count, 0)::int
-               ) AS item`
-      : `SELECT json_build_object('market', r.market, 'code', r.code, 'name', r.name) AS ticker,
+    const items = (async function* (): AsyncGenerator<string> {
+      for (let offset = 0; offset < chunks.length; offset += concurrency) {
+        const waveStartedAt = performance.now();
+        const chunkPromises = chunks.slice(offset, offset + concurrency).map(async (keys) => {
+          const queryStartedAt = performance.now();
+          try {
+            // node-postgres caches a named prepared statement per connection.
+            // compact and compact-v2 have different SQL text, so they must not share a name.
+            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v4`;
+            const serializedKeys = JSON.stringify(keys);
+            const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
+              name: queryName,
+              text: `/* public-daily-export-market: ${market.toLowerCase()} */
+      WITH requested AS (
+        SELECT market, code, name
+          FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
+      )
+      SELECT COALESCE(string_agg(row_to_json(payload)::text, ',' ORDER BY r.market, r.code), '') AS items_json
+        FROM requested r
+        LEFT JOIN instrument_fundamental_snapshots f
+          ON f.market = r.market AND f.code = r.code
+        LEFT JOIN public_daily_export_candle_summaries d
+          ON d.market = r.market AND d.code = r.code
+        CROSS JOIN LATERAL (
+          SELECT json_build_object('market', r.market, 'code', r.code, 'name', r.name) AS ticker,
                  json_build_object(
                  'value', CASE
                    WHEN f.market_cap > 0
@@ -544,49 +544,17 @@ export async function getPublicDailyExport(
                    'dataUpdatedAt', CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
                    'returnedCount', COALESCE(d.returned_count, 0)::int
                  )
-                 ) AS daily`;
-    const items = (async function* (): AsyncGenerator<string> {
-      for (let offset = 0; offset < chunks.length; offset += concurrency) {
-        const waveStartedAt = performance.now();
-        const chunkPromises = chunks.slice(offset, offset + concurrency).map(async (keys) => {
-          const queryStartedAt = performance.now();
-          try {
-            // node-postgres caches a named prepared statement per connection.
-            // compact and compact-v2 have different SQL text, so they must not share a name.
-            const queryVersion = packedTuple ? "v5" : "v4";
-            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-${queryVersion}`;
-            const serializedKeys = JSON.stringify(keys);
-            const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
-              name: queryName,
-              text: `/* public-daily-export-market: ${market.toLowerCase()} */
-      WITH requested AS (
-        SELECT market, code, name
-          FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
-      )
-      SELECT COALESCE(string_agg(${itemExpression}::text, ',' ORDER BY r.market, r.code), '') AS items_json
-        FROM requested r
-        LEFT JOIN instrument_fundamental_snapshots f
-          ON f.market = r.market AND f.code = r.code
-        LEFT JOIN public_daily_export_candle_summaries d
-          ON d.market = r.market AND d.code = r.code
-        CROSS JOIN LATERAL (
-          ${payloadProjection}
+                 ) AS daily
         ) payload
               `,
               values: [serializedKeys],
             })));
             if (queryFlight.coalesced) metrics.batchQueryCoalescedCount += 1;
-            let result = await queryFlight.promise;
+            const result = await queryFlight.promise;
             const resultCodeUnits = result.rows.reduce((total, row) => {
               if (typeof row.items_json === "string") return total + row.items_json.length;
               return total + (typeof row.item_json === "string" ? row.item_json.length : 0);
             }, 0);
-            if (packedTuple && typeof result.rows[0]?.items_json === "string") {
-              const reconstructionStartedAt = performance.now();
-              const itemsJson = expandPublicDailyExportPackedBatch(result.rows[0].items_json);
-              metrics.jsonReconstructionDurationMs += performance.now() - reconstructionStartedAt;
-              result = { ...result, rows: [{ ...result.rows[0], items_json: itemsJson }] };
-            }
             metrics.batchQuerySamples.push({
               completionMs: Math.round(performance.now() - queryStartedAt),
               resultCodeUnits,

@@ -647,12 +647,12 @@ Node에서 동기 zlib이 web stream 경로보다 이 표본에서 빨랐지만,
 
 운영 default compact-v2 gzip HIT의 정확한 본문을 받아 각 ticker를 내부 전용 11칸 tuple로 바꾸고 다시 공개 object schema로 복원했다. `ticker`, `marketCap`, `daily`, 모든 candle 및 metadata에 대한 전체 deep equality를 KR 2,336건과 US 5,011건에서 확인했다. 이 후보는 SQL `row_to_json(payload)` 대신 선택 컬럼 tuple을 반환해 PostgreSQL→Node 결과 문자열의 반복 key/JSON 구두점을 줄인다는 가정이다. 공개 JSON 계약은 tuple로 바꾸지 않는 전제로 측정했다.
 
-| 시장 | 현재 raw JSON | 내부 packed tuple | 내부 결과 절감 | packed gzip 재생 | 현재 gzip 재생 | 확장+재직렬화 p50 |
+| 시장 | 현재 raw JSON | 내부 packed tuple | 내부 결과 절감 | packed tuple 내부 gzip replay | 현재 object gzip replay | 확장+재직렬화 p50 |
 |---|---:|---:|---:|---:|---:|---:|
 | KR | 4,392,521B | 3,981,388B | 411,133B (9.36%) | 988,345B | 998,028B | 28.43ms |
 | US | 9,437,211B | 8,555,275B | 881,936B (9.34%) | 2,280,648B | 2,319,195B | 93.88ms |
 
-현재/packed gzip 비교는 동일한 local Node zlib level7/windowBits12 재생이다. Parity는 성공했으나 이 재생은 PostgreSQL 실행, DB 네트워크 전송, 실제 query callback 또는 production end-to-end latency를 측정하지 않았다. 내부 결과 문자열이 작아져도 Node의 tuple parse/object reconstruction/stringify가 추가되며, 현재 운영 timing에는 DB serialization/transfer만 분리된 metric이 없다. 따라서 추정 절감만으로 속도 개선이라고 판정할 수 없어 코드 변경 및 배포를 하지 않는다. 다음에는 후보 재실험 전에 DB 결과 전송 stage를 기존 운영 계측으로 직접 식별할 수 있는지 확인하며, packed tuple은 같은 운영 조건에서 total latency의 반복 감소를 비교할 관측 경로가 있을 때만 다시 검토한다.
+두 gzip 수치는 서로 다른 representation을 압축한 것이므로 공개 API 응답 크기 개선 비교로 해석할 수 없다. packed gzip은 internal tuple artifact 크기일 뿐이고, API는 기존 object schema로 재구성한다. 해당 replay는 PostgreSQL 실행, DB 네트워크 전송, 실제 query callback 또는 production end-to-end latency를 측정하지 않았다. 내부 결과 문자열이 작아져도 Node의 tuple parse/object reconstruction/stringify가 추가되며, 현재 운영 timing에는 DB serialization/transfer만 분리된 metric이 없다. 따라서 추정 절감만으로 속도 개선이라고 판정할 수 없어 코드 변경 및 배포를 하지 않는다. 다음에는 후보 재실험 전에 DB 결과 전송 stage를 기존 운영 계측으로 직접 식별할 수 있는지 확인하며, packed tuple은 같은 운영 조건에서 total latency의 반복 감소를 비교할 관측 경로가 있을 때만 다시 검토한다.
 
 ### compact-v2 packed DB tuple 후보 구현 — 2026-12-01 (운영 배포 전)
 
@@ -668,3 +668,18 @@ Node에서 동기 zlib이 web stream 경로보다 이 표본에서 빨랐지만,
 - 사전 검증: 세 집중 test files의 39 tests 통과. 초기 집중 run에서 찾은 scope error와 test fixture mismatch를 고쳐 재실행 green. 전체 build/test/runtime verify, deploy, commit/push는 후속이다.
 - 운영 측정: 배포 전 fresh sample 2026-11-30 20:03:50Z KR / 20:03:52Z US. KR total2,090ms/batch wall1,508ms/acquire284ms/minify331ms; US total4,274ms/batch wall3,405ms/acquire582ms/minify397ms. US five large batch outputs were1.94–2.11M code units with completion2,480–3,196ms; first100 rows 187KB/880ms. All stage metrics may overlap; they are baseline, not additive.
 - 배포 판정: 아직 운영 적용 전이며 속도 개선 결과는 다음 production cycle에서 확인한다. parity 또는 반복적 total-generation speedup을 입증하지 못하면 rollback한다.
+
+### packed tuple 후보 운영 배포 후 롤백 판정 — 2026-12-01
+
+커밋 `3a624248` OCI workflow [46505566782](https://github.com/pjtss/StockMan/actions/runs/46505566782)의 원격 Verify deployment, standalone package, release upload, activation이 모두 성공했다. `/api/health`는 HTTP200. 운영 default compact-v2와 explicit `format=full`을 모두 gunzip/JSON parse하고 전 ticker를 대조했다. KR2,336 / US5,011 ticker에서 ticker, marketCap, daily metadata와 candle tuple↔object 값·순서가 일치했으며 최대20봉/HTTP200/HIT/application-gzip/Content-Encoding 없음 검증이 통과했다. candidate gzip은 KR998,035B/raw4,392,524B/SHA `fd13b412fd75768fac60a8ac8404e2564211b782386581ada46a284b34f595e9`, US2,314,333B/raw9,437,211B/SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`였다. predeploy SHA와 비교할 때 KR raw 직렬화가 3B 달라졌지만 전체 값 parity는 full format으로 확인됐고, US raw SHA는 완전히 같았다. public gzip body 절감은 KR13B, US10B에 그쳐 사용자 전송속도 이득은 미미했다.
+
+activation 직후 generation timing과 비교 가능한 predeploy 표본은 다음과 같다. 시간/누계 metric은 병렬 batch·압축 진행이 겹치므로 더해 total을 만들지 않는다.
+
+| 시장 / sample | total | batch wall | pool acquire | query execution 누계 | JSON 재구성 | JSON minify | gzip write callback |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| KR before 20:03:50Z | 2,090ms | 1,508ms | 284ms | 5,805ms | 해당 없음 | 331ms | 461ms |
+| KR after 20:30:51Z | 2,878ms | 1,572ms | 12ms | 5,331ms | 680ms | 0ms | 1,382ms |
+| US before 20:03:52Z | 4,274ms | 3,405ms | 582ms | 13,302ms | 해당 없음 | 397ms | 929ms |
+| US after 20:31:01Z | 7,177ms | 5,386ms | 788ms | 15,799ms | 3,882ms | 0ms | 5,140ms |
+
+Postdeploy sample은 market별 1건이고 서버 부하/DB pool 상태가 matched되지 않아 total 차이만으로 인과를 단정하지 않는다. 그러나 candidate의 직접 JSON reconstruction stage가 KR에서 기존 minify보다349ms, US에서3,485ms 더 오래 걸렸고, 13/10B public gzip 절감으로는 이 비용을 상쇄할 수 없다. 따라서 packed tuple의 운영 속도 이득은 입증되지 않았고 오히려 관측된 변환 비용이 커 runtime code를 baseline object JSON + byte minifier로 되돌린다. packed tuple runtime code는 baseline object JSON/minifier path로 되돌렸다. rollback의 `npm run deploy:verify`는 security/docs/API/cron checks, production build, 전체 테스트(292 files passed, 1 skipped; 1,734 tests passed, 3 skipped), typecheck, standalone HTTP/Chrome smoke를 모두 통과했다. 이 항목 작성 시 rollback commit의 OCI push/deployment 및 운영 재측정은 이어서 진행한다. 재현 위험은 activation 시점 단일 표본과 process-wide noise이며, 같은 tuple 확장 구현은 다시 시도하지 않는다. 향후 내부 transfer optimization은 LLM/public payload가 아닌 DB protocol/path에서 Node per-ticker object reconstruction 없이 줄이는 방법만 탐색한다.

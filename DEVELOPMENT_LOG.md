@@ -11097,3 +11097,8 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 사전 검증: 세 집중 test files의 39 tests 통과. 초기 집중 run에서 찾은 scope error와 test fixture mismatch를 고쳐 재실행 green. 전체 build/test/runtime verify, deploy, commit/push는 후속이다.
 - 운영 측정: 배포 전 fresh sample 2026-11-30 20:03:50Z KR / 20:03:52Z US. KR total2,090ms/batch wall1,508ms/acquire284ms/minify331ms; US total4,274ms/batch wall3,405ms/acquire582ms/minify397ms. US five large batch outputs were1.94–2.11M code units with completion2,480–3,196ms; first100 rows 187KB/880ms. All stage metrics may overlap; they are baseline, not additive.
 - 배포 판정: 아직 운영 적용 전이며 속도 개선 결과는 다음 production cycle에서 확인한다. parity 또는 반복적 total-generation speedup을 입증하지 못하면 rollback한다.
+
+### 2026-12-01 — packed tuple 운영 후보 rollback 결정
+- OCI commit 3a624248 deployment workflow 46505566782 성공. 운영 API health200; KR2,336/US5,011 ticker와 candle tuple↔full object, metadata, max20 parity 통과. gzip은 KR998,035B/US2,314,333B이며 절감은13/10B뿐이었다.
+- activation generation total/batch wall/reconstruct: KR2,878/1,572/680ms, US7,177/5,386/3,882ms. predeploy total 2,090/4,274ms와 stage-wise matched condition이 아니므로 인과를 단정하지 않지만 direct reconstruction은 기존 minify 331/397ms보다 크게 느렸다.
+- 조치: runtime code rollback. `npm run deploy:verify` 통과(292 test files passed,1 skipped;1,734 tests passed,3 skipped; build/typecheck/docs/security/cron/standalone runtime smoke green). rollback commit OCI push/deployment 및 운영 재측정을 진행한다.

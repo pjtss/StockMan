@@ -31,27 +31,3 @@ export function minifyPublicDailyExportBatch(value: string): Buffer {
 
   return bytes.subarray(0, writeOffset);
 }
-
-/**
- * Expands the internal compact-v2 batch representation back into the public
- * object contract. Each database row is an 11-value JSON array; the returned
- * string is already compact JSON and can be written directly to gzip.
- */
-export function expandPublicDailyExportPackedBatch(value: string): string {
-  const rows: unknown = JSON.parse(`[${value}]`);
-  if (!Array.isArray(rows) || rows.length === 0) throw new Error("EMPTY_PUBLIC_DAILY_EXPORT_BATCH");
-  const objects = rows.map((row) => {
-    if (!Array.isArray(row) || row.length !== 11 || !Array.isArray(row[7])) {
-      throw new Error("INVALID_PUBLIC_DAILY_EXPORT_PACKED_ROW");
-    }
-    return {
-      ticker: { market: row[0], code: row[1], name: row[2] },
-      marketCap: { value: row[3], currency: row[4], observedAt: row[5], fetchedAt: row[6] },
-      daily: {
-        candles: row[7],
-        metadata: { latestCandleDate: row[8], dataUpdatedAt: row[9], returnedCount: row[10] },
-      },
-    };
-  });
-  return objects.map((item) => JSON.stringify(item)).join(",");
-}
