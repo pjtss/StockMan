@@ -14,6 +14,7 @@ const timing = (requestId: string, market: "KR" | "US"): CompletedPublicDailyExp
   batchQueryCoalescedCount: 0,
   batchWaveCount: 1,
   batchQuerySamples: [{ completionMs: 1, resultCodeUnits: 100 }],
+  jsonReconstructionDurationMs: 1,
   jsonMinifyDurationMs: 1,
   gzipInputWriteCallbackDurationMs: 1,
   gzipFlushCallbackDurationMs: 1,

@@ -58,6 +58,31 @@ function makeBatch(rows: Array<{ item_json: string }>) {
   return { items_json: rows.map((row) => row.item_json).join(",") };
 }
 
+function makePackedBatch(rows: Array<{ item_json: string }>) {
+  const packed = rows.map(({ item_json }) => {
+    const item = JSON.parse(item_json);
+    const candles = item.daily.candles.map((entry: Record<string, unknown> | unknown[]) =>
+      Array.isArray(entry)
+        ? entry
+        : ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"].map((field) => (entry as Record<string, unknown>)[field]),
+    );
+    return [
+      item.ticker.market,
+      item.ticker.code,
+      item.ticker.name,
+      item.marketCap.value,
+      item.marketCap.currency,
+      item.marketCap.observedAt,
+      item.marketCap.fetchedAt,
+      candles,
+      item.daily.metadata.latestCandleDate,
+      item.daily.metadata.dataUpdatedAt,
+      item.daily.metadata.returnedCount,
+    ];
+  });
+  return { items_json: packed.map((row) => JSON.stringify(row)).join(",") };
+}
+
 function fullRequest() {
   return new Request("http://localhost/api/public/daily-export/test?format=full");
 }
@@ -221,7 +246,7 @@ describe("public gzip daily export", () => {
     };
     queryMock
       .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", name: "Example Common Stock", has_trading_value: true }] })
-      .mockResolvedValueOnce({ rows: [makeBatch([{ item_json: JSON.stringify(compactItem, null, 2) }])] });
+      .mockResolvedValueOnce({ rows: [makePackedBatch([{ item_json: JSON.stringify(compactItem, null, 2) }])] });
 
     const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr"));
     const compressed = Buffer.from(await response.arrayBuffer());
@@ -237,7 +262,9 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
     expect(sql).toContain("d.compact_candles");
-    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v4");
+    expect(sql).toContain("json_build_array(");
+    expect(sql).not.toContain("row_to_json(payload)");
+    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v5");
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {
@@ -449,6 +476,7 @@ describe("public gzip daily export", () => {
         completionMs: expect.any(Number),
         resultCodeUnits: expect.any(Number),
       })],
+      jsonReconstructionDurationMs: expect.any(Number),
       jsonMinifyDurationMs: expect.any(Number),
       gzipInputWriteCallbackDurationMs: expect.any(Number),
       gzipFlushCallbackDurationMs: expect.any(Number),

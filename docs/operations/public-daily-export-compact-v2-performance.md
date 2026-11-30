@@ -496,3 +496,175 @@ Rollback verification completed: `npm run deploy:verify` passed (292 test files 
 ### Production JSON minifier RegExp candidate rejected — 2026-12-01
 
 To investigate elevated production `jsonMinifyDurationMs`, the current byte scanner was compared with a quoted-string-preserving native RegExp scanner. Inputs were built from current production compact-v2 KR/US JSON and pretty-serialized to add insignificant whitespace; this is a synthetic shape, not byte-identical to PostgreSQL `row_to_json` batch text. After three warmups, 13 interleaved samples were run per market. Every output from both implementations matched the compact JSON serialization byte-for-byte. Input size was KR9,706,925B and US20,654,315B. Existing scanner p50/p90 was KR57.92/61.53ms and US126.38/149.44ms; RegExp p50/p90 was KR177.16/228.48ms and US394.26/424.95ms. The candidate was about3.1× slower at p50 in both markets and was rejected. This local relative microbenchmark does not imply production server CPU or full API latency. No runtime change or deployment was made; only a repeatable end-to-end winner should replace the current scanner.
+
+### Production summary batch input/lookup comparison — 2026-12-01
+
+The protected `exportSummaryAnalyzeBatchOnly` diagnostic ran the real read-only 1,000-ticker compact-v2 summary SELECT under `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`. After one warm-up for each path, four sequential paired comparisons per market interleaved the current `jsonb + join` path with the `arrays + LATERAL` alternative. PostgreSQL executor p50 was KR57.95ms vs72.76ms (+25.6% for the candidate), and US89.95ms vs143.76ms (+59.8%). Individual values varied widely (KR baseline47.01–81.58ms/candidate55.76–116.92ms; US baseline48.90–290.25ms/candidate50.71–382.94ms), so the candidate showed no repeatable win. All measured warm samples had zero shared disk read and temp I/O; the plan used the fundamental lookup index and summary primary key. The diagnostic query does not measure the full public export's batching/concurrency, DB-to-Node transfer, gzip, or response completion. Retain `jsonb + join`; no API code change or deployment was made.
+
+### gzip output chunkSize comparison — 2026-12-01
+
+The current production compact-v2 gzip payloads were gunzipped and replayed through Node.js v24.14.0 `createGzip` with level7, windowBits12, market memLevel, default strategy, production batch boundaries, opening flush and sequential batch writes. Output chunk sizes64/128/256/512KiB were interleaved for8 measured runs per configuration after two warmups. Every output decoded byte-for-byte to the same reconstructed compact JSON source. KR p50/p90 generation time was149.44/157.83ms at64KiB and140.13/160.65ms at512KiB; US was347.27/390.63ms and344.71/352.67ms. Gzip bytes and SHA remained identical; output events decreased KR23→9 and US44→13.
+
+A second 16-pair 64KiB-vs-512KiB comparison did not confirm a consistent win. KR p50/p90 shifted152.14/166.16→151.36/162.12ms and the larger buffer was faster in9/16 pairs (paired latency delta median−2.12ms). US shifted359.72/366.88→354.52/369.30ms but was faster in7/16 pairs (delta median+2.31ms). This is local stream generation, not full API request completion. Keep64KiB; no source change or deployment was made.
+
+### Removing JSON whitespace minification before gzip — candidate rejected — 2026-12-01
+
+To test whether skipping the synchronous JSON byte scanner could improve generation, production compact-v2 ticker/candle values were parsed and serialized into synthetic row JSON with a space after each comma and colon outside quoted strings, approximating PostgreSQL `row_to_json` text. The candidate wrote those values directly to gzip; the baseline removed whitespace first. Both used the production batch boundaries (KR five batches of500; US first100 then five remaining batches), gzip level7, windowBits12, market memLevel, 64KiB chunk, default strategy and initial flush. After two warmups, eight interleaved runs per path were measured. Every gzip was decompressed and JSON-parsed; all values matched the same source data.
+
+KR minify-then-gzip p50/p90 was241.29/292.05ms and gzip size998,035B; passthrough was258.94/274.01ms and1,041,636B (+43,601B/4.37%). US baseline was546.74/571.28ms and2,314,343B; passthrough was589.46/628.72ms and2,439,950B (+125,607B/5.43%). Since passthrough was slower at p50 in both markets and produced larger gzip bodies, keep minification. The reconstructed whitespace is synthetic rather than the exact PostgreSQL batch text, and this local replay excludes full API/network latency; no runtime change or deployment was made.
+
+### Public gzip HIT client timing — 2026-12-01
+
+Using one Node.js v24.14.0 HTTPS keep-alive client, KR and US compact-v2 endpoints were requested in alternating order12 times each. After excluding the first two requests per market, all10 samples per market were HTTP200/HIT/application-gzip and passed gunzip, JSON parse, required fields and max20 checks. KR was2,336 tickers, raw4,392,521B, gzip998,048B, SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`; TTFB p50/p90 58/61.6ms, body receive140.6/167.7ms, gunzip25.4/28ms and parse25.6/76.9ms. US was5,011 tickers, raw9,437,211B, gzip2,314,361B, SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`; TTFB51.7/53.9ms, body320.1/366.3ms, gunzip55/61.5ms and parse76.3/141.3ms.
+
+This single client/network measurement does not predict another LLM host's download or parsing time. It indicates that the HIT server path is already reusing cached gzip bytes; client body transfer and decode/parse are substantial in this run. No runtime change or deployment was made. Any payload reduction must be checked for full JSON API compatibility and repeatable end-to-end benefit.
+
+### 운영 gzip HIT 전송 방식 후보 재확인 — 2026-12-01
+
+현재 branch의 cache HIT은 8분 TTL/5분 stale grace 안에서 immutable gzip bytes를 빌려 `ReadableStream` 한 청크로 반환한다. 공개 KR/US API를 Node v24.14.0의 동일 HTTPS keep-alive 연결에서 시장별 12회씩 호출하고 첫2회를 제외했다. KR 10회는 HTTP200/HIT, gzip998,048B, TTFB p50/p90 48.18/55.61ms, body 완료 p50/p90 172.52/188.23ms였다. US 10회는 HTTP200/HIT, gzip2,314,361B, TTFB47.81/50.36ms, 완료345.15/441.03ms였다. 보호된 timing GET도 HTTP200으로 응답했고 최신 기록상 KR compact-v2 generation은 total3,105ms/batch wall2,374ms, US는 total2,329ms/batch wall1,712ms였다. HIT client timing과 서로 다른 background generation timing은 동일 요청의 matched timing이 아니다.
+
+서버-side candidate인 `ReadableStream` 대신 `Uint8Array`를 직접 반환하는 변경은 운영 API 호출만으로 대조할 수 없다. 가져온 동일 production gzip bytes를 같은 Node의 synthetic Response→Writable pipeline으로 interleave 40회씩 재생한 탐색 측정은 direct body가 KR p50 1.176ms/US2.159ms, stream p50 KR0.256ms/US0.268ms로 나타났다. 이 미세 benchmark는 Next.js HTTP adapter/TLS transfer를 포함하지 않고 Node Response body conversion 특성이 결과에 영향을 줄 수 있어 해석 방향도 불확실하다. 한 번의 깨진 harness 시도도 수정 후 재측정했으며 최종 결과만 채택했지만, 어느 쪽도 production latency 이득 증거가 아니다. 따라서 캐시 응답 코드는 수정·배포하지 않았다.
+
+현재 운영 요청의 TTFB와 전체 완료시간은 안정적으로 관측되지만, cache HIT에서 payload transport가 차지하는 시간을 조절할 수 있는 반복 재현 후보는 이번 조사에서도 확인되지 않았다. 서버의 cache HIT 경로는 gzip bytes를 재압축·복사하지 않는 구조다. 추가 변경은 authenticated request-correlated server timing 또는 실제 Next.js/OCI HTTP handler의 대조 부하 측정이 가능할 때만 추진하고, 아직 후보를 입증하지 못한 상태를 이유로 API 동작을 추측 변경하지 않는다. 원인 미해결 범위는 CDN/ingress/클라이언트 수신과 Next.js adapter 안쪽이며, 다음 단계는 운영 관측 경로에서 동일 요청 ID의 server+client timing을 묶을 수 있는 기존 계측의 제공 범위를 조사하는 것이다.
+
+### stale refresh 내부 gzip initial flush 제거 후보 재생 — 2026-12-01
+
+`lib/public-daily-export.ts`의 stale background refresh는 cache-only mode이며 압축 결과를 caller에 전달하지 않고 cache에 보관한다. 따라서 사용자에게 첫 gzip byte를 일찍 전달하려는 initial flush를 cache-only 생성에서 생략할 수 있는지 후보로 비교했다. 최초 탐색은 US 첫 batch를 실제 설정(100 rows)이 아닌 1,000-row grouping으로 실행했으므로 유효하지 않아 판정에서 제외했다. 이 설정을 고친 뒤 운영 default gzip을 가져와 JSON으로 해제하고 KR500-row, US100+1,000-row batches로 재구성해 production level7/windowBits12/market memLevel/64KiB/default strategy로 initial flush on/off를 interleave 30회 실행했다. 최초6회(조건별3회)를 제외해 n=12를 요약했다. 각 출력은 gunzip·JSON parse 후 원본 production object graph와 deep-equal이었다. 이 재구성은 SQL 원문이나 운영 서버 실행을 그대로 재현하지 않는다.
+
+| 시장 | initial flush | 압축 wall p50 / p90 | process CPU p50 | gzip bytes |
+|---|---|---:|---:|---:|
+| KR | 있음 | 117.675 / 133.035ms | 110ms | 998,035 |
+| KR | 없음 | 117.002 / 119.449ms | 109ms | 998,028 |
+| US | 있음 | 256.872 / 277.454ms | 250ms | 2,314,343 |
+| US | 없음 | 251.299 / 259.820ms | 250ms | 2,314,336 |
+
+정확한 batch boundary matched comparison을 추가로 수행했다. KR20 pair는 flush on p50/p90 120.011/157.144ms, off 121.426/141.187ms였고 off가 빠른 쌍은8/20, pair delta median(+이면 off가 느림)은+0.809ms였다. US12 pair는 on 273.781/326.118ms, off268.056/306.644ms, off가 빠른 쌍은8/12, pair delta median−8.407ms였다. 모든 gzip bytes는 조건 내 안정적이었고 off에서7B 작았다. replay JSON parity는 전체 KR 샘플 및 US warm-up·첫 matched pair에서 확인했다. CPU delta의 median은 양쪽 시장에서 계측 정밀도 수준상 같았다.
+
+flush 생략은 US에서는 빠른 방향이지만 KR에서는 p50 및 matched pair 우세가 없어 시장 공통 개선으로 재현되지 않았다. 수 ms의 불균일한 local stream replay 이득만으로 cache-only branch를 바꾸지 않고 배포하지 않았다. serverless/OCI CPU·DB 동시부하와 exact PostgreSQL batch bytes가 빠져 있으므로 다음 후보는 동일 운영 request window와 request-correlated stage timing으로 DB→Node, minify, gzip을 연결해 귀속할 수 있을 때 검토한다.
+
+운영 계측 한계도 확인했다. `deploy/oci/nginx-stockman.conf`는 HTTP 성공 요청 중 `$request_time`이1초 이상일 때만 access log를 남긴다. log format에는 `$bytes_sent`가 없어 정상적인 빠른 gzip HIT의 전송 byte/time 표본이나 client transfer 상관 분석에 쓸 수 없다. 기존 운영 운영보고서의 journal 수집 이력은 tag 수정 이후에도 nginx access 결과0건, `stockman.service` journal은 timeout으로 기록되어 있어 이를 우회하려고 journal 진단을 다시 반복하지 않았다. 현재 사용 가능한 protected `exportTimingsOnly`는 process-local 최근 완료 generation의 requestId와 DB/gzip stage를 제공하지만 public request의 cache HIT과는 연결되지 않는다. 개선 후보를 계속 측정하려면 진단 로그를 무제한으로 늘리지 말고 기존 public request/correlation 체계가 있는지 먼저 확인해야 한다.
+
+2026-12-01 후속 점검에서 protected `exportSummaryTransferProbe`는 지정한 ticker limit 한 batch의 aggregate/rows transfer를 비교하며 production API 전체의 multiple concurrent batch wave와 gzip response stream을 실행하지 않는 것을 route source에서 확인했다. public route는 cache bypass option을 외부 query로 노출하지 않는다. 따라서 이 diagnostic로 batch-size p50을 산출해 전체 API 개선률로 해석하지 않았고, 동일한 production DB에 synthetic full-size extra query를 추가하지도 않았다. full API cold generation의 server timing을 반복적으로 강제·상관시킬 현재 승인된 read-only endpoint는 확인되지 않았다. 다음 유효 측정은 실제 timer/background generation을 requestId 기준으로 관측하거나, 해당 timing이 제공되는 운영 경로를 사용해야 한다.
+
+### 자연 cache refresh generation 및 JSON minifier 후보 재측정 — 2026-12-01
+
+기존 authenticated `exportTimingsOnly`를 한 번씩 읽어 timer/background generation에서 이미 생긴 최근 compact-v2 표본을 확인했다. 추가 public refresh·DB query는 강제하지 않았다. UTC 시작시각별 실제 API generation은 다음과 같다.
+
+| 시장 | 시작 UTC | total / batch wall | pool acquire 누계 / 최대 | minify / gzip write callback 누계 | first ticker | batch query 완료 시간(ms, 요청 시작 기준) |
+|---|---|---:|---:|---:|---:|---|
+| KR | 18:12:13 | 1,976 / 1,542ms | 127 / 32ms | 293 / 752ms | 1,058ms | 1,042, 1,225, 1,237, 1,322, 1,542 |
+| KR | 18:22:03 | 1,435 / 618ms | 408 / 101ms | 48 / 828ms | 630ms | 483, 521, 592, 601, 617 |
+| KR | 18:31:35 | 3,188 / 1,564ms | 757 / 257ms | 360 / 1,709ms | 1,470ms | 1,450, 1,464, 1,481, 1,498, 1,563 |
+| US | 18:12:20 | 9,647 / 5,091ms | 548 / 187ms | 826 / 6,734ms | 2,241ms | 292, 2,678, 3,592, 4,623, 4,702, 5,087 |
+| US | 18:22:08 | 2,101 / 923ms | 23 / 15ms | 634 / 983ms | 376ms | 86, 489, 780, 799, 814, 922 |
+| US | 18:31:46 | 4,594 / 2,682ms | 681 / 295ms | 631 / 2,299ms | 290ms | 280, 1,862, 2,084, 2,182, 2,585, 2,679 |
+
+각 generation은 한 batch wave이며 query completion samples는 입력 순서를 유지해 출력된 값이다. queryExecution, pool acquire, minify 및 gzip write callback 누계는 stream과 batch 실행의 중첩을 포함할 수 있으므로 더해서 total을 만들지 않는다. 특히 US total은2.10–9.65초로, 동일 시장의 세 timer 표본만으로 단일 병목을 정할 수 없다. 최신 compact-v2 응답 gzip bytes는 KR998,048B/US2,314,343B로 유지됐다. 출력값·ticker 데이터는 바꾸지 않았다.
+
+이후 같은 generation의 `gzipBatchWriteSamples.inputCodeUnits`를 public gzip HIT에서 받은 identical SHA payload로 batch-partition한 뒤 `JSON.stringify(row)` output length와 비교했다. Current DB batch text input length는 KR4,818,345 code units, US10,313,237 code units였고 Node reconstruction output은 각각4,372,172/9,369,810 code units였다. batch별 차이는 KR446,173, US943,427 code units이며, DB 입력에서 상당한 formatting byte가 제거되고 있음을 나타낸다(입력 JS string과 재직렬화의 escape/number lexical 차이는 남아 있으므로 whitespace count 자체로 단정하지 않는다). Node 재직렬화 batch UTF-8 output bytes는 server `minifiedBytes`와 12개 중11개에서 정확히 같았고 KR 한 batch에서만3B 차이가 났다. 따라서 minifier 제거는 no-op scanner cost 제거가 아니라 실제 batch input을 크게 만들 수 있어, 기존 passthrough replay의 gzip bytes/시간 악화와 일치한다.
+
+운영 API gzip을 해제해 records를 구성하고 전체 production batch 경계(KR500×4+336, US100+1,000×4+911)에 맞춰 minifier 후보를 재생했다. `scanner`는 현재 byte scanner이며 후보는 `JSON.stringify(JSON.parse('['+batch+']')).slice(1,-1)`이다. 입력을 압축 JSON 그대로 만든 경우와 JSON string 밖 comma/colon 뒤에 공백만 넣은 경우를 각각 Node v24.14.0에서 8회 interleave하고 첫2회 warm-up을 뺐다. 두 경로 결과는 batch별로 current scanner 출력과 byte-identical했다.
+
+| 시장 / 입력 | 현재 scanner p50/p90 | parse+stringify p50/p90 | 가장 큰 batch의 heap 증가 p50 (scanner → 후보) |
+|---|---:|---:|---:|
+| KR compact | 148.82 / 173.62ms | 141.26 / 149.32ms | 7.47 → 11.31MiB |
+| KR punctuation-spaced | 154.17 / 162.08ms | 146.31 / 164.38ms | 7.65 → 11.66MiB |
+| US compact | 321.46 / 431.14ms | 479.63 / 507.61ms | 12.55 → 25.11MiB |
+| US punctuation-spaced | 359.58 / 373.82ms | 482.46 / 529.79ms | 12.90 → 25.81MiB |
+
+KR p50 절감은5–8ms 수준이고 batch 임시 heap은약3.8–4.0MiB 증가했다. US 후보는34–49% 느리고 최대 batch의 heap 증가량이 약12.6–12.9MiB 더 높았다. 이전 pretty-printed JSON 입력 결과에서는 KR 후보가 약20% 빨랐지만 PostgreSQL source JSON의 정확한 whitespace를 재현하지 못해 이번 compact/spaced 비교를 함께 사용했다. `JSON.parse/stringify`는 두 시장에 공통 적용할 수 없고 KR 미세 이득도 generation 전체와 API end-to-end 개선을 입증하지 못하므로 채택하지 않았다. 현재 byte scanner와 gzip/API bytes를 유지하며 코드 변경 및 배포는 없다.
+
+다음 단계는 자연 refresh timing에서 3개뿐인 최근 sample을 주기별로 추가 관측해 큰 outlier가 반복되는지 보는 것이다. 단일 API timing ring이 process-local이고 10개만 유지하므로 한 번 읽어서 가져온 표본이 가장 오래된 historical 운영 로그를 대체하지는 않는다. 공개 API HITS는 저장된 gzip bytes만 전송하며 이 generation 후보를 실행하지 않는다.
+
+### 다음 자연 refresh 주기 및 운영 HIT 확인 — 2026-12-01
+
+2026-11-30 UTC 18:50:25 (KR)와18:50:31 (US)에 운영 timing ring에서 새 compact-v2 generation을 확인했다. 직전 주기18:40과 비교해 total/batch wall은 KR1,276/781ms→3,211/2,503ms로 증가하고, US3,155/1,806ms→1,919/1,305ms로 감소했다. 새 KR sample의 minify/write callback 누계는560/1,002ms, first ticker1,807ms, process CPU user/system1,227/331ms; US는156/996ms, first ticker198ms, CPU1,514/92ms였다. KR batch query completion은1,667–2,502ms, per-batch minify는23.1–312.75ms; US query completion은195–1,304ms, minify는2.28–80.59ms였다. 반대 방향 변화와 큰 stage variance 때문에 공통 속도 회귀/개선이나 minifier·DB·gzip 하나의 인과효과로 해석하지 않았다.
+
+같은 시각 이후 public API client를 단일 HTTPS keep-alive 연결로 한 번씩 호출했다. KR은 HTTP200/HIT, application/gzip, Content-Encoding 없음, 998,048B gzip/4,392,521B raw, 2,336 tickers, invalid 필수필드/20봉 상한 위반0, SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`, client TTFB/전체377.63/767.58ms. US는 HTTP200/HIT,2,314,343B gzip/9,437,211B raw,5,011 tickers, invalid0, SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`, TTFB47.46ms/전체529.58ms였다. 이 시장별 단일 client/network sample은 percentiles도, refresh generation과 matched server/client request도 아니다. Payload raw SHA·gzip bytes/schema/max20은 기존 baseline과 같으며 code/deploy는 변경하지 않았다.
+
+### 세 번째 natural refresh 주기 확인 — 2026-12-01
+
+UTC18:59 주기의 protected timing ring compact-v2 sample은 KR recorded start `2026-11-30T18:59:45.533Z`, total3,704ms/batch wall2,504ms/minify237ms/gzip write callback1,235ms/process CPU user1,225ms/first ticker2,375ms였다. US recorded start `2026-11-30T18:59:51.852Z`, total2,784ms/batch wall1,719ms/minify322ms/write callback1,222ms/CPU user1,243ms/first ticker558ms였다. 18:50 대비 양쪽 total 및 batch wall이 증가했으나 stage variance가 커 두 시장 공통 병목을 지목하지 않았다.
+
+자연 refresh 뒤 무인증 public GET은 둘 다 HTTP200/HIT/application-gzip, `Content-Encoding` 없음, schema/gunzip/JSON parse/max20 검증 성공, violation0이었다. KR raw/gzip4,392,521/998,048B,2,336 tickers, SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`, client TTFB/total229.35/487.84ms. US9,437,211/2,314,343B,5,011 tickers, SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`, TTFB/total79.93/3,654.68ms. 단일 US body 완료 outlier는 동일 request server timing과 맞지 않아 network/client 변동일 가능성을 배제하지 않는다. 이는 percentile이나 gzip CPU 영향이 아니다. gzip/raw SHA와 API data contract는 기존 기준과 같고 runtime code/deployment change는 없다.
+### 2026-12-01 — 운영 HIT 기준선 재측정 및 fetchedAt 재표현 후보 기각
+
+운영 `PUBLIC_BASE_URL`의 무인증 `/api/public/daily-export/{kr,us}`를 KR/US 교차 순서로 5회씩 호출했다. 전 요청이 HTTP200/HIT, `application/gzip`, `Content-Encoding` 없음이었고 gzip 전체 해제/JSON 파싱, 최상위 배열과 `ticker`·`marketCap`·`daily`, tuple 8개 필드 및 최대20봉을 통과했다. 시장별 모든 응답의 raw SHA와 gzip/raw bytes가 일정했다.
+
+첫 연결 표본을 제외한 4회 p50:
+
+| 시장 | TTFB p50 | 완료 p50 | ticker | gzip bytes | raw bytes | raw SHA-256 |
+|---|---:|---:|---:|---:|---:|---|
+| KR | 58.7ms | 180.0ms | 2,336 | 998,048 | 4,392,521 | `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd` |
+| US | 51.9ms | 316.3ms | 5,011 | 2,314,343 | 9,437,211 | `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73` |
+
+해당 시점의 protected timing ring은 KR 19:07:54 UTC compact-v2 total1,924ms/batch wall1,447ms/minify197ms/gzip input-write callback390ms, US 19:07:56 UTC total3,209ms/batch wall2,304ms/minify339ms/callback2,208ms를 기록했다. callback 누계는 스트림 중첩 구간이어서 total에 더하지 않는다. process-local ring은 요청/주기별 분산이 크고 작은 표본이므로 두 시장 공통 개선 대상으로 특정할 수 없다.
+
+압축 해제 운영 payload에서 각 tuple의 `fetchedAt`을 제거하고 daily metadata로 기준값과 변경 index를 옮기는 재표현을 생성했다. 이후 원래 tuple을 복원하고 최상위 전체 JSON의 deep equality를 검사했다. KR 2,336 ticker/46,720 candles 중 2,048 ticker에서 fetchedAt 전환 1회, US 5,011/98,500 중 4,566 ticker에서 전환 1회였다. 재압축은 gzip level7/windowBits12 및 시장별 memLevel을 적용했다.
+
+| 시장 | 기준 gzip 재생 | 재표현 gzip | 절감 |
+|---|---:|---:|---:|
+| KR | 998,041B | 998,028B | 13B (0.001%) |
+| US | 2,314,336B | 2,314,336B | 0B (0.000%) |
+
+완전 복원은 확인됐지만 gzip 절감이 무시할 수준이다. 기존 8-field tuple 계약을 바꿔도 사용자 전송 크기가 개선되지 않으므로 후보를 기각했다. API 계약·gzip 수준·DB 동작 변경, build/test, commit/push/deploy는 없다. 이 후보는 반복 조사하지 않고 다음에는 API 계약을 유지하며 실제 HIT latency 또는 timing ring에서 반복적으로 큰 stage를 보이는 구간에만 좁혀 성능 실험한다.
+
+추가로 기존 request correlation/ingress 계측 경로를 조사했다. `/api/public/daily-export/{kr,us}` route는 `withRequestTrace`를 사용하지 않아 공개 응답의 `x-request-id`/`Server-Timing`이 없다. 보호된 diagnostics의 `nginx-access` 로그 포맷은 request ID를 담지 않으며, Nginx 설정상 4xx/5xx 또는 성공 응답 중 request time 1초 이상만 남긴다. 5회 교차 HIT의 모든 완료시간은 1초 미만이었고 그 직후 60분 조회에서도 export access log가 0건이었다. 따라서 현재 보유한 서버 timing ring(응답 생성만 측정)과 클라이언트 GET 시간을 동일 HIT에 붙여 비교할 수 없다. 공개 응답 형식을 확장하거나 로그 정책을 바꾸지는 않았다. 현재 evidence로 가능한 조정은 없으며, 다음 후보 검토에는 existing observability가 실제 HIT의 upstream processing time을 기록하는지부터 포함한다.
+
+HTTP transport도 운영에서 확인했다. PowerShell `HttpClient`는 HTTP/2를 요청했지만 서버가 HTTP/1.1로 협상했으며, KR/US 3회 교차 HIT 모두 `Transfer-Encoding: chunked`, `Content-Length` 없음, gzip bytes 동일을 보였다. cached HIT 경로는 immutable `Uint8Array`를 단일 `ReadableStream` chunk로 enqueue하므로, 정확한 `Content-Length` 헤더를 추가해도 현재 응답에서 제거 가능한 chunk framing은 작다. 동일 production ingress에서 길이 헤더 on/off 비교를 할 수 없는 상태이고 기대 이득은 바이트 프레이밍에 한정되어 종단간 속도 개선을 입증하지 못했다. 이 헤더 후보도 배포하지 않는다.
+
+### 운영 gzip 다운로드 후 소비자 해제/JSON 파싱 비용 — 2026-12-01
+
+같은 운영 gzip HIT payload를 시장별 한 번 받아 Node.js v24.14.0에서 `gunzipSync`와 Web Streams `DecompressionStream('gzip')`으로 각각 16회 interleave했다. 각 경로 첫4회 warm-up을 제외한 12회에서 해제된 JSON을 파싱하고 ticker·marketCap·daily·최대20봉 계약을 확인했다. 두 경로/시장 모두 raw SHA가 운영 응답과 정확히 일치했다. Web Streams 입력은 이미 받은 Buffer를 복사하지 않고 전달했다. p50/p90은 짝수 표본 median 및 nearest-rank p90이다.
+
+| 시장 | gzip/raw | 해제 SHA-256 | 처리 방식 | inflate p50/p90 | JSON parse p50/p90 | 해제+parse p50/p90 |
+|---|---:|---|---|---:|---:|---:|
+| KR | 998,048 / 4,392,521B | `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd` | `gunzipSync` | 21.56 / 35.22ms | 25.37 / 36.79ms | 50.97 / 72.83ms |
+| KR | 998,048 / 4,392,521B | 동일 | `DecompressionStream` | 42.60 / 51.21ms | 23.01 / 34.74ms | 68.17 / 90.08ms |
+| US | 2,314,343 / 9,437,211B | `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73` | `gunzipSync` | 50.09 / 59.75ms | 93.22 / 108.69ms | 143.56 / 170.25ms |
+| US | 2,314,343 / 9,437,211B | 동일 | `DecompressionStream` | 93.84 / 122.49ms | 90.54 / 127.90ms | 207.95 / 240.50ms |
+
+Node에서 동기 zlib이 web stream 경로보다 이 표본에서 빨랐지만, 외부 LLM의 browser/runtime 및 입력 API를 제어하지 않으므로 이를 API server 속도 향상으로 간주하거나 응답 계약을 바꾸지 않는다. `JSON.parse`는 두 경로 모두 필요했고 stream 해제는 이 Node sample에서 추가 pipeline 비용이 컸다. 다운로드 시간·해제/parse는 서로 다른 처리 단계이므로 각 수치를 더한 end-to-end 결과로 주장하지 않는다. consumer benchmark는 이식성 없는 관측으로만 기록하며, API runtime code/build/test/deploy는 변경하지 않았다.
+
+### zlib `memLevel` 7/8/9 재생 — 2026-12-01
+
+공식 [Node.js v22 zlib 문서](https://nodejs.org/download/release/v22.18.0/docs/api/zlib.html#memory-usage-tuning)는 `memLevel`을 compression-only 옵션으로 설명하고 더 큰 memory option이 write당 처리량을 높여 호출 수를 줄일 수 있는 반면 메모리 비용이 있다고 명시한다. 현재 설정은 KR8/US9다. 운영 compact-v2 gzip을 받아 정확한 UTF-8 원문을 top-level item 단위로 lexical 분리한 뒤 생산 배치(KR500×4+336, US100+1,000×4+911) 경계로 재구성했다. Node v24.14.0에서 level7/windowBits12/64KiB/default strategy/opening flush와 쓰기 callback 대기는 고정하고 memLevel7/8/9를 16회 순환 실행해 처음4회 warm-up을 제외한 12회씩 측정했다. 각 출력 gzip의 gunzip bytes가 운영 raw와 매번 완전히 같았다.
+
+| 시장 | memLevel | 압축 wall p50/p90 | gzip bytes p50 | 현행 설정 대비 |
+|---|---:|---:|---:|---|
+| KR | 7 | 124.54/137.57ms | 1,001,577 | 기준8보다 느리고 +3,529B |
+| KR | 8 (현재) | 122.96/137.02ms | 998,048 | — |
+| KR | 9 | 122.08/129.70ms | 996,168 | p50 −0.7%, −1,880B |
+| US | 7 | 265.33/288.19ms | 2,328,421 | 기준9보다 느리고 +14,078B |
+| US | 8 | 255.27/260.90ms | 2,319,202 | 기준9 대비 p50 +0.4%, +4,859B |
+| US | 9 (현재) | 254.34/288.76ms | 2,314,343 | — |
+
+추가한 KR paired 재측정 12회에서 memLevel9는 4회만 더 빨랐고 memLevel8 대비 paired median 절감은 −0.96ms(즉 후보가 약간 느림)였다. 따라서 첫 독립 표본의 KR p50 이득은 재현되지 않았다. 3단계 재생에서도 p50 차이는 0.4–0.7%로 작고 US p90은 현재9가 8보다 27.86ms 느렸다. memLevel8→9는 zlib 상태 메모리를 대략128KiB/stream 증가시키며 gzip 절감 1.9–4.9KB는 기존 운영 처리량에서 약1ms 미만 전송 절감에 그친다. 속도 우위가 반복되지 않고 tail/메모리 tradeoff가 있어 market 설정을 바꾸지 않는다.
+
+같은 시점 protected timing ring의 compact-v2 natural generation은 KR total1,909–2,592ms/batch wall1,517–1,786ms, US2,302–4,054ms/batch wall1,716–3,033ms였다. Batch wall이 total의 약69–79%였고 zlib tuning으로 이 큰 가변 query phase는 개선되지 않는다. query wall은 중첩 batch의 벽시계이고 query duration/acquire/callback 합계는 서로 중첩될 수 있으므로 합산하지 않는다. 현재 활성화할 gzip candidate는 없으며 runtime 코드/빌드/테스트/배포는 변경하지 않았다. 다음 개선 후보는 반복된 query phase의 production `EXPLAIN`/buffer와 연결되는 batch SQL 경로다. 기존 jsonb+join 대체안, batch count/concurrency 및 first-batch tuning이 이미 기각되어 있으므로 동일 실험은 되풀이하지 않고 새로 관측되는 SQL 변형이나 자료 접근경로 이득만 검증한다.
+
+### 내부 DB 결과용 packed tuple 후보 재생 — 2026-12-01
+
+운영 default compact-v2 gzip HIT의 정확한 본문을 받아 각 ticker를 내부 전용 11칸 tuple로 바꾸고 다시 공개 object schema로 복원했다. `ticker`, `marketCap`, `daily`, 모든 candle 및 metadata에 대한 전체 deep equality를 KR 2,336건과 US 5,011건에서 확인했다. 이 후보는 SQL `row_to_json(payload)` 대신 선택 컬럼 tuple을 반환해 PostgreSQL→Node 결과 문자열의 반복 key/JSON 구두점을 줄인다는 가정이다. 공개 JSON 계약은 tuple로 바꾸지 않는 전제로 측정했다.
+
+| 시장 | 현재 raw JSON | 내부 packed tuple | 내부 결과 절감 | packed gzip 재생 | 현재 gzip 재생 | 확장+재직렬화 p50 |
+|---|---:|---:|---:|---:|---:|---:|
+| KR | 4,392,521B | 3,981,388B | 411,133B (9.36%) | 988,345B | 998,028B | 28.43ms |
+| US | 9,437,211B | 8,555,275B | 881,936B (9.34%) | 2,280,648B | 2,319,195B | 93.88ms |
+
+현재/packed gzip 비교는 동일한 local Node zlib level7/windowBits12 재생이다. Parity는 성공했으나 이 재생은 PostgreSQL 실행, DB 네트워크 전송, 실제 query callback 또는 production end-to-end latency를 측정하지 않았다. 내부 결과 문자열이 작아져도 Node의 tuple parse/object reconstruction/stringify가 추가되며, 현재 운영 timing에는 DB serialization/transfer만 분리된 metric이 없다. 따라서 추정 절감만으로 속도 개선이라고 판정할 수 없어 코드 변경 및 배포를 하지 않는다. 다음에는 후보 재실험 전에 DB 결과 전송 stage를 기존 운영 계측으로 직접 식별할 수 있는지 확인하며, packed tuple은 같은 운영 조건에서 total latency의 반복 감소를 비교할 관측 경로가 있을 때만 다시 검토한다.
+
+### compact-v2 packed DB tuple 후보 구현 — 2026-12-01 (운영 배포 전)
+
+운영 HIT/source payload를 이용한 tuple replay는 내부 DB 결과 JSON을 KR411,133B(9.36%), US881,936B(9.34%) 줄였고, parse+public-object 재구성/serialization p50 합산은 KR 약46ms, US 약169ms였다. 동일 production getter의 최근 natural refresh에서는 KR1,508ms / US3,405ms의 batch query wall, US 1,000-key batch당 약1.9–2.1MB와 2.48–3.20초 completion이 관측됐다. 기존 generation timing의 JSON minify 누계는 KR331ms/US397ms였다. 이 수치는 병렬 작업과 network/DB 상태가 섞인 before sample이며 인과 비교나 예상 개선률로 간주하지 않는다.
+
+이 근거로 후보를 compact-v2 내부 표현에 한해 구현했다. SQL이 11칸 packed JSON array를 반환하고 Node가 기존 public `ticker`·`marketCap`·`daily` object order/schema로 복구해 한 batch 문자열로 만든다. 이 경로는 이미 compact JSON이므로 기존 whitespace minifier를 건너뛴다. public default format, gzip MIME/encoding, max20, candle tuple 값/순서, 보통주 필터 및 cache behavior는 그대로 유지한다. 명시적 legacy `compact`/`full` SQL은 계속 object JSON을 반환한다. compact-v2의 prepared statement 이름만 v5로 분리했고 protected timing/log에 reconstruction duration을 추가했다.
+
+사전 검증 중 gzip stream에서 지역 범위에 없는 `format`을 참조한 오류가 집중 테스트에서 발견돼 `metrics.format`으로 고쳤다. 이어 mock fixture 두 건을 legacy object rows에서 실제 packed tuple rows로 수정했다. 최종 집중 실행 `npx vitest run lib/public-daily-export-json.test.ts lib/public-daily-export-timing.test.ts app/api/public/daily-export/kr/route.test.ts`는 3 files / 39 tests 통과했다. 이 항목 작성 시 full `npm run deploy:verify`, commit/push, production deployment, 운영 API 재측정은 아직 완료되지 않았으므로 후보 효과는 미검증이다. 전체 검증/배포 후 compact-v2 raw parsed object graph, ticker count, maximum20 candles, gzip decode, before/after generation `totalElapsedMs`, batch wall, DB result code units, reconstruction/minify timing과 gzip bytes를 대조한다. 순수 속도 이득이 없거나 payload parity fails면 rollback하고 rollback도 full verify/deploy한다.
+
+### 2026-12-01 — packed tuple production candidate implementation
+- 목적/범위: compact-v2만 내부 JSON 11-field tuple을 사용하게 해 DB→Node 결과 bytes와 minification CPU를 줄일 후보를 구현했다. public schema는 객체로 복원하며 `compact`/`full` 경로는 기존 object SQL을 유지한다.
+- 변경: `lib/public-daily-export-json.ts`·unit test에 tuple expansion/parity 검사 추가, `lib/public-daily-export.ts`에서 compact-v2 SQL, v5 prepared name, JSON reconstruction timing/compact output path 적용, route/timing tests 갱신.
+- 사전 검증: 세 집중 test files의 39 tests 통과. 초기 집중 run에서 찾은 scope error와 test fixture mismatch를 고쳐 재실행 green. 전체 build/test/runtime verify, deploy, commit/push는 후속이다.
+- 운영 측정: 배포 전 fresh sample 2026-11-30 20:03:50Z KR / 20:03:52Z US. KR total2,090ms/batch wall1,508ms/acquire284ms/minify331ms; US total4,274ms/batch wall3,405ms/acquire582ms/minify397ms. US five large batch outputs were1.94–2.11M code units with completion2,480–3,196ms; first100 rows 187KB/880ms. All stage metrics may overlap; they are baseline, not additive.
+- 배포 판정: 아직 운영 적용 전이며 속도 개선 결과는 다음 production cycle에서 확인한다. parity 또는 반복적 total-generation speedup을 입증하지 못하면 rollback한다.
