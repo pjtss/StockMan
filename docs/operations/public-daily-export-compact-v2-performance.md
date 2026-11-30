@@ -245,3 +245,11 @@ OCI warm timer를 첫 회차 `OnActiveSec=9min`, 반복 `OnUnitInactiveSec=9min`
 현재 운영 compact-v2 gzip을 각 시장6회 수신해 body throughput의 4번째 정렬 표본(짝수 6개에서 상위 median)은 KR3.23MiB/s·US6.44MiB/s였다. 정확한 운영 raw bytes와 batch 경계로 재생한 Node v24.14.0 interleaved 20-pair level5/7 benchmark에서 KR gzip은1,022,186B→998,085B(−24,101B, −2.36%), compression median59.70→62.00ms(+2.30ms)였고 US는2,374,861B→2,315,477B(−59,384B, −2.50%), median132.07→143.06ms(+10.99ms)였다. 예상 HIT 본문 전송 절감은 KR 약7.1ms, US 약8.8ms다. 모든 출력 gzip을 gunzip해 운영 raw bytes와 byte equality를 확인했다.
 
 KR/US default `compact-v2`만 gzip level7로 설정하고 legacy compact/full은5로 유지한다. gzip format, payload, ticker order, cache policy와 최대20봉은 불변이다. 목표는 repeated HIT transfer를 줄이는 것이며, 실제 API end-to-end 개선 여부는 운영 배포 뒤 반복 측정으로 확인한다. refresh CPU와 restart 후 cold MISS에는 compression 추가 시간이 남는다. raw SHA/schema parity 실패 또는 반복 refresh pressure/사용자 완료시간 악화 시 compact-v2만 level5로 복구한다.
+
+### gzip level7 운영 배포 및 HIT parity — 2026-11-30
+
+commit `5419d2f2`의 OCI workflow [46337979032](https://github.com/pjtss/StockMan/actions/runs/46337979032)이 Verify·Package·Upload·Activate 성공으로 끝났다. activation warm KR/US compact-v2 gzip은998,085B/2,315,477B였고, 배포 timer의 다음 refresh도 KR02:15:24 UTC 및 US02:15:31 UTC에 실행돼 3,832/3,390ms generation timing과 같은 gzip byte count를 기록했다.
+
+각 시장 공개 API를 activation 뒤8회, timer refresh 뒤4회 호출해 총12회 검증했다. 모두 HTTP200/HIT/application-gzip; gzip body는 KR998,085B/raw4,394,176B/SHA `e9246efbaf66be07ab2e7098f2134c8bd693827f375b5c5b9f38a4847111ba6d`, US2,315,477B/raw9,448,928B/SHA `29363ff54e07fc89476245733956d109900110949c8c7cd27e3defd902f4ed46`였다. JSON ticker/marketCap/daily fields, 2,337/5,011 ticker count, returnedCount equality 및 daily max20 검증 오류0이다. level5 기준 raw SHA와 일치해 데이터 계약은 바뀌지 않았다.
+
+HIT body median은 배포 후12회에서 KR141.7ms·US262.0ms, timer 후 별도4회에서는200.4ms·231.9ms였다. 비교용 level5 pre-deploy 시료는 다른 시간대 HIT 6회, KR345.1ms·US359.0ms였으며 전송 throughput, network load 및 connection 상태를 통제하지 않았다. 따라서 두 sample set의 observed latency 감소는 level7 효과로 주장하지 않는다. 크기 감소만 확정 비교값이며, gzip bytes가 약2.4–2.5% 감소하고 production timer refresh가 정상 실행한 사실을 확인했다. 다음 단계는 matched HIT body throughput 측정과 level7의 refresh CPU 영향 장기 관찰이다.

@@ -2238,3 +2238,11 @@ Node.js v24.14.0 공식 문서는 zlib compression level이 속도/압축률 tra
 | US compact-v2 | 2,374,861→2,315,477 (−59,384B) | 2.50% | +10.99ms | 약8.8ms |
 
 압축 추가 시간은 cache refresh 시 한 번 발생하고, gzip body 절감은 이후 각 HIT에서 반복된다. 따라서 기본 compact-v2에만 level7을 trial 적용하고 compact/full은 level5를 유지한다. 이 결과는 HIT body transfer를 줄일 근거이지 운영 API end-to-end latency A/B가 아니다. 운영 refresh 압축으로 인한 CPU 경쟁, cold MISS 지연, 실제 API latency는 배포 후 검증해야 하며 raw JSON bytes/schema와 ticker/candle 값은 반드시 기존 SHA/계약을 유지해야 한다. 변경 API는 gzip 한 가지, ticker/marketCap/daily 계약과 최대20봉을 유지한다.
+
+### compact-v2 level7 배포 후 운영 API 실측 — 2026-11-30
+
+commit `5419d2f2`의 OCI run [46337979032](https://github.com/pjtss/StockMan/actions/runs/46337979032)은 Verify·Package·Upload·Activate 모두 성공했으며 activation은02:06:29 UTC에 완료됐다. deployment warm timing에서 KR compact-v2는 gzip998,085B, raw4,394,176B, 2,337 ticker를, US는2,315,477B, raw9,448,928B, 5,011 ticker를 기록했다. 첫 timer refresh도 동작해 KR02:15:24 UTC/total3,832ms, US02:15:31/3,390ms에 level7 snapshot을 다시 생성했고 gzip bytes가 유지됐다.
+
+첫 activation 후8회와 timer refresh 후4회씩 공개 API를 GET했다. 각12개 모두 HTTP200/HIT/application-gzip, Content-Encoding 없음, 각 시장 내 gzip bytes 및 SHA 일관, gunzip/JSON 성공이었다. KR은998,085B/SHA `e9246efbaf66be07ab2e7098f2134c8bd693827f375b5c5b9f38a4847111ba6d`, US는2,315,477B/SHA `29363ff54e07fc89476245733956d109900110949c8c7cd27e3defd902f4ed46`였다. raw body는 기존 level5와 동일한 KR4,394,176B·US9,448,928B; 필수 ticker/marketCap/daily 누락0, `returnedCount` 불일치0, 최대20봉이었다. timer 뒤 별도4회 body median은 KR200.4ms, US231.9ms였다.
+
+별도 시간대의 level5 pre-deploy HIT 6회 body median은 KR345.1ms·US359.0ms였고 level7 배포 후12회는 KR141.7ms·US262.0ms였다. level7 표본의 관측 body 시간이 낮지만 전후 matched A/B가 아니고 network throughput/연결 상태가 달랐다. 특히 관측 단축은 level7의 gzip byte 감소 2.36%/2.50%가 예측하는 body 절감 약7–9ms보다 훨씬 커 전체 차이를 level7의 인과 개선으로 귀속하지 않는다. 확정된 성능 이득은 default compact-v2 payload의 gzip bytes 감소와 동일 raw data parity다. 반복 HIT의 실제 latency 효과 및 배경 압축 CPU 영향은 장기간 더 관찰한다.
