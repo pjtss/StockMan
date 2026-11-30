@@ -294,3 +294,9 @@ level8은 level7보다 gzip을 KR558B(0.056%), US1,358B(0.059%) 줄였지만 생
 4-way round wall p50은 기준1,325.3ms에서 후보1,169.7ms(−11.7%)로 줄었으나 p90은1,524.4→1,448.7ms(−5.0%)였다. 단일 순차 완료는 두 시장에서 19–23% 악화됐고 동시 개별 latency/p90은 일관되지 않았다. 배포 전후 matched traffic이나 randomized A/B가 아니어서 buffering의 인과효과로 단정할 수 없다. 사용자 요청의 속도 우선 및 사전 rollback gate(순차 p50 악화 또는 반복 가능한 전체 응답 개선 부재)에 따라 이 후보를 유지하지 않는다.
 
 `lib/public-daily-export.ts`의 cached default compact-v2 응답 `X-Accel-Buffering`을 `yes`로 바꾼 것을 `no`로 복구하고 route test 기대값을 원복한다. 이 응답 header는 Nginx 내부 proxy 동작 지시이며 브라우저 응답 header에는 보이지 않는 것이 정상이다. 롤백 후에는 동일한 API/status/schema/gzip 검증을 다시 수행한다. 남는 제한은 표본 시점의 서버·네트워크 부하를 통제할 수 없다는 점이며, 향후 proxy buffering을 재시도하려면 동시 요청에서 더 큰 반복 이득과 순차 non-regression을 같은 시간대 matched control로 확인해야 한다.
+
+#### 롤백 배포 및 운영 확인
+
+rollback commit `4d38410f`의 OCI run [46423587310](https://github.com/pjtss/StockMan/actions/runs/46423587310)은 Verify, Package, Upload, Activate 전부 성공했다. activation 직후 health endpoint는 HTTP200이었지만 내부 `responseTimeMs=3,397ms`; 20초 뒤에는175ms로 내려왔다. 활성화/부하가 가라앉는 시간대 차이가 있어 health 수치를 buffering 비교로 사용하지 않는다.
+
+배포 직후 HTTPS keep-alive 순차 GET을 KR/US 교차 3회 실행했다. 여섯 응답 모두 HTTP200/HIT, `application/gzip`, Content-Encoding 없음, gzip decode, JSON parse, ticker/marketCap/daily.candles/returnedCount/max20 검증 성공. KR 2,336 ticker, gzip997,483B, raw4,392,442B, SHA `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`; US5,011 ticker, gzip2,312,134B, raw9,437,196B, SHA `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`. 순차 total p50은 이 세 표본에서 KR1,124.5ms, US1,054.3ms였고 activation 직후 표본 포함·n=3이라 이전 18회 baseline과 속도 직접 비교는 하지 않는다. `X-Accel-Buffering`은 응답에서 노출되지 않았으며 Nginx 내부 제어용이므로 이를 기대한 값은 아니다. route unit test가 upstream 응답 header `no`를 확인한다.
