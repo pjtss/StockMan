@@ -2215,3 +2215,13 @@ Commit `9b34e3c2`의 OCI run [46262189186](https://github.com/pjtss/StockMan/act
 | US full | 3,324,906→2,853,213 (−14.2%) | 16,445,021 | 403.72ms |
 
 기준 gzip은 이전 운영 3회 측정으로, 이번 요청과 부하·연결이 matched되지 않아 완료시간의 인과 비교는 불가하다. 전송/호스트 편차가 큰 관측이며 full 결과에는 기준 306.2/360.1ms 대비 KR 단축, US 지연도 보인다. 확정 이득은 gzip bytes 감소와 계약 유효성이다. 같은 조건 matched 속도 검증이 계속 필요하다.
+
+### 공개 gzip cache timer 9분 주기 운영 실측 — 2026-11-30
+
+운영 compact-v2 cache가 만료된 뒤의 cold `MISS` sample(KR client4,453.7ms/server4,110ms, US6,015.2ms/5,696ms)을 확인한 후 systemd warm timer를 첫 회 `OnActiveSec=9min`, 반복 `OnUnitInactiveSec=9min`으로 조정했다. timer 실행 원인은 journal 접근이 timeout/빈 결과여서 미확정이다. timer 의미와 freshness margin은 본 보고서의 2026-11-29 baseline 및 compact-v2 세부 보고에 연결한다.
+
+배포 commit `9881deb3`, OCI run [46331220656](https://github.com/pjtss/StockMan/actions/runs/46331220656)은 Verify/Package/Upload/Activate 성공, activation 완료01:00:57 UTC였다. 인증 read-only timing ring은 timer 1회차 KR compact-v2 01:10:09–01:10:13 UTC/server3,987ms, US01:10:16–01:10:19/server2,676ms, 두 번째 회차 KR01:19:15–01:19:18/server3,479ms, US01:19:21–01:19:24/server2,879ms를 기록했다. 첫 trigger는 activation 후 약9분12초, 반복 KR 시작 간격은9분05초였다. 두 회 모두 universe cache HIT 및 ticker 수2,337/5,011이었다.
+
+두 번째 회차 후 공개 GET은 KR HTTP200/HIT, gzip1,022,186B, raw4,394,176B, client431.3ms, SHA `e9246efbaf66be07ab2e7098f2134c8bd693827f375b5c5b9f38a4847111ba6d`; US HTTP200/HIT, gzip2,374,861B, raw9,448,928B, client587.6ms, SHA `29363ff54e07fc89476245733956d109900110949c8c7cd27e3defd902f4ed46`였다. 두 응답 모두 application/gzip, Content-Encoding 없음, gunzip/JSON 성공, 필수 ticker/marketCap/daily 누락0, returnedCount 불일치0, 최대20봉을 통과했다.
+
+HIT는 시장별 n=1이며 network/API load를 통제하지 않았다. 따라서 timer 첫·반복 실행과 cache HIT 및 데이터 계약은 검증했으나 latency 개선률은 주장하지 않는다. 기존 cold MISS의 큰 완료 대기 가능성을 줄이는 설계가 운영 timer에서 두 회 동작한 사실을 확인했다. 남은 위험은 프로세스 재시작, timer 실패, DB/pool 지연이 stale grace를 넘는 경우의 MISS 재발이다. 다음 개선 측정은 timer와 warm GET 실패 신호, cache MISS 비율 및 동조건 반복 API 완료시간을 함께 기록한다.

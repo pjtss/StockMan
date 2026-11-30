@@ -210,6 +210,14 @@ rollback activation의 in-process default compact-v2 fresh warm timing은 KR tot
 
 최종 판정: 이 iteration은 KR early-first-batch 후보가 전체 consumer completion을 개선하지 못해 채택되지 않았고, 기준 설정으로 복구·운영 배포했다. 단기 안전 확인은 성공했으며 성능 향상률을 주장하지 않는다. 후속 후보는 실제 full payload completion을 기준으로, 동일 상태의 반복 표본에서 개선이 입증될 때만 반영한다.
 
+### 운영 timer 9분 주기 배포·반복 실측 — 2026-11-30
+
+timer 변경 commit `9881deb3`의 OCI run [46331220656](https://github.com/pjtss/StockMan/actions/runs/46331220656)이 Verify, Package, Upload, Activate 모두 성공했다. activation 완료는01:00:57 UTC였다. 운영 timing ring은 첫 compact-v2 warm을 KR01:10:09–01:10:13 UTC/server total3,987ms/gzip1,022,186B, US01:10:16–01:10:19 UTC/2,676ms/2,374,861B로 기록했다. 두 번째 warm은 KR01:19:15–01:19:18 UTC/3,479ms, US01:19:21–01:19:24 UTC/2,879ms였다. 첫-둘째 KR 시작 시각 간격은9분05초로 `OnUnitInactiveSec=9min`에 randomized delay·accuracy를 더한 허용 상한 안이다. 첫 timer trigger는 activation 완료 후 약9분12초에 시작했다.
+
+timer 회차 직후 각 시장의 공개 default compact-v2는 두 번 모두 HTTP200/HIT/application-gzip, Content-Encoding 없음이었다. 최종 측정은 KR client431.3ms, gzip1,022,186B/raw4,394,176B, 2,337 ticker, SHA `e9246efbaf66be07ab2e7098f2134c8bd693827f375b5c5b9f38a4847111ba6d`; US client587.6ms, gzip2,374,861B/raw9,448,928B, 5,011 ticker, SHA `29363ff54e07fc89476245733956d109900110949c8c7cd27e3defd902f4ed46`였다. 두 payload 모두 gunzip/JSON parse 성공, 필수 ticker/marketCap/daily 누락0, `returnedCount` 불일치0, 최대20봉이었다.
+
+각 시장 n=1 HIT 관측이고 timer 전후 paired timing이 아니다. 그러므로 이 배포에서 확인된 결과는 새 timer의 첫 실행 및 반복 실행, 공개 gzip cache HIT 유지와 payload parity다. 응답 지연이 timer 변경으로 개선됐다는 인과 주장은 하지 않는다. timer warm 자체도 첫 회 KR3,987ms/US2,676ms, 둘째 회 KR3,479ms/US2,879ms였으며 DB 부하가 달라 직접 성능 비교는 불가하다. timer 연속 실패, 앱 재시작 및 stale grace를 초과하는 pool 지연은 cold MISS 위험으로 남는다.
+
 ### 2026-11-30 — gzip 응답 cache timer 주기 조정
 
 운영 `exportTimingsOnly` 관측에서 activation 시점의 초기 compact-v2 generation 이후 10분 이상 새 timing이 기록되지 않았다. 당시 공개 KR/US compact-v2 요청은 모두 `MISS`였고 서버 전체 시간은 각각4,110ms와5,696ms, gzip 크기는1,022,186B와2,372,580B였다. 원본 데이터 계약은 유효했지만 요청자가 gzip 생성 완료까지 기다리는 cold path였다. systemd journal 접근은 timeout/빈 결과여서 timer 미실행 원인을 확정할 수 없다. 이는 timer schedule과 캐시 freshness 사이의 운영 실패 신호로 기록한다.
