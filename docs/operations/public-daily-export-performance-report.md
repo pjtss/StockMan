@@ -2249,4 +2249,4 @@ commit `5419d2f2`의 OCI run [46337979032](https://github.com/pjtss/StockMan/act
 
 level8/9 후보는 운영 raw payload의 exact-byte replay에서 추가 압축률이 약0.06%에 그치고 생성시간을 늘려 채택하지 않았다. 표본·break-even 추정 및 zlib 런타임 차이는 [compact-v2 후속 보고서](./public-daily-export-compact-v2-performance.md#gzip-level89-후보-기각--2026-11-30)에 기록했다.
 
-다음 후보는 compact-v2 cache HIT/STALE에 Nginx buffering을 사용해 앱 upstream 점유 시간을 줄이는 것이다. 운영 sequential/4-way HIT 기준선, cache MISS/legacy format 보존 조건 및 rollback 기준은 [Nginx buffering 실측](./public-daily-export-compact-v2-performance.md#compact-v2-hit-nginx-buffering-시험-기준선--2026-11-30)에 연결한다.
+compact-v2 HIT Nginx buffering trial은 동시 요청 묶음 p50이 11.7% 짧아졌지만 순차 p50이 KR 19%, US 23% 악화되어 롤백한다. 시장별 결과와 제한은 [buffering trial/rollback 보고서](./public-daily-export-compact-v2-performance.md#compact-v2-hit-nginx-buffering-후보-롤백--2026-11-30)에 기록한다. 다음 속도 후보는 기존 gzip cache와 API 데이터 계약을 보존하며 fresh generation의 실제 병목을 같은 운영 조건에서 계측하는 항목으로 선정한다.

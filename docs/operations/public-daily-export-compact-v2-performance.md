@@ -281,3 +281,16 @@ level8은 level7보다 gzip을 KR558B(0.056%), US1,358B(0.059%) 줄였지만 생
 | US | 동시4 / 14 | 64.5ms | 1,011.4ms | 1,078.3ms | 1,410.2ms |
 
 시험 전 payload는 KR gzip997,817B/raw4,392,442B/SHA `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`, ticker2,336; US gzip2,312,152B/raw9,437,196B/SHA `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`, ticker5,011이었다. 각 최대20봉, required ticker/marketCap/daily fields 및 returnedCount parity 오류0. sequential p50와 4-way p50은 서로 다른 부하 조건의 기준이며, post-deploy 결과와 다른 시점이면 인과 개선을 주장하지 않는다. 같은 순서·client·sample 수의 paired rounds와 cache HIT/body hash 검사를 반복한다.
+
+### compact-v2 HIT Nginx buffering 후보 롤백 — 2026-11-30
+
+후보 commit `eadf6ffc` 배포 후 동일 keep-alive HTTPS client로 운영 default API를 순차 20회/시장(초기2회 제외), 4-way 동시 요청 8 rounds(첫 round 제외) 측정했다. 모두 HTTP200/HIT, gzip 해제 및 JSON parse 성공, 응답 gzip 크기 KR997,483B/US2,311,852B, ticker2,336/5,011로 표본 내 안정했다. `ticker`, `marketCap`, `daily.candles`, `daily.metadata.returnedCount` 계약, 반환 ticker 수, 최대20봉 확인도 통과했다. 검증기는 처음 `ticker`가 문자열이고 `daily`가 배열이라고 잘못 가정해 invalid로 표시했으나, 실제 구조는 `ticker` 객체와 `daily.candles` 배열이며 별도 직접 검사에서 정상임을 확인했다. 검증기 가정 오류이지 API 오류는 아니다.
+
+| 시장 | 순차 p50 전 → 후보 (p90 후보) | 동시4 각응답 p50 전 → 후보 (p90 후보) |
+|---|---:|---:|
+| KR 전체 완료 | 252.3 → 300.7ms (556.7ms) | 638.4 → 533.9ms (807.2ms) |
+| US 전체 완료 | 490.2 → 601.7ms (1,279.7ms) | 1,078.3 → 1,012.1ms (1,223.3ms) |
+
+4-way round wall p50은 기준1,325.3ms에서 후보1,169.7ms(−11.7%)로 줄었으나 p90은1,524.4→1,448.7ms(−5.0%)였다. 단일 순차 완료는 두 시장에서 19–23% 악화됐고 동시 개별 latency/p90은 일관되지 않았다. 배포 전후 matched traffic이나 randomized A/B가 아니어서 buffering의 인과효과로 단정할 수 없다. 사용자 요청의 속도 우선 및 사전 rollback gate(순차 p50 악화 또는 반복 가능한 전체 응답 개선 부재)에 따라 이 후보를 유지하지 않는다.
+
+`lib/public-daily-export.ts`의 cached default compact-v2 응답 `X-Accel-Buffering`을 `yes`로 바꾼 것을 `no`로 복구하고 route test 기대값을 원복한다. 이 응답 header는 Nginx 내부 proxy 동작 지시이며 브라우저 응답 header에는 보이지 않는 것이 정상이다. 롤백 후에는 동일한 API/status/schema/gzip 검증을 다시 수행한다. 남는 제한은 표본 시점의 서버·네트워크 부하를 통제할 수 없다는 점이며, 향후 proxy buffering을 재시도하려면 동시 요청에서 더 큰 반복 이득과 순차 non-regression을 같은 시간대 matched control로 확인해야 한다.

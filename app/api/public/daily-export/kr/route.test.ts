@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gzipSync, gunzipSync } from "node:zlib";
-import { clearPublicDailyExportResponseCache, getCachedPublicDailyExport, setCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
+import { gunzipSync } from "node:zlib";
+import { clearPublicDailyExportResponseCache, getCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
 import { clearPublicDailyExportUniverseCache } from "@/lib/public-daily-export-universe-cache";
 import { clearPublicDailyExportQueryFlights } from "@/lib/public-daily-export-query-flight";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
@@ -291,21 +291,10 @@ describe("public gzip daily export", () => {
     expect(first.headers.get("content-length")).toBeNull();
     expect(second.headers.get("cache-control")).toContain("no-store");
     expect(second.headers.get("x-public-daily-export-cache")).toBe("HIT");
-    expect(second.headers.get("x-accel-buffering")).toBe("yes");
+    expect(second.headers.get("x-accel-buffering")).toBe("no");
     expect(secondBytes).toEqual(firstBytes);
     expect(JSON.parse(gunzipSync(secondBytes).toString("utf8"))).toHaveLength(1);
     expect(queryMock).toHaveBeenCalledTimes(2);
-  });
-
-  it.each(["compact", "full"] as const)("keeps proxy streaming for cached legacy %s exports", async (format) => {
-    const bytes = gzipSync("[]");
-    setCachedPublicDailyExport("KR", format, bytes);
-
-    const response = await getPublicDailyExport("KR", format);
-
-    expect(response.headers.get("x-public-daily-export-cache")).toBe("HIT");
-    expect(response.headers.get("x-accel-buffering")).toBe("no");
-    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
   });
 
   it("fills the gzip cache without enqueuing a response body in cache-only mode", async () => {
@@ -344,7 +333,7 @@ describe("public gzip daily export", () => {
     expect(stale.status).toBe(200);
     expect(stale.headers.get("cache-control")).toContain("no-store");
     expect(stale.headers.get("x-public-daily-export-cache")).toBe("STALE");
-    expect(stale.headers.get("x-accel-buffering")).toBe("yes");
+    expect(stale.headers.get("x-accel-buffering")).toBe("no");
     expect(staleBytes).toEqual(initialBytes);
 
     await waitForBackgroundStream();

@@ -431,10 +431,7 @@ export async function getPublicDailyExport(
         pragma: "no-cache",
         expires: "0",
         "x-content-type-options": "nosniff",
-        // Buffered snapshots can be absorbed by Nginx quickly, releasing the
-        // app-to-proxy stream while the client receives the remaining body.
-        // Keep streaming for legacy formats and fresh MISS responses.
-        "x-accel-buffering": format === "compact-v2" ? "yes" : "no",
+        "x-accel-buffering": "no",
         "x-public-daily-export-cache": cached.state,
       },
     });
