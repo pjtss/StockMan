@@ -58,6 +58,20 @@ function makeBatch(rows: Array<{ item_json: string }>) {
   return { items_json: rows.map((row) => row.item_json).join(",") };
 }
 
+function makePackedBatch(rows: Array<{ item_json: string }>) {
+  return {
+    items_json: rows.map(({ item_json }) => {
+      const item = JSON.parse(item_json);
+      const { ticker, marketCap, daily } = item;
+      return JSON.stringify([
+        ticker.market, ticker.code, ticker.name,
+        marketCap.value, marketCap.currency, marketCap.observedAt, marketCap.fetchedAt,
+        daily.candles, daily.metadata.latestCandleDate, daily.metadata.dataUpdatedAt, daily.metadata.returnedCount,
+      ], null, 2);
+    }).join(",\n"),
+  };
+}
+
 function fullRequest() {
   return new Request("http://localhost/api/public/daily-export/test?format=full");
 }
@@ -237,7 +251,8 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily.metadata.returnedCount).toBe(payload[0].daily.candles.length);
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
     expect(sql).toContain("d.compact_candles");
-    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v4");
+    expect(sql).toContain("json_build_array(");
+    expect(name).toBe("public-daily-export-kr-compact-v2-batch-v5");
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {
@@ -450,12 +465,13 @@ describe("public gzip daily export", () => {
         resultCodeUnits: expect.any(Number),
       })],
       jsonMinifyDurationMs: expect.any(Number),
+      jsonTupleExpansionDurationMs: expect.any(Number),
       gzipInputWriteCallbackDurationMs: expect.any(Number),
       gzipFlushCallbackDurationMs: expect.any(Number),
       gzipOutputChunkCount: expect.any(Number),
       gzipBatchWriteSamples: [expect.objectContaining({
         batchIndex: 0,
-        inputCodeUnits: expect.any(Number),
+        inputBytes: expect.any(Number),
         minifiedBytes: expect.any(Number),
         minifyMs: expect.any(Number),
         writeCallbackMs: expect.any(Number),
