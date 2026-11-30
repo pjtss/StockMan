@@ -210,6 +210,14 @@ rollback activation의 in-process default compact-v2 fresh warm timing은 KR tot
 
 최종 판정: 이 iteration은 KR early-first-batch 후보가 전체 consumer completion을 개선하지 못해 채택되지 않았고, 기준 설정으로 복구·운영 배포했다. 단기 안전 확인은 성공했으며 성능 향상률을 주장하지 않는다. 후속 후보는 실제 full payload completion을 기준으로, 동일 상태의 반복 표본에서 개선이 입증될 때만 반영한다.
 
+### 2026-11-30 — gzip 응답 cache timer 주기 조정
+
+운영 `exportTimingsOnly` 관측에서 activation 시점의 초기 compact-v2 generation 이후 10분 이상 새 timing이 기록되지 않았다. 당시 공개 KR/US compact-v2 요청은 모두 `MISS`였고 서버 전체 시간은 각각4,110ms와5,696ms, gzip 크기는1,022,186B와2,372,580B였다. 원본 데이터 계약은 유효했지만 요청자가 gzip 생성 완료까지 기다리는 cold path였다. systemd journal 접근은 timeout/빈 결과여서 timer 미실행 원인을 확정할 수 없다. 이는 timer schedule과 캐시 freshness 사이의 운영 실패 신호로 기록한다.
+
+OCI warm timer를 첫 회차 `OnActiveSec=9min`, 반복 `OnUnitInactiveSec=9min`으로 변경하고 최대 randomized delay30초 및 accuracy15초를 유지한다. 기존 8분 fresh TTL과 5분 stale grace를 유지한다. 최대9분45초 주기는 13분 cache entry eviction 경계보다3분15초 앞서며 stale 전환 이후 최대1분45초 내 `STALE` refresh를 유도한다. 일반 이용자에게 `MISS`가 아닌 즉시 gzip snapshot을 반환하면서 background generation을 시작하는 것을 의도한다. idle 상태의 DB query 및 gzip 빈도는 기존 11분보다 약22% 증가하는 tradeoff다. systemd 기준 의미는 [공식 timer 문서](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)의 `OnActiveSec` 및 `OnUnitInactiveSec` 정의에 따른다.
+
+응답 JSON/gzip bytes, ticker/시가총액/최대20봉, cache TTL, 공개 GET 및 no-store 계약은 바꾸지 않았다. `scripts/check-oci-cron.mjs`에 9분 timer와 13분 freshness margin 회귀 검사를 반영한다. 배포 뒤 활성화 시각을 기준으로 첫 timer generation timing이 새로 기록되는지, 이후 expiry 경계에서 `STALE`/`HIT`가 유지되고 `MISS`가 줄어드는지, gzip decode와 기존 schema/hash가 유지되는지 확인한다. 아직 배포 전이므로 성능 개선 수치는 주장하지 않는다.
+
 ### 운영 HTTP/1.1 gzip HITS의 chunk framing 감소 후보 — 2026-11-30
 
 현행 운영 API는 gzip snapshot 길이를 알고 있는데도 HTTP/1.1 `Transfer-Encoding: chunked`, `Content-Length` 없음으로 보냈다. 운영 raw TLS capture에서 시장별8회 완전 수신해 gzip body를 chunk protocol로 직접 해석했다. KR gzip1,022,643B에 framing byte p50 2,040.5B(257 frames), US gzip2,372,255B에 framing p50 4,709.5B(591.5 frames)였다. 각각 transfer body의 약0.20%다. 새 연결/네트워크 속도 편차가 큰 raw capture의 end-to-end p50는 KR449.38ms/US687.12ms이며 baseline 참고치일 뿐 matched latency control이 아니다.

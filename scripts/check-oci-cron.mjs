@@ -553,7 +553,7 @@ if (!/^SupplementaryGroups=systemd-journal$/m.test(appService)
 if (!/OnCalendar=\*:0\/5/.test(fundamentalsTimer) || !/Persistent=true/.test(fundamentalsTimer)) {
   throw new Error("Dedicated fundamentals timer must poll the admin schedule and catch up after downtime");
 }
-if (!/OnBootSec=2min/.test(dailyExportWarmTimer) || !/OnUnitActiveSec=11min/.test(dailyExportWarmTimer)
+if (!/OnActiveSec=9min/.test(dailyExportWarmTimer) || !/OnUnitInactiveSec=9min/.test(dailyExportWarmTimer)
   || !/AccuracySec=15s/.test(dailyExportWarmTimer) || !/RandomizedDelaySec=30s/.test(dailyExportWarmTimer)
   || !dailyExportWarmService.includes("After=stockman.service")
   || !dailyExportWarmService.includes("Requires=stockman.service")
@@ -561,7 +561,7 @@ if (!/OnBootSec=2min/.test(dailyExportWarmTimer) || !/OnUnitActiveSec=11min/.tes
   || !/TimeoutStartSec=12min/.test(dailyExportWarmService)
   || !/const TTL_MS = 8 \* 60_000/.test(publicDailyExportCache)
   || !/const STALE_GRACE_MS = 5 \* 60_000/.test(publicDailyExportCache)
-  || 11 * 60_000 + 30_000 + 15_000 >= 13 * 60_000) {
+  || 9 * 60_000 + 30_000 + 15_000 >= 13 * 60_000) {
   throw new Error("Public export warm service must trigger within the fixed eight-minute TTL plus five-minute stale grace window");
 }
 for (const required of [

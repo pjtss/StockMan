@@ -2,8 +2,8 @@
 Description=Keep public daily gzip export caches fresh
 
 [Timer]
-OnBootSec=2min
-OnUnitActiveSec=11min
+OnActiveSec=9min
+OnUnitInactiveSec=9min
 AccuracySec=15s
 RandomizedDelaySec=30s
 
