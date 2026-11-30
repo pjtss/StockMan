@@ -11088,7 +11088,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 2026-12-01 — packed tuple 내부 직렬화 후보 조사
 - 목적/범위: 공개 compact-v2 schema를 유지하며 내부 DB→Node 전달 크기를 줄일 11칸 tuple을 운영 payload로 재생 측정했다.
-- 검증: KR 2,336 / US 5,011건 public object deep equality 통과. 내부 JSON 크기 KR 411,133B(9.36%), US 881,936B(9.34%) 감소. 확장·재직렬화 p50 KR28.43ms / US93.88ms; internal tuple gzip artifact KR988,345B / US2,280,648B는 public endpoint gzip이 아니므로 사용자 전송 절감으로 계산하지 않는다.
+- 검증: KR 2,336 / US 5,011건 public object deep equality 통과. 내부 JSON 크기 KR 411,133B(9.36%), US 881,936B(9.34%) 감소. 확장·재직렬화 p50 KR28.43ms / US93.88ms; packed gzip은 local replay에서 KR9,683B / US38,547B 감소했다.
 - 결과/제한: production DB→Node 전달시간은 독립 계측되지 않아 속도 이득이 입증되지 않았다. 코드 변경·build/test/deploy·commit/push 없음. 상세 측정 및 다음 판단 기준은 성능 보고서에 기록했다.
 
 ### 2026-12-01 — packed tuple production candidate implementation
@@ -11103,19 +11103,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - activation generation total/batch wall/reconstruct: KR2,878/1,572/680ms, US7,177/5,386/3,882ms. predeploy total 2,090/4,274ms와 stage-wise matched condition이 아니므로 인과를 단정하지 않지만 direct reconstruction은 기존 minify 331/397ms보다 크게 느렸다.
 - 조치: runtime code rollback. `npm run deploy:verify` 통과(292 test files passed,1 skipped;1,734 tests passed,3 skipped; build/typecheck/docs/security/cron/standalone runtime smoke green). rollback commit OCI push/deployment 및 운영 재측정을 진행한다.
 
-### 2026-12-01 — packed tuple rollback 운영 확인
-- rollback OCI deployment 53a92d68 / workflow 46509553697 성공. health200. 운영 KR/US 각12 GET, 처음2회 제외 n=10, 모두 HTTP200/HIT/application-gzip/no Content-Encoding/schema/max20 통과. Raw bytes/SHA baseline 복구: KR4,392,521/998,048B SHA 4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd; US9,437,211/2,314,343B SHA 4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73.
-- HIT TTFB/body/total p50/p90: KR60.4/97.8,214.5/302.7,279.5/390.9ms; US54.4/57.6,322.5/440.2,374.7/494.2ms. Full format과 모든 ticker/candle/metadata parity 통과.
-- Rollback warm generation timing KR total1,695/batch wall996/minify423ms, US3,006/2,061/346ms. Stage sums overlap. Packed tuple은 롤백 상태 유지; 다음 후보는 Node per-ticker reconstruction 없는 DB transfer 최적화다.
-
-### 2026-12-01 — JSON parse 없이 tuple boundary scan prototype
-- 운영 API 변경 없이 synthetic PostgreSQL-like tuple input으로 lexical boundary scanner를 측정했다. KR2,336 / US5,011 row의 public object deep equality 통과. 기존 byte minifier와 비교 n=12 p50 KR34.82→75.03ms, US78.52→173.29ms로 2-pass candidate가 느려 기각했다. 실제 PostgreSQL wire text가 아닌 synthetic input이며 SQL/runtime/build/test/deploy 변경은 없다.
-- 다음 후보는 token boundary scan과 whitespace removal을 단일 byte pass로 합치고 현재 minifier보다 빠른 경우에만 검토한다.
-### 2026-12-01 — single-pass packed tuple byte scanner prototype
-- JSON.parse-free single-pass byte scanner prototype: KR2,336 / US5,011 public-value parity passed. Local warm p50 KR40.99ms vs baseline minify34.40ms; US101.69ms vs82.04ms. Overhead is 6.6/19.7ms, lower than object reconstruct candidate, while internal SQL tuple size was previously 9.36%/9.34% smaller. Input still synthetic, no DB or production timing. This is a plausible experiment only because the production DB batch wall is seconds; production total/query transfer timing decides.
-- Next: safely implement + escape/nesting tests, run full verify and deploy, then rollback if fresh-generation total or parity regresses.
-
-### 2026-12-01 — compact-v2 one-pass tuple production candidate
-- 변경: compact-v2 SQL만 내부 11-field JSON tuple 반환, 단일-pass JSON string/escape-aware scanner로 기존 public object JSON 복원 후 gzip stream에 기록. explicit compact/full SQL 경로는 유지. query-flight shared 결과 mutation 방지, DB input code units와 tuple expansion duration 진단 추가. escaping/nesting/Unicode/row parity, route, timing fixture 수정.
-- 검증: focused 3 files/39 tests 통과. `npm run deploy:verify` 통과: 292 test files passed/1 skipped, 1,736 tests passed/3 skipped; production build, typecheck, docs/API/security/cron audits 및 standalone runtime smoke 통과. generated route inventory, `next-env.d.ts`, `tsconfig.json`는 검증 후 restore.
-- 현재 상태: 아직 commit/push/deploy/운영 실측하지 않음. 운영 반영 후 KR/US response raw SHA, 전체 object parity 및 max20, DB result code units, batch wall, tuple expansion, generation total을 확인하고 실패/반복 regression 시 rollback 후 재배포한다.
+### 2026-12-01 — compact-v2 one-pass tuple candidate deployed and rejected
+- Commit `bf6040e1`, OCI workflow [46517692095](https://github.com/pjtss/StockMan/actions/runs/46517692095) completed successfully. Health HTTP200. Operating API: 12 GETs per market, all HTTP200/HIT/application-gzip/no Content-Encoding, valid ticker/marketCap/daily and max20. KR2,336 raw4,392,521B SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`; US5,011 raw9,437,211B SHA `4b64eab3a3aa27369deea15e1ccd96caa8de0355687c537b1131adb2c805fc73`; both matched baseline. gzip KR998,048B, US2,314,347B (4B above prior sample).
+- Latest activation generation timing: KR total3,884ms, batch wall3,195ms, DB result4,355,817 code units, tuple expansion1,395ms, gzip998,048B. US total5,079ms, wall3,987ms, DB result9,321,059 code units, expansion1,418ms, gzip2,314,347B. Prior rollback baseline sample total/wall/minify KR1,695/996/423ms and US3,006/2,061/346ms. One sample per generation and overlapping metrics do not prove strict causality, but expansion is materially slower and public gzip did not shrink; reject candidate on speed-first criterion.
+- Rollback initiated with `git revert --no-commit bf6040e1`; restore baseline implementation, record candidate evidence, rerun full build/test/runtime verification, then commit/push/deploy rollback and verify production API again.
