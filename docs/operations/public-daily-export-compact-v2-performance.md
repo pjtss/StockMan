@@ -300,3 +300,18 @@ level8은 level7보다 gzip을 KR558B(0.056%), US1,358B(0.059%) 줄였지만 생
 rollback commit `4d38410f`의 OCI run [46423587310](https://github.com/pjtss/StockMan/actions/runs/46423587310)은 Verify, Package, Upload, Activate 전부 성공했다. activation 직후 health endpoint는 HTTP200이었지만 내부 `responseTimeMs=3,397ms`; 20초 뒤에는175ms로 내려왔다. 활성화/부하가 가라앉는 시간대 차이가 있어 health 수치를 buffering 비교로 사용하지 않는다.
 
 배포 직후 HTTPS keep-alive 순차 GET을 KR/US 교차 3회 실행했다. 여섯 응답 모두 HTTP200/HIT, `application/gzip`, Content-Encoding 없음, gzip decode, JSON parse, ticker/marketCap/daily.candles/returnedCount/max20 검증 성공. KR 2,336 ticker, gzip997,483B, raw4,392,442B, SHA `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`; US5,011 ticker, gzip2,312,134B, raw9,437,196B, SHA `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`. 순차 total p50은 이 세 표본에서 KR1,124.5ms, US1,054.3ms였고 activation 직후 표본 포함·n=3이라 이전 18회 baseline과 속도 직접 비교는 하지 않는다. `X-Accel-Buffering`은 응답에서 노출되지 않았으며 Nginx 내부 제어용이므로 이를 기대한 값은 아니다. route unit test가 upstream 응답 header `no`를 확인한다.
+
+### buffering 롤백 후 운영 HIT 전송 기준선 재측정 — 2026-11-30
+
+보고서 갱신 배포가 완료된 뒤 HTTPS HTTP/1.1 keep-alive 단일 Node client로 다시 측정했다. 순차 모드는 KR/US 교차 20회씩 호출해 앞 2회씩을 제외(n=18/market), 동시 모드는 KR 2개+US 2개를 8 round 호출해 첫 round를 제외(n=14 response/market, n=7 batch)했다. 각 요청에서 API body 완료시간을 gunzip/JSON parse와 별도로 기록했고, 모든 응답은 HTTP200/HIT/application-gzip, JSON/schema/max20/returnedCount 정상, gzip hash 및 raw hash가 각 모드 안에서 고정됐다.
+
+| 요청 형태/시장 | TTFB p50/p90 | body 수신 p50/p90 | HTTP body 완료 p50/p90 | 로컬 gunzip+parse p50/p90 |
+|---|---:|---:|---:|---:|
+| 순차 KR (n18) | 56.4/183.9ms | 199.0/361.4ms | 260.8/626.8ms | 53.8/56.9ms |
+| 순차 US (n18) | 50.6/146.8ms | 441.0/799.6ms | 487.8/946.4ms | 136.8/209.6ms |
+| 동시4 KR (n14) | 62.2/76.4ms | 466.3/1,210.6ms | 538.8/1,266.3ms | 51.5/56.6ms |
+| 동시4 US (n14) | 72.2/84.6ms | 937.1/1,517.0ms | 1,002.7/1,600.3ms | 149.0/197.1ms |
+
+동시 4-request round wall은 p50 1,598.4ms/p90 2,071.7ms였다. sequential gzip/raw sizes는 KR997,483/4,392,442B, US2,312,156/9,437,196B; ticker 수는2,336/5,011, raw SHA는 KR `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`, US `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`다. 반환 종목의 `ticker`, `marketCap`, `daily.candles`, `daily.metadata.returnedCount` 및 일봉 최대20개 검사는 모두 통과했다.
+
+rollback 상태의 sequential total p50은 buffering 시험 전 baseline KR252.3ms/US490.2ms와 거의 같은 수준(KR+3.4%, US−0.5%)이었다. 반면 동시 batch wall p50은 이전1,325.3ms보다20.6% 느리고 p90도1,524.4→2,071.7ms로 넓어졌다. 두 시점의 서버/네트워크 부하를 통제하지 못했으며 sequential body p50도 KR199ms/US441ms에서 동시 상황 KR466/937ms로 커졌다. 그러므로 어느 후보의 인과 영향으로 해석하지 않는다. 다만 sequential path에서 network body가 HTTP completion의 큰 몫이고 서버 응답 TTFB는 약50–56ms였다는 현재 표본상 방향은 확인했다. 로컬 gunzip+parse는 별도로 Node client에서 측정한 값이며 사용자 LLM 처리 시간은 아니다. 다음 API 속도 후보는 전송량을 줄일 수 있고 gzip/JSON 계약을 지키는 변경이어야 하며, 운영된 matched payload로 압축비와 생성 CPU를 함께 재현해야 한다. 현재 확인한 gzip level8/9는 추가 bytes 감소가 약0.06%에 불과해 이미 기각 상태로 유지한다.

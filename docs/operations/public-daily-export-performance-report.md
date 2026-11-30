@@ -2250,3 +2250,5 @@ commit `5419d2f2`의 OCI run [46337979032](https://github.com/pjtss/StockMan/act
 level8/9 후보는 운영 raw payload의 exact-byte replay에서 추가 압축률이 약0.06%에 그치고 생성시간을 늘려 채택하지 않았다. 표본·break-even 추정 및 zlib 런타임 차이는 [compact-v2 후속 보고서](./public-daily-export-compact-v2-performance.md#gzip-level89-후보-기각--2026-11-30)에 기록했다.
 
 compact-v2 HIT Nginx buffering trial은 동시 요청 묶음 p50이 11.7% 짧아졌지만 순차 p50이 KR 19%, US 23% 악화되어 롤백했다. rollback OCI run [46423587310](https://github.com/pjtss/StockMan/actions/runs/46423587310)이 통과했고, 사후 운영 6회 모두 gzip/JSON/schema/max20 parity가 성공했다. 시장별 상세 결과 및 지연시간 한계는 [buffering trial/rollback 보고서](./public-daily-export-compact-v2-performance.md#compact-v2-hit-nginx-buffering-후보-롤백--2026-11-30)에 기록한다. 다음 속도 후보는 기존 gzip cache와 API 데이터 계약을 보존하며 fresh generation의 실제 병목을 같은 운영 조건에서 계측하는 항목으로 선정한다.
+
+롤백 후 공개 API 기준선을 다시 측정했다. 순차 compact-v2 HIT p50은 KR 260.8ms(TTFB56.4/body199.0), US487.8ms(TTFB50.6/body441.0)였다. 응답 body 수신이 순차 완료시간의 큰 구간이며, gzip bytes·raw hashes·schema·최대20봉 계약은 그대로였다. 단, 이전 기준선과 측정 시점이 달라 속도 차이를 인과 효과로 보지 않는다. 동시/상세 구간 값은 [운영 재기준화 절](./public-daily-export-compact-v2-performance.md#buffering-롤백-후-운영-hit-전송-기준선-재측정--2026-11-30)을 참조한다.
