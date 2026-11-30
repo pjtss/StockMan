@@ -2248,3 +2248,5 @@ commit `5419d2f2`의 OCI run [46337979032](https://github.com/pjtss/StockMan/act
 별도 시간대의 level5 pre-deploy HIT 6회 body median은 KR345.1ms·US359.0ms였고 level7 배포 후12회는 KR141.7ms·US262.0ms였다. level7 표본의 관측 body 시간이 낮지만 전후 matched A/B가 아니고 network throughput/연결 상태가 달랐다. 특히 관측 단축은 level7의 gzip byte 감소 2.36%/2.50%가 예측하는 body 절감 약7–9ms보다 훨씬 커 전체 차이를 level7의 인과 개선으로 귀속하지 않는다. 확정된 성능 이득은 default compact-v2 payload의 gzip bytes 감소와 동일 raw data parity다. 반복 HIT의 실제 latency 효과 및 배경 압축 CPU 영향은 장기간 더 관찰한다.
 
 level8/9 후보는 운영 raw payload의 exact-byte replay에서 추가 압축률이 약0.06%에 그치고 생성시간을 늘려 채택하지 않았다. 표본·break-even 추정 및 zlib 런타임 차이는 [compact-v2 후속 보고서](./public-daily-export-compact-v2-performance.md#gzip-level89-후보-기각--2026-11-30)에 기록했다.
+
+다음 후보는 compact-v2 cache HIT/STALE에 Nginx buffering을 사용해 앱 upstream 점유 시간을 줄이는 것이다. 운영 sequential/4-way HIT 기준선, cache MISS/legacy format 보존 조건 및 rollback 기준은 [Nginx buffering 실측](./public-daily-export-compact-v2-performance.md#compact-v2-hit-nginx-buffering-시험-기준선--2026-11-30)에 연결한다.

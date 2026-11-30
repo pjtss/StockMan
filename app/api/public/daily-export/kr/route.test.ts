@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gunzipSync } from "node:zlib";
-import { clearPublicDailyExportResponseCache, getCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { clearPublicDailyExportResponseCache, getCachedPublicDailyExport, setCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
 import { clearPublicDailyExportUniverseCache } from "@/lib/public-daily-export-universe-cache";
 import { clearPublicDailyExportQueryFlights } from "@/lib/public-daily-export-query-flight";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
@@ -64,6 +64,10 @@ function fullRequest() {
 
 function compactRequest() {
   return new Request("http://localhost/api/public/daily-export/test?format=compact");
+}
+
+function defaultRequest() {
+  return new Request("http://localhost/api/public/daily-export/test");
 }
 
 function waitForBackgroundStream() {
@@ -277,9 +281,9 @@ describe("public gzip daily export", () => {
   it("serves a completed gzip snapshot from the bounded server cache", async () => {
     queryMock.mockResolvedValue({ rows: [makeRow("KOSPI", "005930", "KRW")] });
 
-    const first = await getKrExport(fullRequest());
+    const first = await getKrExport(defaultRequest());
     const firstBytes = Buffer.from(await first.arrayBuffer());
-    const second = await getKrExport(fullRequest());
+    const second = await getKrExport(defaultRequest());
     const secondBytes = Buffer.from(await second.arrayBuffer());
 
     expect(first.headers.get("cache-control")).toContain("no-store");
@@ -287,9 +291,21 @@ describe("public gzip daily export", () => {
     expect(first.headers.get("content-length")).toBeNull();
     expect(second.headers.get("cache-control")).toContain("no-store");
     expect(second.headers.get("x-public-daily-export-cache")).toBe("HIT");
+    expect(second.headers.get("x-accel-buffering")).toBe("yes");
     expect(secondBytes).toEqual(firstBytes);
     expect(JSON.parse(gunzipSync(secondBytes).toString("utf8"))).toHaveLength(1);
     expect(queryMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["compact", "full"] as const)("keeps proxy streaming for cached legacy %s exports", async (format) => {
+    const bytes = gzipSync("[]");
+    setCachedPublicDailyExport("KR", format, bytes);
+
+    const response = await getPublicDailyExport("KR", format);
+
+    expect(response.headers.get("x-public-daily-export-cache")).toBe("HIT");
+    expect(response.headers.get("x-accel-buffering")).toBe("no");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
   });
 
   it("fills the gzip cache without enqueuing a response body in cache-only mode", async () => {
@@ -314,7 +330,7 @@ describe("public gzip daily export", () => {
     const batch = makeRow("KOSPI", "005930", "KRW");
     queryMock.mockResolvedValueOnce({ rows: [eligible] }).mockResolvedValueOnce({ rows: [batch] });
 
-    const initial = await getKrExport(fullRequest());
+    const initial = await getKrExport(defaultRequest());
     const initialBytes = Buffer.from(await initial.arrayBuffer());
     expect(initial.headers.get("x-public-daily-export-cache")).toBe("MISS");
 
@@ -323,20 +339,21 @@ describe("public gzip daily export", () => {
     const dateNow = Date.now();
     const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(dateNow + 8 * 60_000 + 1);
 
-    const stale = await getKrExport(fullRequest());
+    const stale = await getKrExport(defaultRequest());
     const staleBytes = Buffer.from(await stale.arrayBuffer());
     expect(stale.status).toBe(200);
     expect(stale.headers.get("cache-control")).toContain("no-store");
     expect(stale.headers.get("x-public-daily-export-cache")).toBe("STALE");
+    expect(stale.headers.get("x-accel-buffering")).toBe("yes");
     expect(staleBytes).toEqual(initialBytes);
 
     await waitForBackgroundStream();
     expect(queryMock).toHaveBeenCalledTimes(1); // response expired; eligible universe remains warm for ten minutes.
     expect(getRecentPublicDailyExportTimings("KR")[0]?.universeCacheStatus).toBe("HIT");
-    expect(getCachedPublicDailyExport("KR", "full")?.state).toBe("HIT");
+    expect(getCachedPublicDailyExport("KR", "compact-v2")?.state).toBe("HIT");
     dateNowSpy.mockRestore();
 
-    const refreshed = await getKrExport(fullRequest());
+    const refreshed = await getKrExport(defaultRequest());
     expect(refreshed.headers.get("x-public-daily-export-cache")).toBe("HIT");
     expect(Buffer.from(await refreshed.arrayBuffer())).toEqual(initialBytes);
     expect(queryMock).toHaveBeenCalledTimes(1);

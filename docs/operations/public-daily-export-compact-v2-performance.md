@@ -266,3 +266,18 @@ HIT body median은 배포 후12회에서 KR141.7ms·US262.0ms, timer 후 별도4
 level8은 level7보다 gzip을 KR558B(0.056%), US1,358B(0.059%) 줄였지만 생성 중앙시간을 각각11.08ms·8.09ms 늘렸다. level9는 level8보다 KR 크기 감소가 없고 US는2B만 줄면서 생성시간은 각각 level7보다9.52ms·12.25ms 길었다. 참고용 기존 HIT 처리량 KR3.23MiB/s·US6.44MiB/s가 현재도 유지된다고 가정하면 level8의 추가 크기 절감은 HIT당 약0.17ms·0.20ms 수준이며, level8 압축 추가시간을 상쇄하려면 대략 시장별 snapshot당 48/41회 이상의 HIT가 필요하다. 이는 다른 시점의 throughput을 사용한 거친 break-even 추정으로, 현재 트래픽의 실측치가 아니다.
 
 따라서 default compact-v2는 level7을 유지하고 level8/9로 올리지 않는다. 추가 gzip bytes 감소가 너무 작아 각 HIT 완료시간의 실제 이득을 입증하기 어렵고, refresh/cold generation CPU 비용은 증가한다. US에서 현재 운영 gzip과 로컬 level7 replay gzip 크기가311B 차이 나므로 zlib 런타임/운영 경계의 재현 차이도 latency 수치 적용에 남는 위험이다. 이 replay는 압축 레벨 간 상대 방향과 raw parity를 평가했으며, production end-to-end latency 개선을 측정한 것은 아니다. 다음 개선은 matched production HIT byte throughput 또는 cold-MISS 전체 completion의 재현 가능한 감소를 요구한다.
+
+### compact-v2 HIT Nginx buffering 시험 기준선 — 2026-11-30
+
+현재 앱 cache HIT/STALE 응답은 `X-Accel-Buffering: no`로 Nginx response buffering을 끈다. Nginx 공식 문서는 이 헤더가 buffering을 on/off하는 데 사용되고, buffering on이면 Nginx가 upstream body를 빨리 읽어 지정 buffer에 담으며 응답이 크면 나머지를 temporary file에 쓸 수 있다고 설명한다([proxy buffering](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering)). 후보는 default `compact-v2`의 이미 생성된 HIT/STALE snapshot만 buffering on으로 표시하고, cache MISS의 gzip streaming과 legacy formats는 유지하는 것이다. 목표는 느리거나 동시인 다운로드가 앱 upstream stream을 오래 점유하는 것을 줄이는 것이며, 단건 client latency 개선을 전제하지 않는다. 임시 파일 I/O, 동시 요청 메모리/처리량 및 payload parity를 함께 관찰하고 matched 결과가 나쁘면 즉시 rollback한다.
+
+운영 기준선은 같은 Node HTTPS `keepAlive=true` agent로 KR/US default API를 순차 interleave 20회씩 요청했다. 모두 HIT 및 bytes/SHA 안정; 앞선 handshake/warm 표본2회를 제외한18회의 p50은 아래와 같다. 별도 4-way test는 매 round KR 2개+US 2개 요청을 동시 실행해 8 round 중 첫 warm round를 제외한 7회(시장별14 response)를 비교했다. gzip decode와 JSON parse는 매 응답에서 통과했다.
+
+| 시장 | 요청 방식 / n | TTFB p50 | body p50 | 전체 p50 | 전체 p90 |
+|---|---:|---:|---:|---:|---:|
+| KR | 순차 / 18 | 59.0ms | 193.1ms | 252.3ms | 540.7ms |
+| US | 순차 / 18 | 50.6ms | 435.3ms | 490.2ms | 699.1ms |
+| KR | 동시4 / 14 | 65.2ms | 578.3ms | 638.4ms | 773.7ms |
+| US | 동시4 / 14 | 64.5ms | 1,011.4ms | 1,078.3ms | 1,410.2ms |
+
+시험 전 payload는 KR gzip997,817B/raw4,392,442B/SHA `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`, ticker2,336; US gzip2,312,152B/raw9,437,196B/SHA `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`, ticker5,011이었다. 각 최대20봉, required ticker/marketCap/daily fields 및 returnedCount parity 오류0. sequential p50와 4-way p50은 서로 다른 부하 조건의 기준이며, post-deploy 결과와 다른 시점이면 인과 개선을 주장하지 않는다. 같은 순서·client·sample 수의 paired rounds와 cache HIT/body hash 검사를 반복한다.
