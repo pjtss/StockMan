@@ -448,3 +448,19 @@ Node.js v24.14.0 HTTPS keep-alive client로 공개 KR/US API를 교차 순서로
 레벨5는 level7 대비 local compress p50이 KR12.56ms, US22.17ms 짧은 대신 gzip body가 각각25,154B와50,919B 커졌다. 반대로 level7은 every cache HIT에서 lower body size를 보장하고, 특히 US gzip은2.2MiB이므로 실제 client network 영향을 받는다. 이번 local generation replay와 uncontrolled public HIT timings은 서로 다른 경로/표본이며 server timing 또는 matched production MISS pair를 제공하지 않는다. 그러므로 gzip level을 바꾸지 않고 level7을 유지한다. 즉시 적용 가능한 반복 이득 후보는 이 실험에서 확인되지 않았다.
 
 다음 후보를 판정하려면 production protected `exportTimingsOnly`에서 fresh compact-v2 generation의 `batchQueryWallMs`, `queryExecutionDurationMs`, `jsonMinifyDurationMs`, gzip write 및 `totalElapsedMs`를 얻어 stage 병목을 확인해야 한다. 이 워크트리에는 `.env.local`/CRON_SECRET이 없어 protected timing endpoint에는 접근할 수 없었다. 운영 token을 로그/질의 문자열에 기록하지 않고, 사용 가능한 승인된 운영 인증 경로에서 timing을 얻은 다음 repeatable API runtime improvement가 확인될 때만 코드를 변경·전체검증·배포한다.
+
+
+### 예약 예열 후 새 운영 MISS timing 및 minifier 대체 후보 기각 — 2026-12-01
+
+루트 프로젝트의 `scripts/local-env.mjs`로 `.env.local` 값을 프로세스 메모리에만 읽어 protected diagnostics GET의 Authorization을 구성했다. secret 값/URL query parameter는 출력하거나 저장하지 않았다. 2026-11-30 UTC 16:10:40(KR), 16:11:35(US)에 `exportTimingsOnly`에서 새 compact-v2 generation이 확인됐다. API timing ring의 최근 generation 및 pool activity를 대조했다.
+
+| Market | status (`universeCacheStatus`) | ticker / batch | total | batch query wall | query execution 누계 | pool acquire 누계 | minify 누계 | gzip input write callback 누계 | gzip bytes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| KR | MISS | 2,336 / 5 | 1,148ms | 805ms | 2,301ms | 177ms | 128ms | 798ms | 997,483B |
+| US | MISS | 5,011 / 6 | 3,101ms | 1,593ms | 7,054ms | 304ms | 221ms | 1,428ms | 2,311,852B |
+
+이 generation의 gzip은 운영 GET으로 확인한 원문 KR4,392,442B/SHA `adc3c43549f08350b54ca75c79866a1639d88817401ac4cc6465378d24829446`, US9,437,196B/SHA `af92dc8e182d94c9b096b9a01005e94d6ecb52adb5931a28456f3ec551ab9589`에 대응한다. 여기의 queryExecution/write callback은 병렬 작업 동안 누적된 시간이라 `totalElapsedMs`에 더해 총 처리시간을 만들면 안 된다. 직전 generation은 KR2,714–3,021ms, US3,099–7,814ms였고 run별 편차가 크다. 새 sample은 시장별 한 건뿐이므로 latency 변화 원인이나 개선률을 주장하지 않는다. 당시 pool waiting peak는 KR4/US5, idle minimum0이었지만 pool counters는 프로세스 전체 관측값이다. 직후 `exportActivityOnly`에는 visible active exporter query가 없었다. 낮은 부하 시점과 generation 중의 pool waiting 상태를 같은 시간의 paired measurement로 볼 수 없다.
+
+minifier 후보로 native `Buffer.indexOf`를 사용해 JSON string 구간을 건너뛰는 scanner를 prototype하고 운영 raw JSON의 실제 batch 경계( KR 500×4+336, US 100+1,000×4+911 )에 적용했다. 운영 SQL source text는 직접 읽지 않았으므로 JSON 문자열 밖 comma/colon 뒤에 공백을 추가한 4.82MB/10.35MB synthetic input을 만들고, 기존 byte scanner와 interleaved 15회 replay(warm-up3 제외 n=12)를 비교했다. 출력 batch concat이 운영 compact-v2 raw JSON과 byte-identical인지 매회 확인했다. 기존 scanner p50/p90은 KR32.19/43.43ms, US65.56/72.11ms였고 indexOf prototype은 KR52.38/66.01ms, US114.98/126.19ms로 각각 p50 약63%/75% 느렸다. synthetic spacing이 PostgreSQL source body와 완전히 같은지는 검증되지 않았지만 후보의 상대 열세는 분명해 이 구현을 채택하지 않는다. 기존 minifier 및 API 코드는 유지한다.
+
+현재 운영 측정에서 전체 지연은 DB batch wall, connection wait, JSON/minify/gzip stream의 병렬 처리와 네트워크가 함께 관여한다. batch concurrency를 올리면 이미 관측된 pool waiting을 더 키울 위험이 있고, 낮추면 처리 wave를 늘릴 수 있으므로 이 단일 sample로 변경하지 않는다. 다음 단계는 background refresh가 아닌 동일 request window에서 authenticated timing과 DB activity snapshot을 반복 수집해 pool acquisition/query wall 상관을 확인하는 것이다. 이번 작업은 read-only 조사/문서 반영이며 runtime change와 OCI redeploy는 없다.
