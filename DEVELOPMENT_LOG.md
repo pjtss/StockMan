@@ -11213,6 +11213,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 검증: 대상 13개 테스트 파일 55건 통과. 전체 `npm run deploy:verify` 통과: 296개 테스트 파일(1,729 passed/3 skipped), typecheck, docs/API/security/KIS/cron 감사, production build, standalone HTTP와 Chrome desktop/390px mobile smoke. 익명 US OBV snapshot/health-probe cron 호출이 로컬 DB 미연결 환경에서도 401이 아닌 route 응답(502/500)까지 도달했다. 기존 smoke의 401 기대를 “401이 아닌 응답이면 route 도달” 검사로 교정했다. API surface 112 route files/52 공개 read GET 일치.
 - 재발 감지/위험: `scripts/audit-bearer-auth.mjs`가 cron route 내 `CRON_SECRET`, `x-cron-secret`, Authorization 검사를 거부한다. 익명 POST는 공개 인터넷에서 직접 호출할 수 있지만 기존 job 설정·시간 게이트·분산 실행 잠금이 계속 적용된다. DB/API 응답은 배포 smoke에서 익명 도달 상태로 확인한다.
 - 커밋/푸시/배포: commit 19e92c76을 origin/oci에 push했다. OCI Deploy workflow [46561199179](https://github.com/pjtss/StockMan/actions/runs/46561199179) 성공. 운영 /api/health는 HTTP200/ok, 익명 read-only /api/debug/us-daily-cache-status는 HTTP200/ok, /openapi.json은 HTTP200/OpenAPI 3.1.1/52 GET operations를 반환했다. 운영 cron POST 작업은 실제 실행하지 않았다.
+- 후속 문서 오류/재발 방지: rebase 충돌 표시 3줄이 이 로그에 남은 채 커밋된 것을 확인해 제거하고, shortcuts 문서의 `ㄷㅊㅇ0` 설명을 실제 공개 API 정책에 맞췄다. `scripts/check-docs.mjs`가 문서 및 개발 로그의 미해결 Git 충돌 표시를 탐지하도록 추가해 `docs:check`와 `deploy:verify`에서 자동 실패하게 한다. 수정 후 전체 `npm run deploy:verify` 통과(296개 테스트 파일 중 296개 통과·1 skip, 1,729 passed·3 skipped; typecheck, 문서/API/security/KIS/cron 감사, production build, standalone HTTP와 Chrome desktop/390px mobile smoke). 이 후속 문서/게이트 수정의 commit/push 및 배포는 별도 작업으로 기록한다.
 
 
 ### 2026-12-01 — 운영 gzip HIT 최신 기준선 및 TLS protocol 관측

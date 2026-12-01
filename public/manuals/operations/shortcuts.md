@@ -24,7 +24,7 @@
 
 ## 문서와 실행 경계
 
-- 이 목록은 Codex 대화에서 사용하는 단축어의 정의다. `ㄷㅊㅇ0`은 아래의 인증 운영 작업 API로 연결하며 단축어 자체를 별도 라우트나 예약 작업으로 만들지 않는다.
+- 이 목록은 Codex 대화에서 사용하는 단축어의 정의다. `ㄷㅊㅇ0`은 아래의 무인증 공개 운영 작업 API로 연결하며 단축어 자체를 별도 라우트나 예약 작업으로 만들지 않는다.
 - `ㄷㅊㅇ0`은 사용자가 `ㄷㅊㅇ0 [단위] [국가]`를 입력하면 `.env.local`의 운영 `DAILY_CACHE_API_URL`을 사용해 운영 서버로 요청한다. 예: `ㄷㅊㅇ0 일봉 미국`은 `{"market":"US","timeframe":"D"}`, `ㄷㅊㅇ0 월봉 국내`는 `{"market":"KR","timeframe":"M"}`로 변환한다. 인증정보 없이 공개 POST `/api/public/daily-cache/refresh`를 호출하며, 응답의 `statusUrl` GET에서 완료 상태와 요약을 확인한다. API는 운영 DB에서 실행하며 로컬 DB 연결을 사용하지 않는다. 같은 시장의 마지막 실행 후 최소 1시간 동안은 HTTP 429로 재요청을 거절한다.
 - 지원 입력은 `일봉|주봉|월봉` 및 `미국|국내`다. 실행은 최신화 여부와 관계없이 선택한 주기의 전체 적격 보통주 유니버스를 요청한다. KIS 응답/저장 검증, retry queue, 기존 refresh/worker 잠금을 재사용하며 실패·부분실패를 그대로 보고한다. 자동화 전체 또는 해당 모듈이 비활성화된 경우 실행을 거절한다.
 - `ㄷㅊㅇ3`·`ㄷㅊㅇ4`는 로컬 동기화 작업을 시작하는 별칭이다. 실행 전 `.env.local`의 `LOCAL_DATABASE_URL`이 의도한 로컬 DB를 가리키고 `DAILY_CACHE_API_URL`이 운영 서버를 가리키는지 확인한다. 실행은 `npm run sync:daily-cache -- --market=US --timeframe=D` 또는 `npm run sync:daily-cache -- --market=KR --timeframe=D`를 사용한다. 이 명령은 로컬 캐시를 upsert하고 일봉 요약을 갱신하며, 기본 설정에서는 운영 fundamentals API 결과도 로컬 snapshot에 반영한다. 운영 DB에 쓰지 않는다.

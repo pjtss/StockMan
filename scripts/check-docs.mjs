@@ -14,6 +14,23 @@ function collectSourceFiles(directory) {
     return entry.isDirectory() ? collectSourceFiles(path) : entry.isFile() ? [path] : [];
   });
 }
+const conflictMarkerFiles = [
+  ...collectSourceFiles(join(root, "docs")),
+  ...collectSourceFiles(join(root, "public", "manuals")),
+  join(root, "DEVELOPMENT_LOG.md"),
+].filter((path) => existsSync(path) && /\.md$/i.test(path));
+const unresolvedConflictMarkers = conflictMarkerFiles.flatMap((path) => {
+  const content = readFileSync(path, "utf8");
+  return content.split(/\r?\n/).flatMap((line, index) =>
+    /^(?:<<<<<<< .+|=======$|>>>>>>> .+)$/.test(line.trim())
+      ? [`${path.slice(root.length + 1)}:${index + 1}`]
+      : [],
+  );
+});
+if (unresolvedConflictMarkers.length) {
+  console.error(`Documentation contains unresolved Git conflict markers: ${unresolvedConflictMarkers.join(", ")}`);
+  process.exit(1);
+}
 const required = [
   "docs/README.md",
   "docs/architecture/README.md",
