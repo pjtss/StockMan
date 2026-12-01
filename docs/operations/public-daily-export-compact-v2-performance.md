@@ -1038,3 +1038,13 @@ V186 migration은 기존 최대20 tuple을 8개 ordered JSON aggregate로 한 �
 V186을 포함한 OCI 배포 [46588833521](https://github.com/pjtss/StockMan/actions/runs/46588833521)은 전체 Verify/Package/Upload/Activate 성공으로 끝났다. Flyway는 V185에서 V186으로 전환하고 운영 summary 전체를 30.527초에 backfill했다. activation fresh MISS generation은 KR v4 SQL wall381ms, query execution1,417ms, minify13ms, gzip callback574ms, total880ms/gzip849,249B였고 US는 각각916ms/4,294ms/181ms/1,021ms/1,904ms/1,983,520B다. 같은 순서의 v3 total은 KR1,403ms, US3,015ms였으므로 단일 순차 warm 기준 v4 total이 37.3%/36.8% 줄었다. v4 Node transpose 시간은 request path에서 제거됐다. 단일 순차 warm이라 원인 분리나 반복 성능 결론으로 확정하지 않는다.
 
 운영 GET에서 v3/v4 전 ticker·marketCap·daily metadata와 모든 candles를 재구성해 deep equality를 확인했고, KR2,336/46,720 및 US5,011/98,500, max20이 일치했다. 다만 처음 배포된 저장형 JSON 경로는 v4만 batch minifier를 우회해 JSON whitespace가 gzip 전 입력에 남았다. 그 결과 v4 raw body KR4,332,378B/US9,295,942B, gzip KR849,249B/US1,983,520B로 직전 minified v4 대비 커졌다. 원인은 저장 JSON을 SQL `json_agg`로 다시 출력하면서 PostgreSQL JSON text의 공백이 보존될 수 있는 점을 고려하지 않고 v4 입력을 항상 compact로 간주한 것이다. 이 우회를 없애고 공통 `minifyPublicDailyExportBatch`를 적용하도록 수정했다. 4개 targeted test file/44 tests와 typecheck가 다시 통과했으며, 이 수정본의 전체 verify와 재배포/운영 성능 측정은 다음 단계다. 기대한 최종 비교는 semantic parity/max20 유지, v4 압축 body 축소와 v3보다 빠른 cold total을 함께 확인하는 것이다.
+## Buffer.indexOf minifier 후보 기각 — 2026-12-01
+
+운영 compact-v4 gzip 원문 크기의 ticker batch를 replay하고 각 ticker JSON의 문자열 밖 쉼표·콜론 뒤에 PostgreSQL JSON text와 유사한 공백을 넣었다. 기존 in-place byte scanner와 whitespace 구간을 `Buffer.indexOf`로 건너뛰는 bulk-copy 후보를 24회 interleave하고 앞 4회를 제외한 시장별 n=20을 측정했다. 두 변형의 minified bytes는 모든 batch에서 같았다.
+
+| 시장 | 기존 scanner p50/p90 | indexOf 후보 p50/p90 | batch 입력 bytes |
+|---|---:|---:|---:|
+| KR | 26.78/47.87ms | 119.17/188.72ms | 4,311,640 |
+| US | 42.14/55.54ms | 244.72/274.50ms | 9,228,140 |
+
+후보는 KR 약 4.5배, US 약 5.8배 느려 기각했고 production 코드는 바꾸지 않았다. 이 replay 시 다른 worktree의 `deploy:verify`/Vitest가 공유 CPU에서 진행 중이었으므로 절대시간은 운영 기준선으로 쓰지 않는다. interleave 결과의 큰 상대 차이와 byte parity만 후보 선택에 사용했다. 운영 KR gzip endpoint는 HTTP200, `application/gzip`, 818,355B로 재확인했다. 이 한 건은 cache MISS 생성시간이 아니라 gzip API 요청 확인이며, 이 turn에서 새 배포는 없었다. 다음 개선은 경쟁 부하 없는 replay 및 운영 fresh MISS/HIT completion에서 반복 이득이 검증된 후보에 한해 적용한다.

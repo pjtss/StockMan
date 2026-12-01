@@ -11319,3 +11319,10 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 배포 `ee4b1249` 후 국내 월봉 표본은 0건이었다. 운영 run `466597`은 갱신/worker 잠금 없이 RUNNING으로 남았고, 기존 cron 복구 POST는 HTTP 502 `KR_DAILY_CACHE_FAILED`를 반환했다.
 - 실제 복구 SQL을 격리 PostgreSQL(PGlite)에 실행해 SQLSTATE `42P08`의 `$2` 타입 추론 오류를 확인했다. JSON 생성 함수의 메시지와 오류 열 할당에 `::text`를 명시했고, 동일 SQL이 bigserial 행을 복구하는 것을 확인했다.
 - 관련 파일은 `lib/automation-run-repository.ts`와 같은 이름의 회귀 테스트다. 문자열 ID와 JSON 함수의 명시적 메시지 타입을 검증한다. 실운영에서는 복구 대상 행의 종료와 신규 run, 월봉 표본, 실제 쓰기·단계별 계측을 확인한다.
+
+### 2026-12-01 — compact-v4 minifier Buffer.indexOf 후보 기각 및 운영 API 재확인
+- 목적/범위: gzip compact-v4 생성 경로의 JSON 공백 제거 비용을 더 줄일 수 있는지, 기존 byte scanner와 `Buffer.indexOf` 기반 bulk copy를 같은 운영 payload로 비교한다. production 코드/API/DB는 바꾸지 않았다.
+- 확인/측정: 운영 KR compact-v4 gzip API는 HTTP200, `application/gzip`, 818,355B를 반환했다. 운영 gzip 원문에서 PostgreSQL 형식과 유사한 쉼표·콜론 공백을 batch별 재구성하고 24회 교차 실행(앞 4회 제외, n=20), 각 결과의 기존 minifier 출력과 byte parity를 확인했다.
+- 결과/근본 판단: 출력 바이트 parity는 통과했지만 legacy scanner 대비 p50이 KR 26.78→119.17ms, US 42.14→244.72ms로 indexOf 후보가 약 4.5–5.8배 느렸다. 다른 worktree의 전체 deploy:verify/Vitest가 장시간 동시 실행 중인 공유 CPU 환경이라 절대시간은 오염 가능성이 있으나 같은 process에서 교차 실행한 큰 상대 차이는 후보 채택 근거가 되지 못한다. 후보는 폐기하고 production 코드는 유지한다.
+- 운영 및 배포: 이 turn에서 성능 코드나 문서는 아직 배포하지 않았다. 기존 production API GET만 read-only로 재확인했다. 무관한 verifier를 종료하지 않았으며, 다른 작업의 현재 검증 완료 상태와 출력을 알 수 없어 commit/push/deploy도 하지 않았다. 이번 결과를 후속 성능 보고서에 기록한 뒤 최신 OCI 위에서 전체 검증과 사용자 요청에 따른 deployment verification을 다시 수행해야 한다.
+- 재발 감지/다음 개선: replay는 JSON 결과 byte parity 및 시장별 n=20 p50/p90을 계속 비교하고, benchmark 중 경쟁 build/test process가 있으면 절대 latency를 기준선으로 쓰지 않는다. 다음 후보는 실제 production payload의 순수 replay와 실제 운영 MISS/HIT completion에 반복 이득이 함께 나타날 때만 채택한다. 남은 제한은 direct PostgreSQL raw text 재현 불가, 공유 CPU 부하, KR/US live 결과를 이 절차에서 모두 새로 검증하지 않은 점이다.
