@@ -398,7 +398,8 @@ async function walk(directory) {
     if (entry.name.match(/(?:^|\D)20\d{2}[-_]?(?:0[1-9]|1[0-2])[-_]?(?:0[1-9]|[12]\d|3[01])(?:\D|$)/) && !managedEventReview && !datedOperationsReport && !datedCompanyAnalysis && !/runbook|design|standard|schema|template/i.test(entry.name)) continue;
     if (extname(entry.name).toLowerCase() === ".json" && !/(?:schema|template|route-inventory)/i.test(entry.name) && !relativePath.startsWith("fixtures/")) continue;
     const details = await stat(fullPath);
-    if (details.size > 452_000) continue;
+    const requiredLargeOperationsReport = relativePath === "operations/public-daily-export-performance-report.md";
+    if (details.size > 452_000 && !requiredLargeOperationsReport) continue;
     files.push({ fullPath, relativePath });
   }
   return files;
@@ -528,7 +529,7 @@ async function collectPublicOperationsDocuments(directory = join(docsRoot, "oper
     if (!entry.isFile() || ![".md", ".html"].includes(extname(entry.name).toLowerCase())) continue;
     if (isPublicationExcluded(normalizePath(relative(root, fullPath)))) continue;
     if (entry.name.toLowerCase().includes("template")) continue;
-    if ((await stat(fullPath)).size > 300_000) continue;
+    if ((await stat(fullPath)).size > 300_000 && normalizePath(relative(root, fullPath)) !== "docs/operations/public-daily-export-performance-report.md") continue;
     files.push(normalizePath(relative(root, fullPath)));
   }
   return files;

@@ -156,6 +156,26 @@ export async function loadLatestExecutedAutomationRun(moduleKey: FeatureModuleKe
   return rows.rows[0] || null;
 }
 
+/** Finalize a lockless daily-cache run before a guarded recovery attempt. */
+export async function failOrphanedAutomationRun(id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  const message = "The daily-cache worker lock was free while its run was still marked RUNNING";
+  const result = await getPool().query<{ id: number }>(
+    `UPDATE automation_runs
+        SET status = 'FAILED',
+            finished_at = NOW(),
+            duration_ms = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000))::integer,
+            summary = COALESCE(summary, '{}'::jsonb) || jsonb_build_object(
+              'diagnostics', jsonb_build_object('errorCode', 'AUTOMATION_RUN_ORPHANED', 'message', $2)
+            ),
+            error_message = $2
+      WHERE id = $1 AND module_key = 'kr-daily-cache' AND status = 'RUNNING'
+      RETURNING id`,
+    [id, message],
+  );
+  return result.rows.length > 0;
+}
+
 /** Last ledger-backoff skip, used to avoid rebuilding the full instrument scope every timer tick. */
 export async function loadLatestInstrumentFundamentalBackoffSkip() {
   const rows = await getPool().query<{ started_at: string; next_retry_at: string }>(

@@ -11280,3 +11280,13 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 수정: format별 minifier 우회를 제거하고 `minifyPublicDailyExportBatch`를 다시 공통 적용한다. 이후 운영 API fresh generation에서 gzip bytes와 total elapsed, payload parity를 재측정한다. post-deploy public GET의 JSON 의미값 deep equality는 양 시장 통과했으며, KR/US 최대20 봉 규칙도 지켰다.
 - 첫 배포: commit `2463fc19`/V186 OCI workflow [46588833521](https://github.com/pjtss/StockMan/actions/runs/46588833521) Verify·Package·Upload·Activate 성공. Flyway V185→V186 migration은30.527초, v4 fresh total은 KR880ms/US1,904ms로 같은 activation의 v3 KR1,403ms/US3,015ms보다37.3%/36.8% 짧았다. 비교는 순차 activation single samples라 environment/load가 matched되지 않았다.
 - follow-up 검증: 공통 minifier 적용 후 targeted 4 files/44 tests 및 typecheck 성공. 전체 deploy verify, code correction commit, OCI redeploy, final operating timings are still pending.
+
+### 2026-12-01 — 국내 일봉 cron 시간창 제거 및 lockless run 즉시 복구
+- 목적: 2026-12-01 국내 장 종료 후 일봉 원천 데이터가 준비됐는데 운영 cache 갱신이 시간·요일 창과 lockless `RUNNING` 이력에 막힌 상태를 복구하고, 이후 요청도 시간창 때문에 누락되지 않게 한다.
+- 근본 원인: `/api/cron/kr-daily-cache`가 `isWithinSchedule()`의 KST 시각·요일 조건에 따라 실행을 거부했다. 이전 수동 run은 작업이 중단된 뒤 advisory worker lock이 해제됐지만 automation row는 `RUNNING`으로 남아 공개 refresh의 재요청도 차단했다.
+- 변경: cron의 시간·요일 gate를 제거하되 완료 run의 1시간 interval, 기능 enable gate, 공용 refresh lock을 유지한다. 최신 run이 2분 이상 `RUNNING`이면 worker advisory lock 획득을 시도하고, lock을 획득한 경우에만 해당 run을 `FAILED/AUTOMATION_RUN_ORPHANED`로 원자 종료한 뒤 새 worker를 실행한다. 활성 worker lock을 얻지 못하면 중복 수집 없이 skip한다. cron endpoint는 기존 API 감사 규칙대로 요청자 인증을 검사하지 않는다.
+- 문서 게이트 수정: 공개 operation 성능 보고서가 452,414바이트로 catalog walker의 452,000바이트 한도를 414바이트 넘어, 문서 catalog generator가 자체 필수 문서를 누락시켜 `docs:check`가 실패했다. 해당 필수 보고서만 크기 상한 예외로 두고 searchable catalog에 보존했다.
+- 재발 감지: 인증 daily-cache diagnostic에서 `RUNNING` run, 해제된 worker lock, 정체된 coverage를 대조한다. cron은 언제든 호출 가능하며, 오래된 lockless run의 자동 실패 마감과 새 run 시작 결과를 terminal status 및 전체 eligible coverage로 확인한다.
+- 남은 위험: 예약 cron은 1시간 주기를 유지하므로 시간창 제거 후 시장 비활성 시간에도 freshness 기준상 오래된 종목을 다시 요청할 수 있다. 정상 운영 횟수와 KIS 사용량을 점검한다. worker advisory lock이 실제 중복 수집의 최종 보호선이다.
+- 검증: `app/api/cron/kr-daily-cache/route.test.ts` 3/3 통과. `npm run deploy:verify` 통과: 298 test files 중 297 passed·1 skipped, 1,737 passed·3 skipped, typecheck, docs/API/auth/cron 감사, production build, standalone 및 Chrome 데스크톱·모바일 smoke 통과. 최종 작업 `git diff --check`에서 공백 오류 없음.
+- 커밋/푸시/배포: 배포 대상은 `origin/oci` 최신 기준의 분리 worktree다. 검증 후 이 변경을 배포 브랜치에 반영하고 GitHub Deploy OCI 결과와 운영 캐시 coverage를 확인한다.
