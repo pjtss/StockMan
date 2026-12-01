@@ -346,6 +346,7 @@ describe("public gzip daily export", () => {
     expect(restored).toEqual(rows);
     expect(sql).toContain("json_array_elements(COALESCE(d.compact_candles, '[]'::json)) WITH ORDINALITY");
     expect(sql).toContain("json_agg(c.candle -> 0 ORDER BY c.ordinality)");
+    expect(sql).not.toContain("candle_columns ON TRUE");
     expect(name).toBe("public-daily-export-kr-compact-v4-batch-v1");
     expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({ format: "compact-v4", tickerCount: 2 });
   });

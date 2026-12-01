@@ -575,7 +575,7 @@ export async function getPublicDailyExport(
             COALESCE(json_agg(c.candle -> 7 ORDER BY c.ordinality), '[]'::json)
           ) AS candles
           FROM json_array_elements(COALESCE(d.compact_candles, '[]'::json)) WITH ORDINALITY AS c(candle, ordinality)
-        ) candle_columns ON TRUE` : ""}
+        ) candle_columns` : ""}
               ` : `/* public-daily-export-market: ${market.toLowerCase()} */
       WITH requested AS (
         SELECT market, code, name

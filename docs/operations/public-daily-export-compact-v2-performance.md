@@ -2,6 +2,8 @@
 
 ## compact-v4 candidate local replay — 2026-12-01
 
+첫 v4 운영 배포 후 발견된 SQL 오류: activation warm KR/US compact-v4가 `terminated`로 실패했고, public GET은 HTTP200 header 이후 JSON batch 없이 gzip stream이 종료되어 body가 손상됐다. 운영 read-only server journal의 PostgreSQL parser stack과 요청별 partial gzip prefix를 대조한 결과 `CROSS JOIN LATERAL (...) alias ON TRUE` 구문이 원인이었다. PostgreSQL `CROSS JOIN` 문법은 join condition을 허용하지 않으므로 `ON TRUE`를 제거해 수정한다([PostgreSQL 공식 table expressions 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)). 오류 재발 감지는 route SQL assertion에서 `candle_columns ON TRUE` 부재와 운영 warm 완료 및 gzip decode 성공을 함께 검사한다. 이 때문에 v4의 운영 A/B 결과는 아직 없으며 완료 데이터로 간주하지 않는다.
+
 운영 compact-v3 응답에서 종목별 일봉 tuple을 8개 정렬 candle 필드 배열로 변환하는 compact-v4 후보를 replay했다. ticker와 marketCap batch 배열은 유지하고, daily 각 행을 `[candleColumns, latestCandleDate, dataUpdatedAt, returnedCount]`로 표현한다. 각 `candleColumns` 안에서 동일 index는 동일 candle이다. 후보를 기존 compact-v3 의미로 복원한 값은 KR/US 모두 전체 deep equality가 성립했고, candle 필드 수 8 및 최대20개 제약을 확인했다.
 
 Node.js 24.14.0에서 34회 interleave, warm-up6회, n=28로 JSON parse를 측정했다. Gzip은 `zlib.gzipSync` level7/windowBits12, 시장별 memLevel, chunk64KiB replay다. gzipSync stream flush 차이가 있으므로 candidate gzip bytes는 예측치이며 production exact size가 아니다.
