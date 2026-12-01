@@ -4,6 +4,8 @@
 
 2026-11-30 운영 DB의 batch SQL 후보, OCI 배포 결과, API parity/hash 및 속도 미입증에 따른 원복 판정은 [compact-v2 성능 후속 보고서](./public-daily-export-compact-v2-performance.md#운영-db-batch-sql-성능-후보-2026-11-30)에 상세 기록했다.
 
+2026-12-01 compact-v4 OCI 배포 후 v2와 운영 API A/B 10회/조합에서 HTTP200 gzip HIT, full data parity 및 실제 완료시간 개선을 확인했다. v4 gzip은 KR 18.01%, US 18.85% 감소했고 전체 p50은 KR 10.57%, US 25.49% 빨라졌다. 상세 지표, 측정 한계와 초기 SQL 오류/수정은 [compact-v4 운영 A/B 기록](./public-daily-export-compact-v2-performance.md#compact-v4-oci-배포-후-운영-api-ab--2026-12-01)에 있다. 기본 compact-v2는 기존 클라이언트 호환성을 위해 유지하며 요청 query `?format=compact-v4`로 선택한다.
+
 <!-- catalog-description: KR/US 공개 일봉 gzip API의 응답 속도 최적화, OCI 배포별 운영 실측, gzip·응답 계약 검증 및 성능 측정 한계를 기록합니다. -->
 
 2026-11-29 compact-v2 실험과 연속 운영 검증은 [후속 실측 기록](public-daily-export-compact-v2-performance.md)에 보관한다. 본 파일은 문서 카탈로그의 문서별 byte 상한을 지키며 과거 결과를 보존한다.

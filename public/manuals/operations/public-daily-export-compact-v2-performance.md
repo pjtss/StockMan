@@ -2,6 +2,8 @@
 
 ## compact-v4 candidate local replay — 2026-12-01
 
+첫 v4 운영 배포 후 발견된 SQL 오류: activation warm KR/US compact-v4가 `terminated`로 실패했고, public GET은 HTTP200 header 이후 JSON batch 없이 gzip stream이 종료되어 body가 손상됐다. 운영 read-only server journal의 PostgreSQL parser stack과 요청별 partial gzip prefix를 대조한 결과 `CROSS JOIN LATERAL (...) alias ON TRUE` 구문이 원인이었다. PostgreSQL `CROSS JOIN` 문법은 join condition을 허용하지 않으므로 `ON TRUE`를 제거해 수정한다([PostgreSQL 공식 table expressions 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)). 오류 재발 감지는 route SQL assertion에서 `candle_columns ON TRUE` 부재와 운영 warm 완료 및 gzip decode 성공을 함께 검사한다. 이 때문에 v4의 운영 A/B 결과는 아직 없으며 완료 데이터로 간주하지 않는다.
+
 운영 compact-v3 응답에서 종목별 일봉 tuple을 8개 정렬 candle 필드 배열로 변환하는 compact-v4 후보를 replay했다. ticker와 marketCap batch 배열은 유지하고, daily 각 행을 `[candleColumns, latestCandleDate, dataUpdatedAt, returnedCount]`로 표현한다. 각 `candleColumns` 안에서 동일 index는 동일 candle이다. 후보를 기존 compact-v3 의미로 복원한 값은 KR/US 모두 전체 deep equality가 성립했고, candle 필드 수 8 및 최대20개 제약을 확인했다.
 
 Node.js 24.14.0에서 34회 interleave, warm-up6회, n=28로 JSON parse를 측정했다. Gzip은 `zlib.gzipSync` level7/windowBits12, 시장별 memLevel, chunk64KiB replay다. gzipSync stream flush 차이가 있으므로 candidate gzip bytes는 예측치이며 production exact size가 아니다.
@@ -12,6 +14,23 @@ Node.js 24.14.0에서 34회 interleave, warm-up6회, n=28로 JSON parse를 측�
 | US | 2,163,289 / 8,575,865B | 1,878,509 / 8,459,670B | 284,780B | 116,195B | 40.10→27.80ms (−30.67%) | 73.16→38.87ms (−46.87%) |
 
 이 측정은 운영 v3 gzip source와 로컬 gzip replay output을 비교한 사전 후보 평가다. API 생산 JSON stringify/DB query/gzip stream 및 네트워크 왕복 완료 시간은 포함하지 않으며 production bytes 개선으로 단정하지 않는다. v4를 opt-in으로 구현하고 배포한 뒤 동일 운영 API A/B로 gzip/raw bytes, parse, full completion을 검증한다. default는 compact-v2로 유지한다.
+
+## compact-v4 OCI 배포 후 운영 API A/B — 2026-12-01
+
+SQL 문법 오류를 `ef5459e9`에서 수정한 OCI 배포 run [46576677793](https://github.com/pjtss/StockMan/actions/runs/46576677793)이 전체 Verify·Package·Upload·Activate 성공으로 완료됐다. Activation에서 두 v4 gzip cache warm도 끝까지 성공했다(KR818,294B, US1,878,488B). PostgreSQL 운영 쿼리 결과로 생성된 실제 v4 파일을 gunzip/parse하고 compact-v2 형식으로 복원해 ticker, 시가총액, daily metadata와 모든 candle tuple을 전수 비교했다. 두 시장 모두 전체 deep equality, 8필드 candle, 최대20개, `returnedCount` parity가 일치했다.
+
+동일 HTTPS HTTP/1.1 keep-alive connection, `Accept-Encoding: identity`로 시장별 `compact-v2`와 `compact-v4`를 12회 교차 요청했다. 각 시장에서 두 format 순서를 매 라운드 교대로 바꿨고 format별 처음2회를 제외한 n=10을 요약했다. 48건 모두 HTTP200, `application/gzip`, HTTP `Content-Encoding` 없음, API gzip cache `HIT`였다. Cache가 생성된 배포 직후 고정 gzip bytes에서 재사용된 HIT 결과라 server-side SQL/gzip 생성 시간은 포함하지 않는다.
+
+| 시장 | 포맷 | gzip/raw bytes | ticker/candle | TTFB p50/p90 | body p50/p90 | gunzip p50 | JSON.parse p50/p90 | 전체 p50/p90 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| KR | compact-v2 | 998,052 / 4,392,521 | 2,336 / 46,720 | 51.58 / 86.12ms | 149.60 / 210.71ms | 13.38ms | 13.07 / 14.04ms | 196.48 / 301.38ms |
+| KR | compact-v4 | 818,294 / 3,935,233 | 2,336 / 46,720 | 48.44 / 86.45ms | 124.81 / 190.22ms | 14.52ms | 10.11 / 11.54ms | 175.71 / 252.27ms |
+| US | compact-v2 | 2,314,780 / 9,437,203 | 5,011 / 98,500 | 49.80 / 57.90ms | 398.26 / 625.90ms | 34.87ms | 46.40 / 87.90ms | 445.96 / 677.80ms |
+| US | compact-v4 | 1,878,488 / 8,459,694 | 5,011 / 98,500 | 50.04 / 89.93ms | 287.29 / 438.60ms | 25.39ms | 33.52 / 39.94ms | 332.28 / 540.67ms |
+
+v4 gzip body는 KR179,758B(18.01%), US436,292B(18.85%) 감소했다. 해제 JSON은 KR457,288B(10.41%), US977,509B(10.36%) 줄었다. JSON.parse p50은 KR22.65%, US27.76% 감소했다. 요청 시작부터 전체 body 완료까지의 p50은 KR20.77ms(10.57%), US113.68ms(25.49%) 단축했고 p90은 KR49.11ms(16.29%), US137.13ms(20.23%) 단축했다. client body p50은 KR24.79ms, US110.97ms 짧았다. TTFB p50은 사실상 비슷하지만 US p90은 v4가 32.03ms 길어 흔들림을 보였으며 전체 완료시간 표본의 원인이 네트워크/서버 중 무엇인지는 분리하지 않았다.
+
+이는 단일 client·단일 운영 구간의 HIT n=10/조합으로 population percentile이나 독립적인 부하 시험은 아니다. 두 순서와 시장을 interleave했지만 시간에 따른 server/network variation을 제거하지 못한다. 그럼에도 양 시장에서 gzip bytes, parse p50, body p50 및 전체 completion p50/p90가 모두 감소했고 전체 데이터 동등성이 검증되어 v4를 opt-in 성능 포맷으로 유지한다. 기존 공개 API 기본 응답 계약과 기존 소비자 호환성을 위해 default compact-v2는 바꾸지 않았다. API consumers는 `?format=compact-v4`를 명시해야 한다. 다음 성능 조사는 fresh MISS의 SQL/query/gzip stage와 반복 자연 warm cycle의 CPU/DB 부담을 따로 측정한다.
 
 ## compact-v3 OCI 배포 후 운영 API A/B — 2026-12-01
 
