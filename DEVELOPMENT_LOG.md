@@ -11192,4 +11192,4 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 변경: 쓰기 요청을 `/api/public/daily-cache/refresh`로 이동하고 실행 조회를 `/api/public/daily-cache/refresh/status` 무인증 GET으로 분리했다. shortcut 문서, API surface 감사, OpenAPI 응답·query schema, route inventory를 갱신했다.
 - 운영 보호: 자동화 전체와 기능 모듈 활성 상태, 기존 KR/US 분산 lock, 설정 간격과 최소 1시간 실행 간격을 유지한다. 실행상태는 UUID 요청 ID로만 조회하고 응답의 metric allowlist를 유지한다. 공개 API의 반복 실행은 최근 실제 실행 시각 기반 429 cooldown으로 제한한다.
 - 검증: 대상 테스트 13개 통과, API surface audit 통과. `npm run deploy:verify` 통과: 테스트 1,747 passed/3 skipped, typecheck, 문서/API/security/KIS/cron 감사, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke 통과. 실제 운영 캐시 갱신 요청은 보내지 않았다.
-- 커밋/푸시/배포: [후속 결과 기록].
+- 커밋/푸시/배포: commit `da17ce1c`를 `origin/oci`에 push했다. OCI Deploy workflow [46549915560](https://github.com/pjtss/StockMan/actions/runs/46549915560) 성공. 운영 `/api/health` HTTP200/`ok`; 무인증 테스트 POST의 유효하지 않은 시장은 HTTP400 `INVALID_REFRESH_REQUEST`, 무인증 status GET의 유효하지 않은 requestId는 HTTP400 `INVALID_REQUEST_ID`로 route에 도달함을 확인했다. 실제 봉 갱신 POST는 보내지 않았다.
