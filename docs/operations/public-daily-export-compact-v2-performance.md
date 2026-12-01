@@ -1,5 +1,37 @@
 # 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
+## compact-v3 OCI 배포 후 운영 API A/B — 2026-12-01
+
+Commit `3f0f7a24` 배포 workflow [46566146770](https://github.com/pjtss/StockMan/actions/runs/46566146770)이 Verify, Package, Upload, Activate 모두 성공했다. 같은 HTTPS HTTP/1.1 keep-alive 연결에서 `compact-v2`/`compact-v3`를 시장별 12회 교차 호출하고 format별 첫2회를 제외해 각각 n=10을 계산했다. 모든 응답은 HTTP200, `application/gzip`, `Content-Encoding` 없음, `X-Public-Daily-Export-Cache: HIT`였다.
+
+V3 envelope의 fields/alignment, 세 배열 길이 일치, ticker 순서, marketCap/daily metadata와 candle 8 tuple을 확인했다. V3를 기존 v2 row 객체로 복원한 전체 값이 compact-v2와 `deepStrictEqual`로 양 시장 모두 일치했다. 모든 종목이 최대20봉이고 `returnedCount`가 봉 수와 같았다.
+
+| 시장 | 포맷 | gzip/raw bytes | 티커/캔들 | TTFB p50/p90 | body p50/p90 | gunzip p50 | JSON.parse p50 | 전체 p50/p90 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| KR | compact-v2 | 998,048 / 4,392,521 | 2,336 / 46,720 | 48.85 / 53.52ms | 156.46 / 171.64ms | 19.10ms | 20.32ms | 193.77 / 213.62ms |
+| KR | compact-v3 | 958,346 / 3,991,246 | 2,336 / 46,720 | 47.66 / 60.90ms | 159.33 / 175.48ms | 15.31ms | 15.35ms | 193.69 / 205.76ms |
+| US | compact-v2 | 2,314,780 / 9,437,203 | 5,011 / 98,500 | 49.15 / 50.85ms | 286.10 / 328.51ms | 43.48ms | 74.88ms | 413.65 / 551.61ms |
+| US | compact-v3 | 2,163,289 / 8,575,865 | 5,011 / 98,500 | 47.98 / 49.96ms | 280.53 / 307.18ms | 44.10ms | 47.02ms | 376.66 / 407.97ms |
+
+압축 payload는 KR 39,702B(3.98%), US 151,491B(6.54%) 감소했고 raw JSON은 각각9.14%, 9.13% 감소했다. JSON.parse p50은 KR24.46%, US37.21% 감소했다. end-to-end 전체 p50은 KR193.77→193.69ms로 사실상 동일(−0.04%)했고 p90은 3.68% 개선됐다. US 전체 p50/p90은 8.94%/26.04% 개선됐다. 따라서 이 단일 client 표본에서 KR median 완료가 빨라졌다고 주장하지 않으며, US의 반복 n=10 결과와 두 시장 parse/용량 감소를 후보 개선 근거로 기록한다.
+
+기존 compact-v2 gzip/raw SHA는 운영 기준선과 같았다(KR `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`, US `39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1`). V3는 wire representation이 달라 raw SHA도 다르지만, 해석 후 v2와의 전체 값 동등성을 검증했다. 모든 샘플이 warm cache HIT라 이 측정은 server-side gzip generation/CPU 비용을 말해주지 않는다. 9분 warm timer에 generation 두 건이 추가되는 운영 부담은 다음 natural cycle에서 별도 관찰해야 한다. 기존 API 호환성을 위해 v3는 계속 opt-in이며 default compact-v2는 유지한다.
+
+### compact-v3 gzip level 5/6/7 local replay — level 7 유지
+
+운영 compact-v3 gzip에서 복원한 KR raw 3,991,246B와 US raw 8,575,865B를 Node.js `zlib.gzipSync`로 level5/6/7 interleave 25회 재생하고 앞5회를 제외해 각 n=20을 비교했다. `windowBits=12`, KR `memLevel=8`/US `memLevel=9`, chunk64KiB 설정을 사용했으며 각 output은 gunzip해 raw byte 길이를 확인했다. gzipSync와 운영 stream의 flush 차이 때문에 output 절대 bytes는 운영 응답 크기로 보지 않고 같은 replay 안의 level 간 차이만 비교한다.
+
+| 시장 | level | replay gzip bytes | level7 대비 | 압축 처리 p50/p90 |
+|---|---:|---:|---:|---:|
+| KR | 5 | 984,768 | +26,317B (+2.75%) | 76.85 / 102.83ms |
+| KR | 6 | 982,214 | +23,763B (+2.48%) | 80.25 / 99.89ms |
+| KR | 7 | 958,451 | 기준 | 85.20 / 99.91ms |
+| US | 5 | 2,219,491 | +56,021B (+2.59%) | 169.19 / 212.45ms |
+| US | 6 | 2,217,087 | +53,617B (+2.48%) | 192.44 / 217.27ms |
+| US | 7 | 2,163,470 | 기준 | 198.26 / 217.43ms |
+
+낮은 level은 이 로컬 replay에서 압축 처리 p50을 줄였지만 다운로드 gzip이 더 커졌다. 운영 일반 호출은 gzip cache HIT를 읽으므로 server-side 압축 작업 절감이 사용자 HIT 완료시간을 줄이지 않는다. 따라서 속도 이득을 확정하지 못한 채 client payload와 cache byte를 늘리지 않도록 level7을 유지했다. 이 replay는 운영 server CPU/압축시간 측정이 아니다.
+
 ### compact-v3 batch-columnar candidate local replay — 2026-12-01
 
 동일한 API 의미를 더 빠르게 소비할 수 있는 표현을 찾기 위해 운영 compact-v2 gzip의 raw JSON을 가져와 exact source 값으로 compact-v3 후보를 재구성했다. Node.js v24.14.0에서 운영 batch 경계 KR 500×4+336, US100+1,000×4+911마다 `ticker`, `marketCap`, `daily` 각각의 value tuple 배열을 담는 columnar chunk를 만들었다. 응답 header의 `fields`가 tuple 열 이름과 순서를 설명하고, 같은 chunk/index의 세 배열이 같은 종목이다. `daily` 배열의 candle은 기존 8-field tuple을 유지했다. 후보를 decode해 기존 object-per-ticker로 되돌린 결과 전체 JSON 값, ticker 순서와 모든 candle/metadata의 deep equality가 양 시장에서 일치했다.
