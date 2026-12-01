@@ -31,35 +31,3 @@ export function minifyPublicDailyExportBatch(value: string): Buffer {
 
   return bytes.subarray(0, writeOffset);
 }
-
-const COMPACT_V4_CANDLE_FIELD_COUNT = 8;
-
-/** Convert one compact-v3 SQL batch into the compact-v4 aligned column layout. */
-export function convertCompactV3BatchToCompactV4(value: string): string {
-  const batch = JSON.parse(value) as {
-    ticker: unknown[][];
-    marketCap: unknown[][];
-    daily: unknown[][];
-  };
-  if (!Array.isArray(batch.ticker) || !Array.isArray(batch.marketCap) || !Array.isArray(batch.daily)
-      || batch.ticker.length !== batch.marketCap.length || batch.ticker.length !== batch.daily.length) {
-    throw new Error("INVALID_PUBLIC_DAILY_EXPORT_BATCH");
-  }
-
-  for (const daily of batch.daily) {
-    const candles = daily[0];
-    if (!Array.isArray(candles)) throw new Error("INVALID_PUBLIC_DAILY_EXPORT_CANDLES");
-    const columns = Array.from({ length: COMPACT_V4_CANDLE_FIELD_COUNT }, () => [] as unknown[]);
-    for (const candle of candles) {
-      if (!Array.isArray(candle) || candle.length !== COMPACT_V4_CANDLE_FIELD_COUNT) {
-        throw new Error("INVALID_PUBLIC_DAILY_EXPORT_CANDLE_TUPLE");
-      }
-      for (let fieldIndex = 0; fieldIndex < COMPACT_V4_CANDLE_FIELD_COUNT; fieldIndex += 1) {
-        columns[fieldIndex].push(candle[fieldIndex]);
-      }
-    }
-    daily[0] = columns;
-  }
-
-  return JSON.stringify(batch);
-}

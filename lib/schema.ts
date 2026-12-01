@@ -287,12 +287,13 @@ export const krRecentDailyCandles = pgTable("kr_recent_daily_candles", {
 
 export const publicDailyExportCandleSummaries = pgTable("public_daily_export_candle_summaries", {
   market: text("market").notNull(), code: text("code").notNull(),
-  compactCandles: json("compact_candles").notNull(), fullCandles: json("full_candles").notNull(),
+  compactCandles: json("compact_candles").notNull(), compactCandleColumns: json("compact_candle_columns").notNull(), fullCandles: json("full_candles").notNull(),
   latestCandleDate: text("latest_candle_date").notNull(), dataUpdatedAt: timestamp("data_updated_at", { withTimezone: true }).notNull(),
   returnedCount: integer("returned_count").notNull(),
 }, (table) => [
   primaryKey({ columns: [table.market, table.code], name: "public_daily_export_candle_summaries_pkey" }),
   check("public_daily_export_candle_summaries_returned_count_check", sql`${table.returnedCount} BETWEEN 1 AND 20`),
+  check("public_daily_export_candle_summaries_columns_check", sql`json_array_length(${table.compactCandleColumns}) = 8 AND json_array_length(${table.compactCandleColumns}->0) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->1) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->2) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->3) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->4) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->5) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->6) = ${table.returnedCount} AND json_array_length(${table.compactCandleColumns}->7) = ${table.returnedCount}`),
 ]);
 
 export const krLatestDailyCandles = pgTable("kr_latest_daily_candles", {

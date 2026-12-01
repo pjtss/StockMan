@@ -304,7 +304,7 @@ describe("public gzip daily export", () => {
       ticker: rows.map((row) => [row.ticker.market, row.ticker.code, row.ticker.name]),
       marketCap: rows.map((row) => [row.marketCap.value, row.marketCap.currency, row.marketCap.observedAt, row.marketCap.fetchedAt]),
       daily: rows.map((row) => [
-        row.daily.candles.map((entry: Record<string, unknown>) => candleFields.map((field) => entry[field])),
+        candleFields.map((field) => row.daily.candles.map((entry: Record<string, unknown>) => entry[field])),
         row.daily.metadata.latestCandleDate,
         row.daily.metadata.dataUpdatedAt,
         row.daily.metadata.returnedCount,
@@ -349,17 +349,14 @@ describe("public gzip daily export", () => {
     expect(payload.chunks[0].marketCap).toEqual(sqlBatch.marketCap);
     expect(payload.chunks[0].ticker.map((ticker: string[]) => ticker[1])).toEqual(["005930", "000660"]);
     expect(payload.chunks[0].daily.every((daily: unknown[]) => daily[0].length === 8 && daily[0].every((column: unknown) => Array.isArray(column) && column.length <= 20))).toBe(true);
-    expect(payload.chunks[0].daily[0][0]).toEqual(candleFields.map((_, fieldIndex) => [sqlBatch.daily[0][0][0][fieldIndex]]));
+    expect(payload.chunks[0].daily[0][0]).toEqual(sqlBatch.daily[0][0]);
     expect(payload.chunks[0].daily[1][0]).toEqual([[], [], [], [], [], [], [], []]);
     expect(restored).toEqual(rows);
-    expect(sql).toContain("COALESCE(d.compact_candles, '[]'::json)");
-    expect(sql).not.toContain("json_array_elements");
-    expect(sql).not.toContain("c.candle -> 0");
+    expect(sql).toContain("COALESCE(d.compact_candle_columns, '[]'::json)");
     expect(name).toBe("public-daily-export-kr-compact-v4-batch-v1");
     expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({
       format: "compact-v4",
       tickerCount: 2,
-      jsonTransformDurationMs: expect.any(Number),
       jsonMinifyDurationMs: 0,
     });
   });

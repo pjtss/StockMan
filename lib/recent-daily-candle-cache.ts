@@ -28,8 +28,10 @@ const tradingValueExpression = (region: Market, alias: string) => region === "KR
 function candleSummarySql(region: Market) {
   const value = tradingValueExpression(region, "recent");
   const fetchedAt = `to_char(recent.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+  const candleFields = ["recent.candle_date", "recent.open", "recent.high", "recent.low", "recent.close", "recent.volume", value, fetchedAt];
   return {
     compact: `json_agg(json_build_array(recent.candle_date, recent.open, recent.high, recent.low, recent.close, recent.volume, ${value}, ${fetchedAt}) ORDER BY recent.candle_date ASC)`,
+    compactColumns: `json_build_array(${candleFields.map((field) => `COALESCE(json_agg(${field} ORDER BY recent.candle_date ASC), '[]'::json)`).join(", ")})`,
     full: `json_agg(json_build_object('date', recent.candle_date, 'open', recent.open, 'high', recent.high, 'low', recent.low, 'close', recent.close, 'volume', recent.volume, 'tradingValue', ${value}, 'fetchedAt', ${fetchedAt}) ORDER BY recent.candle_date ASC)`,
   };
 }
@@ -76,15 +78,17 @@ export async function refreshRecentDailyCandleCache(
     )
     , summary_upserted AS (
       INSERT INTO public_daily_export_candle_summaries
-        (market, code, compact_candles, full_candles, latest_candle_date, data_updated_at, returned_count)
+        (market, code, compact_candles, compact_candle_columns, full_candles, latest_candle_date, data_updated_at, returned_count)
       SELECT recent.market, recent.code,
              ${sql.raw(summaryExpressions.compact)},
+             ${sql.raw(summaryExpressions.compactColumns)},
              ${sql.raw(summaryExpressions.full)},
              MAX(recent.candle_date), MAX(recent.fetched_at), COUNT(*)::int
         FROM recent
        GROUP BY recent.market, recent.code
       ON CONFLICT (market, code) DO UPDATE
         SET compact_candles = EXCLUDED.compact_candles,
+            compact_candle_columns = EXCLUDED.compact_candle_columns,
             full_candles = EXCLUDED.full_candles,
             latest_candle_date = EXCLUDED.latest_candle_date,
             data_updated_at = EXCLUDED.data_updated_at,

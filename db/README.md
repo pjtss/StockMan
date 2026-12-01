@@ -25,3 +25,4 @@ DB·메모리 캐시·외부 호출의 책임 경계와 성능 검증 증거는 
 - `V166__stockman_event_ledger.sql`: 기존 SEC/RSS source row를 보존하며 공통 이벤트, 문서 연결, 불변 분석 revision, 상태 이력 및 정확 decimal 지표 테이블을 추가한다. 배포 전에 forward-only schema audit 및 롤백 계획 검토가 필요하다.
 - `V167__restore_missing_source_analysis_tables.sql`: 운영 collection-status에서 누락을 재현한 `market_rss_llm_analyses`와 `sec_codex_analysis_queue` 및 관련 보조 테이블을 `IF NOT EXISTS`로 복구한다. 이미 존재하는 테이블과 데이터는 변경하지 않는다.
 - `V169__rss_article_retention_indexes.sql`: 발행시각이 없는 RSS 기사 만료 검색용 concurrent index를 추가하며 `.sql.conf`로 트랜잭션을 비활성화한다.
+- `V186__precompute_public_export_candle_columns.sql`: 최대20개 tuple형 일봉 요약에서 v4 응답용 8개 candle field 배열을 한 번 백필하고, 이후 일봉 cache refresh에서 같은 배열을 함께 유지한다. API 요청마다 Node에서 transpose하지 않도록 하는 대신 요약 행 저장공간과 갱신 시 aggregate 작업이 늘어난다.

@@ -21,6 +21,8 @@ describe("recent daily candle cache maintenance", () => {
     expect(query.sql).toContain("INSERT INTO public_daily_export_candle_summaries");
     expect(query.sql).toContain("DELETE FROM public_daily_export_candle_summaries summary");
     expect(query.sql).toContain("compact_candles");
+    expect(query.sql).toContain("compact_candle_columns");
+    expect(query.sql).toContain("json_build_array(COALESCE(json_agg(recent.candle_date ORDER BY recent.candle_date ASC)");
     expect(query.sql).toContain("full_candles");
     expect(query.sql).toContain("json_agg(json_build_array(");
     expect(query.sql).toContain("json_agg(json_build_object(");
