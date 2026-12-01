@@ -1,3 +1,10 @@
+### 2026-12-01 — compact-v4 최신 activation timing 및 gzip level 후보 재측정
+- 목적/범위: 운영 compact-v4 fresh MISS 속도 최우선 기준선을 재확인하고 gzip level3가 level7보다 전체 요청 완료를 빠르게 하는지 평가한다.
+- 확인 대상/증거: `lib/public-daily-export.ts`는 변경하지 않았다. OCI run `46598248330` activation timing ring에서 KR/US compact-v3·v4 stage sample을 read-only로 확인하고, 공개 gzip API 결과를 local Node.js v24.14.0에서 운영 stream/chunk 경계에 맞춰 level3/7 각20회 교차 replay했다.
+- 결과/판정: 최신 activation 단일 순차 sample에서 v4/v3 생성 완료는 KR1,291/1,395ms, US2,698/3,303ms였다. 압축 replay level3는 level7보다 wall p50 KR15.56ms/US31.13ms 낮았지만 gzip p50은 KR51,027B(6.2%)/US138,556B(7.4%) 더 컸다. 모든 후보 출력은 운영 해제 원문과 byte parity가 일치했다. 대부분의 호출이 cached gzip HIT라 level3 크기 증가가 매번 전송에 적용되므로 사용자 요청의 평균 speed 우위가 입증되지 않아 현재 level7을 유지한다. 다른 워크트리에서 실행된 검증과 CPU 경합이 겹친 첫 전략 replay는 폐기했고, 외부 검증 완료 뒤 재실행한 위 level 측정만 사용한다.
+- 문서/검증/배포: 운영 실측과 trade-off는 `docs/operations/public-daily-export-compact-v2-performance.md`에 기록하고 카탈로그 배포 사본을 동기화한다. runtime 변경·DB 변경·API 계약 변경은 없다. `git diff --check`, 전체 `npm run deploy:verify`, 커밋 전 branch/oci push 및 문서 반영 OCI 배포 결과는 작업 후 확인한다.
+- 재발 감지/다음 개선: gzip decode raw byte parity와 기존 schema/max20/HIT 검사를 유지한다. 다음 compression 후보는 matched 운영 MISS와 HIT completion, gzip bytes를 함께 반복 계측하고, zlib replay에서만 빠른 후보는 바로 채택하지 않는다. 잔여 제한은 stage sample이 각 1건이고 network 근사치가 통제되지 않은 것이다.
+
 ### 2026-12-01 — 저장형 compact-v4 운영 실측 보정 및 JSON 변환 후보 기각
 - 목적/범위: 사용자가 속도 최우선을 요청해 gzip-only 공개 일봉 API의 compact-v4 minify/gzip/DB 생성 경로를 운영 MISS 기록과 로컬 replay로 재평가한다. 구현 후보는 성능이 입증되는 경우에만 반영한다.
 - 근거/수정 대상: read-only 운영 timing ring에서 배포된 `8efb6e9a`의 KR/US compact-v3·v4 activation fresh MISS 기록을 확인했다. compact-v4 public gzip HIT를 v3 형식으로 복원해 전체 `chunks` 계약을 포함한 deep equality로 다시 비교했으며 앞선 US 불일치는 비교 스크립트가 columnar chunk envelope를 복원하지 않은 오류로 확인됐다. 보고서 `docs/operations/public-daily-export-compact-v2-performance.md`에 corrected minifier 이후 stage sample, parity 확인, 한계를 기록한다.
