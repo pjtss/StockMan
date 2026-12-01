@@ -316,7 +316,7 @@ done
 # transient market-data/database issue must not roll back an otherwise healthy release.
 stage="export-cache-warm"
 for market in kr us; do
-  for format in compact-v2 compact-v3 compact full; do
+  for format in compact-v2 compact-v3 compact-v4 compact full; do
     if ! timeout --signal=TERM --kill-after=10s 180s runuser -u stockman -- node \
       "$DEPLOY_PATH/scripts/warm-public-daily-export-cache.mjs" "$market" "$format"; then
       echo "WARNING: public daily export cache warm failed for market=${market} format=${format}; release remains active" >&2

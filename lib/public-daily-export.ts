@@ -10,7 +10,7 @@ import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query
 import { minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
 
 type ExportMarket = PublicDailyExportMarket;
-export type PublicDailyExportFormat = "full" | "compact" | "compact-v2" | "compact-v3";
+export type PublicDailyExportFormat = "full" | "compact" | "compact-v2" | "compact-v3" | "compact-v4";
 
 const COMPACT_V3_HEADER = JSON.stringify({
   format: "compact-v3",
@@ -23,10 +23,21 @@ const COMPACT_V3_HEADER = JSON.stringify({
   },
 });
 const COMPACT_V3_PREFIX = `${COMPACT_V3_HEADER.slice(0, -1)},"chunks":[`;
+const COMPACT_V4_HEADER = JSON.stringify({
+  format: "compact-v4",
+  alignment: "same index within each chunk; same index within each ticker candle column",
+  fields: {
+    ticker: ["market", "code", "name"],
+    marketCap: ["value", "currency", "observedAt", "fetchedAt"],
+    daily: ["candleColumns", "latestCandleDate", "dataUpdatedAt", "returnedCount"],
+    candle: ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"],
+  },
+});
+const COMPACT_V4_PREFIX = `${COMPACT_V4_HEADER.slice(0, -1)},"chunks":[`;
 
 const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
-  KR: { compact: 5, "compact-v2": 7, "compact-v3": 7, full: 5 },
-  US: { compact: 5, "compact-v2": 7, "compact-v3": 7, full: 5 },
+  KR: { compact: 5, "compact-v2": 7, "compact-v3": 7, "compact-v4": 7, full: 5 },
+  US: { compact: 5, "compact-v2": 7, "compact-v3": 7, "compact-v4": 7, full: 5 },
 };
 
 export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
@@ -515,6 +526,7 @@ export async function getPublicDailyExport(
       ? `, 'candleEncoding', 'tuple-v1',
                    'candleFields', json_build_array('date', 'open', 'high', 'low', 'close', 'volume', 'tradingValue', 'fetchedAt')`
       : "";
+    const isColumnarFormat = format === "compact-v3" || format === "compact-v4";
     const items = (async function* (): AsyncGenerator<string> {
       for (let offset = 0; offset < chunks.length; offset += concurrency) {
         const waveStartedAt = performance.now();
@@ -523,11 +535,11 @@ export async function getPublicDailyExport(
           try {
             // node-postgres caches a named prepared statement per connection.
             // Format-specific SQL texts must not share a prepared statement name.
-            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v${format === "compact-v3" ? "1" : "4"}`;
+            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v${isColumnarFormat ? "1" : "4"}`;
             const serializedKeys = JSON.stringify(keys);
             const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
               name: queryName,
-              text: format === "compact-v3" ? `/* public-daily-export-market: ${market.toLowerCase()} */
+              text: isColumnarFormat ? `/* public-daily-export-market: ${market.toLowerCase()} */
       WITH requested AS (
         SELECT market, code, name
           FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
@@ -541,7 +553,7 @@ export async function getPublicDailyExport(
                  CASE WHEN f.fetched_at IS NULL THEN NULL ELSE to_char(f.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END
                ) ORDER BY r.market, r.code), '[]'::json),
                'daily', COALESCE(json_agg(json_build_array(
-                 COALESCE(d.compact_candles, '[]'::json), d.latest_candle_date,
+                 ${format === "compact-v4" ? "candle_columns.candles" : "COALESCE(d.compact_candles, '[]'::json)"}, d.latest_candle_date,
                  CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
                  COALESCE(d.returned_count, 0)::int
                ) ORDER BY r.market, r.code), '[]'::json)
@@ -551,6 +563,19 @@ export async function getPublicDailyExport(
           ON f.market = r.market AND f.code = r.code
         LEFT JOIN public_daily_export_candle_summaries d
           ON d.market = r.market AND d.code = r.code
+        ${format === "compact-v4" ? `CROSS JOIN LATERAL (
+          SELECT json_build_array(
+            COALESCE(json_agg(c.candle -> 0 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 1 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 2 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 3 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 4 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 5 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 6 ORDER BY c.ordinality), '[]'::json),
+            COALESCE(json_agg(c.candle -> 7 ORDER BY c.ordinality), '[]'::json)
+          ) AS candles
+          FROM json_array_elements(COALESCE(d.compact_candles, '[]'::json)) WITH ORDINALITY AS c(candle, ordinality)
+        ) candle_columns ON TRUE` : ""}
               ` : `/* public-daily-export-market: ${market.toLowerCase()} */
       WITH requested AS (
         SELECT market, code, name
@@ -636,6 +661,7 @@ export async function getPublicDailyExport(
     return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
       discardOutput: options.cacheOnly,
       ...(format === "compact-v3" ? { prefix: COMPACT_V3_PREFIX, suffix: "]}" } : {}),
+      ...(format === "compact-v4" ? { prefix: COMPACT_V4_PREFIX, suffix: "]}" } : {}),
     }), {
       status: 200,
       headers: {
@@ -656,11 +682,11 @@ export async function getPublicDailyExport(
 }
 
 export function getPublicDailyExportFromRequest(market: ExportMarket, requestedFormat: string | null) {
-  if (requestedFormat !== null && requestedFormat !== "full" && requestedFormat !== "compact" && requestedFormat !== "compact-v2" && requestedFormat !== "compact-v3") {
+  if (requestedFormat !== null && requestedFormat !== "full" && requestedFormat !== "compact" && requestedFormat !== "compact-v2" && requestedFormat !== "compact-v3" && requestedFormat !== "compact-v4") {
     return Response.json({ ok: false, error: "INVALID_FORMAT" }, {
       status: 400,
       headers: { "cache-control": "no-store" },
     });
   }
-  return getPublicDailyExport(market, requestedFormat === "full" ? "full" : requestedFormat === "compact" ? "compact" : requestedFormat === "compact-v3" ? "compact-v3" : "compact-v2");
+  return getPublicDailyExport(market, requestedFormat === "full" ? "full" : requestedFormat === "compact" ? "compact" : requestedFormat === "compact-v3" ? "compact-v3" : requestedFormat === "compact-v4" ? "compact-v4" : "compact-v2");
 }

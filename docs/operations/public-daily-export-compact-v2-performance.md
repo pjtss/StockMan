@@ -1,5 +1,18 @@
 # 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
+## compact-v4 candidate local replay — 2026-12-01
+
+운영 compact-v3 응답에서 종목별 일봉 tuple을 8개 정렬 candle 필드 배열로 변환하는 compact-v4 후보를 replay했다. ticker와 marketCap batch 배열은 유지하고, daily 각 행을 `[candleColumns, latestCandleDate, dataUpdatedAt, returnedCount]`로 표현한다. 각 `candleColumns` 안에서 동일 index는 동일 candle이다. 후보를 기존 compact-v3 의미로 복원한 값은 KR/US 모두 전체 deep equality가 성립했고, candle 필드 수 8 및 최대20개 제약을 확인했다.
+
+Node.js 24.14.0에서 34회 interleave, warm-up6회, n=28로 JSON parse를 측정했다. Gzip은 `zlib.gzipSync` level7/windowBits12, 시장별 memLevel, chunk64KiB replay다. gzipSync stream flush 차이가 있으므로 candidate gzip bytes는 예측치이며 production exact size가 아니다.
+
+| 시장 | 운영 v3 gzip/raw | v4 replay gzip/raw | gzip 감소(운영 v3 대비) | raw 감소 | JSON.parse p50 v3→v4 | p90 v3→v4 |
+|---|---:|---:|---:|---:|---:|---:|
+| KR | 958,346 / 3,991,246B | 818,373 / 3,935,212B | 139,973B | 56,034B | 9.90→8.67ms (−12.42%) | 21.99→22.89ms (+4.09%) |
+| US | 2,163,289 / 8,575,865B | 1,878,509 / 8,459,670B | 284,780B | 116,195B | 40.10→27.80ms (−30.67%) | 73.16→38.87ms (−46.87%) |
+
+이 측정은 운영 v3 gzip source와 로컬 gzip replay output을 비교한 사전 후보 평가다. API 생산 JSON stringify/DB query/gzip stream 및 네트워크 왕복 완료 시간은 포함하지 않으며 production bytes 개선으로 단정하지 않는다. v4를 opt-in으로 구현하고 배포한 뒤 동일 운영 API A/B로 gzip/raw bytes, parse, full completion을 검증한다. default는 compact-v2로 유지한다.
+
 ## compact-v3 OCI 배포 후 운영 API A/B — 2026-12-01
 
 Commit `3f0f7a24` 배포 workflow [46566146770](https://github.com/pjtss/StockMan/actions/runs/46566146770)이 Verify, Package, Upload, Activate 모두 성공했다. 같은 HTTPS HTTP/1.1 keep-alive 연결에서 `compact-v2`/`compact-v3`를 시장별 12회 교차 호출하고 format별 첫2회를 제외해 각각 n=10을 계산했다. 모든 응답은 HTTP200, `application/gzip`, `Content-Encoding` 없음, `X-Public-Daily-Export-Cache: HIT`였다.

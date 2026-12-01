@@ -292,6 +292,64 @@ describe("public gzip daily export", () => {
     expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({ format: "compact-v3", tickerCount: 2 });
   });
 
+  it("returns compact-v4 candle columns with exact compact-v3 value parity", async () => {
+    const rows = [
+      JSON.parse(makeRow("KOSPI", "005930", "KRW").item_json),
+      JSON.parse(makeRow("KOSDAQ", "000660", "KRW").item_json),
+    ];
+    const candleFields = ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"] as const;
+    const batch = {
+      ticker: rows.map((row) => [row.ticker.market, row.ticker.code, row.ticker.name]),
+      marketCap: rows.map((row) => [row.marketCap.value, row.marketCap.currency, row.marketCap.observedAt, row.marketCap.fetchedAt]),
+      daily: rows.map((row) => {
+        const tuples = row.daily.candles.map((entry: Record<string, unknown>) => candleFields.map((field) => entry[field]));
+        return [candleFields.map((_, fieldIndex) => tuples.map((tuple: unknown[]) => tuple[fieldIndex])), row.daily.metadata.latestCandleDate, row.daily.metadata.dataUpdatedAt, row.daily.metadata.returnedCount];
+      }),
+    };
+    queryMock
+      .mockResolvedValueOnce({ rows: [
+        { market: "KOSPI", code: "005930", name: "Example Common Stock" },
+        { market: "KOSDAQ", code: "000660", name: "Example Common Stock" },
+      ] })
+      .mockResolvedValueOnce({ rows: [{ items_json: JSON.stringify(batch, null, 2) }] });
+
+    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr?format=compact-v4"));
+    const payload = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
+    const sql = (queryMock.mock.calls[1]?.[0] as { text: string }).text;
+    const name = (queryMock.mock.calls[1]?.[0] as { name: string }).name;
+    const restored = payload.chunks[0].ticker.map((ticker: string[], index: number) => {
+      const daily = payload.chunks[0].daily[index];
+      const candles = daily[0][0].map((_: unknown, candleIndex: number) => Object.fromEntries(
+        candleFields.map((field, fieldIndex) => [field, daily[0][fieldIndex][candleIndex]]),
+      ));
+      return {
+        ticker: Object.fromEntries(["market", "code", "name"].map((field, fieldIndex) => [field, ticker[fieldIndex]])),
+        marketCap: Object.fromEntries(["value", "currency", "observedAt", "fetchedAt"].map((field, fieldIndex) => [field, payload.chunks[0].marketCap[index][fieldIndex]])),
+        daily: { candles, metadata: Object.fromEntries(["latestCandleDate", "dataUpdatedAt", "returnedCount"].map((field, fieldIndex) => [field, daily[fieldIndex + 1]])) },
+      };
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/gzip");
+    expect(response.headers.get("content-disposition")).toContain("daily-candles-kr-compact-v4.json.gz");
+    expect(payload.format).toBe("compact-v4");
+    expect(payload.alignment).toContain("same index within each ticker candle column");
+    expect(payload.fields).toEqual({
+      ticker: ["market", "code", "name"],
+      marketCap: ["value", "currency", "observedAt", "fetchedAt"],
+      daily: ["candleColumns", "latestCandleDate", "dataUpdatedAt", "returnedCount"],
+      candle: candleFields,
+    });
+    expect(payload.chunks).toEqual([batch]);
+    expect(payload.chunks[0].ticker.map((ticker: string[]) => ticker[1])).toEqual(["005930", "000660"]);
+    expect(payload.chunks[0].daily.every((daily: unknown[]) => daily[0].length === 8 && daily[0].every((column: unknown) => Array.isArray(column) && column.length <= 20))).toBe(true);
+    expect(restored).toEqual(rows);
+    expect(sql).toContain("json_array_elements(COALESCE(d.compact_candles, '[]'::json)) WITH ORDINALITY");
+    expect(sql).toContain("json_agg(c.candle -> 0 ORDER BY c.ordinality)");
+    expect(name).toBe("public-daily-export-kr-compact-v4-batch-v1");
+    expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({ format: "compact-v4", tickerCount: 2 });
+  });
+
   it("keeps compact-v3 chunks valid across database batch boundaries", async () => {
     const universe = Array.from({ length: 501 }, (_, index) => ({
       market: "KOSPI",

@@ -560,7 +560,7 @@ if (!/OnActiveSec=9min/.test(dailyExportWarmTimer) || !/OnUnitInactiveSec=9min/.
   || !dailyExportWarmService.includes("warm-public-daily-export-cache.mjs all")
   || !/TimeoutStartSec=12min/.test(dailyExportWarmService)
   || !/const TTL_MS = 8 \* 60_000/.test(publicDailyExportCache)
-  || !/const MAX_ENTRIES = 8/.test(publicDailyExportCache)
+  || !/const MAX_ENTRIES = 10/.test(publicDailyExportCache)
   || !/const STALE_GRACE_MS = 5 \* 60_000/.test(publicDailyExportCache)
   || 9 * 60_000 + 30_000 + 15_000 >= 13 * 60_000) {
   throw new Error("Public export warm service must trigger within the fixed eight-minute TTL plus five-minute stale grace window");
