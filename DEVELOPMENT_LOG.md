@@ -11313,3 +11313,10 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - PostgreSQL 호환 PGlite 임시 데이터베이스에서 양 시장·세 주기 각각 25봉 보존과 신규·반복·정정 쓰기 건수 25·1·2, 제한 조회와 주봉 원본 보호를 확인했다. 저장 회귀 테스트를 상시 검증에 추가했다.
 - 배포 후 보호된 갱신 상태에서 거래소별 누락과 재시도, 실제 쓰기 건수, 조회·저장·후속 계산 시간으로 성능을 비교한다. 운영 배치 실측 전에 동시성 수치를 조정하지 않는다.
 - 최종 배포 후보는 `oci`의 bigserial 복구 수정 `41979596`을 포함한다. `npm run deploy:verify`에서 프로덕션 빌드, standalone 실행 및 HTTP/브라우저 스모크, 테스트 1,741개, 타입 검사와 정책 감사를 확인했다.
+
+### 2026-12-01 — compact-v4 minifier Buffer.indexOf 후보 기각 및 운영 API 재확인
+- 목적/범위: gzip compact-v4 생성 경로의 JSON 공백 제거 비용을 더 줄일 수 있는지, 기존 byte scanner와 `Buffer.indexOf` 기반 bulk copy를 같은 운영 payload로 비교한다. production 코드/API/DB는 바꾸지 않았다.
+- 확인/측정: 운영 KR compact-v4 gzip API는 HTTP200, `application/gzip`, 818,355B를 반환했다. 운영 gzip 원문에서 PostgreSQL 형식과 유사한 쉼표·콜론 공백을 batch별 재구성하고 24회 교차 실행(앞 4회 제외, n=20), 각 결과의 기존 minifier 출력과 byte parity를 확인했다.
+- 결과/근본 판단: 출력 바이트 parity는 통과했지만 legacy scanner 대비 p50이 KR 26.78→119.17ms, US 42.14→244.72ms로 indexOf 후보가 약 4.5–5.8배 느렸다. 다른 worktree의 전체 deploy:verify/Vitest가 장시간 동시 실행 중인 공유 CPU 환경이라 절대시간은 오염 가능성이 있으나 같은 process에서 교차 실행한 큰 상대 차이는 후보 채택 근거가 되지 못한다. 후보는 폐기하고 production 코드는 유지한다.
+- 운영 및 배포: 이 turn에서 성능 코드나 문서는 아직 배포하지 않았다. 기존 production API GET만 read-only로 재확인했다. 무관한 verifier를 종료하지 않았으며, 다른 작업의 현재 검증 완료 상태와 출력을 알 수 없어 commit/push/deploy도 하지 않았다. 이번 결과를 후속 성능 보고서에 기록한 뒤 최신 OCI 위에서 전체 검증과 사용자 요청에 따른 deployment verification을 다시 수행해야 한다.
+- 재발 감지/다음 개선: replay는 JSON 결과 byte parity 및 시장별 n=20 p50/p90을 계속 비교하고, benchmark 중 경쟁 build/test process가 있으면 절대 latency를 기준선으로 쓰지 않는다. 다음 후보는 실제 production payload의 순수 replay와 실제 운영 MISS/HIT completion에 반복 이득이 함께 나타날 때만 채택한다. 남은 제한은 direct PostgreSQL raw text 재현 불가, 공유 CPU 부하, KR/US live 결과를 이 절차에서 모두 새로 검증하지 않은 점이다.
