@@ -12,7 +12,7 @@ import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
 
 export type WarmProgress = { processedCount: number; totalCount: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
-type WarmOptions = { concurrency?: number; onProgress?: (progress: WarmProgress) => void; timeframes?: ReadonlyArray<"D" | "W" | "M"> };
+type WarmOptions = { concurrency?: number; onProgress?: (progress: WarmProgress) => void; timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean };
 async function executeWarm(options: WarmOptions = {}) {
   const startedAt = new Date().toISOString();
   const universe = await loadStoredUsInstrumentScopes();
@@ -69,7 +69,7 @@ async function executeWarm(options: WarmOptions = {}) {
           OR latest.fetched_at <= NOW() - (${freshness[timeframe]} * INTERVAL '1 millisecond'))`));
     staleKeysByTimeframe.set(timeframe, new Set((stale.rows as Array<{ market: string; code: string }>).map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}`)));
   }));
-  const dueTimeframes = timeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0 || retryTimeframes.has(timeframe));
+  const dueTimeframes = options.force ? [...timeframes] : timeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0 || retryTimeframes.has(timeframe));
   // A global MAX(fetched_at) cannot prove that every ticker has enough
   // history. Backfill only symbols whose daily cache is below the scanner's
   // minimum history, even when the normal daily timeframe is not due yet.
@@ -119,7 +119,7 @@ async function executeWarm(options: WarmOptions = {}) {
   async function runLane(timeframe: keyof typeof freshness) {
     const laneItems = instruments.filter((item) => {
       const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
-      return retryKeys.has(`${key}:${timeframe}`) || staleKeysByTimeframe.get(timeframe)?.has(key) || (timeframe === "D" && underfilledDaily.has(key));
+      return options.force || retryKeys.has(`${key}:${timeframe}`) || staleKeysByTimeframe.get(timeframe)?.has(key) || (timeframe === "D" && underfilledDaily.has(key));
     });
     let cursor = 0;
     async function worker() {

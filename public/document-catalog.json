@@ -1219,7 +1219,7 @@
       "title": "대화 단축어",
       "category": "operations",
       "format": "md",
-      "description": "이 문서는 사용자가 대화에서 단축어를 입력했을 때 수행할 기준과 응답 형식을 관리한다. 조회 단축어는 운영 서버의 read-only 데이터 조회만 수행한다. 캐시 동기화 단축어는 운영 공개 API에서 데이터를 읽어 로컬 DB에 저장하며, 운영 DB에는 직접 접속하거나 쓰지 않는다.",
+      "description": "이 문서는 사용자가 대화에서 단축어를 입력했을 때 수행할 기준과 응답 형식을 관리한다. 조회 단축어는 운영 서버의 read-only 데이터 조회만 수행한다. 기존 로컬 캐시 동기화 단축어는 공개 API에서 데이터를 읽어 로컬 DB에 저장한다. 운영 DB 갱신은 ㄷㅊㅇ0만 인증된 운영 쓰기 API를 통해 수행한다.",
       "url": "/manuals/operations/shortcuts.md",
       "relatedPaths": [],
       "sourcePath": "docs/operations/shortcuts.md",

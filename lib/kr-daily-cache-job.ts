@@ -12,7 +12,7 @@ import { withAutomationLock } from "@/lib/automation-lock";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 
 type JobStatus = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
-type KrDailyCacheOptions = { timeframes?: ReadonlyArray<"D" | "W" | "M"> };
+type KrDailyCacheOptions = { timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean };
 type Job = {
   jobId: string;
   status: JobStatus;
@@ -23,6 +23,7 @@ type Job = {
   successCount: number;
   failureCount: number;
   dailySavedCandleCount: number;
+  savedCandleCount: number;
   dailyDiscardedOrDuplicateCandleCount: number;
   dailyCoverage?: Array<{ market: string; eligibleCount: number; cachedCount: number; latestDateCount: number; gapCount: number; latestMarketDate: string | null }>;
   partialFailureCount: number;
@@ -45,6 +46,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
   try {
     const { scopes } = await loadStoredKrInstrumentScopes();
     job.instrumentCount = scopes.length;
+    if (options.force && scopes.length === 0) throw new Error("KR manual candle refresh found no eligible COMMON_STOCK instruments");
     const nowMs = Date.now();
     // The current-day candle is partial during market hours, so refresh it
     // frequently while keeping weekly/monthly traffic bounded.
@@ -75,7 +77,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
             OR latest.candle_date < (SELECT MAX(c2.candle_date) FROM kr_instrument_universe_candles c2 WHERE c2.timeframe = ${timeframe} AND ${sql.raw(validDailyCandleSql("c2"))}))`);
       staleKeysByTimeframe.set(timeframe, new Set((stale.rows as Array<{ market: string; code: string }>).map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}`)));
     }));
-    const dueTimeframes = selectedTimeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0);
+    const dueTimeframes = options.force ? [...selectedTimeframes] : selectedTimeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0);
     // Recover the primary daily dataset first. Fetching D/W/M for every
     // instrument in one worker pass made a cold production database spend
     // hours on weekly/monthly requests before any daily candles were usable.
@@ -98,7 +100,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
         const item = scopes[cursor++];
         if (!item) return;
         const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
-        const requestedTimeframes = dueTimeframes.filter((timeframe) => staleKeysByTimeframe.get(timeframe)?.has(key) || retryKeys.has(`${key}:${timeframe}`));
+        const requestedTimeframes = dueTimeframes.filter((timeframe) => options.force || staleKeysByTimeframe.get(timeframe)?.has(key) || retryKeys.has(`${key}:${timeframe}`));
         if (!requestedTimeframes.length) continue;
         try {
           const dailyMeasured = requestedTimeframes.includes("D") ? await measureCandleRefresh({market:item.market,timeframe:"D",instrumentCount:1}, async()=>{const x=await refreshKrDailyCandles(item.code,"D",item.market,{skipUniverseCheck:true}); return {ok:Number(x?.diagnostics?.savedCandleCount??0)>0,savedCandleCount:Number(x?.diagnostics?.savedCandleCount??0),diagnostics:x?.diagnostics}}) : null;
@@ -108,6 +110,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
           const result = { market: item.market, code: item.code, daily: (daily as any)?.diagnostics ?? null, weekly: (weekly as any)?.diagnostics ?? null, monthly: (monthly as any)?.diagnostics ?? null, retryQueueFailures: [] as string[] };
           if (Number(result.daily?.savedCandleCount ?? 0) > 0) dailySuccessCount += 1;
           job.dailySavedCandleCount += Number(result.daily?.savedCandleCount ?? 0);
+          job.savedCandleCount += requestedTimeframes.reduce((total, timeframe) => total + Number((timeframe === "D" ? result.daily : timeframe === "W" ? result.weekly : result.monthly)?.savedCandleCount ?? 0), 0);
           job.dailyDiscardedOrDuplicateCandleCount += Number(result.daily?.discardedOrDuplicateCandleCount ?? 0);
           job.results.push(result);
           const success = requestedTimeframes.every((timeframe) => Number((timeframe === "D" ? result.daily : timeframe === "W" ? result.weekly : result.monthly)?.savedCandleCount ?? 0) > 0);
@@ -153,7 +156,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
     // Each worker performs daily, weekly, monthly and quote requests. Keep
     // the fan-out below KIS per-second limits instead of creating bursts.
     await Promise.all(Array.from({ length: Math.min(2, Math.max(1, scopes.length)) }, worker));
-    if (scopes.length > 0 && dailySuccessCount === 0) {
+    if (selectedTimeframes.includes("D") && scopes.length > 0 && dailySuccessCount === 0) {
       throw new Error(`KR daily candle refresh returned no usable candles for ${scopes.length} instruments`);
     }
     const coverage = await getDb().execute(sql`WITH market_latest AS (
@@ -184,14 +187,16 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
       latestMarketDate: row.latest_market_date == null ? null : String(row.latest_market_date),
       latestFetchedAt: row.latest_fetched_at == null ? null : new Date(row.latest_fetched_at as string | Date).toISOString(),
     }));
-    job.partialFailureCount = job.dailyCoverage.reduce((total, market) => total + market.gapCount, 0);
+    job.partialFailureCount = selectedTimeframes.includes("D") ? job.dailyCoverage.reduce((total, market) => total + market.gapCount, 0) : 0;
     job.status = "COMPLETED";
     (job as any).dailySuccessCount = dailySuccessCount;
-    (job as any).weeklyDerived = await upsertWeeklyFromDaily("KR", { runDailyTotal: scopes.length, runDailySuccess: dailySuccessCount });
+    if (!options.timeframes || options.timeframes.includes("W")) {
+      (job as any).weeklyDerived = await upsertWeeklyFromDaily("KR", { runDailyTotal: scopes.length, runDailySuccess: dailySuccessCount });
+    }
     // Partial KIS failures must not block follow-up caches for instruments
     // whose candles were saved successfully. The scanners read the DB cache
     // and naturally omit the failed instruments.
-    if (job.successCount > 0) {
+    if (selectedTimeframes.includes("D") && job.successCount > 0) {
       const [bollingerCache, goldenCrossCache] = await Promise.all([
         refreshDailyBollingerCaches("KR"),
         refreshDailyGoldenCrossCache("KR"),
@@ -225,7 +230,7 @@ export function startKrDailyCacheJob() {
 }
 
 function createJob(): Job {
-  return { jobId: crypto.randomUUID(), status: "QUEUED", startedAt: new Date().toISOString(), instrumentCount: 0, processedCount: 0, successCount: 0, failureCount: 0, dailySavedCandleCount: 0, dailyDiscardedOrDuplicateCandleCount: 0, partialFailureCount: 0, results: [] };
+  return { jobId: crypto.randomUUID(), status: "QUEUED", startedAt: new Date().toISOString(), instrumentCount: 0, processedCount: 0, successCount: 0, failureCount: 0, dailySavedCandleCount: 0, savedCandleCount: 0, dailyDiscardedOrDuplicateCandleCount: 0, partialFailureCount: 0, results: [] };
 }
 
 /** Synchronous application-service entry point used by OCI cron. */
