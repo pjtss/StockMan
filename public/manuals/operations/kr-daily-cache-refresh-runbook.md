@@ -8,6 +8,8 @@
 
 기능 정책·캐시 freshness·retry 설계는 [CANDLE_REFRESH_DESIGN.md](/manuals/CANDLE_REFRESH_DESIGN.md), cron 호출 순서와 운영 구성은 [runbook.md](/manuals/operations/runbook.md)를 참고합니다.
 
+반복 기간봉 갱신 효율을 비교할 때는 인증 진단 API의 `recentRuns[].summary`에서 `historyLookupDurationMs`, `fetchDurationMs`, `dbWriteDurationMs`, `followupDurationMs`, `writtenCandleCount`를 확인합니다. `writtenCandleCount`는 실제 변경된 행이며 `savedCandleCount`는 저장 또는 기존 행 확인이 끝난 유효 봉 수입니다.
+
 2026-11-22 OCI cron 누락 원인 및 수정 기록은 [daily-candle-cache-refresh-diagnosis.md](/manuals/operations/daily-candle-cache-refresh-diagnosis.md)를 참고합니다.
 
 ## 과거 진단 자료

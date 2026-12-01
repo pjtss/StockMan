@@ -25,9 +25,10 @@ export async function fetchKrDailyPrice(request: { code: string; startDate?: str
   const code = request.code.trim();
   const timeframe = request.timeframe ?? "D";
   const end = request.endDate?.replace(/-/g, "") ?? new Date().toISOString().slice(0,10).replace(/-/g, "");
-  // KIS applies the date range to the selected period. 180 calendar days is
-  // enough for daily candles but only yields roughly six monthly candles.
-  // Request a horizon that can supply the default 20-period Bollinger window.
+  // The broad default is for initial history seeding. Once the KR cache has
+  // enough valid rows, refreshKrDailyCandles supplies a shorter startDate so
+  // recurring requests transfer fewer rows while still saving the full KIS
+  // response. KIS applies this date range to the selected D/W/M period.
   const horizonDays = timeframe === "M" ? 3650 : timeframe === "W" ? 1825 : 400;
   const start = request.startDate?.replace(/-/g, "") ?? new Date(Date.now() - horizonDays * 86400000).toISOString().slice(0,10).replace(/-/g, "");
   const url = new URL("https://openapi.koreainvestment.com:9443/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice");

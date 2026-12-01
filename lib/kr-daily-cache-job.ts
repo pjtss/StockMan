@@ -27,6 +27,7 @@ type Job = {
   dailyDiscardedOrDuplicateCandleCount: number;
   dailyCoverage?: Array<{ market: string; eligibleCount: number; cachedCount: number; latestDateCount: number; gapCount: number; latestMarketDate: string | null }>;
   partialFailureCount: number;
+  historyLookupDurationMs?: number;
   fetchDurationMs?: number;
   dbWriteDurationMs?: number;
   writtenCandleCount?: number;
@@ -139,6 +140,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
           const daily=dailyMeasured?.value, weekly=weeklyMeasured?.value, monthly=monthlyMeasured?.value;
           const result = { market: item.market, code: item.code, daily: (daily as any)?.diagnostics ?? null, weekly: (weekly as any)?.diagnostics ?? null, monthly: (monthly as any)?.diagnostics ?? null, retryQueueFailures: [] as string[] };
           for (const diagnostic of [result.daily, result.weekly, result.monthly]) {
+            job.historyLookupDurationMs = (job.historyLookupDurationMs ?? 0) + Number(diagnostic?.historyLookupDurationMs ?? 0);
             job.fetchDurationMs = (job.fetchDurationMs ?? 0) + Number(diagnostic?.fetchDurationMs ?? 0);
             job.dbWriteDurationMs = (job.dbWriteDurationMs ?? 0) + Number(diagnostic?.dbWriteDurationMs ?? 0);
             job.writtenCandleCount = (job.writtenCandleCount ?? 0) + Number(diagnostic?.writtenCandleCount ?? 0);

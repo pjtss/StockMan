@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { getDb } from "@/lib/db";
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
+const { query, fetchKrDailyPrice, insertedValues } = vi.hoisted(() => ({ query: vi.fn(), fetchKrDailyPrice: vi.fn(), insertedValues: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   getDb: vi.fn(),
   getPool: () => ({ query }),
 }));
+vi.mock("@/lib/kis-kr-daily-price", () => ({ fetchKrDailyPrice }));
 
-import { loadCachedKrDailyCandlesBulk, saveKrDailyCandles } from "./kr-daily-price-cache";
+import { loadCachedKrDailyCandlesBulk, refreshKrDailyCandles, saveKrDailyCandles } from "./kr-daily-price-cache";
 import { saveUsDailyCandles } from "./us-daily-price-cache";
 import { upsertWeeklyFromDaily } from "./daily-to-weekly-upsert";
 
@@ -103,5 +104,61 @@ describe("KIS candle history persistence", () => {
     expect(statements[1]).toContain("original.source = 'KIS'");
     expect(statements[1]).toContain("WHERE kr_instrument_universe_candles.source = 'LOCAL_DERIVED'");
     expect(statements[2]).toContain("c.source = 'LOCAL_DERIVED'");
+  });
+});
+
+describe("KR KIS candle refresh windows", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T00:00:00.000Z"));
+    const candles = Array.from({ length: 25 }, (_, index) => ({
+      date: `202610${String(index + 1).padStart(2, "0")}`,
+      open: 100, high: 110, low: 90, close: 105, volume: 1000,
+    }));
+    const values = vi.fn().mockImplementation(function (this: unknown, rows: unknown[]) {
+      insertedValues(rows);
+      return this;
+    });
+    const onConflictDoUpdate = vi.fn().mockReturnValue({
+      returning: async () => candles.map((candle) => ({ candleDate: candle.date })),
+    });
+    const tx = {
+      insert: () => ({ values, onConflictDoUpdate }),
+      execute: vi.fn(),
+    };
+    vi.mocked(getDb).mockReturnValue({
+      select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ code: "005930" }] }) }) }),
+      transaction: async (run: (transaction: typeof tx) => unknown) => run(tx),
+    } as unknown as ReturnType<typeof getDb>);
+    fetchKrDailyPrice.mockResolvedValue({ ok: true, candles, diagnostics: {} });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["D", 35, 60],
+    ["W", 20, 210],
+    ["M", 20, 915],
+  ] as const)("requests a bounded %s range and keeps every returned candle", async (timeframe, minimumHistory, windowDays) => {
+    query.mockResolvedValueOnce({ rows: [{ candle_count: minimumHistory }] });
+    const start = new Date("2026-12-02T00:00:00.000Z");
+    start.setUTCDate(start.getUTCDate() - windowDays);
+
+    const response = await refreshKrDailyCandles("005930", timeframe, "KOSPI");
+
+    expect(fetchKrDailyPrice).toHaveBeenCalledWith({ code: "005930", timeframe, startDate: start.toISOString().slice(0, 10) });
+    expect(response?.diagnostics.savedCandleCount).toBe(25);
+    expect(insertedValues.mock.lastCall?.[0]).toHaveLength(25);
+  });
+
+  it("uses the bootstrap horizon below the minimum history and still persists the full response", async () => {
+    query.mockResolvedValueOnce({ rows: [{ candle_count: 34 }] });
+
+    const response = await refreshKrDailyCandles("005930", "D", "KOSPI");
+
+    expect(fetchKrDailyPrice).toHaveBeenCalledWith({ code: "005930", timeframe: "D" });
+    expect(response?.diagnostics.savedCandleCount).toBe(25);
+    expect(insertedValues.mock.lastCall?.[0]).toHaveLength(25);
   });
 });

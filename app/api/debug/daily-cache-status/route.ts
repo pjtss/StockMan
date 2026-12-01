@@ -71,7 +71,7 @@ function compactRunSummary(value: unknown) {
   if (!summary || typeof summary !== "object" || Array.isArray(summary)) return {};
   const source = summary as Record<string, unknown>;
   const result: Record<string, unknown> = {};
-  for (const key of ["instrumentCount", "processedCount", "successCount", "failureCount", "dailySuccessCount", "dailySavedCandleCount", "savedCandleCount", "discardedOrDuplicateCandleCount", "partialFailureCount", "durationMs", "durationSeconds", "dueTimeframes", "skippedTimeframes"]) {
+  for (const key of ["instrumentCount", "processedCount", "successCount", "failureCount", "dailySuccessCount", "dailySavedCandleCount", "savedCandleCount", "writtenCandleCount", "discardedOrDuplicateCandleCount", "partialFailureCount", "historyLookupDurationMs", "fetchDurationMs", "dbWriteDurationMs", "followupDurationMs", "durationMs", "durationSeconds", "dueTimeframes", "skippedTimeframes"]) {
     if (source[key] !== undefined) result[key] = source[key];
   }
   const diagnostics = source.diagnostics as Record<string, unknown> | undefined;

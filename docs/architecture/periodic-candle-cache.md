@@ -39,6 +39,15 @@ KIS 응답을 timeframe별 캐시 테이블에 upsert
 - 실패 종목은 실행 이력에 원본 상태 코드와 오류 원인을 저장한다.
 - 알림 실패는 캐시 성공과 분리하여 재전송 이력으로 관리한다.
 
+## KIS 조회 범위와 저장
+
+- 국내 KIS 기간봉은 유효 캐시가 일봉 35개, 주봉 20개, 월봉 20개 미만이면 기존 초기 적재 기간을 사용한다. 이 기준을 충족한 종목은 반복 갱신에서 최근 60/210/915 calendar days만 조회한다. 휴장·거래정지 등으로 인한 봉 부족을 고려해 지표 최소치보다 여유를 둔다.
+- KIS가 반환한 봉은 유효성 검사와 중복 날짜 정규화 후 모두 저장한다. 반복 조회 범위 밖의 기존 과거 봉은 삭제하지 않으며, 최근 구간의 미변경 과거 봉은 재작성하지 않고 DB 존재를 확인한다.
+- 일봉은 EMA/MACD와 직전 20봉 거래량 비교가 가능하도록 35봉을 최소 이력으로 둔다. 주봉·월봉 Bollinger 계산은 각 20개 봉을 요구한다. 20은 주·월봉에서는 각각 20주·20개월을 뜻한다.
+- 국내 공식 샘플은 `FID_INPUT_DATE_1`, `FID_INPUT_DATE_2`, `FID_PERIOD_DIV_CODE` 기간 조회와 호출당 최대 100건을 명시한다. 따라서 반복 조회 기간을 좁히되 응답 배열을 임의로 자르지 않는다. [KIS 공식 국내 기간봉 샘플](https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_daily_itemchartprice/inquire_daily_itemchartprice.py)
+- 해외 기간봉은 현재 사용 중인 KIS API 요청에 기준일(`BYMD`)만 있어 국내처럼 날짜 시작 범위를 지정할 수 없다. API가 반환한 유효한 행 전체를 유지한다. [KIS 공식 해외 기간봉 샘플](https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/overseas_stock/dailyprice/dailyprice.py)
+- 처리 행 감소는 KIS 호출 수를 줄이지 않으므로 총 실행 시간 개선율은 배포 후 fetch/DB write 단계 계측으로 판정한다.
+
 ## 현재 구현 및 남은 작업
 
 - 신규 유니버스 적재·무결성 디버깅 API: 완료

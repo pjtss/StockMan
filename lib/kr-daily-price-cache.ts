@@ -10,6 +10,28 @@ import { isValidCompactCalendarDate } from "./calendar-date-quality.mjs";
 export type CandleTimeframe = "D" | "W" | "M";
 
 const bulkInflight = new Map<string, Promise<Map<string, OHLCVCandle[]>>>();
+const KR_REFRESH_MIN_HISTORY = { D: 35, W: 20, M: 20 } as const;
+const KR_REFRESH_WINDOW_DAYS = { D: 60, W: 210, M: 915 } as const;
+
+async function getKrRefreshStartDate(market: string, code: string, timeframe: CandleTimeframe) {
+  const history = await getPool().query<{ candle_count: number | string }>(
+    `SELECT COUNT(*)::int AS candle_count
+       FROM (
+         SELECT 1
+           FROM kr_instrument_universe_candles c
+          WHERE c.market = $1 AND c.code = $2 AND c.timeframe = $3
+            AND ${validDailyCandleSql("c")}
+          LIMIT $4
+       ) recent_history`,
+    [market, code, timeframe, KR_REFRESH_MIN_HISTORY[timeframe]],
+  );
+  const candleCount = Number(history.rows[0]?.candle_count ?? 0);
+  if (candleCount < KR_REFRESH_MIN_HISTORY[timeframe]) return undefined;
+
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - KR_REFRESH_WINDOW_DAYS[timeframe]);
+  return start.toISOString().slice(0, 10);
+}
 
 function isValidCachedCandle(candle: OHLCVCandle) {
   const date = String(candle.date ?? "");
@@ -159,9 +181,15 @@ export async function saveKrDailyCandles(market: string, code: string, candles: 
 }
 
 export async function refreshKrDailyCandles(code: string, timeframe: CandleTimeframe = "D", market = "KOSPI", options: { skipUniverseCheck?: boolean } = {}) {
+  const historyLookupStartedAt = performance.now();
+  const startDate = await getKrRefreshStartDate(market, code, timeframe);
+  const historyLookupDurationMs = performance.now() - historyLookupStartedAt;
   const fetchStartedAt = performance.now();
-  const response = await fetchKrDailyPrice({ code, timeframe });
-  if (response) response.diagnostics.fetchDurationMs = performance.now() - fetchStartedAt;
+  const response = await fetchKrDailyPrice({ code, timeframe, ...(startDate ? { startDate } : {}) });
+  if (response) {
+    response.diagnostics.historyLookupDurationMs = historyLookupDurationMs;
+    response.diagnostics.fetchDurationMs = performance.now() - fetchStartedAt;
+  }
   if (response?.ok && response.candles.length) {
     const saveStartedAt = performance.now();
     const savedCandleCount = await saveKrDailyCandles(market, code, response.candles, timeframe, {
