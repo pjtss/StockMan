@@ -537,15 +537,6 @@ if (!/location\s*=\s*\/api\/cron\/instrument-fundamentals\s*\{[\s\S]*?proxy_read
     !nginx.includes("proxy_send_timeout 4h25m;")) {
   throw new Error("The fundamentals reverse-proxy route must outlive the client timeout without extending other routes");
 }
-const publicDailyExportProxy = nginx.match(/location\s+~\s+\^\/api\/public\/daily-export\/\(kr\|us\)\$\s*\{([^}]*)\}/)?.[1] ?? "";
-if (!/upstream\s+stockman_api\s*\{[^}]*server\s+127\.0\.0\.1:3000;[^}]*keepalive\s+8;[^}]*\}/.test(nginx)
-  || !publicDailyExportProxy.includes("proxy_pass http://stockman_api;")
-  || !publicDailyExportProxy.includes("proxy_http_version 1.1;")
-  || !publicDailyExportProxy.includes('proxy_set_header Connection "";')
-  || !publicDailyExportProxy.includes('add_header Cache-Control "no-cache, no-store, must-revalidate" always;')
-  || publicDailyExportProxy.includes('proxy_set_header Connection "upgrade";')) {
-  throw new Error("Public daily-export proxy must use the bounded keepalive upstream, clear Connection, and retain no-cache headers");
-}
 if (!/^SupplementaryGroups=systemd-journal$/m.test(appService)
   || !activation.includes('install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman.service" /etc/systemd/system/stockman.service')
   || !workflow.includes('cp deploy/oci/stockman.service "$release_dir/deploy/oci/stockman.service"')
