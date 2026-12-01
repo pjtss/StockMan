@@ -11297,3 +11297,9 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 남은 위험: 예약 cron은 1시간 주기를 유지하므로 시간창 제거 후 시장 비활성 시간에도 freshness 기준상 오래된 종목을 다시 요청할 수 있다. 정상 운영 횟수와 KIS 사용량을 점검한다. worker advisory lock이 실제 중복 수집의 최종 보호선이다.
 - 검증: `app/api/cron/kr-daily-cache/route.test.ts` 3/3 통과. `npm run deploy:verify` 통과: 298 test files 중 297 passed·1 skipped, 1,737 passed·3 skipped, typecheck, docs/API/auth/cron 감사, production build, standalone 및 Chrome 데스크톱·모바일 smoke 통과. 최종 작업 `git diff --check`에서 공백 오류 없음.
 - 커밋/푸시/배포: 배포 대상은 `origin/oci` 최신 기준의 분리 worktree다. 검증 후 이 변경을 배포 브랜치에 반영하고 GitHub Deploy OCI 결과와 운영 캐시 coverage를 확인한다.
+
+### 2026-12-01 — lockless run 복구의 PostgreSQL bigserial 처리 수정
+- 목적/원인: 시간창 제거 배포 후에도 운영 run `466597`이 `RUNNING`으로 남아 새 cron 요청을 막았다. `loadLatestExecutedAutomationRun`은 raw node-postgres query를 쓰며 PostgreSQL `bigserial`(int8) ID가 기본적으로 문자열로 반환되지만, `failOrphanedAutomationRun`이 `Number.isSafeInteger(id)`만 허용해 복구를 거부했다.
+- 변경: raw query의 ID 타입을 문자열로 명시하고 복구 함수에서 양의 안전 정수 문자열/숫자를 검증해 SQL bigserial 키로 사용한다. lockless recovery route test도 문자열 ID를 이용해 회귀를 감지하도록 갱신했다.
+- 재발 감지: 회귀 테스트는 문자열 bigserial ID가 orphan row update로 전달되고 새 작업 실행까지 이어지는지 검사한다. 운영에서는 lockless RUNNING row 이후 cron 응답의 `recoveredOrphanRun:true`, 이전 행 FAILED, 신규 실행과 coverage 진행을 확인한다.
+- 검증/반영: recovery route targeted tests 3/3 통과. 전체 `npm run deploy:verify` 통과: 298 test files 중 297 passed·1 skipped, 1,737 passed·3 skipped, typecheck, docs/API/security/cron audits, production build, standalone HTTP 및 Chrome 데스크톱·모바일 smoke 성공. OCI activation recovery smoke도 통과했다. production database는 로컬 `.env.local`의 `DATABASE_URL`이 localhost라 직접 접속할 수 없으며 애플리케이션 API로만 확인한다. 이전 OCI 실행 `46600971804`는 성공했으나 운영 복구 요청은 bigserial 문자열 ID를 숫자 검증에서 거부해 실패했다. 수정 코드의 commit/push/deploy와 전체 국내 coverage 재확인은 이어서 수행한다.

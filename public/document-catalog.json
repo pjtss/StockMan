@@ -6246,7 +6246,7 @@
       "title": "국내 보통주 일봉 캐시 운영 참고",
       "category": "operations",
       "format": "md",
-      "description": "국내 일봉 캐시는 OCI cron의 /api/cron/kr-daily-cache 예약 경로로 갱신됩니다. 일봉 cron은 KST 시각·요일 창으로 제한하지 않습니다. 예약 호출은 intervalSeconds 간격(기본 1시간)으로 실행되며, /api/cron/kr-daily-cache POST는 언제든 실행을 요청할 수 있습니다. 최근 완료 run에는 기존 1시간 간격 제한이 적용됩니다. 최신 run이 RUNNING이면 worker advisory lock 상태를 확인합니다. run이 2분 이상됐고 lock을 획득할 수 있으면 이전 run을 AUTOMATIONRUNORPHANED로 마감하고 새 작업을 시작합니다. lock을 획득할 수 없",
+      "description": "국내 일봉 캐시는 OCI cron의 /api/cron/kr-daily-cache 예약 경로로 갱신됩니다. 일봉 cron은 KST 시각·요일 창으로 제한하지 않습니다. 예약 호출은 intervalSeconds 간격(기본 1시간)으로 실행되며, /api/cron/kr-daily-cache POST는 언제든 실행을 요청할 수 있습니다. 최근 완료 run에는 기존 1시간 간격 제한이 적용됩니다. 최신 run이 RUNNING이면 worker advisory lock 상태를 확인합니다. run이 2분 이상됐고 lock을 획득할 수 있으면 이전 run을 AUTOMATIONRUNORPHANED로 마감하고 새 작업을 시작합니다. 실행 이력 ID는 Pos",
       "url": "/manuals/operations/kr-daily-cache-refresh-runbook.md",
       "indexUrl": "/manuals/operations/README.md",
       "relatedPaths": [

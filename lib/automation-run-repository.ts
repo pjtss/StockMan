@@ -140,7 +140,8 @@ export async function loadRecentAutomationRuns(moduleKey: FeatureModuleKey, limi
  */
 export async function loadLatestExecutedAutomationRun(moduleKey: FeatureModuleKey) {
   const rows = await getPool().query<{
-    id: number;
+    // node-postgres returns PostgreSQL int8/bigserial values as strings by default.
+    id: string;
     status: string;
     started_at: string;
     finished_at: string | null;
@@ -157,8 +158,11 @@ export async function loadLatestExecutedAutomationRun(moduleKey: FeatureModuleKe
 }
 
 /** Finalize a lockless daily-cache run before a guarded recovery attempt. */
-export async function failOrphanedAutomationRun(id: number) {
-  if (!Number.isSafeInteger(id) || id <= 0) return false;
+export async function failOrphanedAutomationRun(id: number | string) {
+  const idText = String(id);
+  if (!/^[1-9]\d*$/.test(idText)) return false;
+  const numericId = Number(idText);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) return false;
   const message = "The daily-cache worker lock was free while its run was still marked RUNNING";
   const result = await getPool().query<{ id: number }>(
     `UPDATE automation_runs
@@ -171,7 +175,7 @@ export async function failOrphanedAutomationRun(id: number) {
             error_message = $2
       WHERE id = $1 AND module_key = 'kr-daily-cache' AND status = 'RUNNING'
       RETURNING id`,
-    [id, message],
+    [idText, message],
   );
   return result.rows.length > 0;
 }

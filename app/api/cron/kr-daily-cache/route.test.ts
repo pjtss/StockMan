@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   globalEnabled: true,
   workerLockAvailable: true,
   settings: { enabled: true, startTime: "15:40", endTime: "16:50", activeDays: [1, 3, 4, 5], intervalSeconds: 3_600 },
-  latest: null as null | { id: number; status: string; started_at: string },
+  latest: null as null | { id: number | string; status: string; started_at: string },
   acquire: vi.fn(async (key: string) => key === "kr-daily-cache-worker" && !mocks.workerLockAvailable
     ? null
     : { release: vi.fn(async () => undefined) }),
@@ -48,13 +48,13 @@ describe("POST /api/cron/kr-daily-cache", () => {
   });
 
   it("runs outside configured hours and active days, recovering a lockless RUNNING row", async () => {
-    mocks.latest = { id: 42, status: "RUNNING", started_at: new Date(Date.now() - 5 * 60_000).toISOString() };
+    mocks.latest = { id: "42", status: "RUNNING", started_at: new Date(Date.now() - 5 * 60_000).toISOString() };
 
     const response = await POST(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "COMPLETED", intervalSeconds: 3_600, recoveredOrphanRun: true });
     expect(mocks.acquire.mock.calls.map(([key]) => key)).toEqual(["public-daily-cache-refresh:kr-daily-cache", "kr-daily-cache-worker"]);
-    expect(mocks.failOrphan).toHaveBeenCalledWith(42);
+    expect(mocks.failOrphan).toHaveBeenCalledWith("42");
     expect(mocks.automation).toHaveBeenCalledOnce();
     expect(mocks.run).toHaveBeenCalledOnce();
     expect(mocks.skipped).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("POST /api/cron/kr-daily-cache", () => {
 
   it("does not start another worker while the worker advisory lock is held", async () => {
     mocks.workerLockAvailable = false;
-    mocks.latest = { id: 42, status: "RUNNING", started_at: new Date(Date.now() - 5 * 60_000).toISOString() };
+    mocks.latest = { id: "42", status: "RUNNING", started_at: new Date(Date.now() - 5 * 60_000).toISOString() };
 
     const response = await POST(request());
     expect(response.status).toBe(200);
