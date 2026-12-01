@@ -1,8 +1,25 @@
 # 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
+## 저장형 compact-v4 공백 수정 배포 후 결과 — 2026-12-01
+
+저장형 `compact_candle_columns`을 읽는 v4 경로에서 공통 batch whitespace minifier를 다시 적용한 commit `8efb6e9a`가 OCI workflow [46591196833](https://github.com/pjtss/StockMan/actions/runs/46591196833)에서 Verify·Package·Upload·Activate 모두 성공했다. 운영 공개 API `compact-v3`/`compact-v4`를 다시 GET해 gzip 해제 후 v4 candle columns를 v3 tuple로 복원하여 전체 envelope를 비교했다. KR/US 모두 deep equality, HTTP200, cache HIT, 8개 candle field, ticker 순서, 일봉 metadata, `returnedCount`, 종목별 최대20봉이 통과했다. 비교 스크립트의 첫 US 결과는 `chunks` envelope를 복원하지 않은 잘못된 비교였고, 올바른 chunk-aware 비교에서는 차이가 없었다.
+
+배포 후 activation이 남긴 fresh gzip-cache MISS의 timing ring을 read-only로 확인했다. 표본은 시장/format별 단일 요청이고 v3 다음 v4 순차 실행이라 부하 통제·반복 표본이 아니다. 같은 코드 프로세스 안의 query wall·minify·gzip 측정이며 네트워크 HIT 측정이 아니다.
+
+| 시장 | 포맷 | SQL wall | SQL 수행시간 합 | JSON minify | gzip write callback 합 | API 생성 완료 | gzip bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| KR | compact-v3 | 896ms | 3,001ms | 232ms | 810ms | 1,606ms | 958,539 |
+| KR | compact-v4 | 580ms | 1,981ms | 213ms | 799ms | 1,184ms | 818,355 |
+| US | compact-v3 | 2,203ms | 8,237ms | 789ms | 2,221ms | 3,807ms | 2,163,289 |
+| US | compact-v4 | 1,410ms | 5,120ms | 680ms | 2,205ms | 3,716ms | 1,878,199 |
+
+이 단일 sample에서 v4 생성 완료시간은 KR 422ms(26.3%), US 91ms(2.4%) 짧았고 gzip은 각각 140,184B(14.6%), 285,090B(13.2%) 작았다. v4 저장 컬럼으로 바꾸기 전 운영 v4 1차 결과는 minifier 우회 때문에 raw JSON이 불필요하게 컸으므로 최종 개선 효과는 직전 v4 구현과 직접 비교하지 않는다. US 생성시간 차이는 작고 표본도 하나라 반복 운영 MISS에서 재현되는지 확인이 필요하다.
+
+다음 후보로 Node byte scanner 대신 `JSON.parse`+`JSON.stringify` minification을 운영 US compact-v4 raw payload 크기로 replay했다. PostgreSQL JSON text와 같이 쉼표·콜론 뒤에만 공백이 있고 JSON string 안은 보존하는 입력에서 기존 byte scanner p50/p90은 batch당 4.83/5.08ms, parse/stringify는 12.69/13.38ms였으며 출력 바이트 parity는 통과했지만 더 느려 기각했다. 함수 호출 시 실제 운영에서 관측된 batch별 비용은 부하 영향으로 분산이 컸다. 재발 방지/다음 개선은 반복 MISS fresh generation으로 먼저 안정적 baseline을 모으고, JSON transform이 더 빠르다는 독립 replay와 전체 schema/hash/max20 검증을 통과하는 후보만 배포하는 것이다.
+
 ## compact-v4 candidate local replay — 2026-12-01
 
-첫 v4 운영 배포 후 발견된 SQL 오류: activation warm KR/US compact-v4가 `terminated`로 실패했고, public GET은 HTTP200 header 이후 JSON batch 없이 gzip stream이 종료되어 body가 손상됐다. 운영 read-only server journal의 PostgreSQL parser stack과 요청별 partial gzip prefix를 대조한 결과 `CROSS JOIN LATERAL (...) alias ON TRUE` 구문이 원인이었다. PostgreSQL `CROSS JOIN` 문법은 join condition을 허용하지 않으므로 `ON TRUE`를 제거해 수정한다([PostgreSQL 공식 table expressions 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)). 오류 재발 감지는 route SQL assertion에서 `candle_columns ON TRUE` 부재와 운영 warm 완료 및 gzip decode 성공을 함께 검사한다. 이 때문에 v4의 운영 A/B 결과는 아직 없으며 완료 데이터로 간주하지 않는다.
+역사적 초기 오류 기록: 첫 v4 배포에서는 `CROSS JOIN LATERAL (...) alias ON TRUE` 구문 때문에 activation warm이 실패했다. PostgreSQL의 `CROSS JOIN` 문법은 join condition을 받지 않으므로 `ON TRUE`를 제거한 commit `ef5459e9`로 수정했고, 해당 OCI 배포 및 뒤이은 운영 A/B는 아래 기록에 남겼다([PostgreSQL 공식 table expressions 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)). 이 오류 경로는 현재 코드/운영에서 해결된 상태다.
 
 운영 compact-v3 응답에서 종목별 일봉 tuple을 8개 정렬 candle 필드 배열로 변환하는 compact-v4 후보를 replay했다. ticker와 marketCap batch 배열은 유지하고, daily 각 행을 `[candleColumns, latestCandleDate, dataUpdatedAt, returnedCount]`로 표현한다. 각 `candleColumns` 안에서 동일 index는 동일 candle이다. 후보를 기존 compact-v3 의미로 복원한 값은 KR/US 모두 전체 deep equality가 성립했고, candle 필드 수 8 및 최대20개 제약을 확인했다.
 
