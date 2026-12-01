@@ -1,5 +1,17 @@
 # 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
+## 한국 compact-v4 첫 배치 축소 배포 실측 — 2026-12-02
+
+한국 `compact-v4` DB batch를 `[500,500,500,500,336]`에서 `[200,534,534,534,534]`로 바꾼 commit `289482f8`의 OCI workflow [46763657374](https://github.com/pjtss/StockMan/actions/runs/46763657374)가 성공했다. 로컬 `npm run deploy:verify`에서 production build, standalone HTTP/desktop/mobile smoke, 문서·API·보안·cron 검사, 테스트 298 files (1,743 passed, 3 skipped), typecheck를 통과했다.
+
+배포 후 무인증 KR `compact-v4` GET 12회는 모두 HTTP200, `application/gzip`, `Content-Encoding` 없음, cache HIT였다. gzip 해제/JSON 검사에서 ticker 2,336개, 46,720 candle, ticker·marketCap·daily 구조, 8개 candle 열, 종목별 최대20봉을 확인했다. gzip은 806,253B였으며 12회 동일 SHA였다. 단일 클라이언트 완료시간 p50 162ms (범위 127–525ms)로, 이전 상이한 시점의 HIT와 matched 비교가 아니므로 지연 개선의 인과 근거로 쓰지 않는다.
+
+동일 배포의 fresh-generation timing ring은 KR `compact-v4` 단일 관측에서 전체 1,210ms, 첫 ticker write 200ms, 5개 batch query wall 400ms, 개별 query 완료 `[196,297,384,392,400]ms`, gzip 806,253B를 기록했다. 직전 로그의 단일 관측은 전체 4,300ms/첫 데이터 2,790ms/SQL wall 2,290ms였다. 표본이 각각 한 건이고 운영 부하/DB 상태가 통제되지 않아 차이를 새 batch 정책의 효과로 단정하지 않는다. 반복 fresh MISS와 동시성 조건을 맞춘 후속 측정이 필요하다.
+
+운영과 같은 gzip stream replay 24회(앞 8회 제외)는 `[500,500,500,500,336]` 대비 `[200,534,534,534,534]`에서 압축 stream p50이 51.64→52.39ms(+0.75ms), p90 61.42→59.89ms(−1.53ms), gzip 806,723→806,245B(−478B)였다. 전체 압축 완료 중앙값은 개선되지 않았으므로 이번 변경은 작은 첫 query가 만드는 stream 첫 데이터 지연을 낮출 수 있다는 제한된 관측에 근거한다. DB transfer probe는 v4 직접 A/B가 아닌 compact-v2 summary SELECT proxy다.
+
+재발 감지는 KR v4 route test에서 2,336 ticker 순서, 5개 batch, 최대20봉을 검사하고 운영 배포 확인에서 gzip schema/parity와 first-data/total timing을 기록하는 방식으로 유지한다. 다음 개선은 운영 fresh MISS 반복 측정으로 query-first-write 지연과 전체 생성시간을 같은 조건에서 비교한다. 보고서와 공개 매뉴얼 갱신은 다음 문서 배포에 포함한다.
+
 ## 저장형 compact-v4 공백 수정 배포 후 결과 — 2026-12-01
 
 저장형 `compact_candle_columns`을 읽는 v4 경로에서 공통 batch whitespace minifier를 다시 적용한 commit `8efb6e9a`가 OCI workflow [46591196833](https://github.com/pjtss/StockMan/actions/runs/46591196833)에서 Verify·Package·Upload·Activate 모두 성공했다. 운영 공개 API `compact-v3`/`compact-v4`를 다시 GET해 gzip 해제 후 v4 candle columns를 v3 tuple로 복원하여 전체 envelope를 비교했다. KR/US 모두 deep equality, HTTP200, cache HIT, 8개 candle field, ticker 순서, 일봉 metadata, `returnedCount`, 종목별 최대20봉이 통과했다. 비교 스크립트의 첫 US 결과는 `chunks` envelope를 복원하지 않은 잘못된 비교였고, 올바른 chunk-aware 비교에서는 차이가 없었다.
