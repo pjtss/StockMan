@@ -24,7 +24,7 @@
 
 - [StockTitan FAQ — 공개 API 제공 여부 및 제품 기능](https://www.stocktitan.net/faq) (2026-10-06 확인)
 - [StockTitan 이용 약관 — Automated Access and Fair Use](https://www.stocktitan.net/terms-of-use) (2026-10-06 확인; 페이지 표기 최종 갱신일 2026-07-10)
-- [프로젝트 StockTitan RSS 연동 문서](stocktitan-rss.md)
+- [프로젝트 StockTitan RSS 연동 문서](/manuals/stocktitan-rss.md)
 
 ## 범위와 검증
 

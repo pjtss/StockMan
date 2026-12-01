@@ -2,13 +2,21 @@
 
 ## 외부 배포 파일
 
-- 사용자·AI용 상세 한국어 매뉴얼: [`/api-reference.md`](../../public/api-reference.md)
-- AI discovery index: [`/llms.txt`](../../public/llms.txt)
-- 구조화 문서 카탈로그: `GET /api/public/document-catalog` 및 [`/document-catalog.json`](../../public/document-catalog.json)
+- 사용자·AI용 상세 한국어 매뉴얼: [`/api-reference.md`](/api-reference.md)
+- AI discovery index: [`/llms.txt`](/llms.txt)
+- 구조화 문서 카탈로그: 개별 검색은 `GET /api/public/document-catalog?q=키워드&category=operations&limit=10`, 전체 탐색은 [`/document-catalog.json`](/document-catalog.json). `format`은 `md`·`json`·`html`을 구분한다. `id`는 저장소 상대 경로에서 지원 확장자를 제거하고 구분 문자를 `-`로 정규화한다. 검색 결과 `indexUrl`은 소유 인덱스, `related`는 문서별 최대 20개의 본문 연결이다.
 - Swagger식 공개 API 계약 검색: `GET /api/public/api-manual`
-- 카탈로그 문서 원문: `/manuals/...` (빌드 시 `docs/`에서 생성)
-- OpenAPI 3.1.1 JSON: [`/openapi.json`](../../public/openapi.json)
-- 전체 route method/access/source 인벤토리: [`route-inventory.json`](./route-inventory.json)
+- 발행 문서 원문: `/manuals/...`는 공개 제외 정책을 통과한 `docs/`의 모든 Markdown·HTML·JSON·CSV와 검토를 통과한 Office 참고 문서에서 생성한다. 검색 카탈로그에 들지 않는 대용량 JSON/CSV 및 Markdown도 발행본에는 포함하고, 문서나 README에서 연결되는 탐색 경로를 요구한다. Office 참고 문서는 수동 검토 목록으로 관리하고 ZIP 내부 XML의 인증정보·외부 링크·활성 삽입 파트를 검사한다. 발행 Markdown의 내부 링크는 공개된 문서 URL 또는 `public/` 정적 경로로 다시 쓰며, 발행 범위 밖 로컬 코드·데이터·문서는 링크를 제거하고 표시 문구를 보존한다.
+- 문서 발행 제외 정책은 `scripts/document-publication-policy.json`에서 관리한다. 환경·인증 정보가 있는 문서와 로컬 사용자 자료는 카탈로그 및 `public/manuals/`에 넣지 않으며, 배포 검증은 일반 문서 응답과 정확 제외 문서의 HTTP 404를 확인한다.
+- OpenAPI 3.1.1 JSON: [`/openapi.json`](/openapi.json)
+- 전체 route method/access/source 인벤토리: [`route-inventory.json`]
+
+## 기능별 API 계약 원문
+
+- [KIS 종목 탐지 API 카탈로그](/manuals/KIS_DETECTION_API_CATALOG.md) · [상장 일정 API](/manuals/LISTING_SCHEDULE_API.md)
+- [SEC·RSS 이벤트 공개 API](/manuals/stockman-events-api.md)
+
+새 route의 외부 공개 여부와 OpenAPI 반영은 아래 공개 범위 결정 및 생성 절차를 따른다. 이 문서들은 API별 계약 설명이고 `public/api-reference.md`와 OpenAPI JSON의 대체물이 아니다.
 
 Next.js `public/` 파일은 동일 경로에서 정적으로 제공한다. OpenAPI `servers`는 `/` 상대 경로를 쓰므로 로컬·스테이징·운영 도메인에 주소를 하드코딩하지 않는다. 실제 프로젝트 계약은 각 operation의 `x-code-path`와 현재 `app/api/**/route.ts` 구현이다.
 
@@ -26,7 +34,7 @@ API path는 현재 `/api`이며 major version prefix는 없다. OpenAPI `info.ve
 
 `scripts/api-surface.mjs`는 `app/api/**/route.ts`의 exported HTTP methods, path, 제한적 인증/side-effect 표식을 읽어 inventory와 public GET OpenAPI operation을 만든다.
 
-미국 OBV 다이버전스 공개 `GET /api/scan/us-obv-divergence`는 사전 계산 DB 스냅샷만 읽는다. 계산·쓰기 작업은 `POST /api/cron/us-obv-divergence-snapshot`에서 cron secret으로 보호하고 외부 OpenAPI에는 GET만 노출한다. 응답·query 계약은 [`public/api-reference.md`](../../public/api-reference.md)의 OBV 항목과 API surface generator의 응답 schema를 함께 갱신한다.
+미국 OBV 다이버전스 공개 `GET /api/scan/us-obv-divergence`는 사전 계산 DB 스냅샷만 읽는다. 계산·쓰기 작업은 `POST /api/cron/us-obv-divergence-snapshot`에서 cron secret으로 보호하고 외부 OpenAPI에는 GET만 노출한다. 응답·query 계약은 [`public/api-reference.md`](/api-reference.md)의 OBV 항목과 API surface generator의 응답 schema를 함께 갱신한다.
 
 공시 영향 이벤트의 분석·JSON 작성 계약은 무인증 `GET /api/public/market-impact-events/guide`에서 구조화 JSON으로 제공한다. `data/market-impact-event-guide.json`을 해당 응답의 단일 원본으로 관리하고, `guideVersion`과 `schemaVersion`을 분리해 안내 콘텐츠 변경과 응답 구조 변경을 구분한다. 이벤트 조회 API와 guide API는 모두 무인증 읽기 전용이며, 저장은 관리 JSON 변경 후 기존 배포 importer 경로로 운영 DB에 upsert한다.
 

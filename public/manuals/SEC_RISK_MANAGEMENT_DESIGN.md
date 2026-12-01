@@ -25,7 +25,7 @@
 - 원문 URL, accession, Form, filing date를 모든 리스크 근거에 연결한다.
 - 자동 요청은 식별 가능한 `SEC_USER_AGENT`, 초당 최대 10회, 429/403/5xx backoff를 사용한다.
 
-공식 기준은 [`docs/sec-edgar-official-reference.md`](./sec-edgar-official-reference.md)와 SEC의 [EDGAR API 문서](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)를 따른다.
+공식 기준은 [`docs/sec-edgar-official-reference.md`](/manuals/sec-edgar-official-reference.md)와 SEC의 [EDGAR API 문서](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)를 따른다.
 
 ## 3. 리스크 JSONB 계약
 

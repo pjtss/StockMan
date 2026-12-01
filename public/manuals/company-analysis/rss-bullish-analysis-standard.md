@@ -52,15 +52,15 @@ POSITIVE 종목은 반드시 촉매와 같은 회사/사건의 SEC·거래소·�
 
 ## 개선 기록과 연결
 
-- 개별 날짜별 다국가 RSS 링크 분석은 `docs/company-analysis/rss/rss-link-analysis-YYYY-MM-DD.md`에 저장하고 [`rss/README.md`](./rss/README.md)에 등록한다. 누적 분석 계약은 이 파일에서 관리한다.
+- 개별 날짜별 다국가 RSS 링크 분석은 `docs/company-analysis/rss/rss-link-analysis-YYYY-MM-DD.md`에 저장하고 [`rss/README.md`](/manuals/company-analysis/rss/README.md)에 등록한다. 누적 분석 계약은 이 파일에서 관리한다.
 - 매 분석 종료 시 실제 누락/오판/도구 한계를 결과 문서와 `DEVELOPMENT_LOG.md`에 기록하고, 재발 방지 가능한 기준이면 본 표준·RSS 런북·필요한 체크리스트를 함께 갱신한다.
 - 문서만 늘리지 않도록 다음 분석 시작 때 이 표준과 RSS 런북을 기준으로 적용하고, 후속 회차에서 발견된 변경 사항을 같은 누적 기준에 반영한다.
 - 커밋/푸시 전에는 프로젝트 규칙에 따라 build·test·run을 모두 검증한다. 이번처럼 문서만 갱신한 작업은 명시적 요청 없이는 커밋·푸시하지 않는다.
 
 ## 공식·프로젝트 기준
 
-- 프로젝트 [SEC 티커 기업 공시 분석 문서 기준](./sec-ticker-company-analysis-dossier-standard.md)
-- 프로젝트 [미국 시장 이벤트 분석 기준](./us-market-event-analysis-standard.md)
-- 프로젝트 [LLM 직접 RSS 호재 분석 운영 런북](../operations/llm-rss-bullish-report-runbook.md)
+- 프로젝트 [SEC 티커 기업 공시 분석 문서 기준](/manuals/operations/sec-ticker-company-analysis-dossier-standard.md)
+- 프로젝트 [미국 시장 이벤트 분석 기준](/manuals/operations/us-market-event-analysis-standard.md)
+- 프로젝트 [LLM 직접 RSS 호재 분석 운영 런북](/manuals/operations/llm-rss-bullish-report-runbook.md)
 - SEC [EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
 - SEC [Accessing EDGAR Data](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data)

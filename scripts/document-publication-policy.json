@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "stockman-document-publication-policy.v1",
+  "publicationRule": "Publish all Markdown, HTML, JSON, and CSV documentation assets unless they are local-only, credential-bearing, internal, or dedicated to authentication/security. Keep search catalog limits independent from static publication. Publish Office reference documents only from the reviewed allowlist.",
+  "manualAssets": [
+    {
+      "path": "docs/references/한국투자증권_오픈API_전체문서_20260727_030000.xlsx",
+      "reason": "Official KIS Open API reference workbook; content scan found no credentials, private paths, external links, or embedded active parts."
+    }
+  ],
+  "excludedPaths": [
+    {
+      "path": "docs/USER_AUTH_DESIGN.md",
+      "match": "exact",
+      "reason": "Dedicated authentication and security design document."
+    },
+    {
+      "path": "docs/kis-breaking-news-forwarder.md",
+      "match": "exact",
+      "reason": "Local webhook and cron credential configuration."
+    },
+    {
+      "path": "docs/architecture/local-us-rss-llm-alert-design.md",
+      "match": "exact",
+      "reason": "Local RSS agent token and channel webhook configuration."
+    },
+    {
+      "path": "docs/operations/us-common-stocks-100pct-risers-20261015.docx",
+      "match": "exact",
+      "reason": "Individual stock analysis report includes author metadata; keep unpublished until the owner approves privacy review and a verified scrubbed copy."
+    },
+    {
+      "path": "docs/api/route-inventory.json",
+      "match": "exact",
+      "reason": "Internal route and access classification inventory can expose private operational endpoints."
+    },
+    {
+      "path": "docs/operations/daily-candles-kr.json",
+      "match": "exact",
+      "reason": "Large local operational cache snapshot, not a documentation artifact."
+    },
+    {
+      "path": "docs/operations/daily-candles-us.json",
+      "match": "exact",
+      "reason": "Large local operational cache snapshot, not a documentation artifact."
+    },
+    {
+      "path": "docs/operations/us-common-stocks-user-tickers-turnover-rank-20261024.md",
+      "match": "exact",
+      "reason": "Derived ranking report based on a user-provided ticker list."
+    },
+    {
+      "path": "docs/company-analysis/rss/",
+      "match": "prefix",
+      "except": ["docs/company-analysis/rss/README.md"],
+      "reason": "Local-only analysis records based on user-provided RSS links."
+    },
+    {
+      "path": "docs/operations/debug-history/",
+      "match": "prefix",
+      "reason": "Local-only operational debug history."
+    }
+  ],
+  "localOnlyAssets": [
+    {
+      "path": "docs/operations/us-common-stocks-user-tickers-turnover-rank-20261024.csv",
+      "reason": "User-provided ticker input and derived turnover ranking; do not publish."
+    }
+  ],
+  "localOnlyLinkPrefixes": [
+    "reports/",
+    "scratch/"
+  ]
+}

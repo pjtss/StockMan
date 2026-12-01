@@ -224,6 +224,16 @@ flowchart LR
 
 사용자가 **“RSS 호재 분석 보고서”**라고 요청하면 로컬 실행기에서 운영 API를 읽기 전용 호출해 RSS를 가져오고, LLM이 직접 분석한 뒤 HTML을 로컬 Downloads에 저장한다. 운영 API에 분석 결과를 쓰거나 Discord로 발송하지 않는다. 이 문서는 키워드 호출 절차와 판단 기준의 source of truth다.
 
+## 미국 보통주 분당 감시
+
+- 같은 대화의 `미국 보통주 RSS 호재 감시` heartbeat가 매분 운영서버 StockTitan 저장 RSS를 read-only GET으로 확인한다. 실행 조건은 Codex 앱/PC와 프로젝트 workspace가 사용 가능한 상태인 것이다.
+- 자동 ledger는 [미국 보통주 RSS 호재 기록](us-common-stock-rss-bullish-ledger.md)이며 형식 예시는 [샘플](rss-bullish-monitor-sample-2026-11-24.md)이다. 중복 감시 커서는 gitignore 대상인 `.local-rss-analysis-inbox/us-common-stock-monitor-state.json`에 둔다. 각 item의 ID와 제목·요약·본문·링크·ticker·게시시각·contentStatus fingerprint로 신규/수정 행을 찾는다. 운영 수집이 반복될 때 기존 행의 `fetchedAt`도 갱신될 수 있으므로 해당 시각을 신규 판단에 쓰지 않는다. KST 날짜가 바뀌면 현재 응답 전체를 fingerprint baseline으로 처리해 과거 항목을 신규로 오인하지 않는다.
+- 원문 근거가 분명한 `POSITIVE` 및 명확한 ticker, 운영 `/api/public/us-stock-metadata?ticker=<TICKER>`로 확인한 활성 미국 `COMMON_STOCK` 마스터 조건을 모두 통과한 신규 항목만 기록한다. 상태 조회 실패·분류 불일치 시 fail-closed로 제외한다.
+- 문서의 호재 요약은 한국어 한 문장으로, 각 리스크도 각각 한국어 한 문장으로 쓴다. ticker 표기·원문 제목은 출처 식별이 필요할 때만 원문 그대로 인용할 수 있다.
+- 새 적격 호재를 ledger에 기록한 실행은 Codex 앱 푸시 알림으로 한국어 ticker·한 줄 호재·리스크별 한 줄 요약·원문 링크를 알린다. 변화가 없는 실행은 알림하지 않는다.
+- ETF/ETN/펀드/워런트/권리/유닛/우선주/DR/ADR/레버리지·인버스 등은 대상에서 제외한다. RSS 중복은 원문 링크 또는 외부 ID로 막는다. 운영 DB 쓰기, Discord/webhook 전송, 별도 LLM API 호출은 하지 않는다.
+- 오늘 당일 조회에서 RSS 241건 중 6건이 당일 게시로 나왔으나 본문·요약이 없는 `METADATA_ONLY`였다. 원문 근거가 없는 제목을 호재로 승격하지 않는 동작을 샘플에서 보여준다.
+
 ## 호출 방법
 
 - 기본 호출: **RSS 호재 분석 보고서**

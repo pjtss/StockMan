@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createConnection, createServer } from "node:net";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { join, relative } from "node:path";
 import { readLocalEnvFile } from "./local-env.mjs";
 import { stopChildProcess, waitForProcessExit } from "./child-process-lifecycle.mjs";
 import { createRuntimeStartupSignalTracker } from "./runtime-startup-signals.mjs";
@@ -15,6 +15,14 @@ const npm = isWindows ? "npm.cmd" : "npm";
 const verifyDistDir = process.env.DEPLOY_VERIFY_DIST_DIR || ".next-deploy-verify";
 const commandTimeoutMs = Number(process.env.DEPLOY_VERIFY_COMMAND_TIMEOUT_MS || 900_000);
 const smokeRequestTimeoutMs = Number(process.env.DEPLOY_VERIFY_SMOKE_REQUEST_TIMEOUT_MS || 30_000);
+
+function collectFilesRecursively(directory) {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? collectFilesRecursively(path) : entry.isFile() ? [path] : [];
+  });
+}
 
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -260,10 +268,43 @@ async function verifyRuntime() {
     if (stockMetadataOperation.security?.length || !stockMetadataOperation.parameters?.some((parameter) => parameter.name === "ticker" && parameter.required === true)) {
       throw new Error("Standalone OpenAPI smoke failed: stock metadata must be an anonymous GET with a required ticker parameter.");
     }
-    for (const [path, marker] of [["/api-reference.md", "StockMan 외부 읽기 전용 API 매뉴얼"], ["/llms.txt", "StockMan API"], ["/document-catalog.json", "stockman-document-catalog.v1"], ["/manuals/README.md", "StockMan 문서 인덱스"]]) {
+    for (const [path, marker] of [["/api-reference.md", "StockMan 외부 읽기 전용 API 매뉴얼"], ["/llms.txt", "StockMan API"], ["/document-catalog.json", "stockman-document-catalog.v1"], ["/manuals/README.md", "StockMan 문서 인덱스"], ["/manuals/architecture/README.md", "아키텍처·기능 설계 인덱스"], ["/manuals/fixtures/disclosure/README.md", "공시·투자 검증 fixture 인덱스"], ["/manuals/references/sec-filing-detail-summary/README.md", "SEC 공시 요약 계약 아카이브"], ["/manuals/operations/us-common-stocks-under-1-20261020.md", "미국 보통주 $1 이하 후보 목록"]]) {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(smokeRequestTimeoutMs) });
       const body = await response.text();
       if (!response.ok || !body.includes(marker)) throw new Error(`Standalone API documentation smoke failed for ${path}: HTTP ${response.status}`);
+    }
+    const publicationPolicy = JSON.parse(readFileSync(join(process.cwd(), "scripts", "document-publication-policy.json"), "utf8"));
+    const excludedDocumentPaths = new Set(publicationPolicy.localOnlyAssets.map((asset) => asset.path));
+    for (const item of publicationPolicy.excludedPaths.filter((entry) => entry.path.startsWith("docs/"))) {
+      if (item.match === "exact") excludedDocumentPaths.add(item.path);
+      if (item.match === "prefix") {
+        for (const file of collectFilesRecursively(join(process.cwd(), item.path))) {
+          const sourcePath = relative(process.cwd(), file).replaceAll("\\", "/");
+          if (item.except?.includes(sourcePath)) continue;
+          excludedDocumentPaths.add(sourcePath);
+        }
+      }
+    }
+    for (const sourcePath of excludedDocumentPaths) {
+      const route = `/manuals/${sourcePath.slice("docs/".length).split("/").map(encodeURIComponent).join("/")}`;
+      const response = await fetch(`http://127.0.0.1:${port}${route}`, { signal: AbortSignal.timeout(smokeRequestTimeoutMs) });
+      if (response.status !== 404) throw new Error(`Standalone documentation exclusion smoke failed for ${route}: expected HTTP 404, received ${response.status}`);
+    }
+    for (const asset of publicationPolicy.manualAssets) {
+      const route = `/manuals/${asset.path.slice("docs/".length).split("/").map(encodeURIComponent).join("/")}`;
+      const response = await fetch(`http://127.0.0.1:${port}${route}`, { signal: AbortSignal.timeout(smokeRequestTimeoutMs) });
+      const body = Buffer.from(await response.arrayBuffer());
+      if (!response.ok || response.headers.get("content-type") !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || body.subarray(0, 2).toString("ascii") !== "PK") {
+        throw new Error(`Standalone reviewed Office asset smoke failed for ${route}: HTTP ${response.status}, invalid XLSX response.`);
+      }
+    }
+    const manualAssetFiles = collectFilesRecursively(join(process.cwd(), "public", "manuals"))
+      .filter((file) => /\.(?:json|csv|xlsx)$/i.test(file));
+    for (const file of manualAssetFiles) {
+      const manualPath = relative(join(process.cwd(), "public", "manuals"), file).replaceAll("\\", "/");
+      const route = `/manuals/${manualPath.split("/").map(encodeURIComponent).join("/")}`;
+      const response = await fetch(`http://127.0.0.1:${port}${route}`, { method: "HEAD", signal: AbortSignal.timeout(smokeRequestTimeoutMs) });
+      if (!response.ok) throw new Error(`Standalone published data asset smoke failed for ${route}: HTTP ${response.status}`);
     }
     const catalogResponse = await fetch(`http://127.0.0.1:${port}/api/public/document-catalog?q=일봉&limit=5`, { signal: AbortSignal.timeout(smokeRequestTimeoutMs) });
     const catalogBody = await catalogResponse.json();

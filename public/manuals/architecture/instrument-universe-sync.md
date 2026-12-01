@@ -246,7 +246,7 @@ instrument_sync_runs
 
 현재 KR/US universe 테이블의 key는 `(market, code)`이며 importer는 해당 키의 현재 행을 upsert하고 `first_seen_at`, `last_seen_at`, `missing_runs`로 수집 관측을 관리한다. 이 구조는 해당 코드가 언제부터 법적으로 유효했는지, 같은 issuer의 다른 venue/security class와 동일 instrument인지, rename/transfer/reuse 이전 가격 봉의 identity가 연속되는지를 표현하지 않는다. `first_seen_at`/`last_seen_at`은 수집 관측이지 공식 listing effective interval이 아니다. 코드 행의 현재 `instrument_type`, 이름, venue 변화는 과거 행 snapshot의 증거가 되지 않는다.
 
-따라서 과거 시점 공시 귀속, ticker/venue successor 관계 또는 thesis outcome 검토는 현재 universe row만으로 완료됐다고 판정하지 않는다. 사용할 수 있는 승인된 time-effective alias/identity/eligibility assertion이 없으면 `UNRESOLVED`/`NOT_ATTRIBUTABLE`로 처리하고 기존 종목 대상/가격 시계열을 retarget하지 않는다. 제안되는 history 저장소와 마이그레이션은 이 운영 문서만으로 승인된 것이 아니다. 상세 데이터 계약은 [ITC 시점별 crosswalk](./kr-disclosure-event-architecture.md#종목-identity와-시점별-코드분류-crosswalk--itc-01itc-12), thesis 소비 조건은 [issuer/instrument/venue 귀속](./investment-thesis-journal-design.md#발행인증권상장-venue-귀속)을 참조한다.
+따라서 과거 시점 공시 귀속, ticker/venue successor 관계 또는 thesis outcome 검토는 현재 universe row만으로 완료됐다고 판정하지 않는다. 사용할 수 있는 승인된 time-effective alias/identity/eligibility assertion이 없으면 `UNRESOLVED`/`NOT_ATTRIBUTABLE`로 처리하고 기존 종목 대상/가격 시계열을 retarget하지 않는다. 제안되는 history 저장소와 마이그레이션은 이 운영 문서만으로 승인된 것이 아니다. 상세 데이터 계약은 [ITC 시점별 crosswalk](/manuals/architecture/kr-disclosure-event-architecture.md#종목-identity와-시점별-코드분류-crosswalk--itc-01itc-12), thesis 소비 조건은 [issuer/instrument/venue 귀속](/manuals/architecture/investment-thesis-journal-design.md#발행인증권상장-venue-귀속)을 참조한다.
 
 ### 12.2 공식 원천별 증거 책임과 coverage 경계
 
@@ -303,7 +303,7 @@ Evidence packet은 일반 API/로그에 원문 body나 bytes를 기본 복제하
 
 ### 12.6 Owner decision package와 review-state UI (제안)
 
-Policy owner evidence는 assertion-level packet을 그대로 decision ledger에 복사하지 않고, 결정 ID와 revision을 기준으로 scope-bound manifest로 제출한다. authoritative status와 필수 record field는 [decision lifecycle contract](../fixtures/disclosure/decision-register-lifecycle.v0.json), decision 의미·현재 상태 산정은 [decision register/evidence ledger 설계](./kr-disclosure-event-architecture.md#결정-종료-및-증거-추적-프로토콜-제안)를 재사용한다.
+Policy owner evidence는 assertion-level packet을 그대로 decision ledger에 복사하지 않고, 결정 ID와 revision을 기준으로 scope-bound manifest로 제출한다. authoritative status와 필수 record field는 [decision lifecycle contract](/manuals/fixtures/disclosure/decision-register-lifecycle.v0.json), decision 의미·현재 상태 산정은 [decision register/evidence ledger 설계](/manuals/architecture/kr-disclosure-event-architecture.md#결정-종료-및-증거-추적-프로토콜-제안)를 재사용한다.
 
 | package 구간 | 제출할 내용 | 통과 경계 |
 |---|---|---|
@@ -367,4 +367,4 @@ AMSMST.COD
 ## 12. 공식 참고
 
 - [KIS Developers](https://apiportal.koreainvestment.com/)
-- 프로젝트 내 KIS 공식 문서: [`docs/references/README.md`](../references/README.md)
+- 프로젝트 내 KIS 공식 문서: [`docs/references/README.md`](/manuals/references/README.md)

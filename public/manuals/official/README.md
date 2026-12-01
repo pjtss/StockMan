@@ -9,5 +9,7 @@
 
 ## 제공자
 
-- [OpenDART](./opendart/README.md)
-- [SEC EDGAR](./sec-edgar/README.md)
+- [OpenDART](/manuals/official/opendart/README.md)
+- [SEC EDGAR](/manuals/official/sec-edgar/README.md)
+
+제공자별 API 참고 문서는 [SEC EDGAR](/manuals/sec-edgar-official-reference.md), [StockTitan Open API](/manuals/stocktitan-open-api.md), [StockTitan RSS](/manuals/stocktitan-rss.md)에서 확인한다. KIS 공식 제공 원본은 [`docs/references/README.md`](/manuals/references/README.md)를 따른다.

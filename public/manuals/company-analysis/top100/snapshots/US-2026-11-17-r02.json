@@ -1,0 +1,4372 @@
+{
+  "schemaVersion": "stockman-company-top100.v1",
+  "market": "US",
+  "asOfDate": "2026-11-17",
+  "retrievedAt": "2026-11-19T02:29:44.377Z",
+  "timezone": "America/New_York",
+  "status": "provisional",
+  "revision": 2,
+  "supersedes": "US-2026-11-17.json",
+  "rankingMethod": "Official Nasdaq Stock Screener all-exchange marketCap rows joined to active KIS-master COMMON_STOCK instruments, SEC ticker-to-CIK mapping, and SEC submissions state of incorporation. One maximum Nasdaq screen marketCap row per SEC CIK is retained to prevent duplicate class rows; screen marketCap is a candidate ranking proxy, not independently verified fully diluted issuer value.",
+  "sources": [
+    {
+      "publisher": "Korea Investment & Securities (KIS)",
+      "title": "KIS Developers U.S. instrument masters archived 2026-08-18; common-stock classification",
+      "url": "https://apiportal.koreainvestment.com/",
+      "purpose": "classification",
+      "observedAt": "2026-08-18T00:00:00Z"
+    },
+    {
+      "publisher": "Nasdaq",
+      "title": "Official Stock Screener JSON (all exchanges), offsets 0 and 5000; latest complete prices cross-checked to 2026-11-17 historical close",
+      "url": "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=5000&offset=0&exchange=all; https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=5000&offset=5000&exchange=all",
+      "purpose": "universe",
+      "observedAt": "2026-11-19T02:29:44.377Z"
+    },
+    {
+      "publisher": "U.S. Securities and Exchange Commission",
+      "title": "Company Tickers and Exchanges JSON",
+      "url": "https://www.sec.gov/files/company_tickers_exchange.json",
+      "purpose": "classification",
+      "observedAt": "2026-11-19T02:29:44.377Z"
+    },
+    {
+      "publisher": "U.S. Securities and Exchange Commission",
+      "title": "EDGAR submissions API company metadata",
+      "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+      "purpose": "classification",
+      "observedAt": "2026-11-19T02:29:44.377Z"
+    }
+  ],
+  "coverage": [
+    {
+      "market": "NAS",
+      "masterEligibleCount": 3059,
+      "snapshotReturnedCount": 2873,
+      "freshSnapshotCount": 2873,
+      "missingSnapshotCount": 186
+    },
+    {
+      "market": "NYS",
+      "masterEligibleCount": 1723,
+      "snapshotReturnedCount": 1642,
+      "freshSnapshotCount": 1642,
+      "missingSnapshotCount": 81
+    },
+    {
+      "market": "AMS",
+      "masterEligibleCount": 240,
+      "snapshotReturnedCount": 220,
+      "freshSnapshotCount": 220,
+      "missingSnapshotCount": 20
+    }
+  ],
+  "rows": [
+    {
+      "rank": 1,
+      "issuerId": "US-0000320193",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000320193",
+      "issuerName": "Apple Inc.",
+      "primaryTicker": "AAPL",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AAPL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5114020167620,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 351.91,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/AAPL-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation CA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: AAPL=5114020167620.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 2,
+      "issuerId": "US-0000789019",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000789019",
+      "issuerName": "MICROSOFT CORP",
+      "primaryTicker": "MSFT",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MSFT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 3759436730004,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 506.24,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/MSFT-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation WA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MSFT=3759436730004.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 3,
+      "issuerId": "US-0001045810",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001045810",
+      "issuerName": "NVIDIA CORP",
+      "primaryTicker": "NVDA",
+      "exchange": "NAS",
+      "securityClasses": [
+        "NVDA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 3746586000000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 155.46,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/NVDA-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: NVDA=3746586000000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 4,
+      "issuerId": "US-0001652044",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001652044",
+      "issuerName": "Alphabet Inc.",
+      "primaryTicker": "GOOGL",
+      "exchange": "NAS",
+      "securityClasses": [
+        "GOOG",
+        "GOOGL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 3444778800000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 280.2,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/GOOGL-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: GOOGL=3444778800000; GOOG=3412814400000.",
+        "Known multi-class issuer; use existing SEC dossier if available and verify unlisted classes/class-specific shares before final market-cap rank.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 5,
+      "issuerId": "US-0001018724",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001018724",
+      "issuerName": "AMAZON COM INC",
+      "primaryTicker": "AMZN",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMZN"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 2788600237734,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 257.89,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/AMZN-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: AMZN=2788600237734.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 6,
+      "issuerId": "US-0001181412",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001181412",
+      "issuerName": "SPACE EXPLORATION TECHNOLOGIES CORP",
+      "primaryTicker": "SPCX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "SPCX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1924436727565,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 141.7,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/SPCX-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SPCX=1924436727565.",
+        "Known multi-class issuer; use existing SEC dossier if available and verify unlisted classes/class-specific shares before final market-cap rank.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 7,
+      "issuerId": "US-0001326801",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001326801",
+      "issuerName": "Meta Platforms, Inc.",
+      "primaryTicker": "META",
+      "exchange": "NAS",
+      "securityClasses": [
+        "META"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1581981024244,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 618.87,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/META-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: META=1581981024244.",
+        "Known multi-class issuer; use existing SEC dossier if available and verify unlisted classes/class-specific shares before final market-cap rank.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 8,
+      "issuerId": "US-0001318605",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001318605",
+      "issuerName": "Tesla, Inc.",
+      "primaryTicker": "TSLA",
+      "exchange": "NAS",
+      "securityClasses": [
+        "TSLA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1502482822854,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 380.11,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/TSLA-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: TSLA=1502482822854.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 9,
+      "issuerId": "US-0000059478",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000059478",
+      "issuerName": "ELI LILLY & Co",
+      "primaryTicker": "LLY",
+      "exchange": "NYS",
+      "securityClasses": [
+        "LLY"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1331558739228,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 1415.43,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/LLY-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation IN; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: LLY=1331558739228.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 10,
+      "issuerId": "US-0001067983",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001067983",
+      "issuerName": "BERKSHIRE HATHAWAY INC",
+      "primaryTicker": "BRK/A",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BRK/A",
+        "BRK/B"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1302418580926,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 885472.57,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/BRK.B-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: BRK/A=1302418580926; BRK/B=1295523973937.",
+        "Known multi-class issuer; use existing SEC dossier if available and verify unlisted classes/class-specific shares before final market-cap rank.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 11,
+      "issuerId": "US-0000104169",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000104169",
+      "issuerName": "Walmart Inc.",
+      "primaryTicker": "WMT",
+      "exchange": "NAS",
+      "securityClasses": [
+        "WMT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1011711320652,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 127.52,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../../us/trillion-dollar/WMT-cashflow-balance-sheet-2026-11-18.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: WMT=1011711320652.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "기존 미국 초대형주 dossier와 SEC CIK 일치 확인. top100 공통 템플릿·최신성·모든 필수 필드 대조 전이므로 진행 중으로만 집계."
+      ]
+    },
+    {
+      "rank": 12,
+      "issuerId": "US-0000019617",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000019617",
+      "issuerName": "JPMORGAN CHASE & CO",
+      "primaryTicker": "JPM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "JPM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 876324581875,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 329.99,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/JPM-jpmorgan-chase-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: JPM=876324581875.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 13,
+      "issuerId": "US-0000002488",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000002488",
+      "issuerName": "ADVANCED MICRO DEVICES INC",
+      "primaryTicker": "AMD",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 833176560104,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 503.41,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/AMD-advanced-micro-devices-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: AMD=833176560104.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 14,
+      "issuerId": "US-0000723125",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000723125",
+      "issuerName": "MICRON TECHNOLOGY INC",
+      "primaryTicker": "MU",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MU"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 806048524693,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 712.42,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MU-micron-technology-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MU=806048524693.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-10-09; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 15,
+      "issuerId": "US-0001403161",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001403161",
+      "issuerName": "VISA INC.",
+      "primaryTicker": "V",
+      "exchange": "NYS",
+      "securityClasses": [
+        "V"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 751810721297,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 416.97,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/V-visa-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: V=751810721297.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 16,
+      "issuerId": "US-0002115436",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0002115436",
+      "issuerName": "ExxonMobil Holdings Corp",
+      "primaryTicker": "XOM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "XOM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 682209161535,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 167.24,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/XOM-exxonmobil-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: XOM=682209161535.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-02; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 17,
+      "issuerId": "US-0000200406",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000200406",
+      "issuerName": "JOHNSON & JOHNSON",
+      "primaryTicker": "JNJ",
+      "exchange": "NYS",
+      "securityClasses": [
+        "JNJ"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 671206248366,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 278.82,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/JNJ-johnson-and-johnson-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NJ; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: JNJ=671206248366.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-21; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 18,
+      "issuerId": "US-0001141391",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001141391",
+      "issuerName": "Mastercard Inc",
+      "primaryTicker": "MA",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 562405163915,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 645.57,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MA-mastercard-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MA=562405163915.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-29; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 19,
+      "issuerId": "US-0001551152",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001551152",
+      "issuerName": "AbbVie Inc.",
+      "primaryTicker": "ABBV",
+      "exchange": "NYS",
+      "securityClasses": [
+        "ABBV"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 517752492190,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 292.91,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/ABBV-abbvie-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: ABBV=517752492190.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 20,
+      "issuerId": "US-0000909832",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000909832",
+      "issuerName": "COSTCO WHOLESALE CORP /NEW",
+      "primaryTicker": "COST",
+      "exchange": "NAS",
+      "securityClasses": [
+        "COST"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 491909027738,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 1110.08,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/COST-costco-wholesale-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation WA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: COST=491909027738.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-10-07; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 21,
+      "issuerId": "US-0000093410",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000093410",
+      "issuerName": "CHEVRON CORP",
+      "primaryTicker": "CVX",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CVX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 425101056465,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 216.29,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CVX-chevron-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CVX=425101056465.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 22,
+      "issuerId": "US-0000021344",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000021344",
+      "issuerName": "COCA COLA CO",
+      "primaryTicker": "KO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "KO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 425027950698,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 98.8,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/KO-coca-cola-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: KO=425027950698.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 23,
+      "issuerId": "US-0000080424",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000080424",
+      "issuerName": "PROCTER & GAMBLE Co",
+      "primaryTicker": "PG",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PG"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 398171966136,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 171.79,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PG-procter-and-gamble-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation OH; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PG=398171966136.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-22; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 24,
+      "issuerId": "US-0000858877",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000858877",
+      "issuerName": "CISCO SYSTEMS, INC.",
+      "primaryTicker": "CSCO",
+      "exchange": "NAS",
+      "securityClasses": [
+        "CSCO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 374966246780,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 95.11,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CSCO-cisco-systems-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CSCO=374966246780.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-17; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 25,
+      "issuerId": "US-0000310158",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000310158",
+      "issuerName": "Merck & Co., Inc.",
+      "primaryTicker": "MRK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MRK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 353491579202,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 143.39,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MRK-merck-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NJ; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MRK=353491579202.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 26,
+      "issuerId": "US-0000731766",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000731766",
+      "issuerName": "UNITEDHEALTH GROUP INC",
+      "primaryTicker": "UNH",
+      "exchange": "NYS",
+      "securityClasses": [
+        "UNH"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 349278573994,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 389.81,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/UNH-unitedhealth-group-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: UNH=349278573994.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 27,
+      "issuerId": "US-0000070858",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000070858",
+      "issuerName": "BANK OF AMERICA CORP /DE/",
+      "primaryTicker": "BAC",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BAC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 341215335347,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 49.45,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/BAC-bank-of-america-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: BAC=341215335347.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 28,
+      "issuerId": "US-0000354950",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000354950",
+      "issuerName": "HOME DEPOT, INC.",
+      "primaryTicker": "HD",
+      "exchange": "NYS",
+      "securityClasses": [
+        "HD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 338386390450,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 339.17,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/HD-home-depot-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: HD=338386390450.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-25; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 29,
+      "issuerId": "US-0000040545",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000040545",
+      "issuerName": "GENERAL ELECTRIC CO",
+      "primaryTicker": "GE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "GE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 337203398861,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 326.32,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/GE-ge-aerospace-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: GE=337203398861.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-20; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 30,
+      "issuerId": "US-0001413329",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001413329",
+      "issuerName": "Philip Morris International Inc.",
+      "primaryTicker": "PM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 302955894609,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 194.37,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PM-philip-morris-international-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation VA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PM=302955894609.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-23; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 31,
+      "issuerId": "US-0000050863",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000050863",
+      "issuerName": "INTEL CORP",
+      "primaryTicker": "INTC",
+      "exchange": "NAS",
+      "securityClasses": [
+        "INTC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 293228550000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 55.17,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/INTC-intel-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: INTC=293228550000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 32,
+      "issuerId": "US-0000895421",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000895421",
+      "issuerName": "MORGAN STANLEY",
+      "primaryTicker": "MS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 287169675000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 183.495,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MS-morgan-stanley-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MS=287169675000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 33,
+      "issuerId": "US-0000006951",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000006951",
+      "issuerName": "APPLIED MATERIALS INC /DE",
+      "primaryTicker": "AMAT",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMAT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 277148035019,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 349.23,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/AMAT-applied-materials-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DC; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: AMAT=277148035019.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-20; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 34,
+      "issuerId": "US-0000097476",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000097476",
+      "issuerName": "TEXAS INSTRUMENTS INC",
+      "primaryTicker": "TXN",
+      "exchange": "NAS",
+      "securityClasses": [
+        "TXN"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 270348085692,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 295.86,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/TXN-texas-instruments-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: TXN=270348085692.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-23; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 35,
+      "issuerId": "US-0000101829",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000101829",
+      "issuerName": "RTX Corp",
+      "primaryTicker": "RTX",
+      "exchange": "NYS",
+      "securityClasses": [
+        "RTX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 267189228504,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 198,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/RTX-rtx-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: RTX=267189228504.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-20; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 36,
+      "issuerId": "US-0000707549",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000707549",
+      "issuerName": "LAM RESEARCH CORP",
+      "primaryTicker": "LRCX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "LRCX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 263187837990,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 210.69,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/LRCX-lam-research-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: LRCX=263187837990.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-22; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 37,
+      "issuerId": "US-0000018230",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000018230",
+      "issuerName": "CATERPILLAR INC",
+      "primaryTicker": "CAT",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CAT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 261254241762,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 570.93,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CAT-caterpillar-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CAT=261254241762.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 38,
+      "issuerId": "US-0000097745",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000097745",
+      "issuerName": "THERMO FISHER SCIENTIFIC INC.",
+      "primaryTicker": "TMO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "TMO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 254651850918,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 687.29,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/TMO-thermo-fisher-scientific-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: TMO=254651850918.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 39,
+      "issuerId": "US-0001327567",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001327567",
+      "issuerName": "Palo Alto Networks Inc",
+      "primaryTicker": "PANW",
+      "exchange": "NAS",
+      "securityClasses": [
+        "PANW"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 253136270110,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 309.29,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PANW-palo-alto-networks-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PANW=253136270110.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-09-10; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 40,
+      "issuerId": "US-0000886982",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000886982",
+      "issuerName": "GOLDMAN SACHS GROUP INC",
+      "primaryTicker": "GS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "GS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 253035006628,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 877.27,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/GS-goldman-sachs-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: GS=253035006628.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-02; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 41,
+      "issuerId": "US-0000072971",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000072971",
+      "issuerName": "WELLS FARGO & COMPANY/MN",
+      "primaryTicker": "WFC",
+      "exchange": "NYS",
+      "securityClasses": [
+        "WFC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 248253021216,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 82.7,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/WFC-wells-fargo-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: WFC=248253021216.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 42,
+      "issuerId": "US-0000318154",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000318154",
+      "issuerName": "AMGEN INC",
+      "primaryTicker": "AMGN",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMGN"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 247699598616,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 457.93,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/AMGN-amgen-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: AMGN=247699598616.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 43,
+      "issuerId": "US-0001065280",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001065280",
+      "issuerName": "NETFLIX INC",
+      "primaryTicker": "NFLX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "NFLX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 245065529891,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 59.68,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/NFLX-netflix-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: NFLX=245065529891.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-21; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 44,
+      "issuerId": "US-0001596532",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001596532",
+      "issuerName": "Arista Networks, Inc.",
+      "primaryTicker": "ANET",
+      "exchange": "NYS",
+      "securityClasses": [
+        "ANET"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 235712973641,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 186.57,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/ANET-arista-networks-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: ANET=235712973641.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 45,
+      "issuerId": "US-0001535527",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001535527",
+      "issuerName": "CrowdStrike Holdings, Inc.",
+      "primaryTicker": "CRWD",
+      "exchange": "NAS",
+      "securityClasses": [
+        "CRWD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 224835612606,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 219.58,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CRWD-crowdstrike-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CRWD=224835612606.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-27; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 46,
+      "issuerId": "US-0000051143",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000051143",
+      "issuerName": "INTERNATIONAL BUSINESS MACHINES CORP",
+      "primaryTicker": "IBM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "IBM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 218455222868,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 231.14,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/IBM-ibm-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: IBM=218455222868.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-22; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 47,
+      "issuerId": "US-0000004962",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000004962",
+      "issuerName": "AMERICAN EXPRESS CO",
+      "primaryTicker": "AXP",
+      "exchange": "NYS",
+      "securityClasses": [
+        "AXP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 211740210724,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 315.77,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/AXP-american-express-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: AXP=211740210724.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-23; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 48,
+      "issuerId": "US-0000882095",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000882095",
+      "issuerName": "GILEAD SCIENCES, INC.",
+      "primaryTicker": "GILD",
+      "exchange": "NAS",
+      "securityClasses": [
+        "GILD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 211180052420,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 170.26,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/GILD-gilead-sciences-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: GILD=211180052420.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 49,
+      "issuerId": "US-0001996810",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001996810",
+      "issuerName": "GE Vernova Inc.",
+      "primaryTicker": "GEV",
+      "exchange": "NYS",
+      "securityClasses": [
+        "GEV"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 206379295443,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 779.74,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/GEV-ge-vernova-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: GEV=206379295443.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 50,
+      "issuerId": "US-0001571996",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001571996",
+      "issuerName": "Dell Technologies Inc.",
+      "primaryTicker": "DELL",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DELL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 205310295103,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 322.91,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/DELL-dell-technologies-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: DELL=205310295103.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-09-08; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 51,
+      "issuerId": "US-0001744489",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001744489",
+      "issuerName": "Walt Disney Co",
+      "primaryTicker": "DIS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DIS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 201953300058,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 116.96,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/DIS-walt-disney-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: DIS=201953300058.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-11-17; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 52,
+      "issuerId": "US-0000831001",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000831001",
+      "issuerName": "CITIGROUP INC",
+      "primaryTicker": "C",
+      "exchange": "NYS",
+      "securityClasses": [
+        "C"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 198524688000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 119.94,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/C-citigroup-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: C=198524688000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 53,
+      "issuerId": "US-0000063908",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000063908",
+      "issuerName": "MCDONALDS CORP",
+      "primaryTicker": "MCD",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MCD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 194606027463,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 275.73,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MCD-mcdonalds-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MCD=194606027463.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-06; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 54,
+      "issuerId": "US-0000077476",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000077476",
+      "issuerName": "PEPSICO INC",
+      "primaryTicker": "PEP",
+      "exchange": "NAS",
+      "securityClasses": [
+        "PEP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 193536489886,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 142.02,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PEP-pepsico-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NC; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PEP=193536489886.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-08; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 55,
+      "issuerId": "US-0000732712",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000732712",
+      "issuerName": "VERIZON COMMUNICATIONS INC",
+      "primaryTicker": "VZ",
+      "exchange": "NYS",
+      "securityClasses": [
+        "VZ"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 190402847556,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 45.94,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/VZ-verizon-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: VZ=190402847556.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-29; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 56,
+      "issuerId": "US-0000820313",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000820313",
+      "issuerName": "AMPHENOL CORP /DE/",
+      "primaryTicker": "APH",
+      "exchange": "NYS",
+      "securityClasses": [
+        "APH"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 188552784316,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 76.36,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/APH-amphenol-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: APH=188552784316.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 57,
+      "issuerId": "US-0000319201",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000319201",
+      "issuerName": "KLA CORP",
+      "primaryTicker": "KLAC",
+      "exchange": "NAS",
+      "securityClasses": [
+        "KLAC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 188356249604,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 144.56,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/KLAC-kla-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: KLAC=188356249604.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-29; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 58,
+      "issuerId": "US-0000006281",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000006281",
+      "issuerName": "ANALOG DEVICES INC",
+      "primaryTicker": "ADI",
+      "exchange": "NAS",
+      "securityClasses": [
+        "ADI"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 185913231957,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 383.67,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/ADI-analog-devices-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation MA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: ADI=185913231957.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-19; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 59,
+      "issuerId": "US-0002012383",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0002012383",
+      "issuerName": "BlackRock, Inc.",
+      "primaryTicker": "BLK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BLK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 182410349705,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 1181.235,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/BLK-blackrock-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: BLK=182410349705.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 60,
+      "issuerId": "US-0000001800",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000001800",
+      "issuerName": "ABBOTT LABORATORIES",
+      "primaryTicker": "ABT",
+      "exchange": "NYS",
+      "securityClasses": [
+        "ABT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 181438202121,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 104.76,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/ABT-abbott-laboratories-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation IL; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: ABT=181438202121.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 61,
+      "issuerId": "US-0000766704",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000766704",
+      "issuerName": "WELLTOWER INC.",
+      "primaryTicker": "WELL",
+      "exchange": "NYS",
+      "securityClasses": [
+        "WELL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 180229603093,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 245.675,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/WELL-welltower-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: WELL=180229603093.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-27; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 62,
+      "issuerId": "US-0000804328",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000804328",
+      "issuerName": "QUALCOMM INC/DE",
+      "primaryTicker": "QCOM",
+      "exchange": "NAS",
+      "securityClasses": [
+        "QCOM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 178336900000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 166.67,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/QCOM-qualcomm-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: QCOM=178336900000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 63,
+      "issuerId": "US-0001283699",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001283699",
+      "issuerName": "T-Mobile US, Inc.",
+      "primaryTicker": "TMUS",
+      "exchange": "NAS",
+      "securityClasses": [
+        "TMUS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 177851864671,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 167.9,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/TMUS-t-mobile-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: TMUS=177851864671.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 64,
+      "issuerId": "US-0000753308",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000753308",
+      "issuerName": "NEXTERA ENERGY INC",
+      "primaryTicker": "NEE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "NEE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 177264307261,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 84.52,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/NEE-nextera-energy-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation FL; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: NEE=177264307261.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-21; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 65,
+      "issuerId": "US-0000100885",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000100885",
+      "issuerName": "UNION PACIFIC CORP",
+      "primaryTicker": "UNP",
+      "exchange": "NYS",
+      "securityClasses": [
+        "UNP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 176557741098,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 297.11,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/UNP-union-pacific-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation UT; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: UNP=176557741098.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-22; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 66,
+      "issuerId": "US-0000315189",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000315189",
+      "issuerName": "DEERE & CO",
+      "primaryTicker": "DE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 174884434731,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 648.62,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/DE-deere-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: DE=174884434731.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-27; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 67,
+      "issuerId": "US-0000107263",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000107263",
+      "issuerName": "WILLIAMS COMPANIES, INC.",
+      "primaryTicker": "WMB",
+      "exchange": "NYS",
+      "securityClasses": [
+        "WMB"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 171306341671,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 67.45,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/WMB-williams-companies-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: WMB=171306341671.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-02; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 68,
+      "issuerId": "US-0001163165",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001163165",
+      "issuerName": "CONOCOPHILLIPS",
+      "primaryTicker": "COP",
+      "exchange": "NYS",
+      "securityClasses": [
+        "COP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 164994857204,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 139.55,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/COP-conocophillips-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: COP=164994857204.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 69,
+      "issuerId": "US-0000078003",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000078003",
+      "issuerName": "PFIZER INC",
+      "primaryTicker": "PFE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PFE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 162217837241,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 28.46,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PFE-pfizer-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PFE=162217837241.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 70,
+      "issuerId": "US-0001108524",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001108524",
+      "issuerName": "Salesforce, Inc.",
+      "primaryTicker": "CRM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CRM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 160172260000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 194.62,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CRM-salesforce-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CRM=160172260000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-27; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 71,
+      "issuerId": "US-0000313616",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000313616",
+      "issuerName": "DANAHER CORP /DE/",
+      "primaryTicker": "DHR",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DHR"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 158800975562,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 225.72,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/DHR-danaher-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: DHR=158800975562.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-21; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 72,
+      "issuerId": "US-0000316709",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000316709",
+      "issuerName": "SCHWAB CHARLES CORP",
+      "primaryTicker": "SCHW",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SCHW"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 158499287550,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 91.83,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SCHW-charles-schwab-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SCHW=158499287550.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-06; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 73,
+      "issuerId": "US-0000732717",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000732717",
+      "issuerName": "AT&T INC.",
+      "primaryTicker": "T",
+      "exchange": "NYS",
+      "securityClasses": [
+        "T"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 150290722290,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 22.31,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/T-att-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: T=150290722290.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-21; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 74,
+      "issuerId": "US-0001035267",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001035267",
+      "issuerName": "INTUITIVE SURGICAL INC",
+      "primaryTicker": "ISRG",
+      "exchange": "NAS",
+      "securityClasses": [
+        "ISRG"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 149240519911,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 430.53,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/ISRG-intuitive-surgical-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: ISRG=149240519911.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-21; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 75,
+      "issuerId": "US-0000109198",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000109198",
+      "issuerName": "TJX COMPANIES INC /DE/",
+      "primaryTicker": "TJX",
+      "exchange": "NYS",
+      "securityClasses": [
+        "TJX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 142848131432,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 129.865,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/TJX-tjx-companies-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: TJX=142848131432.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 76,
+      "issuerId": "US-0001543151",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001543151",
+      "issuerName": "Uber Technologies, Inc",
+      "primaryTicker": "UBER",
+      "exchange": "NYS",
+      "securityClasses": [
+        "UBER"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 140503006197,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 68.81,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/UBER-uber-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: UBER=140503006197.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 77,
+      "issuerId": "US-0000936468",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000936468",
+      "issuerName": "LOCKHEED MARTIN CORP",
+      "primaryTicker": "LMT",
+      "exchange": "NYS",
+      "securityClasses": [
+        "LMT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 136325078250,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 590.14,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/LMT-lockheed-martin-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation MD; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: LMT=136325078250.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-22; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 78,
+      "issuerId": "US-0000080661",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000080661",
+      "issuerName": "PROGRESSIVE CORP/OH/",
+      "primaryTicker": "PGR",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PGR"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 135935747120,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 234.63,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PGR-progressive-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation OH; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PGR=135935747120.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-02; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 79,
+      "issuerId": "US-0000875320",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000875320",
+      "issuerName": "VERTEX PHARMACEUTICALS INC / MA",
+      "primaryTicker": "VRTX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "VRTX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 135439825451,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 534.2,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/VRTX-vertex-pharmaceuticals-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation MA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: VRTX=135439825451.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 80,
+      "issuerId": "US-0001751008",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001751008",
+      "issuerName": "AppLovin Corp",
+      "primaryTicker": "APP",
+      "exchange": "NAS",
+      "securityClasses": [
+        "APP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 132177625808,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 398.94,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/APP-applovin-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: APP=132177625808.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 81,
+      "issuerId": "US-0001001838",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001001838",
+      "issuerName": "SOUTHERN COPPER CORP/",
+      "primaryTicker": "SCCO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SCCO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 131236273834,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 155.43,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SCCO-southern-copper-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SCCO=131236273834.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 82,
+      "issuerId": "US-0000064040",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000064040",
+      "issuerName": "S&P Global Inc.",
+      "primaryTicker": "SPGI",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SPGI"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 131124669000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 452.31,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SPGI-sp-global-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SPGI=131124669000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 83,
+      "issuerId": "US-0001835632",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001835632",
+      "issuerName": "Marvell Technology, Inc.",
+      "primaryTicker": "MRVL",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MRVL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 130430106000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 148.74,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MRVL-marvell-technology-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MRVL=130430106000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 84,
+      "issuerId": "US-0000012927",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000012927",
+      "issuerName": "BOEING CO",
+      "primaryTicker": "BA",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 129914243164,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 163.94,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/BA-boeing-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: BA=129914243164.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-27; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 85,
+      "issuerId": "US-0000764180",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000764180",
+      "issuerName": "ALTRIA GROUP, INC.",
+      "primaryTicker": "MO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 128883092174,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 77.48,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MO-altria-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation VA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MO=128883092174.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-29; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 86,
+      "issuerId": "US-0000927653",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000927653",
+      "issuerName": "MCKESSON CORP",
+      "primaryTicker": "MCK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MCK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 126023257889,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 1091.52,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/MCK-mckesson-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: MCK=126023257889.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 87,
+      "issuerId": "US-0000014272",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000014272",
+      "issuerName": "BRISTOL MYERS SQUIBB CO",
+      "primaryTicker": "BMY",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BMY"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 125465988307,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 61.38,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/BMY-bristol-myers-squibb-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: BMY=125465988307.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-29; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 88,
+      "issuerId": "US-0000060667",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000060667",
+      "issuerName": "LOWES COMPANIES INC",
+      "primaryTicker": "LOW",
+      "exchange": "NYS",
+      "securityClasses": [
+        "LOW"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 123740463890,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 220.55,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/LOW-lowes-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation NC; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: LOW=123740463890.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-08-27; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 89,
+      "issuerId": "US-0000829224",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000829224",
+      "issuerName": "STARBUCKS CORP",
+      "primaryTicker": "SBUX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "SBUX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 122549349000,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 107.49,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SBUX-starbucks-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation WA; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SBUX=122549349000.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-K filed 2026-11-12; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 90,
+      "issuerId": "US-0000008670",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000008670",
+      "issuerName": "AUTOMATIC DATA PROCESSING INC",
+      "primaryTicker": "ADP",
+      "exchange": "NAS",
+      "securityClasses": [
+        "ADP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 121700385291,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 308.29,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/ADP-adp-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: ADP=121700385291.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 91,
+      "issuerId": "US-0000310764",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000310764",
+      "issuerName": "STRYKER CORP",
+      "primaryTicker": "SYK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SYK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 120857973040,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 317.47,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SYK-stryker-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation MI; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SYK=120857973040.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 92,
+      "issuerId": "US-0001045609",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001045609",
+      "issuerName": "Prologis, Inc.",
+      "primaryTicker": "PLD",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PLD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 119303639195,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 125.515,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PLD-prologis-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation MD; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PLD=119303639195.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-28; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 93,
+      "issuerId": "US-0000076334",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000076334",
+      "issuerName": "Parker-Hannifin Corp",
+      "primaryTicker": "PH",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PH"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 116164150458,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 921.23,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/PH-parker-hannifin-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation OH; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: PH=116164150458.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 94,
+      "issuerId": "US-0001164727",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001164727",
+      "issuerName": "NEWMONT Corp /DE/",
+      "primaryTicker": "NEM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "NEM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 115651809559,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 111.29,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/NEM-newmont-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: NEM=115651809559.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-22; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 95,
+      "issuerId": "US-0001075531",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001075531",
+      "issuerName": "Booking Holdings Inc.",
+      "primaryTicker": "BKNG",
+      "exchange": "NAS",
+      "securityClasses": [
+        "BKNG"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 114872096156,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 154.46,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/BKNG-booking-holdings-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: BKNG=114872096156.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 96,
+      "issuerId": "US-0002023554",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0002023554",
+      "issuerName": "Sandisk Corp",
+      "primaryTicker": "SNDK",
+      "exchange": "NAS",
+      "securityClasses": [
+        "SNDK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 113438773353,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 797.24,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SNDK-sandisk-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SNDK=113438773353.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-30; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 97,
+      "issuerId": "US-0000927628",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000927628",
+      "issuerName": "CAPITAL ONE FINANCIAL CORP",
+      "primaryTicker": "COF",
+      "exchange": "NYS",
+      "securityClasses": [
+        "COF"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 112336316323,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 186.75,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/COF-capital-one-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: COF=112336316323.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-03; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 98,
+      "issuerId": "US-0001156375",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001156375",
+      "issuerName": "CME GROUP INC.",
+      "primaryTicker": "CME",
+      "exchange": "NAS",
+      "securityClasses": [
+        "CME"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 111517097949,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 311.56,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CME-cme-group-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CME=111517097949.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-10-23; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 99,
+      "issuerId": "US-0000064803",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000064803",
+      "issuerName": "CVS HEALTH Corp",
+      "primaryTicker": "CVS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CVS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 109778885330,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 85.8,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/CVS-cvs-health-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: CVS=109778885330.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-04; Company Facts extract available; original-note reconciliation pending."
+      ]
+    },
+    {
+      "rank": 100,
+      "issuerId": "US-0000092122",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000092122",
+      "issuerName": "SOUTHERN CO",
+      "primaryTicker": "SO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 108986474925,
+      "marketCapStatus": "exchange-reported",
+      "currency": "USD",
+      "referencePrice": 93.61,
+      "listedShares": null,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-19T02:29:44.377Z",
+      "fetchedAt": "2026-11-19T02:29:44.377Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../US/SO-southern-company-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from SEC submissions.",
+        "Nasdaq marketCap field is used once per issuer (maximum row across mapped listed common classes), never summed; class rows may represent issuer-wide screen estimates rather than class-specific equity values. Symbols: SO=108986474925.",
+        "KIS official master identifies listed instrument as common stock; issuer-wide valuation still provisional until shares/price basis checked.",
+        "SEC 10-Q filed 2026-11-05; Company Facts extract available; original-note reconciliation pending."
+      ]
+    }
+  ],
+  "excludedCandidates": [
+    {
+      "ticker": "TSM",
+      "issuerName": "Taiwan Semiconductor Manufacturing Company Ltd.",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SKHY",
+      "issuerName": "SK hynix Inc. American Depositary Shares",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "ASML",
+      "issuerName": "ASML Holding N.V. New York Registry Shares",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "GOOGM",
+      "issuerName": "Alphabet Inc. Depositary Shares representing a 1/20th Interest in a Share of Series A Mandatory Convertible Preferred Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "GOOGN",
+      "issuerName": "Alphabet Inc. Depositary Shares representing a 1/20th Interest in a Share of Series B Mandatory Convertible Preferred Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "NVS",
+      "issuerName": "Novartis AG Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "HSBC",
+      "issuerName": "HSBC Holdings, plc. Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "AZN",
+      "issuerName": "AstraZeneca PLC Ordinary Shares",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "TM",
+      "issuerName": "Toyota Motor Corporation Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SAP",
+      "issuerName": "SAP  SE ADS",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SHEL",
+      "issuerName": "Shell PLC American Depositary Shares (each representing two (2) Ordinary Shares) ",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "MUFG",
+      "issuerName": "Mitsubishi UFJ Financial Group, Inc. Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "CCZ",
+      "issuerName": "Comcast Holdings ZONES",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "BABA",
+      "issuerName": "Alibaba Group Holding Limited American Depositary Shares each representing eight Ordinary share",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "KOF",
+      "issuerName": "Coca Cola Femsa S.A.B. de C.V.  American Depositary Shares, each representing 10 Units (each Unit consists of 3 Series B Shares and 5 Series L Shares)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "TTE",
+      "issuerName": "TotalEnergies SE Ordinary Shares",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "ARM",
+      "issuerName": "Arm Holdings plc American Depositary Shares",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "BHP",
+      "issuerName": "BHP Group Limited American Depositary Shares (Each representing two Ordinary Shares)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "NVO",
+      "issuerName": "Novo Nordisk A/S Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SAN",
+      "issuerName": "Banco Santander, S.A. Sponsored ADR (Spain)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "BUD",
+      "issuerName": "Anheuser-Busch Inbev SA Sponsored ADR (Belgium)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SONY",
+      "issuerName": "Sony Group Corporation American Depositary Shares ",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SMFG",
+      "issuerName": "Sumitomo Mitsui Financial Group Inc Unsponsored American Depositary Shares (Japan)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "BBVA",
+      "issuerName": "Banco Bilbao Vizcaya Argentaria S.A. Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "UL",
+      "issuerName": "Unilever PLC American Depositary Shares (each representing One Ordinary Share)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "HDB",
+      "issuerName": "HDFC Bank Limited Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "BTI",
+      "issuerName": "British American Tobacco  Industries, p.l.c. Common Stock ADR",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "METAM",
+      "issuerName": "Meta Platforms, Inc. Depositary Shares representing a 1/20th Interest in a Share of Series A Mandatory Convertible Preferred Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "TBB",
+      "issuerName": "AT&T Inc. 5.350% Global Notes due 2066",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "IBN",
+      "issuerName": "ICICI Bank Limited Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "MFG",
+      "issuerName": "Mizuho Financial Group, Inc. Sponosred ADR (Japan)",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "BP",
+      "issuerName": "BP p.l.c. Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "SNY",
+      "issuerName": "Sanofi ADS",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "PBR",
+      "issuerName": "Petroleo Brasileiro S.A. Petrobras ADS",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "PDD",
+      "issuerName": "PDD Holdings Inc. American Depositary Shares",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "EQNR",
+      "issuerName": "Equinor ASA",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "EMP",
+      "issuerName": "Entergy Mississippi, LLC First Mortgage Bonds, 4.90% Series Due October 1, 2066",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "ENJ",
+      "issuerName": "Entergy New Orleans, LLC First Mortgage Bonds, 5.0% Series due December 1, 2052",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "CGABL",
+      "issuerName": "The Carlyle Group Inc. 4.625% Subordinated Notes due 2061",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "DHCNL",
+      "issuerName": "Diversified Healthcare Trust 6.25% Senior Notes Due 2046",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "ENO",
+      "issuerName": "Entergy New Orleans, LLC First Mortgage Bonds, 5.50% Series due April 1, 2066",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "DHCNI",
+      "issuerName": "Diversified Healthcare Trust 5.625% Senior Notes due 2042",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "ELC",
+      "issuerName": "Entergy Louisiana, Inc. Collateral Trust Mortgage Bonds, 4.875 % Series due September 1, 2066",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "OBAI",
+      "issuerName": "Our Bond, Inc. Common Stock",
+      "reason": "non-common-security",
+      "sourceRefs": [
+        0,
+        1
+      ]
+    },
+    {
+      "ticker": "TOWN",
+      "issuerName": "TowneBank Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "NBN",
+      "issuerName": "Northeast Bank Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "RCBC",
+      "issuerName": "River City Bank Common stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "HIFS",
+      "issuerName": "Hingham Institution for Savings Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "FRBA",
+      "issuerName": "First Bank Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "SSBI",
+      "issuerName": "Summit State Bank Common Stock",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "AVGO",
+      "issuerName": "Broadcom Inc.",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "PLTR",
+      "issuerName": "Palantir Technologies Inc.",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "ORCL",
+      "issuerName": "ORACLE CORP",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "RY",
+      "issuerName": "ROYAL BANK OF CANADA",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "LIN",
+      "issuerName": "LINDE PLC",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "TD",
+      "issuerName": "TORONTO DOMINION BANK",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "SHOP",
+      "issuerName": "SHOPIFY INC.",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "ACN",
+      "issuerName": "Accenture plc",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "UBS",
+      "issuerName": "UBS Group AG",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "CB",
+      "issuerName": "Chubb Ltd",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "ETN",
+      "issuerName": "Eaton Corp plc",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "MDT",
+      "issuerName": "Medtronic plc",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "SPOT",
+      "issuerName": "Spotify Technology S.A.",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "STX",
+      "issuerName": "Seagate Technology Holdings plc",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "BMO",
+      "issuerName": "BANK OF MONTREAL /CAN/",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "BNS",
+      "issuerName": "BANK OF NOVA SCOTIA",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    }
+  ],
+  "limitations": [
+    "Nasdaq screener response asOf is null; its last-sale values were cross-checked against official Nasdaq historical close for 2026-11-17, but all 100 prices/share counts were not independently reconstructed.",
+    "KIS U.S. master archive is dated 2026-08-18; newly listed or reclassified securities since that date may be missing.",
+    "Nasdaq screener marketCap methodology and class-share basis are not fully disclosed. Maximum class-row value avoids duplicate summation but may not equal full issuer market capitalization.",
+    "Unlisted common classes are not included unless represented by listed screen marketCap. Existing SEC dossiers for Alphabet, Meta, Berkshire, SpaceX contain class-specific share analyses and must be reconciled before setting verified status.",
+    "KIS master text identifies SOJC/SOJD as subordinated notes despite securityType 2; these were excluded fail-closed from the common-stock candidate set.",
+    "Only 100 selected issuer assessments are not started; this snapshot does not imply cashflow or balance-sheet analysis completion."
+  ]
+}

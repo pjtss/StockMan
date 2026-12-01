@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stockman.r-e.kr/manuals/company-analysis/top100/snapshot.schema.json",
+  "title": "Market capitalization top 100 issuer snapshot",
+  "description": "기준일별 국내 또는 미국 보통주 시가총액 상위 100개 issuer 스냅샷 계약. 재무 평가값은 별도 dossier에서 관리한다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "market",
+    "asOfDate",
+    "retrievedAt",
+    "timezone",
+    "status",
+    "rankingMethod",
+    "sources",
+    "rows"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "stockman-company-top100.v1" },
+    "market": { "enum": ["KR", "US"] },
+    "asOfDate": { "type": "string", "format": "date" },
+    "retrievedAt": { "type": "string", "format": "date-time" },
+    "timezone": { "enum": ["Asia/Seoul", "America/New_York"] },
+    "status": { "enum": ["provisional", "verified", "superseded"] },
+    "revision": { "type": "integer", "minimum": 1 },
+    "supersedes": { "type": "string" },
+    "supersededBy": { "type": "string" },
+    "rankingMethod": {
+      "type": "string",
+      "minLength": 20,
+      "description": "거래소 시총 필드 사용 여부, 발행사 클래스 통합, 결측 처리 등을 사람이 재현할 수 있도록 설명한다."
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 100,
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/issuer" },
+      "description": "정확히 100개 issuer. rank와 issuerId는 각각 중복 불가; 자동 품질 게이트에서 1..100 연속 순위와 중복을 검사한다."
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["market", "masterEligibleCount", "snapshotReturnedCount", "freshSnapshotCount", "missingSnapshotCount"],
+        "properties": {
+          "market": { "enum": ["KOSPI", "KOSDAQ", "NAS", "NYS", "AMS"] },
+          "masterEligibleCount": { "type": "integer", "minimum": 0 },
+          "snapshotReturnedCount": { "type": "integer", "minimum": 0 },
+          "freshSnapshotCount": { "type": "integer", "minimum": 0 },
+          "missingSnapshotCount": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "excludedCandidates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/exclusion" },
+      "description": "100위 경계 주변에서 검토 후 제외한 후보 및 공식 사유."
+    },
+    "limitations": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publisher", "title", "url", "purpose", "observedAt"],
+      "properties": {
+        "publisher": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri" },
+        "purpose": { "enum": ["universe", "classification", "price", "shares", "filing"] },
+        "observedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rank",
+        "issuerId",
+        "issuerIdBasis",
+        "officialIssuerId",
+        "issuerName",
+        "primaryTicker",
+        "exchange",
+        "securityClasses",
+        "securityType",
+        "active",
+        "marketCap",
+        "marketCapStatus",
+        "currency",
+        "referencePrice",
+        "listedShares",
+        "priceAsOfDate",
+        "sharesAsOfDate",
+        "observedAt",
+        "fetchedAt",
+        "sourceRefs",
+        "assessmentStatus"
+      ],
+      "properties": {
+        "rank": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "issuerId": { "type": "string", "pattern": "^(KR|US)-[A-Za-z0-9.-]+$" },
+        "issuerIdBasis": { "enum": ["DART_CORP_CODE", "KIS_STOCK_CODE_FALLBACK", "SEC_CIK"] },
+        "officialIssuerId": { "type": ["string", "null"] },
+        "issuerName": { "type": "string", "minLength": 1 },
+        "primaryTicker": { "type": "string", "minLength": 1 },
+        "exchange": { "type": "string", "minLength": 1 },
+        "securityClasses": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "securityType": { "const": "COMMON_STOCK" },
+        "active": { "const": true },
+        "marketCap": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "enum": ["KRW", "USD"] },
+        "referencePrice": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "listedShares": { "type": ["integer", "null"], "minimum": 1 },
+        "priceAsOfDate": { "type": ["string", "null"], "format": "date" },
+        "sharesAsOfDate": { "type": ["string", "null"], "format": "date" },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "fetchedAt": { "type": "string", "format": "date-time" },
+        "marketCapStatus": { "enum": ["exchange-reported", "broker-reported", "calculated-proxy"] },
+        "sourceRefs": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+        "assessmentStatus": { "enum": ["not-started", "in-progress", "complete", "blocked-by-data"] },
+        "dossierPath": { "type": ["string", "null"] },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "exclusion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticker", "issuerName", "reason", "sourceRefs"],
+      "properties": {
+        "ticker": { "type": "string" },
+        "issuerName": { "type": "string" },
+        "reason": { "enum": ["non-common-security", "inactive", "foreign-issuer", "duplicate-class", "outside-top-100", "unverified-classification"] },
+        "sourceRefs": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }
+      }
+    }
+  }
+}

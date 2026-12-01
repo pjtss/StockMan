@@ -16,6 +16,12 @@ function collectSourceFiles(directory) {
 }
 const required = [
   "docs/README.md",
+  "docs/architecture/README.md",
+  "docs/design/README.md",
+  "docs/fixtures/README.md",
+  "docs/development/README.md",
+  "docs/operations/README.md",
+  "docs/official/README.md",
   "docs/architecture/code-structure.md",
   "docs/architecture/documentation-and-srp.md",
   "docs/architecture/project-architecture.md",
@@ -31,6 +37,7 @@ const required = [
   "docs/api/README.md",
   "docs/api/route-inventory.json",
   "docs/api/document-catalog.mjs",
+  "scripts/document-publication-policy.json",
   "app/api/public/document-catalog/route.ts",
   "app/api/public/api-manual/route.ts",
   "scripts/api-surface.mjs",
@@ -2999,13 +3006,14 @@ if (existsSync(krArchitecturePath)) {
     || investmentThesisJournalById.get(requiredInvestmentThesisJournalIds[48])?.expected?.otherUserReadAllowed !== false
   const investmentThesisJournalDocument = readFileSync(join(root, "docs", "architecture", "investment-thesis-journal-design.md"), "utf8");
   const investmentThesisJournalIndex = readFileSync(join(root, "docs", "architecture", "kr-disclosure-investment-planning-index.md"), "utf8");
-  const investmentThesisJournalCatalog = readFileSync(join(root, "docs", "README.md"), "utf8");
+  const investmentThesisJournalArchitectureIndex = readFileSync(join(root, "docs", "architecture", "README.md"), "utf8");
+  const investmentThesisJournalFixtureIndex = readFileSync(join(root, "docs", "fixtures", "README.md"), "utf8");
   const investmentThesisJournalArchitecture = readFileSync(krArchitecturePath, "utf8");
   const requiredInvestmentThesisJournalTerms = ["상태: 제품 설계 제안", "broker 연동", "watchlist", "사전 고정한 horizon/measure", "FACTUAL_CLAIM", "CONDITIONAL_SCENARIO", "NOT_TRIGGERED", "MIXED_OR_UNCLEAR", "`FORECAST` cohort", "적중률·수익률 headline", "sourceOccurrenceAt", "sourceFirstAvailableAt", "systemRetrievedAt", "LATE_PREMISE_CORRECTION", "LATE_PRICE_REVISION", "REOPEN_REQUIRED", "AMBIGUOUS_DST", "NONEXISTENT_LOCAL_TIME", "SOURCE_CONFLICT", "exchange calendar snapshot", "발행인·증권·상장 venue 귀속", "공시 subject에서 thesis 가격 outcome까지의 attribution lineage", "Claim locator와 attribution 보류 사유", "https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019001", "https://www.sec.gov/divisions/corpfin/forms/8-k.htm", "identityAssertionId/revision", "attributionDecisionRef", "exactSourceLocator", "PARTY_ROLE_UNRESOLVED", "DIRECT_IMPACT_EVIDENCE_MISSING", "SOURCE_RIGHTS_UNRESOLVED", "COMMON_STOCK`으로 확인", "depositary receipt", "상장 venue", "IANA timezone database 설명", "NOT_OBSERVED", "RIGHTS_BLOCKED", "수익률 0이나 thesis 실패로 변환하지 않는다", "KR-PERSONAL-THESIS-UX-01", "ITJ-01`–`ITJ-49", "본문을 붙여넣지 않는다", "claim/revision reference"];
   const missingInvestmentThesisJournalTerms = requiredInvestmentThesisJournalTerms.filter((term) => !investmentThesisJournalDocument.includes(term));
   const missingInvestmentThesisJournalLinks = [
     ...(!investmentThesisJournalIndex.includes("investment-thesis-journal-design.md") || !investmentThesisJournalIndex.includes("investment-thesis-journal.v0.json") ? ["planning index link"] : []),
-    ...(!investmentThesisJournalCatalog.includes("investment-thesis-journal-design.md") || !investmentThesisJournalCatalog.includes("investment-thesis-journal.v0.json") ? ["docs README catalog link"] : []),
+    ...(!investmentThesisJournalArchitectureIndex.includes("investment-thesis-journal-design.md") || !investmentThesisJournalFixtureIndex.includes("investment-thesis-journal.v0.json") ? ["owning category index link"] : []),
     ...(!investmentThesisJournalArchitecture.includes("개인 투자 thesis journal 기획") ? ["parent architecture link"] : []),
   ];
   if (invalidInvestmentThesisJournalStructure || invalidInvestmentThesisJournalSafety || missingInvestmentThesisJournalTerms.length || missingInvestmentThesisJournalLinks.length) {

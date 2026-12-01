@@ -1,0 +1,3773 @@
+{
+  "schemaVersion": "stockman-company-top100.v1",
+  "market": "KR",
+  "asOfDate": "2026-11-18",
+  "retrievedAt": "2026-11-19T02:13:35.087Z",
+  "timezone": "Asia/Seoul",
+  "status": "provisional",
+  "rankingMethod": "KIS official active COMMON_STOCK rows (master archived 2026-10-24) joined by market+code to StockMan read-only KIS_DOMESTIC_PRICE snapshots observed 2026-11-18; DART official corpCode.xml stock_code crosswalk confirms 100 unique legal issuer IDs within the selected rows. MarketCap remains broker-reported per common stock code; ranks are not yet cross-checked against same-day KRX issuer-level capitalization, and 93 of 2,438 eligible instruments lack a fresh cap snapshot, so status remains provisional.",
+  "sources": [
+    {
+      "publisher": "Korea Investment & Securities (KIS)",
+      "title": "KIS Developers official domestic stock master; archived 2026-10-24",
+      "url": "https://apiportal.koreainvestment.com/",
+      "purpose": "classification",
+      "observedAt": "2026-10-24T09:55:03Z"
+    },
+    {
+      "publisher": "StockMan public read API (KIS_DOMESTIC_PRICE snapshots)",
+      "title": "Read-only operating fundamental snapshots; payload source field is KIS_DOMESTIC_PRICE",
+      "url": "https://stockman.r-e.kr/api/public/instrument-fundamentals?market=KR&codes=005930,000660",
+      "purpose": "universe",
+      "observedAt": "2026-11-19T02:13:35.087Z"
+    },
+    {
+      "publisher": "Financial Supervisory Service OpenDART",
+      "title": "Official corporation code file (corp_code, corp_name, stock_code, modify_date), downloaded 2026-11-19",
+      "url": "https://opendart.fss.or.kr/api/corpCode.xml",
+      "purpose": "classification",
+      "observedAt": "2026-11-19T02:38:30.269Z"
+    },
+    {
+      "publisher": "Financial Supervisory Service OpenDART",
+      "title": "SK hynix 2026 Q3 report, issued shares after Nov. 5 treasury-share cancellation",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001715",
+      "purpose": "universe",
+      "observedAt": "2026-11-20"
+    },
+    {
+      "publisher": "Financial Supervisory Service OpenDART",
+      "title": "Samsung Electronics 2026 Q3 report; share capital and subsequent treasury-share transactions",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116001482",
+      "purpose": "universe",
+      "observedAt": "2026-11-20"
+    }
+  ],
+  "rows": [
+    {
+      "rank": 1,
+      "issuerId": "KR-00126380",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126380",
+      "issuerName": "삼성전자",
+      "primaryTicker": "005930",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "005930"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1140024300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": "2026-09-30",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        4
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/005930-samsung-electronics-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성전자; modify_date=20251201. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending.",
+        "OpenDART Q3 filing reports issued common shares of 5,846,278,608 at 2026-09-30. After-period 9,056,305 treasury-share purchases do not alter issued shares; count matches KIS snapshot. sharesAsOfDate=2026-09-30, priceAsOfDate=2026-11-18; market cap remains broker-reported."
+      ],
+      "referencePrice": 195000,
+      "listedShares": 5846278608,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 2,
+      "issuerId": "KR-00164779",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00164779",
+      "issuerName": "SK하이닉스",
+      "primaryTicker": "000660",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000660"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 812819000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": "2026-11-05",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000660-sk-hynix-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=SK하이닉스; modify_date=20240328. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending.",
+        "DART Q3 filing reports 730,492,365 issued shares at 2026-09-30; 23,693,272 treasury shares were canceled 2026-11-05, leaving 706,799,093 issued shares, matching KIS snapshot. sharesAsOfDate=2026-11-05; priceAsOfDate=2026-11-18. Market cap remains broker-reported."
+      ],
+      "referencePrice": 1150000,
+      "listedShares": 706799093,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 3,
+      "issuerId": "KR-01596425",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01596425",
+      "issuerName": "SK스퀘어",
+      "primaryTicker": "402340",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "402340"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 93798000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/402340-sk-square-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=SK스퀘어; modify_date=20260326. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 711000,
+      "listedShares": 131923998,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 4,
+      "issuerId": "KR-01515323",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01515323",
+      "issuerName": "LG에너지솔루션",
+      "primaryTicker": "373220",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "373220"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 71721000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/373220-lg-energy-solution-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG에너지솔루션; modify_date=20250812. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 306500,
+      "listedShares": 234000000,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 5,
+      "issuerId": "KR-00877059",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00877059",
+      "issuerName": "삼성바이오로직스",
+      "primaryTicker": "207940",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "207940"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 63464900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/207940-samsung-biologics-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성바이오로직스; modify_date=20240701. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 1371000,
+      "listedShares": 46290951,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 6,
+      "issuerId": "KR-00126371",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126371",
+      "issuerName": "삼성전기",
+      "primaryTicker": "009150",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "009150"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 60501900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/009150-samsung-electro-mechanics-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성전기; modify_date=20230102. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 810000,
+      "listedShares": 74693696,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 7,
+      "issuerId": "KR-00688996",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00688996",
+      "issuerName": "KB금융",
+      "primaryTicker": "105560",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "105560"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 55331300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/105560-kb-financial-group-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=KB금융; modify_date=20250108. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 156000,
+      "listedShares": 354687734,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 8,
+      "issuerId": "KR-00164742",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00164742",
+      "issuerName": "현대차",
+      "primaryTicker": "005380",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "005380"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 54122100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/005380-hyundai-motor-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=현대자동차; modify_date=20260331. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 266000,
+      "listedShares": 203466492,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 9,
+      "issuerId": "KR-00126256",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126256",
+      "issuerName": "삼성생명",
+      "primaryTicker": "032830",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "032830"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 50800000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/032830-samsung-life-insurance-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성생명; modify_date=20240322. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 254000,
+      "listedShares": 200000000,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 10,
+      "issuerId": "KR-00413046",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00413046",
+      "issuerName": "셀트리온",
+      "primaryTicker": "068270",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "068270"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 48166800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/068270-celltrion-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=셀트리온; modify_date=20260325. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corpCode.xml crosswalk and FY2023-FY2025/2026Q3 consolidated account extraction; dossier in progress, original-note reconciliation pending."
+      ],
+      "referencePrice": 207500,
+      "listedShares": 232129189,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 11,
+      "issuerId": "KR-00149655",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00149655",
+      "issuerName": "삼성물산",
+      "primaryTicker": "028260",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "028260"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 43947400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/028260-samsung-ct-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성물산; modify_date=20260323. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 271000,
+      "listedShares": 162167581,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 12,
+      "issuerId": "KR-00382199",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00382199",
+      "issuerName": "신한지주",
+      "primaryTicker": "055550",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "055550"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 40365900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/055550-shinhan-financial-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=신한지주; modify_date=20250908. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 87200,
+      "listedShares": 462911723,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 13,
+      "issuerId": "KR-00106641",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00106641",
+      "issuerName": "기아",
+      "primaryTicker": "000270",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000270"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 35957000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000270-kia-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:51:44.473Z; fetchedAt=2026-11-18T07:51:44.473Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=기아; modify_date=20260709. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 92100,
+      "listedShares": 390412998,
+      "observedAt": "2026-11-18T07:51:44.473Z",
+      "fetchedAt": "2026-11-18T07:51:44.473Z"
+    },
+    {
+      "rank": 14,
+      "issuerId": "KR-00181712",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00181712",
+      "issuerName": "SK",
+      "primaryTicker": "034730",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "034730"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 35490100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/034730-sk-inc-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:46:33.805Z; fetchedAt=2026-11-18T07:46:33.805Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=SK; modify_date=20240328. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 489500,
+      "listedShares": 72502703,
+      "observedAt": "2026-11-18T07:46:33.805Z",
+      "fetchedAt": "2026-11-18T07:46:33.805Z"
+    },
+    {
+      "rank": 15,
+      "issuerId": "KR-00126362",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126362",
+      "issuerName": "삼성SDI",
+      "primaryTicker": "006400",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "006400"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 35135300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/006400-samsung-sdi-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성SDI; modify_date=20260306. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 436000,
+      "listedShares": 80585530,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 16,
+      "issuerId": "KR-00547583",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00547583",
+      "issuerName": "하나금융지주",
+      "primaryTicker": "086790",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "086790"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 33546100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/086790-hana-financial-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=하나금융지주; modify_date=20260930. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 123800,
+      "listedShares": 270969910,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 17,
+      "issuerId": "KR-00126566",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126566",
+      "issuerName": "한화에어로스페이스",
+      "primaryTicker": "012450",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "012450"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 32588100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/012450-hanwha-aerospace-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한화에어로스페이스; modify_date=20260921. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 632000,
+      "listedShares": 51563401,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 18,
+      "issuerId": "KR-00164788",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00164788",
+      "issuerName": "현대모비스",
+      "primaryTicker": "012330",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "012330"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 31931200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/012330-hyundai-mobis-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=현대모비스; modify_date=20250312. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 355500,
+      "listedShares": 89820585,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 19,
+      "issuerId": "KR-00159616",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00159616",
+      "issuerName": "두산에너빌리티",
+      "primaryTicker": "034020",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "034020"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 27512100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/034020-doosan-enerbility-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:46:33.805Z; fetchedAt=2026-11-18T07:46:33.805Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=두산에너빌리티; modify_date=20260320. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 42950,
+      "listedShares": 640561146,
+      "observedAt": "2026-11-18T07:46:33.805Z",
+      "fetchedAt": "2026-11-18T07:46:33.805Z"
+    },
+    {
+      "rank": 20,
+      "issuerId": "KR-01390344",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01390344",
+      "issuerName": "HD현대중공업",
+      "primaryTicker": "329180",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "329180"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 26870100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/329180-hd-hyundai-heavy-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HD현대중공업; modify_date=20260401. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official crosswalk; FY2023-FY2025/2026Q3 consolidated account extraction, original note review pending."
+      ],
+      "referencePrice": 256000,
+      "listedShares": 104961225,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 21,
+      "issuerId": "KR-00266961",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00266961",
+      "issuerName": "NAVER",
+      "primaryTicker": "035420",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "035420"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 25952800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/035420-naver-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=NAVER; modify_date=20240311. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 170600,
+      "listedShares": 152126544,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 22,
+      "issuerId": "KR-00139214",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00139214",
+      "issuerName": "삼성화재",
+      "primaryTicker": "000810",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000810"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 24065000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000810-samsung-fire-marine-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성화재해상보험; modify_date=20240321. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 539000,
+      "listedShares": 44647473,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 23,
+      "issuerId": "KR-01350869",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01350869",
+      "issuerName": "우리금융지주",
+      "primaryTicker": "316140",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "316140"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 23650800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/316140-woori-financial-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=우리금융지주; modify_date=20230327. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 32100,
+      "listedShares": 736786557,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 24,
+      "issuerId": "KR-00401731",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00401731",
+      "issuerName": "LG전자",
+      "primaryTicker": "066570",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "066570"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 22201200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/066570-lg-electronics-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG전자; modify_date=20260324. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 136300,
+      "listedShares": 162884638,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 25,
+      "issuerId": "KR-00164645",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00164645",
+      "issuerName": "HMM",
+      "primaryTicker": "011200",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "011200"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 20892700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/011200-hmm-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HMM; modify_date=20261021. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 22150,
+      "listedShares": 943237970,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 26,
+      "issuerId": "KR-00155319",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00155319",
+      "issuerName": "POSCO홀딩스",
+      "primaryTicker": "005490",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "005490"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 20840500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/005490-posco-holdings-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=POSCO홀딩스; modify_date=20250321. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 263000,
+      "listedShares": 79241527,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 27,
+      "issuerId": "KR-00860332",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00860332",
+      "issuerName": "메리츠금융지주",
+      "primaryTicker": "138040",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "138040"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 20550200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/138040-meritz-financial-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=메리츠금융지주; modify_date=20230105. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 122800,
+      "listedShares": 167347273,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 28,
+      "issuerId": "KR-00244455",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00244455",
+      "issuerName": "KT&G",
+      "primaryTicker": "033780",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "033780"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 18903900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/033780-kt-and-g-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:46:33.805Z; fetchedAt=2026-11-18T07:46:33.805Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=케이티앤지; modify_date=20250917. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 182100,
+      "listedShares": 103810456,
+      "observedAt": "2026-11-18T07:46:33.805Z",
+      "fetchedAt": "2026-11-18T07:46:33.805Z"
+    },
+    {
+      "rank": 29,
+      "issuerId": "KR-00159023",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00159023",
+      "issuerName": "SK텔레콤",
+      "primaryTicker": "017670",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "017670"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 17741700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/017670-sk-telecom-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=SK텔레콤; modify_date=20260327. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 82600,
+      "listedShares": 214790053,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 30,
+      "issuerId": "KR-00126186",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126186",
+      "issuerName": "삼성에스디에스",
+      "primaryTicker": "018260",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "018260"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 17719500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/018260-samsung-sds-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성에스디에스; modify_date=20250320. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 229000,
+      "listedShares": 77377800,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 31,
+      "issuerId": "KR-00631518",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00631518",
+      "issuerName": "SK이노베이션",
+      "primaryTicker": "096770",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "096770"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 17581500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/096770-sk-innovation-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=SK이노베이션; modify_date=20260609. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 104000,
+      "listedShares": 169052788,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 32,
+      "issuerId": "KR-00105855",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00105855",
+      "issuerName": "LS ELECTRIC",
+      "primaryTicker": "010120",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "010120"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 17400000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/010120-ls-electric-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=엘에스일렉트릭; modify_date=20250326. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 116000,
+      "listedShares": 150000000,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 33,
+      "issuerId": "KR-00102858",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00102858",
+      "issuerName": "고려아연",
+      "primaryTicker": "010130",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "010130"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 16656600000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/010130-korea-zinc-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=고려아연; modify_date=20260326. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 798000,
+      "listedShares": 20872969,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 34,
+      "issuerId": "KR-00164830",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00164830",
+      "issuerName": "HD한국조선해양",
+      "primaryTicker": "009540",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "009540"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 16242400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/009540-hd-korea-shipbuilding-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HD한국조선해양; modify_date=20260401. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 229500,
+      "listedShares": 70773116,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 35,
+      "issuerId": "KR-00159193",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00159193",
+      "issuerName": "한국전력",
+      "primaryTicker": "015760",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "015760"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 16145400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/015760-kepco-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한국전력공사; modify_date=20240416. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 25150,
+      "listedShares": 641964077,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 36,
+      "issuerId": "KR-00161383",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00161383",
+      "issuerName": "한미반도체",
+      "primaryTicker": "042700",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "042700"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 15983900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/042700-hanmi-semiconductor-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한미반도체; modify_date=20240328. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 167700,
+      "listedShares": 95312200,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 37,
+      "issuerId": "KR-01316245",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01316245",
+      "issuerName": "효성중공업",
+      "primaryTicker": "298040",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "298040"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 15665200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/298040-hyosung-heavy-industries-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=효성중공업; modify_date=20240326. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 1680000,
+      "listedShares": 9324548,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 38,
+      "issuerId": "KR-00149646",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00149646",
+      "issuerName": "기업은행",
+      "primaryTicker": "024110",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "024110"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 15238800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/024110-ibk-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=기업은행; modify_date=20260303. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 19110,
+      "listedShares": 797425869,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 39,
+      "issuerId": "KR-00360595",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00360595",
+      "issuerName": "현대글로비스",
+      "primaryTicker": "086280",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "086280"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 15187500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/086280-hyundai-glovis-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=현대글로비스; modify_date=20240108. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 202500,
+      "listedShares": 75000000,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 40,
+      "issuerId": "KR-00155276",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00155276",
+      "issuerName": "포스코퓨처엠",
+      "primaryTicker": "003670",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "003670"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 14809500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/003670-posco-future-m-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:51:44.473Z; fetchedAt=2026-11-18T07:51:44.473Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=포스코퓨처엠; modify_date=20250325. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 166500,
+      "listedShares": 88946220,
+      "observedAt": "2026-11-18T07:51:44.473Z",
+      "fetchedAt": "2026-11-18T07:51:44.473Z"
+    },
+    {
+      "rank": 41,
+      "issuerId": "KR-00356361",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00356361",
+      "issuerName": "LG화학",
+      "primaryTicker": "051910",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "051910"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 14753800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/051910-lg-chem-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG화학; modify_date=20260401. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 209000,
+      "listedShares": 70592341,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 42,
+      "issuerId": "KR-00983040",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00983040",
+      "issuerName": "한진칼",
+      "primaryTicker": "180640",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "180640"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 14721100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/180640-hanjin-kal-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한진칼; modify_date=20240502. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 220500,
+      "listedShares": 66762275,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 43,
+      "issuerId": "KR-00258801",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00258801",
+      "issuerName": "카카오",
+      "primaryTicker": "035720",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "035720"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 14109600000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/035720-kakao-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:46:33.805Z; fetchedAt=2026-11-18T07:46:33.805Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=카카오; modify_date=20240329. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 31850,
+      "listedShares": 443000510,
+      "observedAt": "2026-11-18T07:46:33.805Z",
+      "fetchedAt": "2026-11-18T07:46:33.805Z"
+    },
+    {
+      "rank": 44,
+      "issuerId": "KR-00126478",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126478",
+      "issuerName": "삼성중공업",
+      "primaryTicker": "010140",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "010140"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 13860000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/010140-samsung-heavy-industries-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성중공업; modify_date=20240322. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 15750,
+      "listedShares": 880000000,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 45,
+      "issuerId": "KR-01205851",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01205851",
+      "issuerName": "HD현대일렉트릭",
+      "primaryTicker": "267260",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "267260"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 13806100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/267260-hd-hyundai-electric-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HD현대일렉트릭; modify_date=20250326. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 383000,
+      "listedShares": 36047135,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 46,
+      "issuerId": "KR-00111704",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00111704",
+      "issuerName": "한화오션",
+      "primaryTicker": "042660",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "042660"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 13696700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/042660-hanwha-ocean-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한화오션; modify_date=20260306. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 44700,
+      "listedShares": 306413394,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 47,
+      "issuerId": "KR-00120021",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00120021",
+      "issuerName": "LG",
+      "primaryTicker": "003550",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "003550"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 13531700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/003550-lg-corp-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:51:44.473Z; fetchedAt=2026-11-18T07:51:44.473Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG; modify_date=20221220. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 89500,
+      "listedShares": 151192004,
+      "observedAt": "2026-11-18T07:51:44.473Z",
+      "fetchedAt": "2026-11-18T07:51:44.473Z"
+    },
+    {
+      "rank": 48,
+      "issuerId": "KR-00190321",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00190321",
+      "issuerName": "KT",
+      "primaryTicker": "030200",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "030200"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 12500300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/030200-kt-corp-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=케이티; modify_date=20260401. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 49600,
+      "listedShares": 252021685,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 49,
+      "issuerId": "KR-00126308",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126308",
+      "issuerName": "삼성E&A",
+      "primaryTicker": "028050",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "028050"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 12446000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/028050-samsung-e-and-a-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성E&amp;A; modify_date=20260319. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 63500,
+      "listedShares": 196000000,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 50,
+      "issuerId": "KR-00989619",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00989619",
+      "issuerName": "알테오젠",
+      "primaryTicker": "196170",
+      "exchange": "KOSDAQ",
+      "securityClasses": [
+        "196170"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 11883200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/196170-alteogen-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=알테오젠; modify_date=20251229. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 170600,
+      "listedShares": 69655133,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 51,
+      "issuerId": "KR-00138279",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00138279",
+      "issuerName": "S-Oil",
+      "primaryTicker": "010950",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "010950"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 11821200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/010950-s-oil-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=S-Oil; modify_date=20230510. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 105000,
+      "listedShares": 112582792,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 52,
+      "issuerId": "KR-00113526",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00113526",
+      "issuerName": "대한항공",
+      "primaryTicker": "003490",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "003490"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 11562100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/003490-korean-air-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:51:44.473Z; fetchedAt=2026-11-18T07:51:44.473Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=대한항공; modify_date=20260316. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 31400,
+      "listedShares": 368220609,
+      "observedAt": "2026-11-18T07:51:44.473Z",
+      "fetchedAt": "2026-11-18T07:51:44.473Z"
+    },
+    {
+      "rank": 53,
+      "issuerId": "KR-00159102",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00159102",
+      "issuerName": "DB손해보험",
+      "primaryTicker": "005830",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "005830"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 11049900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/005830-db-insurance-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=DB손해보험; modify_date=20230110. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 168700,
+      "listedShares": 65500349,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 54,
+      "issuerId": "KR-00111722",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00111722",
+      "issuerName": "미래에셋증권",
+      "primaryTicker": "006800",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "006800"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 10996200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/006800-mirae-asset-securities-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=미래에셋증권; modify_date=20231207. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 20250,
+      "listedShares": 543021051,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 55,
+      "issuerId": "KR-00309503",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00309503",
+      "issuerName": "한국항공우주",
+      "primaryTicker": "047810",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "047810"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 10039900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/047810-korea-aerospace-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한국항공우주; modify_date=20260319. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 103000,
+      "listedShares": 97475107,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 56,
+      "issuerId": "KR-01133217",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01133217",
+      "issuerName": "카카오뱅크",
+      "primaryTicker": "323410",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "323410"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 10019500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/323410-kakao-bank-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=카카오뱅크; modify_date=20260313. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART CFS API returned status 013 for FY2023-FY2025 and 2026Q3; official OFS statements retrieved and explicitly used; note reconciliation pending."
+      ],
+      "referencePrice": 21000,
+      "listedShares": 477120437,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 57,
+      "issuerId": "KR-00126955",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126955",
+      "issuerName": "삼양식품",
+      "primaryTicker": "003230",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "003230"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9604600000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/003230-samyang-foods-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:50:55.124Z; fetchedAt=2026-11-18T07:50:55.124Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼양식품; modify_date=20260126. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 1275000,
+      "listedShares": 7533015,
+      "observedAt": "2026-11-18T07:50:55.124Z",
+      "fetchedAt": "2026-11-18T07:50:55.124Z"
+    },
+    {
+      "rank": 58,
+      "issuerId": "KR-00339391",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00339391",
+      "issuerName": "한화시스템",
+      "primaryTicker": "272210",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "272210"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9351500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/272210-hanwha-systems-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한화시스템; modify_date=20260921. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 49500,
+      "listedShares": 188919389,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 59,
+      "issuerId": "KR-00536541",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00536541",
+      "issuerName": "에코프로",
+      "primaryTicker": "086520",
+      "exchange": "KOSDAQ",
+      "securityClasses": [
+        "086520"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9327800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/086520-ecopro-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:48:43.310Z; fetchedAt=2026-11-18T07:48:43.310Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=에코프로; modify_date=20261020. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 68700,
+      "listedShares": 135776152,
+      "observedAt": "2026-11-18T07:48:43.310Z",
+      "fetchedAt": "2026-11-18T07:48:43.310Z"
+    },
+    {
+      "rank": 60,
+      "issuerId": "KR-01205709",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01205709",
+      "issuerName": "HD현대",
+      "primaryTicker": "267250",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "267250"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9289600000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/267250-hd-hyundai-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HD현대; modify_date=20260401. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 117600,
+      "listedShares": 78993085,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 61,
+      "issuerId": "KR-01160363",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01160363",
+      "issuerName": "에코프로비엠",
+      "primaryTicker": "247540",
+      "exchange": "KOSDAQ",
+      "securityClasses": [
+        "247540"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9221800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/247540-ecopro-bm-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:49:23.019Z; fetchedAt=2026-11-18T07:49:23.019Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=에코프로비엠; modify_date=20250714. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 85600,
+      "listedShares": 107731424,
+      "observedAt": "2026-11-18T07:49:23.019Z",
+      "fetchedAt": "2026-11-18T07:49:23.019Z"
+    },
+    {
+      "rank": 62,
+      "issuerId": "KR-00760971",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00760971",
+      "issuerName": "크래프톤",
+      "primaryTicker": "259960",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "259960"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9142000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/259960-krafton-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=크래프톤; modify_date=20260720. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 201000,
+      "listedShares": 45482645,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 63,
+      "issuerId": "KR-01965324",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01965324",
+      "issuerName": "삼성에피스홀딩스",
+      "primaryTicker": "0126Z0",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "0126Z0"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9082300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/0126Z0-samsung-bioepis-holdings-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성에피스홀딩스; modify_date=20260108. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART CFS returned status 013 for periods documented in dossier; matching OFS fallback also 013; unavailable periods remain unfilled."
+      ],
+      "referencePrice": 365000,
+      "listedShares": 24883049,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 64,
+      "issuerId": "KR-01190568",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01190568",
+      "issuerName": "에이피알",
+      "primaryTicker": "278470",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "278470"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 9060000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/278470-april-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=에이피알; modify_date=20240924. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 242000,
+      "listedShares": 37438155,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 65,
+      "issuerId": "KR-00124504",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00124504",
+      "issuerName": "포스코인터내셔널",
+      "primaryTicker": "047050",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "047050"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 8884100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/047050-posco-international-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=포스코인터내셔널; modify_date=20241002. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 50500,
+      "listedShares": 175922788,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 66,
+      "issuerId": "KR-00164478",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00164478",
+      "issuerName": "현대건설",
+      "primaryTicker": "000720",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000720"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 8696900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000720-hyundai-engineering-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=현대건설; modify_date=20260309. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 78100,
+      "listedShares": 111355765,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 67,
+      "issuerId": "KR-00120182",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00120182",
+      "issuerName": "NH투자증권",
+      "primaryTicker": "005940",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "005940"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 8565600000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/005940-nh-investment-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=NH투자증권; modify_date=20260701. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 23200,
+      "listedShares": 369206105,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 68,
+      "issuerId": "KR-00117212",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00117212",
+      "issuerName": "두산",
+      "primaryTicker": "000150",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000150"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 8414300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000150-doosan-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:51:44.473Z; fetchedAt=2026-11-18T07:51:44.473Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=두산; modify_date=20260506. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 591000,
+      "listedShares": 14237411,
+      "observedAt": "2026-11-18T07:51:44.473Z",
+      "fetchedAt": "2026-11-18T07:51:44.473Z"
+    },
+    {
+      "rank": 69,
+      "issuerId": "KR-00362441",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00362441",
+      "issuerName": "현대오토에버",
+      "primaryTicker": "307950",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "307950"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 8309500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/307950-hyundai-autoever-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=현대오토에버; modify_date=20260102. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; note reconciliation pending."
+      ],
+      "referencePrice": 303000,
+      "listedShares": 27423982,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 70,
+      "issuerId": "KR-01194689",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01194689",
+      "issuerName": "HD현대마린솔루션",
+      "primaryTicker": "443060",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "443060"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 8191100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/443060-hd-hyundai-marine-solution-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HD현대마린솔루션; modify_date=20260325. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART CFS returned status 013 for periods documented in dossier; matching OFS fallback also 013; unavailable periods remain unfilled."
+      ],
+      "referencePrice": 182700,
+      "listedShares": 44833460,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 71,
+      "issuerId": "KR-01204056",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01204056",
+      "issuerName": "하이브",
+      "primaryTicker": "352820",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "352820"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7849800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/352820-hybe-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=하이브; modify_date=20240913. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 182100,
+      "listedShares": 43106836,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 72,
+      "issuerId": "KR-01261644",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01261644",
+      "issuerName": "레인보우로보틱스",
+      "primaryTicker": "277810",
+      "exchange": "KOSDAQ",
+      "securityClasses": [
+        "277810"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7837500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/277810-rainbow-robotics-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:50:08.126Z; fetchedAt=2026-11-18T07:50:08.126Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=레인보우로보틱스; modify_date=20260915. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 404000,
+      "listedShares": 19399858,
+      "observedAt": "2026-11-18T07:50:08.126Z",
+      "fetchedAt": "2026-11-18T07:50:08.126Z"
+    },
+    {
+      "rank": 73,
+      "issuerId": "KR-00583424",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00583424",
+      "issuerName": "아모레퍼시픽",
+      "primaryTicker": "090430",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "090430"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7826300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/090430-amorepacific-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=아모레퍼시픽; modify_date=20240102. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 133800,
+      "listedShares": 58492759,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 74,
+      "issuerId": "KR-00500254",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00500254",
+      "issuerName": "GS",
+      "primaryTicker": "078930",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "078930"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7784600000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/078930-gs-holdings-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=GS; modify_date=20221227. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 83800,
+      "listedShares": 92895495,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 75,
+      "issuerId": "KR-00503668",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00503668",
+      "issuerName": "LIG디펜스앤에어로스페이스",
+      "primaryTicker": "079550",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "079550"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7678000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/079550-lig-defense-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LIG디펜스앤에어로스페이스; modify_date=20261027. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 349000,
+      "listedShares": 22000000,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 76,
+      "issuerId": "KR-00937324",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00937324",
+      "issuerName": "한국타이어앤테크놀로지",
+      "primaryTicker": "161390",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "161390"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7630700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/161390-hankook-tire-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한국타이어앤테크놀로지; modify_date=20250327. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 61600,
+      "listedShares": 123875069,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 77,
+      "issuerId": "KR-00139834",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00139834",
+      "issuerName": "LG씨엔에스",
+      "primaryTicker": "064400",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "064400"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7431200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/064400-lg-cns-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG씨엔에스; modify_date=20251222. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 76700,
+      "listedShares": 96885948,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 78,
+      "issuerId": "KR-00170558",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00170558",
+      "issuerName": "코웨이",
+      "primaryTicker": "021240",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "021240"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7331500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/021240-coway-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=코웨이; modify_date=20230103. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 103600,
+      "listedShares": 70767426,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 79,
+      "issuerId": "KR-00302926",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00302926",
+      "issuerName": "현대로템",
+      "primaryTicker": "064350",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "064350"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 7247000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/064350-hyundai-rotem-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=현대로템; modify_date=20260504. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 66400,
+      "listedShares": 109142293,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 80,
+      "issuerId": "KR-00252135",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00252135",
+      "issuerName": "주성엔지니어링",
+      "primaryTicker": "036930",
+      "exchange": "KOSDAQ",
+      "securityClasses": [
+        "036930"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6981500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/036930-jusung-engineering-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:48:01.945Z; fetchedAt=2026-11-18T07:48:01.945Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=주성엔지니어링; modify_date=20260820. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 150200,
+      "listedShares": 46481121,
+      "observedAt": "2026-11-18T07:48:01.945Z",
+      "fetchedAt": "2026-11-18T07:48:01.945Z"
+    },
+    {
+      "rank": 81,
+      "issuerId": "KR-00432102",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00432102",
+      "issuerName": "한국금융지주",
+      "primaryTicker": "071050",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "071050"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6976900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/071050-korea-investment-financial-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한국금융지주; modify_date=20221228. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 125200,
+      "listedShares": 55725992,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 82,
+      "issuerId": "KR-00878696",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00878696",
+      "issuerName": "SK바이오팜",
+      "primaryTicker": "326030",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "326030"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6758400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/326030-sk-biopharm-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=에스케이바이오팜; modify_date=20230329. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 86300,
+      "listedShares": 78313250,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 83,
+      "issuerId": "KR-00105961",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00105961",
+      "issuerName": "LG이노텍",
+      "primaryTicker": "011070",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "011070"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6685200000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/011070-lg-innotek-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG이노텍; modify_date=20240322. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 282500,
+      "listedShares": 23664507,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 84,
+      "issuerId": "KR-00104856",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00104856",
+      "issuerName": "삼성증권",
+      "primaryTicker": "016360",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "016360"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6590300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/016360-samsung-securities-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성증권; modify_date=20240322. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 73800,
+      "listedShares": 89300000,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 85,
+      "issuerId": "KR-00231363",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00231363",
+      "issuerName": "LG유플러스",
+      "primaryTicker": "032640",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "032640"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6582900000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/032640-lg-uplus-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LG유플러스; modify_date=20250326. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 15510,
+      "listedShares": 424427732,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 86,
+      "issuerId": "KR-00104768",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00104768",
+      "issuerName": "가온전선",
+      "primaryTicker": "000500",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000500"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 6387300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000500-gaon-cable-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=가온전선; modify_date=20230324. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 214500,
+      "listedShares": 29777607,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 87,
+      "issuerId": "KR-00145109",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00145109",
+      "issuerName": "유한양행",
+      "primaryTicker": "000100",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "000100"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5918700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/000100-yuhan-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:45:48.750Z; fetchedAt=2026-11-18T07:45:48.750Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=유한양행; modify_date=20230208. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 80400,
+      "listedShares": 73615781,
+      "observedAt": "2026-11-18T07:45:48.750Z",
+      "fetchedAt": "2026-11-18T07:45:48.750Z"
+    },
+    {
+      "rank": 88,
+      "issuerId": "KR-00107613",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00107613",
+      "issuerName": "이수페타시스",
+      "primaryTicker": "007660",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "007660"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5909400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/007660-isu-petasys-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=이수페타시스; modify_date=20260309. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 80500,
+      "listedShares": 73409219,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 89,
+      "issuerId": "KR-00828497",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00828497",
+      "issuerName": "한미약품",
+      "primaryTicker": "128940",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "128940"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5598400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/128940-hanmi-pharm-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한미약품; modify_date=20260908. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 437000,
+      "listedShares": 12810991,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 90,
+      "issuerId": "KR-00105952",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00105952",
+      "issuerName": "LS",
+      "primaryTicker": "006260",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "006260"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5447500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/006260-ls-holdings-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=LS; modify_date=20230106. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 174600,
+      "listedShares": 31200000,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 91,
+      "issuerId": "KR-00296290",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00296290",
+      "issuerName": "키움증권",
+      "primaryTicker": "039490",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "039490"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5201100000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/039490-kiwoom-securities-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=키움증권; modify_date=20260317. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 198300,
+      "listedShares": 26228316,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 92,
+      "issuerId": "KR-01032486",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01032486",
+      "issuerName": "두산밥캣",
+      "primaryTicker": "241560",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "241560"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5003700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/241560-doosan-bobcat-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=두산밥캣; modify_date=20221229. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 52200,
+      "listedShares": 95856065,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 93,
+      "issuerId": "KR-00980122",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00980122",
+      "issuerName": "JB금융지주",
+      "primaryTicker": "175330",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "175330"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4877500000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/175330-jb-financial-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=JB금융지주; modify_date=20260902. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 26150,
+      "listedShares": 186521824,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 94,
+      "issuerId": "KR-00126292",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00126292",
+      "issuerName": "삼성카드",
+      "primaryTicker": "029780",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "029780"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4802400000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/029780-samsung-card-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=삼성카드; modify_date=20250321. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 41450,
+      "listedShares": 115858891,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 95,
+      "issuerId": "KR-00162461",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00162461",
+      "issuerName": "한화솔루션",
+      "primaryTicker": "009830",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "009830"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4734000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/009830-hanwha-solutions-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:52:33.306Z; fetchedAt=2026-11-18T07:52:33.306Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=한화솔루션; modify_date=20250725. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 21050,
+      "listedShares": 224892536,
+      "observedAt": "2026-11-18T07:52:33.306Z",
+      "fetchedAt": "2026-11-18T07:52:33.306Z"
+    },
+    {
+      "rank": 96,
+      "issuerId": "KR-01238169",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01238169",
+      "issuerName": "오리온",
+      "primaryTicker": "271560",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "271560"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4526000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/271560-orion-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=오리온; modify_date=20260608. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 114500,
+      "listedShares": 39528788,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 97,
+      "issuerId": "KR-01244601",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01244601",
+      "issuerName": "카카오페이",
+      "primaryTicker": "377300",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "377300"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4466000000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/377300-kakao-pay-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=카카오페이; modify_date=20260308. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 33000,
+      "listedShares": 135332525,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    },
+    {
+      "rank": 98,
+      "issuerId": "KR-00124540",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "00124540",
+      "issuerName": "대우건설",
+      "primaryTicker": "047040",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "047040"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4388300000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/047040-daewoo-engineering-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:53:23.353Z; fetchedAt=2026-11-18T07:53:23.353Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=대우건설; modify_date=20261006. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 10680,
+      "listedShares": 410885720,
+      "observedAt": "2026-11-18T07:53:23.353Z",
+      "fetchedAt": "2026-11-18T07:53:23.353Z"
+    },
+    {
+      "rank": 99,
+      "issuerId": "KR-01095722",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01095722",
+      "issuerName": "심텍",
+      "primaryTicker": "222800",
+      "exchange": "KOSDAQ",
+      "securityClasses": [
+        "222800"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4221700000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/222800-shim-tech-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:49:23.019Z; fetchedAt=2026-11-18T07:49:23.019Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=심텍; modify_date=20240401. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 108200,
+      "listedShares": 39018019,
+      "observedAt": "2026-11-18T07:49:23.019Z",
+      "fetchedAt": "2026-11-18T07:49:23.019Z"
+    },
+    {
+      "rank": 100,
+      "issuerId": "KR-01205842",
+      "issuerIdBasis": "DART_CORP_CODE",
+      "officialIssuerId": "01205842",
+      "issuerName": "HD건설기계",
+      "primaryTicker": "267270",
+      "exchange": "KOSPI",
+      "securityClasses": [
+        "267270"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 4160800000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "KRW",
+      "priceAsOfDate": "2026-11-18",
+      "sharesAsOfDate": null,
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ],
+      "assessmentStatus": "in-progress",
+      "dossierPath": "../KR/267270-hd-construction-machinery-cashflow-balance-sheet-2026-11-19.md",
+      "notes": [
+        "KIS master date 2026-10-24; 최신 종목 유입 여부 추가 검증 필요",
+        "source=KIS_DOMESTIC_PRICE; observedAt=2026-11-18T07:54:13.611Z; fetchedAt=2026-11-18T07:54:13.611Z",
+        "listedShares effective date is not separately exposed by the snapshot API; fetchedAt is observation time, not an asserted share-count effective date",
+        "OpenDART 공식 corpCode.xml에서 stock_code 일치로 법인 연결 확인; corp_name=HD건설기계; modify_date=20260327. modify_date는 목록 메타데이터 최종 변경일이지 증권의 과거 identity 이력으로 해석하지 않음.",
+        "OpenDART official corporation-code crosswalk; FY2023-FY2025 and 2026Q3 consolidated account extraction; original-note reconciliation pending."
+      ],
+      "referencePrice": 87600,
+      "listedShares": 47497386,
+      "observedAt": "2026-11-18T07:54:13.611Z",
+      "fetchedAt": "2026-11-18T07:54:13.611Z"
+    }
+  ],
+  "limitations": [
+    "KIS master extract is dated 2026-10-24 and may omit later listings; verify against current full official universe before calling this top100 complete.",
+    "KIS master code is used as a provisional issuer key; DART corp_code issuer mapping and cross-market duplicate review are pending.",
+    "Only snapshots fetched on UTC 2026-11-18 are ranked; missing or stale fundamentals are excluded.",
+    "Market capitalization is from KIS_DOMESTIC_PRICE snapshot, not KRX reported market-cap ranking output.",
+    "AssessmentStatus is not-started for every row; this is a provisional universe candidate, not a financial assessment."
+  ],
+  "coverage": [
+    {
+      "market": "KOSPI",
+      "masterEligibleCount": 784,
+      "snapshotReturnedCount": 754,
+      "freshSnapshotCount": 754,
+      "missingSnapshotCount": 30
+    },
+    {
+      "market": "KOSDAQ",
+      "masterEligibleCount": 1654,
+      "snapshotReturnedCount": 1591,
+      "freshSnapshotCount": 1591,
+      "missingSnapshotCount": 63
+    }
+  ]
+}

@@ -74,5 +74,5 @@ Codex는 급등을 보장하거나 수익률을 예측하지 않는다. 근거�
 
 ## 상세 공시 보고서 표준
 
-상세 SEC 공시 요약은 [SEC 공시 상세 요약 표준](../operations/sec-filing-detail-summary-standard.md)을 항상 따른다. 이 기준은 원문 및 Exhibit 근거, 거래 상태와 희석 구조, 불확실성, 고정 JSON 계약과 검증기를 사용하며 기존 Codex 직접 분석 책임을 유지한다.
+상세 SEC 공시 요약은 [SEC 공시 상세 요약 표준](/manuals/operations/sec-filing-detail-summary-standard.md)을 항상 따른다. 이 기준은 원문 및 Exhibit 근거, 거래 상태와 희석 구조, 불확실성, 고정 JSON 계약과 검증기를 사용하며 기존 Codex 직접 분석 책임을 유지한다.
 

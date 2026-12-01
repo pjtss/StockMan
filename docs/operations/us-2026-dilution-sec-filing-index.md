@@ -584,7 +584,7 @@ S-1/S-3/F-1/F-3, 424B*, EFFECT, POS AM은 등록·prospectus 단서다. 8-K/6-K 
 - 2026-08-14 **10-Q** — [10-Q / accession 0001493152-26-038442](https://www.sec.gov/Archives/edgar/data/1650101/000149315226038442/form10-q.htm)
 - 2026-09-14 **8-K** — [8-K / accession 0001493152-26-042467](https://www.sec.gov/Archives/edgar/data/1650101/000149315226042467/form8-k.htm)
 - 2026-09-30 **8-K** — [8-K / accession 0001493152-26-044997](https://www.sec.gov/Archives/edgar/data/1650101/000149315226044997/form8-k.htm)
-  - 원문 검토 완료: 2026-01-23 424B3, 2026-02-13 10-Q, 2026-06-29 10-K, 2026-08-14 10-Q 및 2026-07-31·09-14·09-30 8-K. 상세 조건·거래 상태는 [검증 결과](./company-analysis/us/us-2026-dilution-verified-findings.md#atxg--addentax-group-corp)에 기록. 이후 후속 공시와 warrant 잔량은 미확인.
+  - 원문 검토 완료: 2026-01-23 424B3, 2026-02-13 10-Q, 2026-06-29 10-K, 2026-08-14 10-Q 및 2026-07-31·09-14·09-30 8-K. 상세 조건·거래 상태는 [검증 결과](../company-analysis/us/us-2026-dilution-verified-findings.md#atxg--addentax-group-corp)에 기록. 이후 후속 공시와 warrant 잔량은 미확인.
 
 ### AUID — authID Inc. (CIK 0001534154)
 - 2026-03-31 **10-K** — [ANNUAL REPORT / accession 0001213900-26-037459](https://www.sec.gov/Archives/edgar/data/1534154/000121390026037459/ea0275977-10k_authid.htm)
@@ -606,7 +606,7 @@ S-1/S-3/F-1/F-3, 424B*, EFFECT, POS AM은 등록·prospectus 단서다. 8-K/6-K 
 - 2026-09-02 **8-K** — [CURRENT REPORT / accession 0001213900-26-096463](https://www.sec.gov/Archives/edgar/data/1534154/000121390026096463/ea0304288-8k_authid.htm)
 - 2026-09-15 **8-K** — [CURRENT REPORT / accession 0001213900-26-100201](https://www.sec.gov/Archives/edgar/data/1534154/000121390026100201/ea0305605-8k_authid.htm)
 - 2026-10-09 **8-K** — [CURRENT REPORT / accession 0001213900-26-108219](https://www.sec.gov/Archives/edgar/data/1534154/000121390026108219/ea0308007-8k_authid.htm)
-  - 원문 검토 완료: 2026-04-29 사모 close(5/1 8-K), 2026-06-30 10-Q(8/14 제출), 7/15 S-1·7/28 EFFECT·7/29 424B3, 9/9 backstop(9/15 8-K), 8/27 Nasdaq deficiency 및 10/6 사모 close(10/8 8-K)를 대조. 상세 조건과 미확인 잔량은 [검증 결과](./company-analysis/us/us-2026-dilution-verified-findings.md#auid--authid-inc)에 기록.
+  - 원문 검토 완료: 2026-04-29 사모 close(5/1 8-K), 2026-06-30 10-Q(8/14 제출), 7/15 S-1·7/28 EFFECT·7/29 424B3, 9/9 backstop(9/15 8-K), 8/27 Nasdaq deficiency 및 10/6 사모 close(10/8 8-K)를 대조. 상세 조건과 미확인 잔량은 [검증 결과](../company-analysis/us/us-2026-dilution-verified-findings.md#auid--authid-inc)에 기록.
 
 ### AUUD — AUDDIA INC. (CIK 0001554818)
 - 2026-01-20 **8-K** — [CURRENT REPORT / accession 0001683168-26-000391](https://www.sec.gov/Archives/edgar/data/1554818/000168316826000391/auddia_8k.htm)
@@ -630,7 +630,7 @@ S-1/S-3/F-1/F-3, 424B*, EFFECT, POS AM은 등록·prospectus 단서다. 8-K/6-K 
 - 2026-08-19 **8-K** — [CURRENT REPORT / accession 0001683168-26-006594](https://www.sec.gov/Archives/edgar/data/1554818/000168316826006594/auddia_8k.htm)
 - 2026-09-24 **8-K** — [FORM 8-K / accession 0001683168-26-007356](https://www.sec.gov/Archives/edgar/data/1554818/000168316826007356/auddia_8k.htm)
 - 2026-10-06 **8-K** — [CURRENT REPORT / accession 0001683168-26-007636](https://www.sec.gov/Archives/edgar/data/1554818/000168316826007636/auddia_8k.htm)
-- 원문 검토 완료: 2026-03-06 10-K, 2026-04-27 8-K/424B4, 2026-08-14 10-Q, 2026-07-23·2026-09-24·2026-10-06 8-K를 대조. RDO/ATM/ELOC/warrant 잔량 및 합병 표결 상태는 [검증 결과](./company-analysis/us/us-2026-dilution-verified-findings.md#auud--auddia-inc-cik-0001554818)에 기록.
+- 원문 검토 완료: 2026-03-06 10-K, 2026-04-27 8-K/424B4, 2026-08-14 10-Q, 2026-07-23·2026-09-24·2026-10-06 8-K를 대조. RDO/ATM/ELOC/warrant 잔량 및 합병 표결 상태는 [검증 결과](../company-analysis/us/us-2026-dilution-verified-findings.md#auud--auddia-inc-cik-0001554818)에 기록.
 
 ### BANL — CBL International Ltd (CIK 0001914805)
 - 2026-02-11 **6-K** — [6-K / accession 0001493152-26-006204](https://www.sec.gov/Archives/edgar/data/1914805/000149315226006204/form6-k.htm)
@@ -647,7 +647,7 @@ S-1/S-3/F-1/F-3, 424B*, EFFECT, POS AM은 등록·prospectus 단서다. 8-K/6-K 
 - 2026-08-28 **6-K** — [6-K / accession 0001493152-26-040637](https://www.sec.gov/Archives/edgar/data/1914805/000149315226040637/form6-k.htm)
 
 ### BAOS — Baosheng Media Group Holdings Ltd (CIK 0001811216)
-- 분석 요약: June 5 PIPE 25M $12.536M + June 18 5.3M consultant shares, 6/30 31.834M outstanding; High West facility terminated 8/12 after 255,328 shares (gross proceeds undisclosed); 25M resale F-3 effective 9/17, separate preliminary shelf and S-8 plan registration. [상세 검증 결과](./company-analysis/us/us-2026-dilution-verified-findings.md#baos--baosheng-media-group-holdings-ltd-cik-0001811216).
+- 분석 요약: June 5 PIPE 25M $12.536M + June 18 5.3M consultant shares, 6/30 31.834M outstanding; High West facility terminated 8/12 after 255,328 shares (gross proceeds undisclosed); 25M resale F-3 effective 9/17, separate preliminary shelf and S-8 plan registration. [상세 검증 결과](../company-analysis/us/us-2026-dilution-verified-findings.md#baos--baosheng-media-group-holdings-ltd-cik-0001811216).
 - 2026-04-08 **6-K** — [FORM 6-K / accession 0001104659-26-040975](https://www.sec.gov/Archives/edgar/data/1811216/000110465926040975/tm2611301d1_6k.htm)
 - 2026-04-30 **20-F** — [20-F / accession 0001104659-26-053161](https://www.sec.gov/Archives/edgar/data/1811216/000110465926053161/baos-20251231x20f.htm)
 - 2026-05-18 **6-K** — [FORM 6-K / accession 0001104659-26-062917](https://www.sec.gov/Archives/edgar/data/1811216/000110465926062917/tm2614879d1_6k.htm)

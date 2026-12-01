@@ -1,6 +1,6 @@
 # 종목 기본정보·시가총액 자동화 디버깅 API
 
-종목 상장주수의 단일 출처 및 응답 필드는 [상장주수 출처 정책](../architecture/listed-shares-source-policy.md)을 따른다.
+종목 상장주수의 단일 출처 및 응답 필드는 [상장주수 출처 정책](/manuals/architecture/listed-shares-source-policy.md)을 따른다.
 
 ## 목적
 

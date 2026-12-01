@@ -182,5 +182,5 @@
 - [SEC Form 8-K](https://www.sec.gov/files/form8-k.pdf)
 - [SEC Form 10-Q](https://www.sec.gov/files/form10-q.pdf)
 - [SEC Form 10-K](https://www.sec.gov/files/form10-k.pdf)
-- 프로젝트 내부 공시 탐색 가이드: [`us-sec-form-item-catalyst-risk-guide.md`](./us-sec-form-item-catalyst-risk-guide.md)
-- 프로젝트 SEC 분석·원문 책임 설계: [`../architecture/sec-ticker-disclosure-analysis-design.md`](../architecture/sec-ticker-disclosure-analysis-design.md)
+- 프로젝트 내부 공시 탐색 가이드: [`us-sec-form-item-catalyst-risk-guide.md`](/manuals/operations/us-sec-form-item-catalyst-risk-guide.md)
+- 프로젝트 SEC 분석·원문 책임 설계: [`../architecture/sec-ticker-disclosure-analysis-design.md`](/manuals/architecture/sec-ticker-disclosure-analysis-design.md)

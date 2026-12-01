@@ -59,5 +59,5 @@
 
 ## 참고한 프로젝트 자료
 
-- 기존 국내 보통주 산업별 거래대금 사례: [`../operations/kr-common-industry-turnover-kis-20261001-20261023.md`](../operations/kr-common-industry-turnover-kis-20261001-20261023.md)
+- 기존 국내 보통주 산업별 거래대금 사례: [`../operations/kr-common-industry-turnover-kis-20261001-20261023.md`](/manuals/operations/kr-common-industry-turnover-kis-20261001-20261023.md)
 - 이 문서는 기능 아이디어를 정리한 제안이며, 구현·API 명세·아키텍처 결정 문서가 아니다.

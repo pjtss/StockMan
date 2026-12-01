@@ -1,0 +1,4385 @@
+{
+  "schemaVersion": "stockman-company-top100.v1",
+  "market": "US",
+  "asOfDate": "2026-11-17",
+  "retrievedAt": "2026-11-19T02:23:27.315Z",
+  "timezone": "America/New_York",
+  "status": "superseded",
+  "rankingMethod": "KIS active COMMON_STOCK instrument master rows (2026-08-18) joined to KIS_OVERSEAS_PRICE public snapshots refreshed on UTC 2026-11-18. SEC company_tickers_exchange and per-CIK submissions stateOfIncorporation confirm issuer identity and U.S. domicile. For multiple listed classes use the maximum KIS marketCap row per SEC CIK, never sum rows; class-level SEC close×shares reconciliation is pending. Candidate groups are ordered by this issuer proxy.",
+  "sources": [
+    {
+      "publisher": "Korea Investment & Securities (KIS)",
+      "title": "KIS Developers official U.S. instrument master; archived 2026-08-18",
+      "url": "https://apiportal.koreainvestment.com/",
+      "purpose": "classification",
+      "observedAt": "2026-08-18T00:00:00Z"
+    },
+    {
+      "publisher": "StockMan public read API (KIS_OVERSEAS_PRICE snapshots)",
+      "title": "Read-only operating fundamental snapshots; payload source field is KIS_OVERSEAS_PRICE",
+      "url": "https://stockman.r-e.kr/api/public/instrument-fundamentals?market=US&codes=AAPL,MSFT,SPCX",
+      "purpose": "universe",
+      "observedAt": "2026-11-19T02:23:27.315Z"
+    },
+    {
+      "publisher": "U.S. Securities and Exchange Commission",
+      "title": "Company Tickers and Exchanges JSON",
+      "url": "https://www.sec.gov/files/company_tickers_exchange.json",
+      "purpose": "classification",
+      "observedAt": "2026-11-19T02:23:27.315Z"
+    },
+    {
+      "publisher": "U.S. Securities and Exchange Commission",
+      "title": "EDGAR submissions API company metadata",
+      "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+      "purpose": "classification",
+      "observedAt": "2026-11-19T02:23:27.315Z"
+    }
+  ],
+  "coverage": [
+    {
+      "market": "NAS",
+      "masterEligibleCount": 3063,
+      "snapshotReturnedCount": 2988,
+      "freshSnapshotCount": 2962,
+      "missingSnapshotCount": 75
+    },
+    {
+      "market": "NYS",
+      "masterEligibleCount": 1731,
+      "snapshotReturnedCount": 1706,
+      "freshSnapshotCount": 1700,
+      "missingSnapshotCount": 25
+    },
+    {
+      "market": "AMS",
+      "masterEligibleCount": 240,
+      "snapshotReturnedCount": 231,
+      "freshSnapshotCount": 229,
+      "missingSnapshotCount": 9
+    }
+  ],
+  "rows": [
+    {
+      "rank": 1,
+      "issuerId": "US-0000320193",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000320193",
+      "issuerName": "Apple Inc.",
+      "primaryTicker": "AAPL",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AAPL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 5114026502000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 351.91,
+      "listedShares": 14532200000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation CA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 2,
+      "issuerId": "US-0000789019",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000789019",
+      "issuerName": "MICROSOFT CORP",
+      "primaryTicker": "MSFT",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MSFT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 3759434425600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 506.24,
+      "listedShares": 7426190000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation WA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 3,
+      "issuerId": "US-0001045810",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001045810",
+      "issuerName": "NVIDIA CORP",
+      "primaryTicker": "NVDA",
+      "exchange": "NAS",
+      "securityClasses": [
+        "NVDA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 3746586000000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 155.46,
+      "listedShares": 24100000000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:14:22.820Z",
+      "fetchedAt": "2026-11-18T08:14:22.820Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:14:22.820Z; fetchedAt=2026-11-18T08:14:22.820Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 4,
+      "issuerId": "US-0001018724",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001018724",
+      "issuerName": "AMAZON COM INC",
+      "primaryTicker": "AMZN",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMZN"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 2788590359000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 257.89,
+      "listedShares": 10813100000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:08:34.300Z",
+      "fetchedAt": "2026-11-18T08:08:34.300Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:08:34.300Z; fetchedAt=2026-11-18T08:08:34.300Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 5,
+      "issuerId": "US-0001652044",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001652044",
+      "issuerName": "Alphabet Inc.",
+      "primaryTicker": "GOOGL",
+      "exchange": "NAS",
+      "securityClasses": [
+        "GOOG",
+        "GOOGL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1644213600000,
+      "marketCapStatus": "calculated-proxy",
+      "currency": "USD",
+      "referencePrice": 280.2,
+      "listedShares": 5868000000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:15:13.557Z",
+      "fetchedAt": "2026-11-18T08:15:13.557Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Multiple listed classes; class-specific price×shares aggregation and any unlisted class remain to be verified. Observed class values: GOOG=1534295200000; GOOGL=1644213600000",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:15:13.557Z; fetchedAt=2026-11-18T08:15:13.557Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 6,
+      "issuerId": "US-0001318605",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001318605",
+      "issuerName": "Tesla, Inc.",
+      "primaryTicker": "TSLA",
+      "exchange": "NAS",
+      "securityClasses": [
+        "TSLA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1502483603600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 380.11,
+      "listedShares": 3952760000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:12:41.427Z",
+      "fetchedAt": "2026-11-18T08:12:41.427Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:12:41.427Z; fetchedAt=2026-11-18T08:12:41.427Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 7,
+      "issuerId": "US-0001326801",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001326801",
+      "issuerName": "Meta Platforms, Inc.",
+      "primaryTicker": "META",
+      "exchange": "NAS",
+      "securityClasses": [
+        "META"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1370469048900,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 618.87,
+      "listedShares": 2214470000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:52.282Z",
+      "fetchedAt": "2026-11-18T08:11:52.282Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:52.282Z; fetchedAt=2026-11-18T08:11:52.282Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 8,
+      "issuerId": "US-0000059478",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000059478",
+      "issuerName": "ELI LILLY & Co",
+      "primaryTicker": "LLY",
+      "exchange": "NYS",
+      "securityClasses": [
+        "LLY"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1331671584750,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 1415.55,
+      "listedShares": 940745000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation IN; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 9,
+      "issuerId": "US-0001181412",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001181412",
+      "issuerName": "SPACE EXPLORATION TECHNOLOGIES CORP",
+      "primaryTicker": "SPCX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "SPCX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1168534859700,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 141.7,
+      "listedShares": 8246541000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:57:24.134Z",
+      "fetchedAt": "2026-11-18T07:57:24.134Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:57:24.134Z; fetchedAt=2026-11-18T07:57:24.134Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 10,
+      "issuerId": "US-0000104169",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000104169",
+      "issuerName": "Walmart Inc.",
+      "primaryTicker": "WMT",
+      "exchange": "NAS",
+      "securityClasses": [
+        "WMT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 1011711800000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 127.52,
+      "listedShares": 7933750000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:12:41.427Z",
+      "fetchedAt": "2026-11-18T08:12:41.427Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:12:41.427Z; fetchedAt=2026-11-18T08:12:41.427Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 11,
+      "issuerId": "US-0000019617",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000019617",
+      "issuerName": "JPMORGAN CHASE & CO",
+      "primaryTicker": "JPM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "JPM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 876245075600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 329.96,
+      "listedShares": 2655610000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:16:18.432Z",
+      "fetchedAt": "2026-11-18T08:16:18.432Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:16:18.432Z; fetchedAt=2026-11-18T08:16:18.432Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 12,
+      "issuerId": "US-0000002488",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000002488",
+      "issuerName": "ADVANCED MICRO DEVICES INC",
+      "primaryTicker": "AMD",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 825637706900,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 503.41,
+      "listedShares": 1640090000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 13,
+      "issuerId": "US-0001067983",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001067983",
+      "issuerName": "BERKSHIRE HATHAWAY INC",
+      "primaryTicker": "BRK/B",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BRK/A",
+        "BRK/B"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 823699555600,
+      "marketCapStatus": "calculated-proxy",
+      "currency": "USD",
+      "referencePrice": 586.76,
+      "listedShares": 1403810000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:03:26.507Z",
+      "fetchedAt": "2026-11-18T08:03:26.507Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Multiple listed classes; class-specific price×shares aggregation and any unlisted class remain to be verified. Observed class values: BRK/B=823699555600; BRK/A=422103931712",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:03:26.507Z; fetchedAt=2026-11-18T08:03:26.507Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 14,
+      "issuerId": "US-0000723125",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000723125",
+      "issuerName": "MICRON TECHNOLOGY INC",
+      "primaryTicker": "MU",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MU"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 806046236400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 712.42,
+      "listedShares": 1131420000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:52.282Z",
+      "fetchedAt": "2026-11-18T08:11:52.282Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:52.282Z; fetchedAt=2026-11-18T08:11:52.282Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 15,
+      "issuerId": "US-0001403161",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001403161",
+      "issuerName": "VISA INC.",
+      "primaryTicker": "V",
+      "exchange": "NYS",
+      "securityClasses": [
+        "V"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 718707361900,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 416.77,
+      "listedShares": 1724470000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:10:14.017Z",
+      "fetchedAt": "2026-11-18T08:10:14.017Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:10:14.017Z; fetchedAt=2026-11-18T08:10:14.017Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 16,
+      "issuerId": "US-0002115436",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0002115436",
+      "issuerName": "ExxonMobil Holdings Corp",
+      "primaryTicker": "XOM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "XOM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 682086376200,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 167.21,
+      "listedShares": 4079220000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:07:43.035Z",
+      "fetchedAt": "2026-11-18T08:07:43.035Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation TX; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:07:43.035Z; fetchedAt=2026-11-18T08:07:43.035Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 17,
+      "issuerId": "US-0000200406",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000200406",
+      "issuerName": "JOHNSON & JOHNSON",
+      "primaryTicker": "JNJ",
+      "exchange": "NYS",
+      "securityClasses": [
+        "JNJ"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 670917297000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 278.7,
+      "listedShares": 2407310000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:05:12.508Z",
+      "fetchedAt": "2026-11-18T08:05:12.508Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NJ; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:05:12.508Z; fetchedAt=2026-11-18T08:05:12.508Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 18,
+      "issuerId": "US-0001141391",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001141391",
+      "issuerName": "Mastercard Inc",
+      "primaryTicker": "MA",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 558334964610,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 645.73,
+      "listedShares": 864657000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 19,
+      "issuerId": "US-0001551152",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001551152",
+      "issuerName": "AbbVie Inc.",
+      "primaryTicker": "ABBV",
+      "exchange": "NYS",
+      "securityClasses": [
+        "ABBV"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 517594488400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 292.82,
+      "listedShares": 1767620000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:15:13.557Z",
+      "fetchedAt": "2026-11-18T08:15:13.557Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:15:13.557Z; fetchedAt=2026-11-18T08:15:13.557Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 20,
+      "issuerId": "US-0000909832",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000909832",
+      "issuerName": "COSTCO WHOLESALE CORP /NEW",
+      "primaryTicker": "COST",
+      "exchange": "NAS",
+      "securityClasses": [
+        "COST"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 491908640320,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 1110.08,
+      "listedShares": 443129000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation WA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 21,
+      "issuerId": "US-0000021344",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000021344",
+      "issuerName": "COCA COLA CO",
+      "primaryTicker": "KO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "KO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 424984701000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 98.79,
+      "listedShares": 4301900000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:14:22.820Z",
+      "fetchedAt": "2026-11-18T08:14:22.820Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:14:22.820Z; fetchedAt=2026-11-18T08:14:22.820Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 22,
+      "issuerId": "US-0000093410",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000093410",
+      "issuerName": "CHEVRON CORP",
+      "primaryTicker": "CVX",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CVX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 424786224600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 216.13,
+      "listedShares": 1965420000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 23,
+      "issuerId": "US-0000080424",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000080424",
+      "issuerName": "PROCTER & GAMBLE Co",
+      "primaryTicker": "PG",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PG"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 398009181600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 171.72,
+      "listedShares": 2317780000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation OH; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 24,
+      "issuerId": "US-0000858877",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000858877",
+      "issuerName": "CISCO SYSTEMS, INC.",
+      "primaryTicker": "CSCO",
+      "exchange": "NAS",
+      "securityClasses": [
+        "CSCO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 374446167800,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 95.11,
+      "listedShares": 3936980000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 25,
+      "issuerId": "US-0000310158",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000310158",
+      "issuerName": "Merck & Co., Inc.",
+      "primaryTicker": "MRK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MRK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 353442892500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 143.37,
+      "listedShares": 2465250000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NJ; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 26,
+      "issuerId": "US-0000731766",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000731766",
+      "issuerName": "UNITEDHEALTH GROUP INC",
+      "primaryTicker": "UNH",
+      "exchange": "NYS",
+      "securityClasses": [
+        "UNH"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 349162242640,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 389.68,
+      "listedShares": 896023000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:07:43.035Z",
+      "fetchedAt": "2026-11-18T08:07:43.035Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:07:43.035Z; fetchedAt=2026-11-18T08:07:43.035Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 27,
+      "issuerId": "US-0000070858",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000070858",
+      "issuerName": "BANK OF AMERICA CORP /DE/",
+      "primaryTicker": "BAC",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BAC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 341146382400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 49.44,
+      "listedShares": 6900210000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:03:26.507Z",
+      "fetchedAt": "2026-11-18T08:03:26.507Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:03:26.507Z; fetchedAt=2026-11-18T08:03:26.507Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 28,
+      "issuerId": "US-0000354950",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000354950",
+      "issuerName": "HOME DEPOT, INC.",
+      "primaryTicker": "HD",
+      "exchange": "NYS",
+      "securityClasses": [
+        "HD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 338226886900,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 339.01,
+      "listedShares": 997690000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:05:12.508Z",
+      "fetchedAt": "2026-11-18T08:05:12.508Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:05:12.508Z; fetchedAt=2026-11-18T08:05:12.508Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 29,
+      "issuerId": "US-0000040545",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000040545",
+      "issuerName": "GENERAL ELECTRIC CO",
+      "primaryTicker": "GE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "GE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 337285440000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 326.4,
+      "listedShares": 1033350000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:10:14.017Z",
+      "fetchedAt": "2026-11-18T08:10:14.017Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:10:14.017Z; fetchedAt=2026-11-18T08:10:14.017Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 30,
+      "issuerId": "US-0001413329",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001413329",
+      "issuerName": "Philip Morris International Inc.",
+      "primaryTicker": "PM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 302972330800,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 194.38,
+      "listedShares": 1558660000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation VA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 31,
+      "issuerId": "US-0000050863",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000050863",
+      "issuerName": "INTEL CORP",
+      "primaryTicker": "INTC",
+      "exchange": "NAS",
+      "securityClasses": [
+        "INTC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 293228550000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 55.17,
+      "listedShares": 5315000000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:57.037Z",
+      "fetchedAt": "2026-11-18T07:59:57.037Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:57.037Z; fetchedAt=2026-11-18T07:59:57.037Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 32,
+      "issuerId": "US-0000895421",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000895421",
+      "issuerName": "MORGAN STANLEY",
+      "primaryTicker": "MS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 286864731200,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 183.53,
+      "listedShares": 1563040000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 33,
+      "issuerId": "US-0000006951",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000006951",
+      "issuerName": "APPLIED MATERIALS INC /DE",
+      "primaryTicker": "AMAT",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMAT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 277147880310,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 349.23,
+      "listedShares": 793597000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DC; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 34,
+      "issuerId": "US-0000097476",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000097476",
+      "issuerName": "TEXAS INSTRUMENTS INC",
+      "primaryTicker": "TXN",
+      "exchange": "NAS",
+      "securityClasses": [
+        "TXN"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 270347992200,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 295.86,
+      "listedShares": 913770000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 35,
+      "issuerId": "US-0000101829",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000101829",
+      "issuerName": "RTX Corp",
+      "primaryTicker": "RTX",
+      "exchange": "NYS",
+      "securityClasses": [
+        "RTX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 267189120000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 198,
+      "listedShares": 1349440000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 36,
+      "issuerId": "US-0000707549",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000707549",
+      "issuerName": "LAM RESEARCH CORP",
+      "primaryTicker": "LRCX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "LRCX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 263187627300,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 210.69,
+      "listedShares": 1249170000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:57.037Z",
+      "fetchedAt": "2026-11-18T07:59:57.037Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:57.037Z; fetchedAt=2026-11-18T07:59:57.037Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 37,
+      "issuerId": "US-0000018230",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000018230",
+      "issuerName": "CATERPILLAR INC",
+      "primaryTicker": "CAT",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CAT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 261190079260,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 570.79,
+      "listedShares": 457594000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 38,
+      "issuerId": "US-0000097745",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000097745",
+      "issuerName": "THERMO FISHER SCIENTIFIC INC.",
+      "primaryTicker": "TMO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "TMO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 254466683640,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 686.79,
+      "listedShares": 370516000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:09:23.145Z",
+      "fetchedAt": "2026-11-18T08:09:23.145Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:09:23.145Z; fetchedAt=2026-11-18T08:09:23.145Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 39,
+      "issuerId": "US-0001327567",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001327567",
+      "issuerName": "Palo Alto Networks Inc",
+      "primaryTicker": "PANW",
+      "exchange": "NAS",
+      "securityClasses": [
+        "PANW"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 253237991880,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 309.29,
+      "listedShares": 818772000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:56:36.408Z",
+      "fetchedAt": "2026-11-18T07:56:36.408Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:56:36.408Z; fetchedAt=2026-11-18T07:56:36.408Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 40,
+      "issuerId": "US-0000886982",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000886982",
+      "issuerName": "GOLDMAN SACHS GROUP INC",
+      "primaryTicker": "GS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "GS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 253107481200,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 877.52,
+      "listedShares": 288435000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:05:12.508Z",
+      "fetchedAt": "2026-11-18T08:05:12.508Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:05:12.508Z; fetchedAt=2026-11-18T08:05:12.508Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 41,
+      "issuerId": "US-0000072971",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000072971",
+      "issuerName": "WELLS FARGO & COMPANY/MN",
+      "primaryTicker": "WFC",
+      "exchange": "NYS",
+      "securityClasses": [
+        "WFC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 248222976500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 82.69,
+      "listedShares": 3001850000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 42,
+      "issuerId": "US-0000318154",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000318154",
+      "issuerName": "AMGEN INC",
+      "primaryTicker": "AMGN",
+      "exchange": "NAS",
+      "securityClasses": [
+        "AMGN"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 247699832160,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 457.93,
+      "listedShares": 540912000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:12:41.427Z",
+      "fetchedAt": "2026-11-18T08:12:41.427Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:12:41.427Z; fetchedAt=2026-11-18T08:12:41.427Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 43,
+      "issuerId": "US-0001065280",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001065280",
+      "issuerName": "NETFLIX INC",
+      "primaryTicker": "NFLX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "NFLX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 245065774400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 59.68,
+      "listedShares": 4106330000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:15:13.557Z",
+      "fetchedAt": "2026-11-18T08:15:13.557Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:15:13.557Z; fetchedAt=2026-11-18T08:15:13.557Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 44,
+      "issuerId": "US-0001596532",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001596532",
+      "issuerName": "Arista Networks, Inc.",
+      "primaryTicker": "ANET",
+      "exchange": "NYS",
+      "securityClasses": [
+        "ANET"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 235523028000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 186.42,
+      "listedShares": 1263400000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 45,
+      "issuerId": "US-0001535527",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001535527",
+      "issuerName": "CrowdStrike Holdings, Inc.",
+      "primaryTicker": "CRWD",
+      "exchange": "NAS",
+      "securityClasses": [
+        "CRWD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 224834549400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 219.58,
+      "listedShares": 1023930000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 46,
+      "issuerId": "US-0000051143",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000051143",
+      "issuerName": "INTERNATIONAL BUSINESS MACHINES CORP",
+      "primaryTicker": "IBM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "IBM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 218408011890,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 231.09,
+      "listedShares": 945121000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 47,
+      "issuerId": "US-0000004962",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000004962",
+      "issuerName": "AMERICAN EXPRESS CO",
+      "primaryTicker": "AXP",
+      "exchange": "NYS",
+      "securityClasses": [
+        "AXP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 211746910560,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 315.78,
+      "listedShares": 670552000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:03:26.507Z",
+      "fetchedAt": "2026-11-18T08:03:26.507Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:03:26.507Z; fetchedAt=2026-11-18T08:03:26.507Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 48,
+      "issuerId": "US-0000882095",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000882095",
+      "issuerName": "GILEAD SCIENCES, INC.",
+      "primaryTicker": "GILD",
+      "exchange": "NAS",
+      "securityClasses": [
+        "GILD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 211180288400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 170.26,
+      "listedShares": 1240340000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:05.153Z",
+      "fetchedAt": "2026-11-18T07:59:05.153Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:05.153Z; fetchedAt=2026-11-18T07:59:05.153Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 49,
+      "issuerId": "US-0001996810",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001996810",
+      "issuerName": "GE Vernova Inc.",
+      "primaryTicker": "GEV",
+      "exchange": "NYS",
+      "securityClasses": [
+        "GEV"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 206424285865,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 779.91,
+      "listedShares": 264677060,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:05:12.508Z",
+      "fetchedAt": "2026-11-18T08:05:12.508Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:05:12.508Z; fetchedAt=2026-11-18T08:05:12.508Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 50,
+      "issuerId": "US-0001744489",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001744489",
+      "issuerName": "Walt Disney Co",
+      "primaryTicker": "DIS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DIS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 201919128600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 116.94,
+      "listedShares": 1726690000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:14:22.820Z",
+      "fetchedAt": "2026-11-18T08:14:22.820Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:14:22.820Z; fetchedAt=2026-11-18T08:14:22.820Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 51,
+      "issuerId": "US-0000831001",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000831001",
+      "issuerName": "CITIGROUP INC",
+      "primaryTicker": "C",
+      "exchange": "NYS",
+      "securityClasses": [
+        "C"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 198524688000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 119.94,
+      "listedShares": 1655200000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:03:26.507Z",
+      "fetchedAt": "2026-11-18T08:03:26.507Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:03:26.507Z; fetchedAt=2026-11-18T08:03:26.507Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 52,
+      "issuerId": "US-0000063908",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000063908",
+      "issuerName": "MCDONALDS CORP",
+      "primaryTicker": "MCD",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MCD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 194669618700,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 275.82,
+      "listedShares": 705785000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 53,
+      "issuerId": "US-0000077476",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000077476",
+      "issuerName": "PEPSICO INC",
+      "primaryTicker": "PEP",
+      "exchange": "NAS",
+      "securityClasses": [
+        "PEP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 193536334800,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 142.02,
+      "listedShares": 1362740000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:16:04.618Z",
+      "fetchedAt": "2026-11-18T08:16:04.618Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NC; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:16:04.618Z; fetchedAt=2026-11-18T08:16:04.618Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 54,
+      "issuerId": "US-0000732712",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000732712",
+      "issuerName": "VERIZON COMMUNICATIONS INC",
+      "primaryTicker": "VZ",
+      "exchange": "NYS",
+      "securityClasses": [
+        "VZ"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 190361478000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 45.93,
+      "listedShares": 4144600000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:07:43.035Z",
+      "fetchedAt": "2026-11-18T08:07:43.035Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:07:43.035Z; fetchedAt=2026-11-18T08:07:43.035Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 55,
+      "issuerId": "US-0000820313",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000820313",
+      "issuerName": "AMPHENOL CORP /DE/",
+      "primaryTicker": "APH",
+      "exchange": "NYS",
+      "securityClasses": [
+        "APH"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 188552693600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 76.36,
+      "listedShares": 2469260000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:03:26.507Z",
+      "fetchedAt": "2026-11-18T08:03:26.507Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:03:26.507Z; fetchedAt=2026-11-18T08:03:26.507Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 56,
+      "issuerId": "US-0000319201",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000319201",
+      "issuerName": "KLA CORP",
+      "primaryTicker": "KLAC",
+      "exchange": "NAS",
+      "securityClasses": [
+        "KLAC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 188355897600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 144.56,
+      "listedShares": 1302960000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:57.037Z",
+      "fetchedAt": "2026-11-18T07:59:57.037Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:57.037Z; fetchedAt=2026-11-18T07:59:57.037Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 57,
+      "issuerId": "US-0000006281",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000006281",
+      "issuerName": "ANALOG DEVICES INC",
+      "primaryTicker": "ADI",
+      "exchange": "NAS",
+      "securityClasses": [
+        "ADI"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 185913053550,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 383.67,
+      "listedShares": 484565000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:16:04.618Z",
+      "fetchedAt": "2026-11-18T08:16:04.618Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation MA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:16:04.618Z; fetchedAt=2026-11-18T08:16:04.618Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 58,
+      "issuerId": "US-0002012383",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0002012383",
+      "issuerName": "BlackRock, Inc.",
+      "primaryTicker": "BLK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BLK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 182322603410,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 1180.67,
+      "listedShares": 154423000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:03:26.507Z",
+      "fetchedAt": "2026-11-18T08:03:26.507Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:03:26.507Z; fetchedAt=2026-11-18T08:03:26.507Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 59,
+      "issuerId": "US-0000001800",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000001800",
+      "issuerName": "ABBOTT LABORATORIES",
+      "primaryTicker": "ABT",
+      "exchange": "NYS",
+      "securityClasses": [
+        "ABT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 181351437400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 104.71,
+      "listedShares": 1731940000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:02:33.806Z",
+      "fetchedAt": "2026-11-18T08:02:33.806Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation IL; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:02:33.806Z; fetchedAt=2026-11-18T08:02:33.806Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 60,
+      "issuerId": "US-0000766704",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000766704",
+      "issuerName": "WELLTOWER INC.",
+      "primaryTicker": "WELL",
+      "exchange": "NYS",
+      "securityClasses": [
+        "WELL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 180291993600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 245.76,
+      "listedShares": 733610000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:12:41.427Z",
+      "fetchedAt": "2026-11-18T08:12:41.427Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:12:41.427Z; fetchedAt=2026-11-18T08:12:41.427Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 61,
+      "issuerId": "US-0000804328",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000804328",
+      "issuerName": "QUALCOMM INC/DE",
+      "primaryTicker": "QCOM",
+      "exchange": "NAS",
+      "securityClasses": [
+        "QCOM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 178336900000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 166.67,
+      "listedShares": 1070000000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:00:51.806Z",
+      "fetchedAt": "2026-11-18T08:00:51.806Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:00:51.806Z; fetchedAt=2026-11-18T08:00:51.806Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 62,
+      "issuerId": "US-0001283699",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001283699",
+      "issuerName": "T-Mobile US, Inc.",
+      "primaryTicker": "TMUS",
+      "exchange": "NAS",
+      "securityClasses": [
+        "TMUS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 177851433000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 167.9,
+      "listedShares": 1059270000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:01:45.950Z",
+      "fetchedAt": "2026-11-18T08:01:45.950Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:01:45.950Z; fetchedAt=2026-11-18T08:01:45.950Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 63,
+      "issuerId": "US-0000753308",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000753308",
+      "issuerName": "NEXTERA ENERGY INC",
+      "primaryTicker": "NEE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "NEE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 177054910200,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 84.42,
+      "listedShares": 2097310000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation FL; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 64,
+      "issuerId": "US-0000100885",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000100885",
+      "issuerName": "UNION PACIFIC CORP",
+      "primaryTicker": "UNP",
+      "exchange": "NYS",
+      "securityClasses": [
+        "UNP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 176510077500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 297.03,
+      "listedShares": 594250000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:16:04.618Z",
+      "fetchedAt": "2026-11-18T08:16:04.618Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation UT; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:16:04.618Z; fetchedAt=2026-11-18T08:16:04.618Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 65,
+      "issuerId": "US-0000315189",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000315189",
+      "issuerName": "DEERE & CO",
+      "primaryTicker": "DE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 175048638750,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 649.23,
+      "listedShares": 269625000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:04:18.309Z",
+      "fetchedAt": "2026-11-18T08:04:18.309Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:04:18.309Z; fetchedAt=2026-11-18T08:04:18.309Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 66,
+      "issuerId": "US-0001163165",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001163165",
+      "issuerName": "CONOCOPHILLIPS",
+      "primaryTicker": "COP",
+      "exchange": "NYS",
+      "securityClasses": [
+        "COP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 164912783200,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 139.48,
+      "listedShares": 1182340000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:10:14.017Z",
+      "fetchedAt": "2026-11-18T08:10:14.017Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:10:14.017Z; fetchedAt=2026-11-18T08:10:14.017Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 67,
+      "issuerId": "US-0000078003",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000078003",
+      "issuerName": "PFIZER INC",
+      "primaryTicker": "PFE",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PFE"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 162274729500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 28.47,
+      "listedShares": 5699850000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 68,
+      "issuerId": "US-0001108524",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001108524",
+      "issuerName": "Salesforce, Inc.",
+      "primaryTicker": "CRM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CRM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 160089960000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 194.52,
+      "listedShares": 823000000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 69,
+      "issuerId": "US-0000313616",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000313616",
+      "issuerName": "DANAHER CORP /DE/",
+      "primaryTicker": "DHR",
+      "exchange": "NYS",
+      "securityClasses": [
+        "DHR"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 158836193870,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 225.77,
+      "listedShares": 703531000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:04:18.309Z",
+      "fetchedAt": "2026-11-18T08:04:18.309Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:04:18.309Z; fetchedAt=2026-11-18T08:04:18.309Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 70,
+      "issuerId": "US-0000316709",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000316709",
+      "issuerName": "SCHWAB CHARLES CORP",
+      "primaryTicker": "SCHW",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SCHW"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 158516758400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 91.84,
+      "listedShares": 1726010000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 71,
+      "issuerId": "US-0000732717",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000732717",
+      "issuerName": "AT&T INC.",
+      "primaryTicker": "T",
+      "exchange": "NYS",
+      "securityClasses": [
+        "T"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 150155916300,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 22.29,
+      "listedShares": 6736470000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:07:43.035Z",
+      "fetchedAt": "2026-11-18T08:07:43.035Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:07:43.035Z; fetchedAt=2026-11-18T08:07:43.035Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 72,
+      "issuerId": "US-0001035267",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001035267",
+      "issuerName": "INTUITIVE SURGICAL INC",
+      "primaryTicker": "ISRG",
+      "exchange": "NAS",
+      "securityClasses": [
+        "ISRG"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 149240641320,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 430.53,
+      "listedShares": 346644000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:57.037Z",
+      "fetchedAt": "2026-11-18T07:59:57.037Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:57.037Z; fetchedAt=2026-11-18T07:59:57.037Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 73,
+      "issuerId": "US-0000109198",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000109198",
+      "issuerName": "TJX COMPANIES INC /DE/",
+      "primaryTicker": "TJX",
+      "exchange": "NYS",
+      "securityClasses": [
+        "TJX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 142831104500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 129.85,
+      "listedShares": 1099970000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 74,
+      "issuerId": "US-0001543151",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001543151",
+      "issuerName": "Uber Technologies, Inc",
+      "primaryTicker": "UBER",
+      "exchange": "NYS",
+      "securityClasses": [
+        "UBER"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 140503139000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 68.81,
+      "listedShares": 2041900000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:07:43.035Z",
+      "fetchedAt": "2026-11-18T08:07:43.035Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:07:43.035Z; fetchedAt=2026-11-18T08:07:43.035Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 75,
+      "issuerId": "US-0000936468",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000936468",
+      "issuerName": "LOCKHEED MARTIN CORP",
+      "primaryTicker": "LMT",
+      "exchange": "NYS",
+      "securityClasses": [
+        "LMT"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 136371491700,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 590.34,
+      "listedShares": 231005000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation MD; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 76,
+      "issuerId": "US-0000080661",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000080661",
+      "issuerName": "PROGRESSIVE CORP/OH/",
+      "primaryTicker": "PGR",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PGR"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 135958880540,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 234.67,
+      "listedShares": 579362000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation OH; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 77,
+      "issuerId": "US-0000875320",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000875320",
+      "issuerName": "VERTEX PHARMACEUTICALS INC / MA",
+      "primaryTicker": "VRTX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "VRTX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 135439999600,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 534.2,
+      "listedShares": 253538000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation MA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 78,
+      "issuerId": "US-0001001838",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001001838",
+      "issuerName": "SOUTHERN COPPER CORP/",
+      "primaryTicker": "SCCO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SCCO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 132618798060,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 155.42,
+      "listedShares": 853293000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 79,
+      "issuerId": "US-0000064040",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000064040",
+      "issuerName": "S&P Global Inc.",
+      "primaryTicker": "SPGI",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SPGI"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 131136265000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 452.35,
+      "listedShares": 289900000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:07:43.035Z",
+      "fetchedAt": "2026-11-18T08:07:43.035Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NY; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:07:43.035Z; fetchedAt=2026-11-18T08:07:43.035Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 80,
+      "issuerId": "US-0001835632",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001835632",
+      "issuerName": "Marvell Technology, Inc.",
+      "primaryTicker": "MRVL",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MRVL"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 130430106000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 148.74,
+      "listedShares": 876900000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:57.037Z",
+      "fetchedAt": "2026-11-18T07:59:57.037Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:57.037Z; fetchedAt=2026-11-18T07:59:57.037Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 81,
+      "issuerId": "US-0000012927",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000012927",
+      "issuerName": "BOEING CO",
+      "primaryTicker": "BA",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BA"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 129890479500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 163.91,
+      "listedShares": 792450000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:16:04.618Z",
+      "fetchedAt": "2026-11-18T08:16:04.618Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:16:04.618Z; fetchedAt=2026-11-18T08:16:04.618Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 82,
+      "issuerId": "US-0000764180",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000764180",
+      "issuerName": "ALTRIA GROUP, INC.",
+      "primaryTicker": "MO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MO"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 128850062400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 77.46,
+      "listedShares": 1663440000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:14:22.820Z",
+      "fetchedAt": "2026-11-18T08:14:22.820Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation VA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:14:22.820Z; fetchedAt=2026-11-18T08:14:22.820Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 83,
+      "issuerId": "US-0000927653",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000927653",
+      "issuerName": "MCKESSON CORP",
+      "primaryTicker": "MCK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MCK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 126040943190,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 1091.67,
+      "listedShares": 115457000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:15:13.557Z",
+      "fetchedAt": "2026-11-18T08:15:13.557Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:15:13.557Z; fetchedAt=2026-11-18T08:15:13.557Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 84,
+      "issuerId": "US-0000014272",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000014272",
+      "issuerName": "BRISTOL MYERS SQUIBB CO",
+      "primaryTicker": "BMY",
+      "exchange": "NYS",
+      "securityClasses": [
+        "BMY"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 125404921500,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 61.35,
+      "listedShares": 2044090000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:14:22.820Z",
+      "fetchedAt": "2026-11-18T08:14:22.820Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:14:22.820Z; fetchedAt=2026-11-18T08:14:22.820Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 85,
+      "issuerId": "US-0000060667",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000060667",
+      "issuerName": "LOWES COMPANIES INC",
+      "primaryTicker": "LOW",
+      "exchange": "NYS",
+      "securityClasses": [
+        "LOW"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 123689964840,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 220.46,
+      "listedShares": 561054000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation NC; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 86,
+      "issuerId": "US-0000829224",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000829224",
+      "issuerName": "STARBUCKS CORP",
+      "primaryTicker": "SBUX",
+      "exchange": "NAS",
+      "securityClasses": [
+        "SBUX"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 122549349000,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 107.49,
+      "listedShares": 1140100000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation WA; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 87,
+      "issuerId": "US-0000008670",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000008670",
+      "issuerName": "AUTOMATIC DATA PROCESSING INC",
+      "primaryTicker": "ADP",
+      "exchange": "NAS",
+      "securityClasses": [
+        "ADP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 121700252110,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 308.29,
+      "listedShares": 394759000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:11:02.240Z",
+      "fetchedAt": "2026-11-18T08:11:02.240Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:11:02.240Z; fetchedAt=2026-11-18T08:11:02.240Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 88,
+      "issuerId": "US-0000310764",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000310764",
+      "issuerName": "STRYKER CORP",
+      "primaryTicker": "SYK",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SYK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 120884620140,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 317.54,
+      "listedShares": 380691000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:09:23.145Z",
+      "fetchedAt": "2026-11-18T08:09:23.145Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation MI; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:09:23.145Z; fetchedAt=2026-11-18T08:09:23.145Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 89,
+      "issuerId": "US-0001751008",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001751008",
+      "issuerName": "AppLovin Corp",
+      "primaryTicker": "APP",
+      "exchange": "NAS",
+      "securityClasses": [
+        "APP"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 120183866520,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 398.94,
+      "listedShares": 301258000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 90,
+      "issuerId": "US-0001045609",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001045609",
+      "issuerName": "Prologis, Inc.",
+      "primaryTicker": "PLD",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PLD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 119346412280,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 125.56,
+      "listedShares": 950513000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation MD; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 91,
+      "issuerId": "US-0000076334",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000076334",
+      "issuerName": "Parker-Hannifin Corp",
+      "primaryTicker": "PH",
+      "exchange": "NYS",
+      "securityClasses": [
+        "PH"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 116115161480,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 920.84,
+      "listedShares": 126097000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:52.200Z",
+      "fetchedAt": "2026-11-18T08:06:52.200Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation OH; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:52.200Z; fetchedAt=2026-11-18T08:06:52.200Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 92,
+      "issuerId": "US-0001164727",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001164727",
+      "issuerName": "NEWMONT Corp /DE/",
+      "primaryTicker": "NEM",
+      "exchange": "NYS",
+      "securityClasses": [
+        "NEM"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 115620279400,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 111.26,
+      "listedShares": 1039190000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 93,
+      "issuerId": "US-0001075531",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001075531",
+      "issuerName": "Booking Holdings Inc.",
+      "primaryTicker": "BKNG",
+      "exchange": "NAS",
+      "securityClasses": [
+        "BKNG"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 114872056460,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 154.46,
+      "listedShares": 743701000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 94,
+      "issuerId": "US-0002023554",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0002023554",
+      "issuerName": "Sandisk Corp",
+      "primaryTicker": "SNDK",
+      "exchange": "NAS",
+      "securityClasses": [
+        "SNDK"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 113438777339,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 797.24,
+      "listedShares": 142289370,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:13:31.088Z",
+      "fetchedAt": "2026-11-18T08:13:31.088Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:13:31.088Z; fetchedAt=2026-11-18T08:13:31.088Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 95,
+      "issuerId": "US-0000927628",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000927628",
+      "issuerName": "CAPITAL ONE FINANCIAL CORP",
+      "primaryTicker": "COF",
+      "exchange": "NYS",
+      "securityClasses": [
+        "COF"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 112354333740,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 186.78,
+      "listedShares": 601533000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:16:04.618Z",
+      "fetchedAt": "2026-11-18T08:16:04.618Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:16:04.618Z; fetchedAt=2026-11-18T08:16:04.618Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 96,
+      "issuerId": "US-0001156375",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001156375",
+      "issuerName": "CME GROUP INC.",
+      "primaryTicker": "CME",
+      "exchange": "NAS",
+      "securityClasses": [
+        "CME"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 111516982360,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 311.56,
+      "listedShares": 357931000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:58:14.347Z",
+      "fetchedAt": "2026-11-18T07:58:14.347Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:58:14.347Z; fetchedAt=2026-11-18T07:58:14.347Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 97,
+      "issuerId": "US-0000064803",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000064803",
+      "issuerName": "CVS HEALTH Corp",
+      "primaryTicker": "CVS",
+      "exchange": "NYS",
+      "securityClasses": [
+        "CVS"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 109791320700,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 85.81,
+      "listedShares": 1279470000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:04:18.309Z",
+      "fetchedAt": "2026-11-18T08:04:18.309Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:04:18.309Z; fetchedAt=2026-11-18T08:04:18.309Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 98,
+      "issuerId": "US-0000092122",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0000092122",
+      "issuerName": "SOUTHERN CO",
+      "primaryTicker": "SO",
+      "exchange": "NYS",
+      "securityClasses": [
+        "SO",
+        "SOJC",
+        "SOJD"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 108974736000,
+      "marketCapStatus": "calculated-proxy",
+      "currency": "USD",
+      "referencePrice": 93.6,
+      "listedShares": 1164260000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:14:22.820Z",
+      "fetchedAt": "2026-11-18T08:14:22.820Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Multiple listed classes; class-specific price×shares aggregation and any unlisted class remain to be verified. Observed class values: SOJC=18658813200; SO=108974736000; SOJD=17243826800",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:14:22.820Z; fetchedAt=2026-11-18T08:14:22.820Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 99,
+      "issuerId": "US-0001048286",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001048286",
+      "issuerName": "MARRIOTT INTERNATIONAL INC /MD/",
+      "primaryTicker": "MAR",
+      "exchange": "NAS",
+      "securityClasses": [
+        "MAR"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 108857240960,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 422.74,
+      "listedShares": 257504000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T07:59:57.037Z",
+      "fetchedAt": "2026-11-18T07:59:57.037Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T07:59:57.037Z; fetchedAt=2026-11-18T07:59:57.037Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    },
+    {
+      "rank": 100,
+      "issuerId": "US-0001510295",
+      "issuerIdBasis": "SEC_CIK",
+      "officialIssuerId": "0001510295",
+      "issuerName": "Marathon Petroleum Corp",
+      "primaryTicker": "MPC",
+      "exchange": "NYS",
+      "securityClasses": [
+        "MPC"
+      ],
+      "securityType": "COMMON_STOCK",
+      "active": true,
+      "marketCap": 107717482020,
+      "marketCapStatus": "broker-reported",
+      "currency": "USD",
+      "referencePrice": 395.61,
+      "listedShares": 272282000,
+      "priceAsOfDate": "2026-11-17",
+      "sharesAsOfDate": null,
+      "observedAt": "2026-11-18T08:06:01.973Z",
+      "fetchedAt": "2026-11-18T08:06:01.973Z",
+      "sourceRefs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "assessmentStatus": "not-started",
+      "dossierPath": null,
+      "notes": [
+        "SEC state of incorporation DE; CIK confirmed from official SEC submissions metadata",
+        "KIS eligible active US COMMON_STOCK class rows joined by SEC CIK; marketCap uses maximum single-class KIS value for multi-class issuers rather than summing issuer-level quote rows",
+        "Single listed class in returned KIS master snapshot",
+        "KIS market snapshot source=KIS_OVERSEAS_PRICE; observedAt=2026-11-18T08:06:01.973Z; fetchedAt=2026-11-18T08:06:01.973Z",
+        "KIS marketCap is per-class price×listed shares for this issue; the previous revision incorrectly ranked multi-class issuers by a single class. See superseding Nasdaq-screen revision."
+      ]
+    }
+  ],
+  "excludedCandidates": [
+    {
+      "ticker": "ADIL",
+      "issuerName": "애디얼 파머슈티컬",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "CCXI",
+      "issuerName": "처칠 캐피털 XI",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "DYNC",
+      "issuerName": "다이내믹스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "FRBA",
+      "issuerName": "퍼스트 뱅크",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "HIFS",
+      "issuerName": "힝엄 인스티튜션 포 세이빙스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "INDV",
+      "issuerName": "인디비어",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "LRHC",
+      "issuerName": "라 로사 홀딩스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "LNAI",
+      "issuerName": "루나이 바이오웍스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "MLEC",
+      "issuerName": "물렉 사이언스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "MGPI",
+      "issuerName": "MGP 인그리디언츠",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "NATH",
+      "issuerName": "네이선스 페이머스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "NBN",
+      "issuerName": "노스이스트 뱅크",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "MSGY",
+      "issuerName": "메이슨글로리",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "RCBC",
+      "issuerName": "리버 시티 뱅크",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "SSBI",
+      "issuerName": "서밋 스테이트 뱅크",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "TOWN",
+      "issuerName": "타운뱅크",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "VSME",
+      "issuerName": "VS 미디어 홀딩스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "WPRT",
+      "issuerName": "웨스트포트 퓨얼 시스템스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "ACVA",
+      "issuerName": "ACV 옥션스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "ACA",
+      "issuerName": "아코사",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "ATKR",
+      "issuerName": "앳코어",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "BZH",
+      "issuerName": "비저 홈스 USA",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "CBZ",
+      "issuerName": "CBIZ",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "ELME",
+      "issuerName": "엘름 커뮤니티스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "LXP",
+      "issuerName": "LXP 인더스트리얼 트러스트",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "KVUE",
+      "issuerName": "켄뷰",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "MSGS",
+      "issuerName": "매디슨 스퀘어 가든 스포츠",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "PNFP/B",
+      "issuerName": "피너클 파이낸셜 파트너스 비누적 영구우선B",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "RAMP",
+      "issuerName": "라이브램프 홀딩스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "PNFP/A",
+      "issuerName": "피너클 파이낸셜 파트너스 비누적 영구우선A",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "PERF",
+      "issuerName": "퍼펙트",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "WHR/A",
+      "issuerName": "WHIRLPOOL CORP DEP REPSTG 1/20TH INT MAN CONV SER A",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "WEAV",
+      "issuerName": "위브 커뮤니케이션스",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "GCDT",
+      "issuerName": "그린 서클 디카보나이즈 테크놀로지",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "PAPL",
+      "issuerName": "파인애플 파이낸셜",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "UUU",
+      "issuerName": "유니버설 세이프티 프로덕츠",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "ticker": "AVGO",
+      "issuerName": "Broadcom Inc.",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "PLTR",
+      "issuerName": "Palantir Technologies Inc.",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "ORCL",
+      "issuerName": "ORACLE CORP",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "RY",
+      "issuerName": "ROYAL BANK OF CANADA",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "LIN",
+      "issuerName": "LINDE PLC",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "TD",
+      "issuerName": "TORONTO DOMINION BANK",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "SHOP",
+      "issuerName": "SHOPIFY INC.",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "CB",
+      "issuerName": "Chubb Ltd",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "ACN",
+      "issuerName": "Accenture plc",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "UBS",
+      "issuerName": "UBS Group AG",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "ETN",
+      "issuerName": "Eaton Corp plc",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "MDT",
+      "issuerName": "Medtronic plc",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "SPOT",
+      "issuerName": "Spotify Technology S.A.",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "STX",
+      "issuerName": "Seagate Technology Holdings plc",
+      "reason": "unverified-classification",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "BMO",
+      "issuerName": "BANK OF MONTREAL /CAN/",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "ticker": "BNS",
+      "issuerName": "BANK OF NOVA SCOTIA",
+      "reason": "foreign-issuer",
+      "sourceRefs": [
+        2,
+        3
+      ]
+    }
+  ],
+  "limitations": [
+    "KIS U.S. instrument master archive is dated 2026-08-18; new listings or status changes after that date may be absent.",
+    "SEC-confirmed U.S. issuer identity/domicile is available for the selected rows; ticker map nonmatches and foreign issuers in the ranked candidate scan are retained in excludedCandidates.",
+    "KIS observedAt is 2026-11-18 UTC; last completed U.S. session is treated as 2026-11-17. AAPL, MSFT and SPCX proxies were cross-checked against project Nasdaq/SEC baseline; every row is not independently reconciled to official close.",
+    "KIS quote marketCap is not a substitute for class-specific valuation for multi-class issuers. The top listed-class value is used only as a provisional ranking proxy; hidden/unlisted share classes remain a limitation.",
+    "SEC CIK/submissions establishes issuer identity and incorporation state, not a guarantee that the KIS marketCap field is fully diluted or issuer-wide.",
+    "AssessmentStatus is not-started for every row; this is a provisional universe candidate, not a financial assessment.",
+    "SUPERSEDED: KIS marketCap equals price×listedShares for an issue, so single-class maximum understated issuer values for Alphabet, Berkshire, Meta and other multi-class corporations. Use supersededBy revision for issuer-level screening."
+  ],
+  "revision": 1,
+  "supersededBy": "US-2026-11-17-r02.json"
+}

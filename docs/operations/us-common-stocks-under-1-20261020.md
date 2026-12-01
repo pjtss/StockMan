@@ -575,6 +575,7 @@ KNRX는 156,787,119주, HIT는 34,224,247주의 재매각 등록 상한을 공�
 - [SEC-only 원천·사실 정의 설계안](./us-common-stocks-under-1-sec-design.md)
 - 타깃 락업 원문 검토 중간자료: `scratch/us-under1-sec-lockup-review-20261021.json` (26개사 표적 검토; 487개 전수 확인 아님)
 - [SEC 재매각 등록 잠재 공급 부록 CSV](./us-common-stocks-under-1-resale-overhang-20261021.csv) (SEC 등록 상한과 실제 발행·매도량 구분)
+- [434개 종목 행별 원자료 CSV](./us-common-stocks-under-1-20261020.csv) (표의 가격·SEC class·발행주수·float 및 출처 필드)
 - [종목 마스터 차이 86개 검토 CSV](./us-common-stocks-under-1-universe-delta-20261021.csv) (시장·ticker 기준, SEC CIK 연결 및 2026-10-20 종가 조건 포함)
 - [SEC 증권종류 cover-page 감사 CSV](./us-common-stocks-under-1-sec-class-review-20261021.csv) (가격 후보 487개 전부; direct common/ordinary 434, ADS/ADR 31, class/ticker 미확정 22)
 - [SEC 공식 EDGAR API 안내](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)

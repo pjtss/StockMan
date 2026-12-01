@@ -4,7 +4,7 @@
 
 이 문서는 미국 FDA의 의약품·생물의약품 허가 심사 목표일(PDUFA)과 FDA가 공지한 승인 결과를 지속적으로 기록·갱신하는 운영 기준이다. 의료기기 승인과 자문위원회 일정은 약물 PDUFA와 혼합하지 않고 별도 구분한다. 이 문서는 투자 판단이나 승인 확률을 제공하지 않는다.
 
-기능 데이터 계약과 일정 화면은 [`../architecture/market-event-calendar-design.md`](../architecture/market-event-calendar-design.md), 개별 이벤트 분석은 [`us-market-event-analysis-standard.md`](./us-market-event-analysis-standard.md)를 따른다.
+기능 데이터 계약과 일정 화면은 [`../architecture/market-event-calendar-design.md`](/manuals/architecture/market-event-calendar-design.md), 개별 이벤트 분석은 [`us-market-event-analysis-standard.md`](/manuals/operations/us-market-event-analysis-standard.md)를 따른다.
 
 ## 자료 출처와 확정도
 

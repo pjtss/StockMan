@@ -26,7 +26,7 @@
 
 각 trigger 평가는 조건 관측과 투자 결론을 분리한다. 일치 근거가 있으면 `OBSERVED_CONDITION_MET`는 검토를 열 뿐 thesis 무효·유효를 자동 판정하지 않는다. 근거가 없을 때 `NO_MATCH_IN_COMPLETE_SCOPE_AS_OF`는 rights 승인과 정확히 고정된 source/window/subject coverage 및 cutoff가 갖춰진 범위 안에서만 쓸 수 있으며, 조건이 과거 어느 때도 발생하지 않았다는 보편 명제가 아니다. 부분/unknown coverage, rights 미결, 출처 미제공, 시점 충돌은 각각 검증 불가 상태로 남긴다. milestone 날짜가 지났거나 후속 공시를 못 찾았다는 사실만으로 미실행·실패·취소를 만들지 않는다.
 
-새 근거·claim revision·trigger 조건 변경은 새 evaluation snapshot/review revision을 만든다. 사전 cutoff와 과거 trigger set은 불변이며, 결과를 본 뒤 추가한 조건의 과거 평가는 confirmatory 성과로 소급하지 않는다. 시스템은 trigger 생성만으로 외부 조회·polling·예약 알림을 시작하지 않고, 사용자가 평가 후 기록한 결론도 매수·매도나 포트폴리오 변경 지시로 바꾸지 않는다. 합성 경계는 [`investment-thesis-review-trigger.v0.json`](../fixtures/disclosure/investment-thesis-review-trigger.v0.json)의 ITHR-01–14에서 다룬다.
+새 근거·claim revision·trigger 조건 변경은 새 evaluation snapshot/review revision을 만든다. 사전 cutoff와 과거 trigger set은 불변이며, 결과를 본 뒤 추가한 조건의 과거 평가는 confirmatory 성과로 소급하지 않는다. 시스템은 trigger 생성만으로 외부 조회·polling·예약 알림을 시작하지 않고, 사용자가 평가 후 기록한 결론도 매수·매도나 포트폴리오 변경 지시로 바꾸지 않는다. 합성 경계는 [`investment-thesis-review-trigger.v0.json`](/manuals/fixtures/disclosure/investment-thesis-review-trigger.v0.json)의 ITHR-01–14에서 다룬다.
 
 개인 노트 입력 경계: 권리 미확정 원문은 본문을 붙여넣지 않는다. 본문이나 발췌를 메모에 복사·저장하지 않는다. 사용자가 근거를 연결할 때는 허용된 source link와 정확한 canonical claim/revision reference만 사용하며, 개인 문장은 canonical claim·reviewer 승인·공개 dossier 내용으로 승격되지 않는다. rights 또는 visibility를 확인할 수 없으면 본문이 포함된 note 저장을 거부하고 private owner scope를 유지한다. 이 경계의 수용 사례는 ITJ-49다.
 
@@ -69,7 +69,7 @@ Outcome 검토는 thesis revision과 분리된 append-only `ThesisReviewRecord`�
 
 ### 발행인·증권·상장 venue 귀속
 
-Thesis 주체는 issuer와 거래 가능한 instrument를 별도 참조한다. 발행인 차원의 사실 claim도 가격 outcome은 사용자가 명시 선택한 instrument에만 귀속한다. outcome snapshot은 최소 `instrumentRef`, `legalIssuerRef`, `instrumentClass`, `venueId`, 해당 시점의 listing epoch 유효 시작/종료, `instrumentMasterRevision`, `marketCalendarId/revision`, IANA timezone 및 identity evidence reference를 함께 pin한다. listing epoch 경계 또는 마스터 상태가 확인되지 않으면 `NOT_ATTRIBUTABLE`로 둔다. identity/alias의 효력 구간과 관측 시각, 공식 snapshot/hash, 관계 근거 및 검토 상태는 기존 [ITC 시점별 crosswalk 계약](./kr-disclosure-event-architecture.md#종목-identity와-시점별-코드분류-crosswalk--itc-01itc-37)을 재사용한다. thesis journal은 해당 승인된 assertion ID/revision과 `KR-MASTER-SNAPSHOT-01`, `KR-EVENT-ATTRIBUTION-01` decision revision을 참조하고 새 issuer/security identity 체계를 중복 정의하지 않는다.
+Thesis 주체는 issuer와 거래 가능한 instrument를 별도 참조한다. 발행인 차원의 사실 claim도 가격 outcome은 사용자가 명시 선택한 instrument에만 귀속한다. outcome snapshot은 최소 `instrumentRef`, `legalIssuerRef`, `instrumentClass`, `venueId`, 해당 시점의 listing epoch 유효 시작/종료, `instrumentMasterRevision`, `marketCalendarId/revision`, IANA timezone 및 identity evidence reference를 함께 pin한다. listing epoch 경계 또는 마스터 상태가 확인되지 않으면 `NOT_ATTRIBUTABLE`로 둔다. identity/alias의 효력 구간과 관측 시각, 공식 snapshot/hash, 관계 근거 및 검토 상태는 기존 [ITC 시점별 crosswalk 계약](/manuals/architecture/kr-disclosure-event-architecture.md#종목-identity와-시점별-코드분류-crosswalk--itc-01itc-37)을 재사용한다. thesis journal은 해당 승인된 assertion ID/revision과 `KR-MASTER-SNAPSHOT-01`, `KR-EVENT-ATTRIBUTION-01` decision revision을 참조하고 새 issuer/security identity 체계를 중복 정의하지 않는다.
 
 ### 공시 subject에서 thesis 가격 outcome까지의 attribution lineage
 
@@ -135,7 +135,7 @@ Thesis는 canonical disclosure event, approved claim 또는 시스템 평가를 
 
 제품 문구/opt-in 및 개인기록 의미는 `KR-PERSONAL-THESIS-UX-01`, 개인 정보 접근·삭제·보존은 `KR-OPERATIONAL-SECURITY-01`과 `KR-RETENTION-01`, 화면/API revision 일관성은 `KR-API-UI-CONSISTENCY-01`, 가격 outcome은 `KR-MARKET-DATA-RIGHTS-01`과 `KR-EVENT-STUDY-POLICY-01`, 통합 acceptance는 `KR-END-TO-END-ACCEPTANCE-01`의 독립 승인 범위다. 어느 결정도 다른 결정을 자동 승인하지 않는다.
 
-합성 수용 조건은 [`investment-thesis-journal.v0.json`](../fixtures/disclosure/investment-thesis-journal.v0.json)의 `ITJ-01`–`ITJ-49`다. 이는 개인정보 격리, thesis/proposition/review revision pinning, 사후 기준 금지, 정정 영향, rights-aware outcome/missingness, late evidence와 cutoff, timezone/DST/source-time conflict/calendar revision, issuer/instrument/venue epoch 귀속, ADR 제외 및 가격 시계열 분리, crosswalk/eligibility/event attribution decision revision pinning과 무효화, claim locator/party-role 보류 사유, cohort freeze/reopen, 사실 claim·forecast·conditional scenario 구분, forecast cohort 분모, 가격관측과 사실검증 분리, 추천과 구분, 삭제/export 및 요약 무효화, 권리 미확정 원문을 개인 메모에 복사하지 않고 허용된 claim/revision reference만 연결하는 경계를 문서 검사에 연결한다. 모든 실제 사용자 데이터, runtime 권한 격리, 삭제·backup 처리, usable UX 및 투자 성과 해석은 미검증이다.
+합성 수용 조건은 [`investment-thesis-journal.v0.json`](/manuals/fixtures/disclosure/investment-thesis-journal.v0.json)의 `ITJ-01`–`ITJ-49`다. 이는 개인정보 격리, thesis/proposition/review revision pinning, 사후 기준 금지, 정정 영향, rights-aware outcome/missingness, late evidence와 cutoff, timezone/DST/source-time conflict/calendar revision, issuer/instrument/venue epoch 귀속, ADR 제외 및 가격 시계열 분리, crosswalk/eligibility/event attribution decision revision pinning과 무효화, claim locator/party-role 보류 사유, cohort freeze/reopen, 사실 claim·forecast·conditional scenario 구분, forecast cohort 분모, 가격관측과 사실검증 분리, 추천과 구분, 삭제/export 및 요약 무효화, 권리 미확정 원문을 개인 메모에 복사하지 않고 허용된 claim/revision reference만 연결하는 경계를 문서 검사에 연결한다. 모든 실제 사용자 데이터, runtime 권한 격리, 삭제·backup 처리, usable UX 및 투자 성과 해석은 미검증이다.
 
 ## 다음 단계
 

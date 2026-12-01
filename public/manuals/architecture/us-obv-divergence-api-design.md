@@ -114,7 +114,7 @@ POST 응답은 scan payload와 Discord 전송 결과를 반환한다. 미국 동
 
 ## 공식 근거
 
-- [KIS Developers](https://apiportal.koreainvestment.com/)와 프로젝트의 [`공식 종목 유니버스 설계`](./instrument-universe-sync.md): 유니버스·일봉의 프로젝트 원천 기준.
+- [KIS Developers](https://apiportal.koreainvestment.com/)와 프로젝트의 [`공식 종목 유니버스 설계`](/manuals/architecture/instrument-universe-sync.md): 유니버스·일봉의 프로젝트 원천 기준.
 - [Next.js Route Handlers](https://nextjs.org/docs/app/getting-started/route-handlers): App Router HTTP 경로 규칙.
 - [Fidelity OBV 정의](https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/obv): 가격 상승/하락/보합일 OBV 계산 정의.
-- [`외부 API 문서 구조`](../api/README.md), [`OpenAPI 생성·감사`](../../../scripts/api-surface.mjs), [`스키마·일봉 구조`](./database-schema.md).
+- [`외부 API 문서 구조`](/manuals/api/README.md), [`OpenAPI 생성·감사`], [`스키마·일봉 구조`](/manuals/architecture/database-schema.md).

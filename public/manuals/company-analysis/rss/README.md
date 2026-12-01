@@ -15,6 +15,6 @@
 - 사건마다 회사/티커, 방향, POSITIVE일 때만 강도, 근거 수치, 확정/추정 시점, 공시 리스크, confidence와 출처를 남긴다.
 - 제목만 확인한 항목은 분석 완료로 집계하지 않고 `미확인` 또는 `판정 보류`로 표시한다.
 - 공시 기반 리스크를 조사하지 않은 경우 `이번 범위 미검토`라고 쓰며, 리스크 부재를 추정하지 않는다.
-- 누적 분석 기준은 상위 [`rss-bullish-analysis-standard.md`](../rss-bullish-analysis-standard.md)와 [운영 런북](../../operations/llm-rss-bullish-report-runbook.md)을 따른다.
+- 누적 분석 기준은 상위 [`rss-bullish-analysis-standard.md`](/manuals/company-analysis/rss-bullish-analysis-standard.md)와 [운영 런북](/manuals/operations/llm-rss-bullish-report-runbook.md)을 따른다.
 
 날짜별 결과 파일은 `docs/company-analysis/rss/rss-link-analysis-YYYY-MM-DD.md` 형식으로 로컬에 보존한다. 운영 보고서가 아니며 운영 RSS/API에 저장하거나 알림으로 보내지 않는다.

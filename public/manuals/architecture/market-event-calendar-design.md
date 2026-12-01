@@ -29,7 +29,7 @@ FDA·실적·SEC·기업행사·희석·거래소 이벤트를 동일한 일정 
 
 ## 출처 원칙
 
-- FDA 자문위원회 일정은 FDA 공식 Advisory Committee Calendar와 개별 회의 자료를 기준으로 한다. 개별 PDUFA 목표일은 FDA가 전체 미래 일정을 공개하지 않으므로 회사 IR·SEC 공시 또는 FDA 개별 심사 자료의 원문을 출처로 저장한다. 운영 기록과 상태 갱신 절차는 [`../operations/fda-approval-calendar.md`](../operations/fda-approval-calendar.md)를 따른다.
+- FDA 자문위원회 일정은 FDA 공식 Advisory Committee Calendar와 개별 회의 자료를 기준으로 한다. 개별 PDUFA 목표일은 FDA가 전체 미래 일정을 공개하지 않으므로 회사 IR·SEC 공시 또는 FDA 개별 심사 자료의 원문을 출처로 저장한다. 운영 기록과 상태 갱신 절차는 [`../operations/fda-approval-calendar.md`](/manuals/operations/fda-approval-calendar.md)를 따른다.
 - SEC 이벤트는 EDGAR 제출 기록과 원문 공시를 기준으로 한다.
 - 실적 발표일은 회사 IR 공지 또는 신뢰 가능한 거래소/공시 자료로 확인하고, 추정일은 `isEstimated`에 해당하는 별도 상태로 표시해야 한다.
 - 일정 존재 자체를 호재로 판정하지 않는다. 발표 내용, 예상 대비 결과, 희석 구조, 유통주식수, 거래량 반응을 Codex가 함께 분석한다.

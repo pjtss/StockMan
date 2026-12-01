@@ -140,7 +140,7 @@ KIS Developers는 종목정보 마스터를 주문·시세조회 가능한 전�
 - [SEC 공식 ticker/CIK/exchange JSON](https://www.sec.gov/files/company_tickers_exchange.json)
 - 프로젝트 헤더 정의: [`../references/kis-instrument-masters/header-definitions.md`](../references/kis-instrument-masters/header-definitions.md)
 - 확인용 보관 원본: [`../references/kis-instrument-masters/2026-08-18/`](../references/kis-instrument-masters/2026-08-18/)
-- 구현: [`../../lib/instrument-universe-import.ts`](../../lib/instrument-universe-import.ts), [`../../lib/us-industry-code-sync.ts`](../../lib/us-industry-code-sync.ts), [`../../app/api/admin/us-industry-codes/route.ts`](../../app/api/admin/us-industry-codes/route.ts), [`../../app/api/admin/us-sec-sic-industry/route.ts`](../../app/api/admin/us-sec-sic-industry/route.ts)
+- 구현 모듈: [`../../lib/instrument-universe-import.ts`](../../lib/instrument-universe-import.ts), [`../../lib/us-industry-code-sync.ts`](../../lib/us-industry-code-sync.ts). 당시 관리자 API의 경로와 운영 상태는 본문에 기록된 시점 기준이며, 현재 체크아웃에는 해당 route 파일이 없다.
 
 ## 2026-10-25 SEC SIC 보완 적재 및 재조회
 

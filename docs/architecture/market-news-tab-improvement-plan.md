@@ -2,9 +2,11 @@
 
 ## 목적과 범위
 
+> 상태: 2026-10-26 기준 개선 기획 기록. 현재 체크아웃에는 이 문서에서 다루는 `/market-news` 화면과 `/api/market-news` route가 없어 현행 기능 계약으로 사용하지 않는다.
+
 - 목적: `/market-news` 탭에서 해외 뉴스·공시 제목을 빠르게 훑고 기간·출처·종류·티커 조건으로 찾을 수 있도록 개선한다.
 - 범위: 사용자 화면과 조회 API의 단계별 개선. 1차 구현은 P0의 사용자 탐색 기반과 P1의 필터/이어보기까지 포함한다. P2 개인화는 후속 범위다.
-- 기준: 현재 `MarketNewsPage`, `/api/market-news`, `market_rss_articles`, 기존 `docs/architecture/us-market-rss-user-api-design.md` 설계를 확인했다.
+- 기준: 현재 `MarketNewsPage`, `/api/market-news`, `market_rss_articles`와 이 문서의 기록 시점 기준 구현을 확인했다. 이전 사용자 API 설계 파일은 현재 저장소에 없어 기준 문서로 사용하지 않는다.
 
 ## 현행 상태와 사용자 문제
 
@@ -55,7 +57,7 @@
 
 ### P0 — 신뢰 가능한 탐색 기반
 
-- 먼저 기존 API 사용처를 전수 확인하고, 이미 작성된 `us-market-rss-user-api-design.md`의 source allowlist·시간 범위·페이지 계약·공개 DTO 설계를 기준선으로 삼는다.
+- 먼저 기존 API 사용처를 전수 확인하고, source allowlist·시간 범위·페이지 계약·공개 DTO는 당시 구현 및 route contract를 기준으로 확인한다.
 - 이 문서는 사용자 경험 우선순위와 화면 동작을 정하고, API 필드·검증·보안·페이지네이션의 상세 계약은 기존 사용자 API 설계 문서를 단일 기준으로 삼는다. 서로 다른 값이 발견되면 구현 전에 두 문서를 함께 갱신해 하나의 기준으로 맞춘다.
 - source registry 및 응답 DTO를 명시해 미국 RSS 5개 출처만 화면에서 선택하도록 한다.
 - 사용자 항목 API는 제목과 원문 링크만 반환한다. 요약·본문·티커·시각·출처 메타데이터와 내부 진단 데이터는 항목에서 제외한다.
@@ -127,7 +129,7 @@
 
 ## 참고
 
-- 프로젝트 기존 설계: [`us-market-rss-user-api-design.md`](us-market-rss-user-api-design.md)
+- 당시 참조한 화면/API 경로: `app/market-news/page.tsx`, `components/market-news-page.tsx`, `app/api/market-news/route.ts` (현재 체크아웃에는 없음)
 - 현행 화면: `app/market-news/page.tsx`, `components/market-news-page.tsx`
 - 현행 조회 API: `app/api/market-news/route.ts`
 - 현행 데이터 모델: `lib/schema.ts`의 `marketRssArticles`

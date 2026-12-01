@@ -10,9 +10,9 @@
 
 ## 현재 진행 상태
 
-SEC 공식 company ticker master 및 submissions API 확인 결과와 직접 연결되는 filing 색인은 [2026년 SEC filing 색인](./us-2026-dilution-sec-filing-index.md)에 생성했다. 388개 티커 중 386개를 현재 CIK/issuer에 매핑했고, `RITR`, `SNYR`는 ticker master에서 매핑하지 못했다. 2026-10-17 조회 기준 8,369개의 선택 Form 제출이 색인에 있고, 294개 ticker에 S-1/S-3/F-1/F-3/424B*/EFFECT/POS AM 제출이 하나 이상 나타난다.
+SEC 공식 company ticker master 및 submissions API 확인 결과와 직접 연결되는 filing 색인은 [2026년 SEC filing 색인](/manuals/operations/us-2026-dilution-sec-filing-index.md)에 생성했다. 388개 티커 중 386개를 현재 CIK/issuer에 매핑했고, `RITR`, `SNYR`는 ticker master에서 매핑하지 못했다. 2026-10-17 조회 기준 8,369개의 선택 Form 제출이 색인에 있고, 294개 ticker에 S-1/S-3/F-1/F-3/424B*/EFFECT/POS AM 제출이 하나 이상 나타난다.
 
-거래 단위 원문 분석은 현재 46개 종목(TCRT, IMCC, EPOW, DCX, MEGL, MTEN, BDRX, ICCM, STKH, EHGO, ACXP, AIXI, AMIX, FFAI, ACON, APRE, AMOD, AGMH, AMSS, AMST, APVO, ABTS, ADGM, AIDX, AIMD, AQB, AQMS, ARBB, ARTL, ATPC, CENN, BRNX, CDT, BIAF, SBFM, ADXN, AIRE, AKAN, ALP, ALZN, ATXG, AUID, AUUD, BANL, BAOS, BBLG)에 대해 [원문 검토 결과](./company-analysis/us/us-2026-dilution-verified-findings.md)에 기록했다. 나머지 342개 종목은 제출 목록 색인만 된 상태다. 관련 공시 원문·계약 Exhibit·후속 정기보고서를 대조해 계약 조건, 종결·발행·실제 조달액, 워런트/전환 잔량과 현재 ATM capacity를 확인해야 한다. 따라서 **388개 전체의 종목별 희석 위험 분석은 아직 미완료다.**
+거래 단위 원문 분석은 현재 46개 종목(TCRT, IMCC, EPOW, DCX, MEGL, MTEN, BDRX, ICCM, STKH, EHGO, ACXP, AIXI, AMIX, FFAI, ACON, APRE, AMOD, AGMH, AMSS, AMST, APVO, ABTS, ADGM, AIDX, AIMD, AQB, AQMS, ARBB, ARTL, ATPC, CENN, BRNX, CDT, BIAF, SBFM, ADXN, AIRE, AKAN, ALP, ALZN, ATXG, AUID, AUUD, BANL, BAOS, BBLG)에 대해 [원문 검토 결과](/manuals/company-analysis/us/us-2026-dilution-verified-findings.md)에 기록했다. 나머지 342개 종목은 제출 목록 색인만 된 상태다. 관련 공시 원문·계약 Exhibit·후속 정기보고서를 대조해 계약 조건, 종결·발행·실제 조달액, 워런트/전환 잔량과 현재 ATM capacity를 확인해야 한다. 따라서 **388개 전체의 종목별 희석 위험 분석은 아직 미완료다.**
 
 각 종목의 제출 날짜·양식·accession 및 SEC primary document 링크는 filing 색인에 있다. filing 유형만으로 자금조달 성립이나 희석을 단정하지 않는다. 특히 424B3 resale 등록, shelf 한도, EFFECT와 실제 판매/발행을 구분하여 filing별 원문과 후속 기록을 대조한다.
 
@@ -42,8 +42,8 @@ SEC 공식 company ticker master 및 submissions API 확인 결과와 직접 연
 
 - [SEC EDGAR 검색](https://www.sec.gov/edgar/search/)
 - [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
-- 프로젝트 [미국 상장 종목 희석·자금조달 악재 조사 Harness](./us-equity-dilution-risk-harness.md)
-- 프로젝트 [SEC 공시 분석 기록 관리](./sec-edgar-analysis-records.md)
+- 프로젝트 [미국 상장 종목 희석·자금조달 악재 조사 Harness](/manuals/operations/us-equity-dilution-risk-harness.md)
+- 프로젝트 [SEC 공시 분석 기록 관리](/manuals/operations/sec-edgar-analysis-records.md)
 
 
 

@@ -8,7 +8,7 @@ SEC EDGAR 공시를 상세 요약할 때마다 이 문서의 절차와 첨부된
 
 ## 관리 파일
 
-버전 고정 원본은 [`references/sec-filing-detail-summary/v1/`](../references/sec-filing-detail-summary/v1/)에 보존한다.
+버전 고정 원본은 [`references/sec-filing-detail-summary/v1/`](/manuals/references/sec-filing-detail-summary/README.md)에 보존한다.
 
 | 파일 | 역할 |
 |---|---|
@@ -19,7 +19,7 @@ SEC EDGAR 공시를 상세 요약할 때마다 이 문서의 절차와 첨부된
 | `sec_filing_schema_v1.json` | JSON Schema Draft 2020-12 계약 |
 | `validate_sec_report_v1.py` | 구조 및 고위험 일관성 검증기 |
 
-버전 파일은 과거 결과의 재현을 위해 변경하지 않는다. 기준을 바꿀 때는 새 버전을 추가하고 이 문서의 링크와 변경 내역을 갱신한다. 프로젝트별 데이터 수집·Codex 분석 경계와 공식 SEC API 기준은 [`SEC Ticker 공시 수집·Codex 분석 설계`](../architecture/sec-ticker-disclosure-analysis-design.md) 및 [`SEC EDGAR 공식 API 참고 문서`](../sec-edgar-official-reference.md)를 함께 따른다.
+버전 파일은 과거 결과의 재현을 위해 변경하지 않는다. 기준을 바꿀 때는 새 버전을 추가하고 이 문서의 링크와 변경 내역을 갱신한다. 프로젝트별 데이터 수집·Codex 분석 경계와 공식 SEC API 기준은 [`SEC Ticker 공시 수집·Codex 분석 설계`](/manuals/architecture/sec-ticker-disclosure-analysis-design.md) 및 [`SEC EDGAR 공식 API 참고 문서`](/manuals/sec-edgar-official-reference.md)를 함께 따른다.
 
 ## 매번 적용할 절차
 

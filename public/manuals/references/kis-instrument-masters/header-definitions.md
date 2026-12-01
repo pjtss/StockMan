@@ -179,5 +179,5 @@ KIS 고정폭 원본에서 단축코드가 알려진 일반 보통주(예: KOSPI
 
 ## 4. 연결 문서
 
-- [KIS 종목 마스터 원본 보관소](./README.md)
-- [전체 유니버스 동기화 설계](../../architecture/instrument-universe-sync.md)
+- [KIS 종목 마스터 원본 보관소](/manuals/references/kis-instrument-masters/README.md)
+- [전체 유니버스 동기화 설계](/manuals/architecture/instrument-universe-sync.md)

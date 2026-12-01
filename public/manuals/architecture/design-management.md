@@ -51,6 +51,6 @@
 
 ## 현재 연결 문서
 
-- 재사용 형식: [`design-template.md`](./design-template.md)
-- 미국 OBV 다이버전스 GET API 구현 설계·운영 개선: [`us-obv-divergence-api-design.md`](./us-obv-divergence-api-design.md)
-- 전체 문서 인덱스: [`../README.md`](../README.md)
+- 재사용 형식: [`design-template.md`](/manuals/architecture/design-template.md)
+- 미국 OBV 다이버전스 GET API 구현 설계·운영 개선: [`us-obv-divergence-api-design.md`](/manuals/architecture/us-obv-divergence-api-design.md)
+- 전체 문서 인덱스: [`../README.md`](/manuals/README.md)

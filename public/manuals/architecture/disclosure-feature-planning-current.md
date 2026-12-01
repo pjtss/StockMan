@@ -5,7 +5,7 @@
 - 기준일: 2026-11-04
 - 목적: 현재 저장소에 구현된 공시 기능과 문서상 제안·백로그를 구분해 기능별 목적, 입력, 사용자 결과 및 남은 범위를 빠르게 파악한다.
 - 원칙: 코드에 연결된 동작만 구현 완료로 기록한다. 상세 설계·fixture·기획 백로그는 구현이나 운영 승인을 뜻하지 않는다.
-- 관련 상세 문서: [공시 기반 투자 기획 인덱스](./kr-disclosure-investment-planning-index.md), [국내 보통주 공시 이벤트 구조 설계](./kr-disclosure-event-architecture.md), [일별 공시·RSS 통합 조회 설계](./daily-disclosure-feed-design.md), [SEC 티커 공시 수집·Codex 분석 설계](./sec-ticker-disclosure-analysis-design.md), [국내 공시·RSS 통합 수집 설계](./unified-disclosure-rss-ingestion-design.md)
+- 관련 상세 문서: [공시 기반 투자 기획 인덱스](/manuals/architecture/kr-disclosure-investment-planning-index.md), [국내 보통주 공시 이벤트 구조 설계](/manuals/architecture/kr-disclosure-event-architecture.md), [일별 공시·RSS 통합 조회 설계](/manuals/architecture/daily-disclosure-feed-design.md), [SEC 티커 공시 수집·Codex 분석 설계](/manuals/architecture/sec-ticker-disclosure-analysis-design.md), [국내 공시·RSS 통합 수집 설계](/manuals/architecture/unified-disclosure-rss-ingestion-design.md)
 
 ## 요약
 
@@ -23,7 +23,7 @@
 
 현재 `/dart`는 `lib/rss.ts`에서 DART RSS 제목을 분류해 KST 당일 `최강호재`/`호재가능` 후보만 반환한다. 화면 문구는 “DART 제목 기준 호재 후보”이며 본문 사실·투자 영향·종목 귀속이 검증되지 않았음을 사용자에게 알리고, 표 열도 `제목 분류`와 `제목상 회사명`으로 표시한다. 제목 추출 회사명은 issuer가 확인되지 않아 타임라인 조회에 사용하지 않는다. 별표는 이 제목 추출 문자열을 브라우저 `localStorage`의 관심 목록에 저장하며, 공식 종목 확인이나 사건 구독이 아님을 화면에서 알린다. RSS 공개 시각과 RSS 응답 수집 시각은 브라우저 기본 시간대가 아니라 `Asia/Seoul`로 표시한다. 이 정보만으로 원문 사실·투자 방향·issuer 귀속·사건 구독을 입증하지 않는다. `/api/dart`의 GET은 feature/schedule gate 뒤 `getTodayDartBullishFeed()`를 한 번 호출해 RSS를 가져온다. 별도 예약 경로 `/api/cron/sync-filings`가 `runFilingSync()` → `runDartAutomation()`을 소유한다. GET의 upstream fetch는 DB 공시 저장이나 자동화 run 기록과 다르며, 이 feed는 issuer dossier·전체 원문 분석·수집 completeness를 제공하지 않는다.
 
-기획 전환은 `TITLE_TRIAGE_ONLY` 후보 → 권리·coverage가 허용된 사실/반대근거 검토 → 귀속·적격성·review를 통과한 issuer dossier → 사용자가 별도로 선택한 instrument 사건 구독 순이다. 기존 제목 등급을 새 분석상태로 소급 변환하지 않고, `/disclosures` 저장행 조회를 원천 coverage 증명으로 간주하지 않는다. 단계별 선행 결정과 acceptance는 [DART 제목 후보에서 검토형 dossier로의 전환 계약](./kr-disclosure-event-architecture.md#기존-dart-제목-후보에서-검토형-투자-dossier로의-전환)을 따른다. 화면 안내는 1단계의 제한을 설명하며, 이후 근거 검토·귀속·적격성 gate를 구현한 것은 아니다. RSS 상태 카드는 초기 수신 실패, 마지막 성공 응답 이후 갱신 실패, 미확인 수집 시각을 구분한다. GET은 여전히 upstream RSS를 직접 읽으며 dossier나 저장 coverage를 제공하지 않는다.
+기획 전환은 `TITLE_TRIAGE_ONLY` 후보 → 권리·coverage가 허용된 사실/반대근거 검토 → 귀속·적격성·review를 통과한 issuer dossier → 사용자가 별도로 선택한 instrument 사건 구독 순이다. 기존 제목 등급을 새 분석상태로 소급 변환하지 않고, `/disclosures` 저장행 조회를 원천 coverage 증명으로 간주하지 않는다. 단계별 선행 결정과 acceptance는 [DART 제목 후보에서 검토형 dossier로의 전환 계약](/manuals/architecture/kr-disclosure-event-architecture.md#기존-dart-제목-후보에서-검토형-투자-dossier로의-전환)을 따른다. 화면 안내는 1단계의 제한을 설명하며, 이후 근거 검토·귀속·적격성 gate를 구현한 것은 아니다. RSS 상태 카드는 초기 수신 실패, 마지막 성공 응답 이후 갱신 실패, 미확인 수집 시각을 구분한다. GET은 여전히 upstream RSS를 직접 읽으며 dossier나 저장 coverage를 제공하지 않는다.
 | DART 자동 수집·알림 | 구현 | OpenDART 목록을 순회해 항목을 정규화·중복 방지하고 자동화 상태 및 알림 경로를 처리한다. | `lib/dart-opendart-client.ts`, `lib/dart-automation.ts`, `lib/dart-automation-store.ts`, `lib/discord-dart.ts` | 기존 DART 자동화의 저장·전송 책임을 통합 공시 저장 모델로 이전한 상태가 아니다. 원천별 권리·coverage 계약은 별도 승인 대상이다. |
 | 미국 SEC EDGAR 실시간 수집·이벤트 분류 | 구현 | 설정된 CIK 또는 보통주 소형주 universe의 submissions를 수집하고 filing 문서·이벤트 분석 결과를 관리한다. | `/api/cron/sec-edgar`, `lib/sec-submissions.ts`, `lib/sec-edgar-repository.ts`, `lib/sec-primary-document.ts`, `lib/sec-document-parser.ts` | 자동 분류 결과는 Codex 직접 검토와 구분한다. 수집 성공은 모든 기업·기간의 완전성이나 투자 판단을 보장하지 않는다. |
 | SEC Discord 공시 알림 | 구현 | 대기 중인 SEC 이벤트에 대해 원문 문서 분석 결과의 분류·점수·근거 term 및 확인된 자금조달/내부자 항목을 전달한다. | `/api/cron/sec-edgar`, `lib/discord-sec.ts`, SEC event repository | 설정된 webhook·batch·schedule에 종속된다. 별도 Codex 분석 산출물이 제품 자동 판정을 대체하지 않는다. |
@@ -48,11 +48,11 @@
 
 R0 저장소 inventory에서는 “어떤 회사/종목인가”를 다루는 identity·eligibility packet과 “어느 source/query/window를 얼마나 확인했는가”를 다루는 source-window coverage packet을 별도 산출물로 기록한다. source caller와 route가 존재한다는 사실은 provider coverage, 종목 귀속, 권리 허가의 증거가 아니다. query 결과 0건도 approved query profile, 기대/관측 page·row 분모, fetch-to-persist reconciliation, correction watermark가 닫히기 전에는 `NOT_FOUND_IN_SCOPE`로 올리지 않는다.
 
-coverage packet의 필수 scope, 분모, run 연결, 저장 조정, stale/reopen trigger와 `KR-RECONCILIATION-01` gate는 [상세 source-window coverage 설계](./kr-disclosure-event-architecture.md#source-window-coverage-packet-필수-분모와-연결)를 따른다. 두 packet의 설계는 제안 상태이며 현재 `/api/disclosures` 또는 cron이 이 계약을 구현했다는 뜻은 아니다.
+coverage packet의 필수 scope, 분모, run 연결, 저장 조정, stale/reopen trigger와 `KR-RECONCILIATION-01` gate는 [상세 source-window coverage 설계](/manuals/architecture/kr-disclosure-event-architecture.md#source-window-coverage-packet-필수-분모와-연결)를 따른다. 두 packet의 설계는 제안 상태이며 현재 `/api/disclosures` 또는 cron이 이 계약을 구현했다는 뜻은 아니다.
 
 ## 우선 기획 경계
 
-- 상세 우선순위 및 열린 결정은 [기획 인덱스](./kr-disclosure-investment-planning-index.md)의 P0–P7을 기준으로 한다. 이는 승인·일정·구현 완료 선언이 아니다.
+- 상세 우선순위 및 열린 결정은 [기획 인덱스](/manuals/architecture/kr-disclosure-investment-planning-index.md)의 P0–P7을 기준으로 한다. 이는 승인·일정·구현 완료 선언이 아니다.
 - 통합 조회의 우선 제품 문제는 “저장된 결과가 없음”과 “원천 수집 실패/미설정/부분 적재”를 구분하는 coverage 및 시간 provenance다.
 - 국내 투자 dossier의 선행 조건은 source rights, 공식 master 기반 issuer/instrument 귀속, correction/reconciliation 및 근거 lineage다.
 - 실제 SEC/DART 피드 자동화, Codex 분석, 저장 공시 조회는 각자 현재 계약을 유지하며 통합 설계가 구현될 때 명시적인 cutover 승인 없이 중복 알림이나 데이터 경로를 만들지 않는다.
@@ -68,7 +68,7 @@ coverage packet의 필수 scope, 분모, run 연결, 저장 조정, stale/reopen
 | P2 | 시점 기준 issuer·공시 당사자·종목 귀속 | 제출 회사, 본문상 계약/거래 당사자, 직접 영향을 받는 issuer, 종목/instrument를 서로 다른 역할과 근거로 연결하고 당시 공식 master·보통주 분류·시총 적격성을 재현한다. | 역사적 master snapshot/alias, 다자 공시 attribution, `COMMON_STOCK` 및 시총 신선도 승인 기준이 미확정이다. 불명확한 경우 자동 귀속·노출은 보류하는 설계다. |
 | P3 | 수집 coverage·누락 검증·late arrival 및 정정 조정 | source/window별 기대·관측 페이지와 건수, fetch/persist 상태, watermark, 중복·지연·정정 분모를 reconciliation manifest로 기록해 빈 결과와 실패를 구분한다. | 현재 `/api/disclosures`는 저장 행을 조회하지만 source coverage를 증명하지 않는다. `KR-RECONCILIATION-01` 및 source별 기준·분모 승인이 열려 있다. |
 
-R2에서 identity·eligibility packet과 source-window coverage packet은 별도로 제출한다. source-window coverage packet의 필수 scope, page/row 분모, run 연결, fetch-to-persist 조정, correction watermark 및 reopen trigger는 [상세 packet 규격](./kr-disclosure-event-architecture.md#source-window-coverage-packet-필수-분모와-연결)에 연결한다. 이는 현재 제품 API가 해당 evidence를 저장한다는 뜻이 아니다.
+R2에서 identity·eligibility packet과 source-window coverage packet은 별도로 제출한다. source-window coverage packet의 필수 scope, page/row 분모, run 연결, fetch-to-persist 조정, correction watermark 및 reopen trigger는 [상세 packet 규격](/manuals/architecture/kr-disclosure-event-architecture.md#source-window-coverage-packet-필수-분모와-연결)에 연결한다. 이는 현재 제품 API가 해당 evidence를 저장한다는 뜻이 아니다.
 | P4 | 공시 사건·일정 및 근거 검토 dossier | immutable source/document revision에서 사실 claim·반대 근거·분석·검토를 연결하고 발생 사실, 회사 확정 일정, 공식 추정일, 제3자 추정 및 취소/완료 상태를 구별한다. | 분류 taxonomy, 문서·권리 lineage, 독립 reviewer 기준과 분석 재현 정책이 승인되지 않았다. 일정 존재만으로 호재 판정이나 방향 점수를 만들지 않는다. |
 | P4 | issuer 자본·전환증권 상태 조정 | 발행/유통 주식수, 전환증권·워런트·조달 tranche 및 효력·만기·조건을 기준시점과 공식 근거로 연결해 base state와 변동을 구분한다. | 현재 저장소의 개별 SEC 자료/분석 기능을 통합 roll-forward로 간주할 수 없다. 잔액 기준, 중복 조정, 희석 산식과 coverage는 `KR-CAPITAL-RECONCILIATION-01` 승인 전 미확정이다. |
 | P4 | issuer 재무·감사·법원·거래소 위험 타임라인 | 재무/감사 신호, 법원 절차, 거래소 통지·상장 상태·실제 거래 결과를 서로 추론하지 않고 각 권위 source와 유효 시점으로 관리한다. | `KR-ISSUER-RISK-STATUS-01` 및 source별 사건·상태 전이 evidence/acceptance가 열려 있다. 한 위험 신호를 상장폐지나 거래중단의 확정 사실로 바꾸지 않는다. |
@@ -89,7 +89,7 @@ R2에서 identity·eligibility packet과 source-window coverage packet은 별도
 5. P6 신규 API/UI·개인 journal·사건 구독을 공개/사용자 데이터 기능으로 만들기 전에 각 decision 및 권리/보안 경계를 닫는다.
 6. P7은 이전 단계와 사전 승인된 측정·rollback 기준이 모두 준비된 경우에만 별도 운영 승인 대상으로 올린다.
 
-각 단계의 authoritative decision ID와 구체 acceptance는 [기획 인덱스](./kr-disclosure-investment-planning-index.md)와 [국내 공시 이벤트 구조 설계](./kr-disclosure-event-architecture.md)를 따른다. 이 목록은 구현 범위나 일정의 승인이 아니라 미개발 범위의 요약이다.
+각 단계의 authoritative decision ID와 구체 acceptance는 [기획 인덱스](/manuals/architecture/kr-disclosure-investment-planning-index.md)와 [국내 공시 이벤트 구조 설계](/manuals/architecture/kr-disclosure-event-architecture.md)를 따른다. 이 목록은 구현 범위나 일정의 승인이 아니라 미개발 범위의 요약이다.
 
 ## 공식 기준
 

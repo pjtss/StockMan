@@ -21,8 +21,8 @@ YYYY-MM-DD/
 
 | 파일 | 시장 | SHA-256 |
 |---|---|---|
-| [`kospi_code.mst`](./2026-10-24/kospi_code.mst) | KOSPI | `4E2855E7F8C80AC39BF3B957E26F14B08FE47C5549BDFCE573D68B893A394E7` |
-| [`kosdaq_code.mst`](./2026-10-24/kosdaq_code.mst) | KOSDAQ | `160CCB7787D9F80CDC6D0621244EA19BAE9A66E860995BC9DAFE3C7C277C4D67` |
+| [`kospi_code.mst`] | KOSPI | `4E2855E7F8C80AC39BF3B957E26F14B08FE47C5549BDFCE573D68B893A394E7` |
+| [`kosdaq_code.mst`] | KOSDAQ | `160CCB7787D9F80CDC6D0621244EA19BAE9A66E860995BC9DAFE3C7C277C4D67` |
 
 국내 `.mst` 원본은 CP949 계열 고정폭 데이터다. 보고서에서는 공식 마스터의 주권(ST)·외국주권(FS) 보통주만 포함하고, 우선주·DR·ETP·워런트·권리 등은 제외했다. 공식 샘플: [KOSPI 종목 마스터 다운로드](https://github.com/koreainvestment/open-trading-api/blob/main/stocks_info/kis_kospi_code_mst.py).
 
@@ -79,5 +79,5 @@ AMSMST.COD      → market = AMS
 ## 공식 출처
 
 - [KIS Developers](https://apiportal.koreainvestment.com/) → 종목 정보 파일 → 헤더정보/종목 다운로드
-- [헤더 구조체 필드 정의](./header-definitions.md)
-- 전체 유니버스 동기화 설계: [`../../../architecture/instrument-universe-sync.md`](../../../architecture/instrument-universe-sync.md)
+- [헤더 구조체 필드 정의](/manuals/references/kis-instrument-masters/header-definitions.md)
+- 전체 유니버스 동기화 설계: [`../../architecture/instrument-universe-sync.md`](/manuals/architecture/instrument-universe-sync.md)

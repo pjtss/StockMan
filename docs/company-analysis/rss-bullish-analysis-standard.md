@@ -59,8 +59,8 @@ POSITIVE 종목은 반드시 촉매와 같은 회사/사건의 SEC·거래소·�
 
 ## 공식·프로젝트 기준
 
-- 프로젝트 [SEC 티커 기업 공시 분석 문서 기준](./sec-ticker-company-analysis-dossier-standard.md)
-- 프로젝트 [미국 시장 이벤트 분석 기준](./us-market-event-analysis-standard.md)
+- 프로젝트 [SEC 티커 기업 공시 분석 문서 기준](../operations/sec-ticker-company-analysis-dossier-standard.md)
+- 프로젝트 [미국 시장 이벤트 분석 기준](../operations/us-market-event-analysis-standard.md)
 - 프로젝트 [LLM 직접 RSS 호재 분석 운영 런북](../operations/llm-rss-bullish-report-runbook.md)
 - SEC [EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
 - SEC [Accessing EDGAR Data](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data)

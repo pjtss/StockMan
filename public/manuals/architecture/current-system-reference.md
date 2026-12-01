@@ -4,7 +4,7 @@
 
 이 문서는 기능 설계서가 아니라, 작업을 시작하기 전에 현재 저장소의 실행 경계·책임 경계·데이터 흐름·검증 방법을 확인하기 위한 기준서다. 코드와 충돌하면 코드를 우선하고, 동작이 바뀌면 이 문서와 관련 설계서를 함께 갱신한다.
 
-책임별 파일·호출 방향·금지 의존성·검증 증거의 상세 목록은 [`system-module-catalog.md`](./system-module-catalog.md)를 기준으로 한다. 이 문서는 전체 흐름과 불변식을, 카탈로그는 모듈 단위의 SRP 경계를 담당한다.
+책임별 파일·호출 방향·금지 의존성·검증 증거의 상세 목록은 [`system-module-catalog.md`](/manuals/architecture/system-module-catalog.md)를 기준으로 한다. 이 문서는 전체 흐름과 불변식을, 카탈로그는 모듈 단위의 SRP 경계를 담당한다.
 
 ## 1. 실행 경계
 
@@ -102,11 +102,11 @@
 
 ## 7. 권위 문서 링크
 
-- 전체 제품 구조: [`project-architecture.md`](./project-architecture.md)
-- 코드 경계: [`code-structure.md`](./code-structure.md)
-- SRP·문서 규칙: [`documentation-and-srp.md`](./documentation-and-srp.md)
-- DB 구조: [`database-schema.md`](./database-schema.md)
-- KIS 요청: [`../KIS_REQUEST_FRAMEWORK.md`](../KIS_REQUEST_FRAMEWORK.md)
-- 운영 런북: [`../operations/runbook.md`](../operations/runbook.md)
-- 오류 대응: [`../ERROR_HANDLING.md`](../ERROR_HANDLING.md)
-- 상세 모듈 카탈로그: [`./system-module-catalog.md`](./system-module-catalog.md)
+- 전체 제품 구조: [`project-architecture.md`](/manuals/architecture/project-architecture.md)
+- 코드 경계: [`code-structure.md`](/manuals/architecture/code-structure.md)
+- SRP·문서 규칙: [`documentation-and-srp.md`](/manuals/architecture/documentation-and-srp.md)
+- DB 구조: [`database-schema.md`](/manuals/architecture/database-schema.md)
+- KIS 요청: [`../KIS_REQUEST_FRAMEWORK.md`](/manuals/KIS_REQUEST_FRAMEWORK.md)
+- 운영 런북: [`../operations/runbook.md`](/manuals/operations/runbook.md)
+- 오류 대응: [`../ERROR_HANDLING.md`](/manuals/ERROR_HANDLING.md)
+- 상세 모듈 카탈로그: [`./system-module-catalog.md`](/manuals/architecture/system-module-catalog.md)

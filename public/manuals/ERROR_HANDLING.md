@@ -31,7 +31,7 @@
 - **영향 범위**: 미국 공통 종목 마스터 분류, 해당 마스터로 재조정되는 common/special partition, 공개 daily-candles universe/일봉 응답 및 이를 사용하는 추출·스냅샷. 기존 DB와 스냅샷에 ADR/ADS가 이미 포함됐을 수 있다.
 - **해결 위치**: 공통 판별 함수가 공식 마스터의 영문 상품 설명과 표시 종목명에서 ADR/ADS/depositary/depository 표기를 식별한다. `lib/instrument-universe-import.ts`는 이를 `DR`, `isDr=true`로 분류하고 재조정 시 special master에 보존한다. `app/api/public/daily-candles/route.ts`는 두 이름 필드의 표기를 미국 목록 및 봉 조회에서 제외해 기존 DB flag가 낡아도 snapshot에 유입되지 않게 한다. `app/api/public/us-stock-metadata/route.ts`도 두 필드를 확인해 해당 항목을 활성 보통주로 응답하지 않는다.
 - **재발 자동 감지**: 분류·daily-candles·US metadata regression tests가 공식 예탁증서 설명을 제외하고 AAPL 같은 보통주는 유지하는지 확인한다. 마스터 적재 기능이 복구되거나 운영 DB가 갱신될 때 `reconcileUsUniversePartitions` 결과도 다시 대조한다.
-- **검증 결과/상태**: 분류/API 회귀 검사, 전체 build/runtime/test/typecheck gate, OCI 배포가 통과했다. 운영 health 200, DR 표본 metadata 422/AAPL 200 및 KOSPI/KOSDAQ 일봉 200을 확인했다. ㄷㅊㅇ5·ㄷㅊㅇ6 snapshot을 각각 `daily-candles-us.json`, `daily-candles-kr.json`에 갱신하고 상세 수치·품질 검증을 [`daily-candle-snapshot-20261116-run.md`](operations/daily-candle-snapshot-20261116-run.md)에 기록했다.
+- **검증 결과/상태**: 분류/API 회귀 검사, 전체 build/runtime/test/typecheck gate, OCI 배포가 통과했다. 운영 health 200, DR 표본 metadata 422/AAPL 200 및 KOSPI/KOSDAQ 일봉 200을 확인했다. ㄷㅊㅇ5·ㄷㅊㅇ6 snapshot을 각각 `daily-candles-us.json`, `daily-candles-kr.json`에 갱신하고 상세 수치·품질 검증을 [`daily-candle-snapshot-20261116-run.md`](/manuals/operations/daily-candle-snapshot-20261116-run.md)에 기록했다.
 - **남은 위험 및 다음 개선**: ㄷㅊㅇ5·ㄷㅊㅇ6 public snapshot 경로는 이름 기반 ADR/ADS 제외와 국내 candle schema fallback까지 검증됐다. 다른 미국 종목 소비 API는 같은 DB classification fields를 활용할 수 있으므로 별도 영향 점검이 필요하다. US snapshot에서 candle cache 누락은 86개이며 향후 캐시가 채워지면 재생성한다.
 
 ## 2026-11-19 — KR daily-candles API가 국내 스키마에 없는 `trading_value`를 참조
@@ -46,7 +46,7 @@
 
 - **증상**: `/api/screener/run`의 해외 첫 스캔이 HTTP 200으로 약 56초 뒤 완료되지만 `/charts` 요청은 45초에 abort되어 사용자에게 timeout으로 표시될 수 있었다.
 - **근본 원인**: 클라이언트 deadline이 운영 cold 응답시간보다 짧았고, DB는 종목별 최대 65개 봉을 행 단위로 반환해 약 5,300종목 기준 최대 약 34만 행의 전송 및 Node 객체 구성을 유발했다. 전체 `Server-Timing`만 있어 DB/Node 세부 병목 비율은 미확인이다.
-- **영향 범위**: 직접 조건 추출 UI의 KR/US 요청. 운영에서 확인한 두 요청은 HTTP 200과 결과 봉의 거래일시·갱신시각 메타데이터를 반환했다. 세부 변경 및 배포 상태는 [`screener-performance.md`](operations/screener-performance.md)에 연결한다.
+- **영향 범위**: 직접 조건 추출 UI의 KR/US 요청. 운영에서 확인한 두 요청은 HTTP 200과 결과 봉의 거래일시·갱신시각 메타데이터를 반환했다. 세부 변경 및 배포 상태는 [`screener-performance.md`](/manuals/operations/screener-performance.md)에 연결한다.
 - **해결 위치**: `components/ticker-chart-workbench.tsx` deadline을 90초로 조정한다. `lib/db-screener.ts`는 DB가 종목·봉 주기별 JSON 배열로 묶어 반환하고 같은 봉을 기존 계산 경로에 복원한다.
 - **재발 자동 감지**: `lib/db-screener-aggregated-rows.test.ts`가 종목 결과와 D/W 거래일·갱신시각 복원을 확인한다. 운영 성능 측정은 매번 신규 조건 fingerprint의 cold 요청을 기록하고 `server-timing`을 비교한다.
 - **검증 결과**: 변경 관련 3개 테스트 파일 11개 통과, 변경 모듈 격리 TypeScript 검사는 오류 0건이다. 전체 테스트는 304개 파일·1,700개 테스트 중 5개 파일·13개 테스트 실패(1 skip, 3 test skip)이며 daily-disclosures UI, automation-run, filing-sync, schema-health 및 kis-investor-flow 등 스크리너 외 오류다. 전체 TypeScript 검사는 오래된 `.next-*` 타입 파일과 여러 스크리너 외 소스 오류로 실패했다. production compile은 통과했으나 기존 `app/api/public/instrument-fundamentals/route.ts`의 `MARKET_CONFIGS` 누락에서 빌드가 중단됐다. PostgreSQL plan 및 standalone runtime은 미검증이다.

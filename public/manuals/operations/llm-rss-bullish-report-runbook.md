@@ -224,6 +224,16 @@ flowchart LR
 
 사용자가 **“RSS 호재 분석 보고서”**라고 요청하면 로컬 실행기에서 운영 API를 읽기 전용 호출해 RSS를 가져오고, LLM이 직접 분석한 뒤 HTML을 로컬 Downloads에 저장한다. 운영 API에 분석 결과를 쓰거나 Discord로 발송하지 않는다. 이 문서는 키워드 호출 절차와 판단 기준의 source of truth다.
 
+## 미국 보통주 분당 감시
+
+- 같은 대화의 `미국 보통주 RSS 호재 감시` heartbeat가 매분 운영서버 StockTitan 저장 RSS를 read-only GET으로 확인한다. 실행 조건은 Codex 앱/PC와 프로젝트 workspace가 사용 가능한 상태인 것이다.
+- 자동 ledger는 [미국 보통주 RSS 호재 기록](/manuals/operations/us-common-stock-rss-bullish-ledger.md)이며 형식 예시는 [샘플](/manuals/operations/rss-bullish-monitor-sample-2026-11-24.md)이다. 중복 감시 커서는 gitignore 대상인 `.local-rss-analysis-inbox/us-common-stock-monitor-state.json`에 둔다. 각 item의 ID와 제목·요약·본문·링크·ticker·게시시각·contentStatus fingerprint로 신규/수정 행을 찾는다. 운영 수집이 반복될 때 기존 행의 `fetchedAt`도 갱신될 수 있으므로 해당 시각을 신규 판단에 쓰지 않는다. KST 날짜가 바뀌면 현재 응답 전체를 fingerprint baseline으로 처리해 과거 항목을 신규로 오인하지 않는다.
+- 원문 근거가 분명한 `POSITIVE` 및 명확한 ticker, 운영 `/api/public/us-stock-metadata?ticker=<TICKER>`로 확인한 활성 미국 `COMMON_STOCK` 마스터 조건을 모두 통과한 신규 항목만 기록한다. 상태 조회 실패·분류 불일치 시 fail-closed로 제외한다.
+- 문서의 호재 요약은 한국어 한 문장으로, 각 리스크도 각각 한국어 한 문장으로 쓴다. ticker 표기·원문 제목은 출처 식별이 필요할 때만 원문 그대로 인용할 수 있다.
+- 새 적격 호재를 ledger에 기록한 실행은 Codex 앱 푸시 알림으로 한국어 ticker·한 줄 호재·리스크별 한 줄 요약·원문 링크를 알린다. 변화가 없는 실행은 알림하지 않는다.
+- ETF/ETN/펀드/워런트/권리/유닛/우선주/DR/ADR/레버리지·인버스 등은 대상에서 제외한다. RSS 중복은 원문 링크 또는 외부 ID로 막는다. 운영 DB 쓰기, Discord/webhook 전송, 별도 LLM API 호출은 하지 않는다.
+- 오늘 당일 조회에서 RSS 241건 중 6건이 당일 게시로 나왔으나 본문·요약이 없는 `METADATA_ONLY`였다. 원문 근거가 없는 제목을 호재로 승격하지 않는 동작을 샘플에서 보여준다.
+
 ## 호출 방법
 
 - 기본 호출: **RSS 호재 분석 보고서**
@@ -302,7 +312,7 @@ https://stockman.r-e.kr/api/disclosures?date=YYYY-MM-DD&source=stocktitan
 ## 실행 에이전트 시작 절차
 
 - RSS 호재 분석 요청을 받으면 분석 전에 이 런북의 `호출 방법`과 사용자가 시간 범위를 명시했는지 판정하는 규칙을 읽는다. “KST 기준 금일 오후 3시 이후 RSS만”이라는 요청은 기준일 15:00 정각을 포함하는 시작 경계로 적용한다. 이 조건은 사용자 요청에 명시된 경우에만 적용하며, 시간 조건이 없을 때 일별 전체 조회 기본값을 축소하지 않는다.
-- 강도별 응답과 POSITIVE 종목의 공시 리스크 분석은 [RSS 호재 분석·응답 표준](../company-analysis/rss-bullish-analysis-standard.md)을 함께 읽고 따른다. 강도는 공식 원문 근거와 사건의 실질성 기준으로만 분류하며, POSITIVE 회사는 공시 기반 희석·현금·계약조건·규제/소송·상장 리스크를 확인한다. 원문 미확인/도구 실패는 완료 건수에 포함하지 않는다.
+- 강도별 응답과 POSITIVE 종목의 공시 리스크 분석은 [RSS 호재 분석·응답 표준](/manuals/company-analysis/rss-bullish-analysis-standard.md)을 함께 읽고 따른다. 강도는 공식 원문 근거와 사건의 실질성 기준으로만 분류하며, POSITIVE 회사는 공시 기반 희석·현금·계약조건·규제/소송·상장 리스크를 확인한다. 원문 미확인/도구 실패는 완료 건수에 포함하지 않는다.
 - RSS 분석 키워드를 받으면 Codex가 직접 준비 JSON을 읽고 원문을 판단한다. Codex가 해당 대화 모델로 분석하며 API key 기반 호출은 하지 않는다. 운영 RSS GET → Codex 직접 분석 및 로컬 JSON 누적 → POSITIVE+명확한 티커 필터 → Downloads HTML만 수행한다. 서버 저장/Discord 전송은 하지 않는다.
 
 ## 1분 Codex 자동 감시 (HTML 보고서와 별도 기능)

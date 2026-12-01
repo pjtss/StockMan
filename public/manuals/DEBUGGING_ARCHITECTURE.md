@@ -112,7 +112,7 @@ error_category, error_code, error_message
 - 일봉 성공률이 게이트 미달이면 파생 주·월봉 생성을 차단한다.
 - 원본 KIS 봉과 일봉 파생 봉을 `source`로 구분한다.
 
-상세 설계는 [CANDLE_REFRESH_DESIGN.md](./CANDLE_REFRESH_DESIGN.md)를 따른다.
+상세 설계는 [CANDLE_REFRESH_DESIGN.md](/manuals/CANDLE_REFRESH_DESIGN.md)를 따른다.
 
 ## API 응답 표준
 

@@ -493,3 +493,8 @@
 - 종목별 SEC lock-up 판정·출처·검토 여부는 본표 ticker와 1:1인 [474개 SEC lock-up 검토표](./us-common-stocks-under-1-live-lockup-review-20261024.csv)에 있다. coverage 분류는 표적 검토·부분 키워드 문맥 검토·미검토로 나뉜다. 부분 검토는 계약 전수조사나 잠금 부재의 증명이 아니다.
 - 이 current quote table은 live price current at fetch time 기준이다. KIS price-detail에서 반환되는 시총·상장주수도 SEC-only 기업사실 조건 때문에 인용하지 않는다.
 - 본표에서 SEC latest primary outstanding 원문 검토/dated coverage, 30일 범위, lock-up status는 행 단위 CSV를 참조한다. 미확인·미검토 값은 null/status로 두며 zero로 변환하지 않는다.
+
+### SEC 증권종류 추가 검토 CSV
+
+- [2026-10-24 SEC class 추가분](./us-common-stocks-under-1-live-sec-class-additions-20261024.csv)
+- [후속 SEC class 확인분](./us-common-stocks-under-1-live-sec-class-additions-20261024-followup.csv)

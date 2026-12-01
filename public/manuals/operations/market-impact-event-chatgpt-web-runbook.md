@@ -4,7 +4,7 @@
 
 이 매뉴얼은 ChatGPT 웹에서 DART/SEC 공시를 확인하고, 분석 결과를 프로젝트의 단일 관리 파일 `data/market-impact-events.json`에 반영할 때 따른다. ChatGPT는 근거 기반 분석과 JSON 초안 작성을 맡는다. 운영 DB 접속, 운영 서버 명령 실행, 공개 API 쓰기는 맡지 않는다.
 
-현재 데이터 계약과 필드 의미는 [공시 이벤트 설계](../architecture/market-impact-events-design.md), 국내 구조 개선 제안 및 미승인 항목은 [국내 보통주 공시 이벤트 구조 설계](../architecture/kr-disclosure-event-architecture.md), 미국 일정·임상 분석 세부 규칙은 [미국장 이벤트 분석 표준](./us-market-event-analysis-standard.md)을 함께 따른다. 국내 구조 설계는 아직 구현 계약이 아니므로 이 런북의 기존 절차를 자동으로 바꾸지 않는다.
+현재 데이터 계약과 필드 의미는 [공시 이벤트 설계](/manuals/architecture/market-impact-events-design.md), 국내 구조 개선 제안 및 미승인 항목은 [국내 보통주 공시 이벤트 구조 설계](/manuals/architecture/kr-disclosure-event-architecture.md), 미국 일정·임상 분석 세부 규칙은 [미국장 이벤트 분석 표준](/manuals/operations/us-market-event-analysis-standard.md)을 함께 따른다. 국내 구조 설계는 아직 구현 계약이 아니므로 이 런북의 기존 절차를 자동으로 바꾸지 않는다.
 
 ## 시작 전 준비
 

@@ -73,7 +73,7 @@
 
 - 캔들 쿼리 결과를 종목과 봉 주기별 JSON 배열 한 행으로 집계해 반복 종목 필드와 행 전송량을 줄인다. 기존 봉 날짜 오름차순 정렬과 지표·표준 메타데이터 계산은 유지한다.
 - 화면 요청 timeout을 90초로 늘려 측정된 cold 응답을 수용한다.
-- [`operations/screener-performance.md`](operations/screener-performance.md)에 범위, 검증, 배포 상태, 재발 감지를 기록한다.
+- [`operations/screener-performance.md`](/manuals/operations/screener-performance.md)에 범위, 검증, 배포 상태, 재발 감지를 기록한다.
 
 DB가 읽는 봉 수는 같고 JSON 집계 추가 비용이 있으므로 성능 향상 폭은 배포 후 cold 요청으로 확인한다. 결과 종목·조건 값·D/W/M 거래일과 갱신시각의 동등성을 비교한다.
 

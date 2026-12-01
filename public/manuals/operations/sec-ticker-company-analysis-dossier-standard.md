@@ -56,4 +56,4 @@ reports/sec-edgar-analysis/companies/{10자리 CIK}-{현재티커}/
 
 - SEC [EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
 - SEC [Accessing EDGAR Data](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data)
-- 프로젝트의 [SEC 공시 상세 요약 표준](./sec-filing-detail-summary-standard.md) 및 [SEC 제출 기록 관리 기준](./sec-edgar-analysis-records.md)
+- 프로젝트의 [SEC 공시 상세 요약 표준](/manuals/operations/sec-filing-detail-summary-standard.md) 및 [SEC 제출 기록 관리 기준](/manuals/operations/sec-edgar-analysis-records.md)

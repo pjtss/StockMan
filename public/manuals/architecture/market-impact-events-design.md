@@ -1,12 +1,12 @@
 # 공시 기반 일별 주가 영향 이벤트
 
-> 국내 보통주 공시의 장기 데이터 모델·수정/정정 문서 생명주기·일정 상태 구조 제안은 [국내 보통주 공시 이벤트 구조 설계](./kr-disclosure-event-architecture.md)를 우선 참조한다. 이 문서는 현재 `market-impact-events.v1` JSON/DB/API 구현 계약과 이력을 설명하며, 해당 구조 제안이 구현되었다는 뜻은 아니다.
+> 국내 보통주 공시의 장기 데이터 모델·수정/정정 문서 생명주기·일정 상태 구조 제안은 [국내 보통주 공시 이벤트 구조 설계](/manuals/architecture/kr-disclosure-event-architecture.md)를 우선 참조한다. 이 문서는 현재 `market-impact-events.v1` JSON/DB/API 구현 계약과 이력을 설명하며, 해당 구조 제안이 구현되었다는 뜻은 아니다.
 
 ## 목적과 단일 JSON 원본
 
 SEC/DART 등 공시를 Codex가 직접 분석해 주가에 영향을 줄 가능성이 있는 사건을 날짜별 이벤트로 기록한다. 주가 방향이나 수익을 보장하지 않으며, 공시 원문으로 확인되는 사실과 Codex의 영향 해석을 분리한다.
 
-관리·검토용 JSON은 [`../../data/market-impact-events.json`](../../data/market-impact-events.json) 한 파일만 사용한다. 파일은 `schemaVersion`과 시장별 `markets.KR[]`, `markets.US[]` 배열을 둬 국내·미국 공시를 분리한다. 이벤트 ID 기준 upsert로 운영 DB에 반영한다. DB는 API 조회용 운영 복제본이며 JSON을 대체하는 별도 수기 관리 원본이 아니다. JSON에서 제거된 이벤트를 자동 삭제하지 않는다. 정정은 같은 `eventId`를 수정해 재적재하고, 취소·정정 여부는 status와 근거로 남긴다.
+관리·검토용 JSON은 [`../../data/market-impact-events.json`] 한 파일만 사용한다. 파일은 `schemaVersion`과 시장별 `markets.KR[]`, `markets.US[]` 배열을 둬 국내·미국 공시를 분리한다. 이벤트 ID 기준 upsert로 운영 DB에 반영한다. DB는 API 조회용 운영 복제본이며 JSON을 대체하는 별도 수기 관리 원본이 아니다. JSON에서 제거된 이벤트를 자동 삭제하지 않는다. 정정은 같은 `eventId`를 수정해 재적재하고, 취소·정정 여부는 status와 근거로 남긴다.
 
 ## JSON 계약 v1
 
@@ -16,7 +16,7 @@ SEC/DART 등 공시를 Codex가 직접 분석해 주가에 영향을 줄 가능�
 
 revision-capable 전환은 `eventRevisionId`와 불변 revision ordinal, 원문 snapshot hash, 분석 revision, content hash, 관측 시각, 승인 상태, publication generation을 추가하는 별도 제안이다. 전환 중 출처를 확인할 수 없는 기존 행은 `LEGACY_CURRENT_STATE_ONLY`로 남기며, 과거 revision이라고 가장하거나 추정 생성하지 않는다. shadow parity 불일치나 미승인·철회된 권리는 새 revision 공개를 막는다. 기존 v1 route는 현재 계약을 유지하고 외부 consumer inventory 확인 전에는 retirement하지 않는다. 사용자 note는 명시적으로 선택한 revision에만 pin한다.
 
-합성 acceptance 벡터는 [`legacy-event-revision-transition.v0.json`](../fixtures/disclosure/legacy-event-revision-transition.v0.json)의 LER-01–LER-10이며, 구현·승인된 운영 기능을 뜻하지 않는다.
+합성 acceptance 벡터는 [`legacy-event-revision-transition.v0.json`](/manuals/fixtures/disclosure/legacy-event-revision-transition.v0.json)의 LER-01–LER-10이며, 구현·승인된 운영 기능을 뜻하지 않는다.
 
 ## 종목·공시별 검토 원장 운영 규칙
 
@@ -71,4 +71,4 @@ revision-capable 전환은 `eventRevisionId`와 불변 revision ordinal, 원문 
 - DART: [공시검색 개발가이드](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019001), [공시서류 원본 파일 개발가이드](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019003)
 - SEC: [EDGAR developer resources and data APIs](https://www.sec.gov/about/developer-resources)
 - OpenAPI: [OpenAPI Specification 3.1.1](https://spec.openapis.org/oas/v3.1.1.html)
-- 내부 입력·분석: [`sec-ticker-disclosure-analysis-design.md`](./sec-ticker-disclosure-analysis-design.md), [`../operations/us-market-event-analysis-standard.md`](../operations/us-market-event-analysis-standard.md), [`../operations/market-impact-event-chatgpt-web-runbook.md`](../operations/market-impact-event-chatgpt-web-runbook.md)
+- 내부 입력·분석: [`sec-ticker-disclosure-analysis-design.md`](/manuals/architecture/sec-ticker-disclosure-analysis-design.md), [`../operations/us-market-event-analysis-standard.md`](/manuals/operations/us-market-event-analysis-standard.md), [`../operations/market-impact-event-chatgpt-web-runbook.md`](/manuals/operations/market-impact-event-chatgpt-web-runbook.md)
