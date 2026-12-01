@@ -11410,3 +11410,10 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 자연 generation timing ring 최신 표본은 v4 KR total1,015ms/first ticker117ms/batch wall519ms/query sum1,950ms/pool acquire9ms/minify133ms/gzip callback873ms/process CPU720+63ms; US total1,695ms/first ticker196ms/wall720ms/query sum3,311ms/acquire19ms/minify378ms/callback1,001ms/CPU1,051+75ms였다. 시장별 한 sample이며 timing stage는 중첩되고 CPU는 process-wide다. pool 대기가 작게 관측되어 pool 변경을 다음 후보에서 제외한다. 운영 데이터를 문서화하면서 compact-v2 최상위 array와 빈 v4 candle의 0열을 허용하지 않은 첫 측정 validator를 수정했다. 운영 데이터 오류는 아니며 수정된 validator로 표본 검사가 통과했다.
 - 판단/다음 단계: v4는 압축량과 소비 parse 비용을 줄였으나 KR 전체 completion 이득은 확인되지 않았다. 기본 응답 계약은 유지하고 opt-in을 보존한다. 새 runtime 후보는 적용하지 않으며, 다음 반복 natural MISS에서 생성 total/first-data와 DB/gzip/CPU timing을 확보해 반복 가능한 병목이 나타날 때만 후보 A/B 및 deploy:verify→배포→운영 검증을 진행한다. 상세 수치와 한계는 docs/operations/public-daily-export-compact-v2-performance.md에 기록한다.
 - 커밋·푸시·배포: 이번 측정/로그 보완 시점에는 runtime 변경이 없어 배포하지 않았다. 운영 매뉴얼 반영을 위한 문서 변경은 별도 전체 검증 후 배포한다.
+
+### 2026-12-02 — compact-v4 gzip level 4 속도 후보
+
+- 목적/범위: gzip level7/4를 실제 운영 compact-v4 gzip raw와 생산 stream prefix·chunk·comma·flush 순서로 재생해 generation speed-first 후보를 판단했다. KR windowBits11/memLevel8, US windowBits12/memLevel9, chunkSize64KiB와 default strategy를 고정하고 24회 interleave(앞4회 제외 n=20)했다. 각 출력의 gzip 해제 bytes는 운영 raw와 같았다.
+- 근거: level7→4 stream p50/p90은 KR43.41/46.34→35.30/38.33ms, US95.38/98.94→78.13/80.97ms였다. gzip 크기는 KR806,253→831,719B(+3.16%), US1,878,199→1,942,937B(+3.45%). API/DB/network는 replay 범위에 없어 실제 전체 요청 속도는 배포 후 별도 확인한다.
+- 변경: `lib/public-daily-export.ts`에서 KR/US `compact-v4`만 gzip level4로 설정하고 다른 market/format은 그대로 둔다. `app/api/public/daily-export/kr/route.test.ts`에서 두 시장 v4 level 설정 회귀 검사를 추가했다. parity/max20 route 테스트와 전체 deploy verification, 운영 activation timing 및 HIT A/B가 남았다.
+- 위험/후속/배포 상태: 응답 gzip이 약3.2–3.5% 커져 실제 client completion에서 절감한 압축 CPU를 상쇄할 수 있다. speed-first 후보로 한정 배포 검증 후 실제 completion이 악화되거나 generation 효과가 재현되지 않으면 level7으로 원복하고 같은 full verify→deploy 절차를 반복한다. 현재는 검증·푸시·배포 대기다.

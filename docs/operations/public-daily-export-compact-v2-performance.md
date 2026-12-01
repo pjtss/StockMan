@@ -12,6 +12,17 @@
 
 재발 감지는 KR v4 route test에서 2,336 ticker 순서, 5개 batch, 최대20봉을 검사하고 운영 배포 확인에서 gzip schema/parity와 first-data/total timing을 기록하는 방식으로 유지한다. 다음 개선은 운영 fresh MISS 반복 측정으로 query-first-write 지연과 전체 생성시간을 같은 조건에서 비교한다. 보고서와 공개 매뉴얼 갱신은 다음 문서 배포에 포함한다.
 
+## compact-v4 gzip level 4 속도 후보 — 배포 검증 대기 — 2026-12-02
+
+최근 운영 gzip 원문을 그대로 해제하고 실제 v4 `chunks` 객체 경계, API prefix/suffix, 초기 zlib flush 및 별도 comma/chunk write를 복원해 level7 baseline과 level4 후보를 replay했다. Node.js v24.14.0의 현재 production windowBits(KR11/US12), memLevel(KR8/US9), 64KiB chunk와 `Z_DEFAULT_STRATEGY`를 유지하고 조합별 24회 interleave, 앞4회 제외 n=20을 측정했다. 모든 결과는 gzip 해제 후 source raw bytes와 일치했다.
+
+| 시장 | level7 stream p50/p90 | level4 stream p50/p90 | gzip level7→4 | 해제 본문 parity |
+|---|---:|---:|---:|---|
+| KR | 43.41 / 46.34ms | 35.30 / 38.33ms | 806,253→831,719B (+25,466B, 3.16%) | 통과 |
+| US | 95.38 / 98.94ms | 78.13 / 80.97ms | 1,878,199→1,942,937B (+64,738B, 3.45%) | 통과 |
+
+이번 replay는 이전 동기/부분 stream 후보보다 실제 운영 v4 payload와 batch 경계를 더 정확히 반영하지만 DB query, 운영 Node scheduling, client/network completion은 포함하지 않는다. 사용자의 속도 우선 지시에 따라 opt-in `compact-v4`만 level4로 설정하고 기존 기본 compact-v2/v3 및 full/compact 설정은 유지하는 후보를 적용했다. 다음 검증은 full `deploy:verify`, OCI activation, fresh generation stage timing, 실제 gzip API HIT의 body/전체 completion과 schema/max20 확인이다. 실제 API 종단 지연이 악화되거나 서버 fresh total/first-data 개선이 재현되지 않으면 level7으로 되돌린다.
+
 ## 운영 compact-v2/v4 소비 시간 최신 교차 기준선 — 2026-12-02
 
 OCI 문서 배포 후 공개 KR/US API를 동일 Node.js fetch keep-alive client로 시장·포맷 순서를 교대로 바꾸며 12회씩 요청했다. 처음 2회를 제외해 조합별 n=10을 계산했다. 각 응답은 HTTP200, cache HIT, `application/gzip`이었고, 압축 해제·JSON parse 후 ticker, marketCap, daily, 8 candle columns 및 최대20봉을 검사했다. 각 조합 내 raw gzip 해제 본문의 SHA-256은 10개 표본에서 같았다. 측정 구간에서 v2/v4 모두 새 시세 반영에 따른 byte 변동은 없었다.
