@@ -251,8 +251,8 @@ function gzipJsonStream(
       const compressedChunks: Buffer[] = [];
       const activeCompressor = createGzip({
         level,
-        // Production-payload streaming A/B favored windowBits 12 for both markets.
-        windowBits: 12,
+        // The smaller window reduced KR compact-v4 bytes in production-payload replay.
+        windowBits: metrics.market === "KR" && metrics.format === "compact-v4" ? 11 : 12,
         memLevel: metrics.market === "US" ? 9 : 8,
         chunkSize: 64 * 1024,
         // Latest compact production replay was faster with default; filtered saved 0.4–1.6% bytes.
