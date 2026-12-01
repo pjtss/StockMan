@@ -17,6 +17,30 @@
 
 다음 후보로 Node byte scanner 대신 `JSON.parse`+`JSON.stringify` minification을 운영 US compact-v4 raw payload 크기로 replay했다. PostgreSQL JSON text와 같이 쉼표·콜론 뒤에만 공백이 있고 JSON string 안은 보존하는 입력에서 기존 byte scanner p50/p90은 batch당 4.83/5.08ms, parse/stringify는 12.69/13.38ms였으며 출력 바이트 parity는 통과했지만 더 느려 기각했다. 함수 호출 시 실제 운영에서 관측된 batch별 비용은 부하 영향으로 분산이 컸다. 재발 방지/다음 개선은 반복 MISS fresh generation으로 먼저 안정적 baseline을 모으고, JSON transform이 더 빠르다는 독립 replay와 전체 schema/hash/max20 검증을 통과하는 후보만 배포하는 것이다.
 
+### 최신 activation MISS stage와 v4 gzip level 재평가 — 2026-12-01
+
+문서 배포 run [46598248330](https://github.com/pjtss/StockMan/actions/runs/46598248330)의 activation warm이 남긴 timing ring에서 동일 순차 warm의 v3/v4 한 건씩을 다시 읽었다. 이 표본은 반복 부하 시험이 아니며 stage 시간 합은 wall 시간에 더해지지 않는다.
+
+| 시장 | 포맷 | SQL wall | SQL 수행시간 합 | JSON minify | gzip write callback 합 | 생성 완료 | gzip bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| KR | compact-v3 | 765ms | 2,465ms | 207ms | 1,026ms | 1,395ms | 958,539 |
+| KR | compact-v4 | 502ms | 1,903ms | 275ms | 898ms | 1,291ms | 818,355 |
+| US | compact-v3 | 1,713ms | 6,920ms | 482ms | 2,221ms | 3,303ms | 2,163,289 |
+| US | compact-v4 | 1,611ms | 6,397ms | 783ms | 1,681ms | 2,698ms | 1,878,199 |
+
+이 순차 sample에서 v4 생성 완료시간은 v3보다 KR104ms(7.5%), US605ms(18.3%) 짧았다. 이에 앞선 run의 sample과 방향은 같지만 운영 부하를 통제하지 않았고 각각 format 한 건이어서 성능 보장치로 일반화하지 않는다. stage 수치는 쿼리/gzip 비용이 경쟁과 비동기 겹침을 받음을 보여주는 운영 기준선이다.
+
+gzip level7과 level3을 최신 공개 compact-v4 raw gzip payload로 stream replay했다. 실제 gzip 해제 원문을 chunk 경계마다 보존했고 각 출력에서 gzip 해제 원문 byte parity를 확인했다. Node.js v24.14.0, windowBits12, market memLevel8/9, chunk64KiB, default strategy, production과 같은 opening flush 및 batch write 구조를 고정해 교차 48회 실행, 앞8회 제외 n=20/level/market으로 비교했다.
+
+| 시장 | level | 압축 stream wall p50/p90 | gzip p50 bytes | level7 대비 크기 |
+|---|---:|---:|---:|---:|
+| KR | 3 | 30.88 / 37.87ms | 869,382 | +51,027B (+6.2%) |
+| KR | 7 | 46.44 / 52.31ms | 818,355 | 기준 |
+| US | 3 | 85.41 / 89.61ms | 2,016,755 | +138,556B (+7.4%) |
+| US | 7 | 116.54 / 119.52ms | 1,878,199 | 기준 |
+
+level3 replay는 compression stage를 KR15.56ms/US31.13ms 줄였지만 모든 cache HIT의 전송 body를 더 키운다. 직전 운영 HIT 표본의 body 속도를 단순 적용하면 증가분은 대략 KR8ms/US21ms 전송 추가에 해당한다(동일 network 재시험이 아닌 근사치). HIT가 대부분인 이 API에서는 반복 전송 증가가 한 번의 주기적 warm/MISS generation 절감보다 사용자 요청 전체에 더 자주 적용되므로 level7을 유지한다. runtime gzip 설정은 변경하지 않았다. 향후 정책 재검토는 운영 MISS와 HIT를 같은 시점/경로에서 반복해 전체 응답 completion까지 함께 개선하는 후보만 대상으로 한다.
+
 ## compact-v4 candidate local replay — 2026-12-01
 
 역사적 초기 오류 기록: 첫 v4 배포에서는 `CROSS JOIN LATERAL (...) alias ON TRUE` 구문 때문에 activation warm이 실패했다. PostgreSQL의 `CROSS JOIN` 문법은 join condition을 받지 않으므로 `ON TRUE`를 제거한 commit `ef5459e9`로 수정했고, 해당 OCI 배포 및 뒤이은 운영 A/B는 아래 기록에 남겼다([PostgreSQL 공식 table expressions 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)). 이 오류 경로는 현재 코드/운영에서 해결된 상태다.
