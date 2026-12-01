@@ -170,9 +170,9 @@ export async function failOrphanedAutomationRun(id: number | string) {
             finished_at = NOW(),
             duration_ms = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000))::integer,
             summary = COALESCE(summary, '{}'::jsonb) || jsonb_build_object(
-              'diagnostics', jsonb_build_object('errorCode', 'AUTOMATION_RUN_ORPHANED', 'message', $2)
+              'diagnostics', jsonb_build_object('errorCode', 'AUTOMATION_RUN_ORPHANED', 'message', $2::text)
             ),
-            error_message = $2
+            error_message = $2::text
       WHERE id = $1 AND module_key = 'kr-daily-cache' AND status = 'RUNNING'
       RETURNING id`,
     [idText, message],

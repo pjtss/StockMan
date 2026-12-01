@@ -11313,3 +11313,9 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - PostgreSQL 호환 PGlite 임시 데이터베이스에서 양 시장·세 주기 각각 25봉 보존과 신규·반복·정정 쓰기 건수 25·1·2, 제한 조회와 주봉 원본 보호를 확인했다. 저장 회귀 테스트를 상시 검증에 추가했다.
 - 배포 후 보호된 갱신 상태에서 거래소별 누락과 재시도, 실제 쓰기 건수, 조회·저장·후속 계산 시간으로 성능을 비교한다. 운영 배치 실측 전에 동시성 수치를 조정하지 않는다.
 - 최종 배포 후보는 `oci`의 bigserial 복구 수정 `41979596`을 포함한다. `npm run deploy:verify`에서 프로덕션 빌드, standalone 실행 및 HTTP/브라우저 스모크, 테스트 1,741개, 타입 검사와 정책 감사를 확인했다.
+
+## [2026-12-01] 국내 봉 캐시 중단 실행 재개 SQL 수정
+
+- 배포 `ee4b1249` 후 국내 월봉 표본은 0건이었다. 운영 run `466597`은 갱신/worker 잠금 없이 RUNNING으로 남았고, 기존 cron 복구 POST는 HTTP 502 `KR_DAILY_CACHE_FAILED`를 반환했다.
+- 실제 복구 SQL을 격리 PostgreSQL(PGlite)에 실행해 SQLSTATE `42P08`의 `$2` 타입 추론 오류를 확인했다. JSON 생성 함수의 메시지와 오류 열 할당에 `::text`를 명시했고, 동일 SQL이 bigserial 행을 복구하는 것을 확인했다.
+- 관련 파일은 `lib/automation-run-repository.ts`와 같은 이름의 회귀 테스트다. 문자열 ID와 JSON 함수의 명시적 메시지 타입을 검증한다. 실운영에서는 복구 대상 행의 종료와 신규 run, 월봉 표본, 실제 쓰기·단계별 계측을 확인한다.
