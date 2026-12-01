@@ -144,11 +144,15 @@ const EXPORT_CONFIG: Record<ExportMarket, {
   compactBatchSize?: number;
   firstBatchSize?: number;
   compactFirstBatchSize?: number;
+  compactV4BatchSize?: number;
+  compactV4FirstBatchSize?: number;
 }> = {
   KR: {
     universeTable: "kr_common_stock_universe",
     eligibility: "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false",
     batchSize: EXPORT_BATCH_SIZE,
+    compactV4BatchSize: 534,
+    compactV4FirstBatchSize: 200,
   },
   US: {
     universeTable: "us_common_stock_universe",
@@ -465,9 +469,13 @@ export async function getPublicDailyExport(
   const requestId = randomUUID();
   const requestStartedAtIso = new Date().toISOString();
   const processCpuUsageStart = process.cpuUsage();
-  const { batchSize, compactBatchSize, firstBatchSize, compactFirstBatchSize } = EXPORT_CONFIG[market];
-  const selectedBatchSize = format !== "full" ? compactBatchSize ?? batchSize : batchSize;
-  const selectedFirstBatchSize = format !== "full" ? compactFirstBatchSize ?? firstBatchSize : firstBatchSize;
+  const { batchSize, compactBatchSize, firstBatchSize, compactFirstBatchSize, compactV4BatchSize, compactV4FirstBatchSize } = EXPORT_CONFIG[market];
+  const selectedBatchSize = format === "compact-v4"
+    ? compactV4BatchSize ?? compactBatchSize ?? batchSize
+    : format !== "full" ? compactBatchSize ?? batchSize : batchSize;
+  const selectedFirstBatchSize = format === "compact-v4"
+    ? compactV4FirstBatchSize ?? compactFirstBatchSize ?? firstBatchSize
+    : format !== "full" ? compactFirstBatchSize ?? firstBatchSize : firstBatchSize;
   try {
     const pool = getPool();
     const poolDiagnostics: PoolDiagnostics = {

@@ -361,6 +361,36 @@ describe("public gzip daily export", () => {
     });
   });
 
+  it("uses a smaller first query for KR compact-v4 while keeping five ordered batches", async () => {
+    const universe = Array.from({ length: 2_336 }, (_, index) => ({
+      market: "KOSPI",
+      code: String(index + 1).padStart(6, "0"),
+      name: `Stock ${index + 1}`,
+    }));
+    queryMock
+      .mockResolvedValueOnce({ rows: universe })
+      .mockImplementation(async (query) => {
+        const requested = JSON.parse((query as { values: [string] }).values[0]) as typeof universe;
+        return { rows: [{ items_json: JSON.stringify({
+          ticker: requested.map(({ market, code, name }) => [market, code, name]),
+          marketCap: requested.map(() => [null, "KRW", null, null]),
+          daily: requested.map(() => [[], null, null, 0]),
+        }) }] };
+      });
+
+    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr?format=compact-v4"));
+    const payload = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
+    const batchSizes = queryMock.mock.calls.slice(1).map(([query]) =>
+      JSON.parse((query as { values: [string] }).values[0]).length,
+    );
+
+    expect(batchSizes).toEqual([200, 534, 534, 534, 534]);
+    expect(payload.chunks.flatMap((chunk: { ticker: string[][] }) => chunk.ticker)).toHaveLength(2_336);
+    expect(payload.chunks[0].ticker[0]).toEqual(["KOSPI", "000001", "Stock 1"]);
+    expect(payload.chunks.at(-1).ticker.at(-1)).toEqual(["KOSPI", "002336", "Stock 2336"]);
+    expect(payload.chunks.every((chunk: { daily: unknown[][] }) => chunk.daily.every((daily) => daily[3] <= 20))).toBe(true);
+  });
+
   it("keeps compact-v3 chunks valid across database batch boundaries", async () => {
     const universe = Array.from({ length: 501 }, (_, index) => ({
       market: "KOSPI",
