@@ -27,6 +27,10 @@ type Job = {
   dailyDiscardedOrDuplicateCandleCount: number;
   dailyCoverage?: Array<{ market: string; eligibleCount: number; cachedCount: number; latestDateCount: number; gapCount: number; latestMarketDate: string | null }>;
   partialFailureCount: number;
+  fetchDurationMs?: number;
+  dbWriteDurationMs?: number;
+  writtenCandleCount?: number;
+  followupDurationMs?: number;
   results: any[];
   error?: string;
   dueTimeframes?: Array<"D" | "W" | "M">;
@@ -35,6 +39,7 @@ type Job = {
 
 const jobs = new Map<string, Job>();
 const MAX_RETAINED_JOBS = 20;
+const PERIODIC_SYMBOLS_PER_DAILY_RUN = 100;
 
 function trimJobs() {
   while (jobs.size > MAX_RETAINED_JOBS) jobs.delete(jobs.keys().next().value as string);
@@ -45,6 +50,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
   const progressStartedAt = Date.now();
   try {
     const { scopes } = await loadStoredKrInstrumentScopes();
+    const eligibleKeys = new Set(scopes.map(({ market, code }) => `${market.toUpperCase()}:${code.toUpperCase()}`));
     job.instrumentCount = scopes.length;
     if (options.force && scopes.length === 0) throw new Error("KR manual candle refresh found no eligible COMMON_STOCK instruments");
     const nowMs = Date.now();
@@ -54,11 +60,13 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
     const freshness = { D: 60 * 60 * 1000, W: 24 * 60 * 60 * 1000, M: 7 * 24 * 60 * 60 * 1000 } as const;
     const selectedTimeframes = (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !options.timeframes || options.timeframes.includes(timeframe));
     const staleKeysByTimeframe = new Map<keyof typeof freshness, Set<string>>();
+    const dailyGapKeys = new Set<string>();
     await Promise.all(selectedTimeframes.map(async (timeframe) => {
-      const stale = await getDb().execute(timeframe === "D" ? sql`SELECT u.market, u.code
+      const stale = await getDb().execute(timeframe === "D" ? sql`SELECT u.market, u.code,
+        latest.code IS NULL OR COALESCE(latest.candle_date < market_latest.candle_date, false) AS daily_gap
         FROM kr_common_stock_universe u
         LEFT JOIN kr_latest_daily_candles latest ON latest.market = u.market AND latest.code = u.code AND ${sql.raw(validDailyCandleSql("latest"))}
-        CROSS JOIN (SELECT MAX(s.candle_date) AS candle_date FROM kr_latest_daily_candles s WHERE ${sql.raw(validDailyCandleSql("s"))}) market_latest
+        LEFT JOIN (SELECT s.market, MAX(s.candle_date) AS candle_date FROM kr_latest_daily_candles s WHERE ${sql.raw(validDailyCandleSql("s"))} GROUP BY s.market) market_latest ON market_latest.market = u.market
         WHERE u.enabled = true AND u.instrument_type = 'COMMON_STOCK'
           AND (latest.fetched_at IS NULL
             OR latest.fetched_at <= NOW() - (${freshness[timeframe]} * INTERVAL '1 millisecond')
@@ -72,32 +80,54 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
           LIMIT 1
         ) latest ON true
         WHERE u.enabled = true AND u.instrument_type = 'COMMON_STOCK'
+          AND NOT EXISTS (
+            SELECT 1 FROM instrument_candle_cache_retries retry
+            WHERE retry.market = u.market AND retry.code = u.code AND retry.timeframe = ${timeframe}
+              AND retry.status IN ('PENDING', 'PROCESSING')
+          )
           AND (latest.fetched_at IS NULL
             OR latest.fetched_at <= NOW() - (${freshness[timeframe]} * INTERVAL '1 millisecond')
-            OR latest.candle_date < (SELECT MAX(c2.candle_date) FROM kr_instrument_universe_candles c2 WHERE c2.timeframe = ${timeframe} AND ${sql.raw(validDailyCandleSql("c2"))}))`);
-      staleKeysByTimeframe.set(timeframe, new Set((stale.rows as Array<{ market: string; code: string }>).map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}`)));
+            OR latest.candle_date < (SELECT MAX(c2.candle_date) FROM kr_instrument_universe_candles c2 WHERE c2.timeframe = ${timeframe} AND ${sql.raw(validDailyCandleSql("c2"))}))
+        ORDER BY latest.fetched_at ASC NULLS FIRST, u.market, u.code`);
+      const keys = new Set<string>();
+      for (const row of stale.rows as Array<{ market: string; code: string; daily_gap?: boolean }>) {
+        const key = `${row.market.toUpperCase()}:${row.code.toUpperCase()}`;
+        if (!eligibleKeys.has(key)) continue;
+        keys.add(key);
+        if (row.daily_gap) dailyGapKeys.add(key);
+      }
+      staleKeysByTimeframe.set(timeframe, keys);
     }));
     const dueTimeframes = options.force ? [...selectedTimeframes] : selectedTimeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0);
-    // Recover the primary daily dataset first. Fetching D/W/M for every
-    // instrument in one worker pass made a cold production database spend
-    // hours on weekly/monthly requests before any daily candles were usable.
-    // Once D is current, the next scheduled run naturally handles W and M.
-    if (dueTimeframes.includes("D") && dueTimeframes.length > 1) {
-      dueTimeframes.splice(0, dueTimeframes.length, "D");
+    // Reserve a bounded share for the least recently refreshed weekly and
+    // monthly symbols even when the hourly daily lane is always due.
+    if (!options.force && dueTimeframes.includes("D")) {
+      for (const timeframe of ["W", "M"] as const) {
+        const keys = staleKeysByTimeframe.get(timeframe);
+        if (keys && keys.size > PERIODIC_SYMBOLS_PER_DAILY_RUN) {
+          staleKeysByTimeframe.set(timeframe, new Set([...keys].slice(0, PERIODIC_SYMBOLS_PER_DAILY_RUN)));
+        }
+      }
     }
     const dueRetryTimeframes = (await listDueCandleCacheRetryTimeframes(scopes)).filter((timeframe) => selectedTimeframes.includes(timeframe));
     for (const timeframe of dueRetryTimeframes) if (!dueTimeframes.includes(timeframe)) dueTimeframes.push(timeframe);
-    // Daily-first applies to refreshing stale universes, not to persistent
-    // retry rows. Keep all due retry lanes selected so repeated D failures
-    // cannot permanently starve W/M retries; the claim query orders by due time.
+    // Persistent retry rows have their own budget and are ordered by due time.
     const retryRows = await loadDueCandleCacheRetries(scopes, 500, dueRetryTimeframes);
     const retryKeys = new Set(retryRows.map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}`));
+    const priority = (item: (typeof scopes)[number]) => {
+      const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
+      if (dailyGapKeys.has(key)) return 0;
+      if (dueTimeframes.some((timeframe) => retryKeys.has(`${key}:${timeframe}`))) return 1;
+      if (dueTimeframes.some((timeframe) => timeframe !== "D" && staleKeysByTimeframe.get(timeframe)?.has(key))) return 2;
+      return 3;
+    };
+    const orderedScopes = [...scopes].sort((a, b) => priority(a) - priority(b));
     job.dueTimeframes = dueTimeframes;
   let cursor = 0;
     let dailySuccessCount = 0;
     const worker = async () => {
       while (true) {
-        const item = scopes[cursor++];
+        const item = orderedScopes[cursor++];
         if (!item) return;
         const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
         const requestedTimeframes = dueTimeframes.filter((timeframe) => options.force || staleKeysByTimeframe.get(timeframe)?.has(key) || retryKeys.has(`${key}:${timeframe}`));
@@ -108,6 +138,11 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
           const monthlyMeasured = requestedTimeframes.includes("M") ? await measureCandleRefresh({market:item.market,timeframe:"M",instrumentCount:1}, async()=>{const x=await refreshKrDailyCandles(item.code,"M",item.market,{skipUniverseCheck:true}); return {ok:Number(x?.diagnostics?.savedCandleCount??0)>0,savedCandleCount:Number(x?.diagnostics?.savedCandleCount??0),diagnostics:x?.diagnostics}}) : null;
           const daily=dailyMeasured?.value, weekly=weeklyMeasured?.value, monthly=monthlyMeasured?.value;
           const result = { market: item.market, code: item.code, daily: (daily as any)?.diagnostics ?? null, weekly: (weekly as any)?.diagnostics ?? null, monthly: (monthly as any)?.diagnostics ?? null, retryQueueFailures: [] as string[] };
+          for (const diagnostic of [result.daily, result.weekly, result.monthly]) {
+            job.fetchDurationMs = (job.fetchDurationMs ?? 0) + Number(diagnostic?.fetchDurationMs ?? 0);
+            job.dbWriteDurationMs = (job.dbWriteDurationMs ?? 0) + Number(diagnostic?.dbWriteDurationMs ?? 0);
+            job.writtenCandleCount = (job.writtenCandleCount ?? 0) + Number(diagnostic?.writtenCandleCount ?? 0);
+          }
           if (Number(result.daily?.savedCandleCount ?? 0) > 0) dailySuccessCount += 1;
           job.dailySavedCandleCount += Number(result.daily?.savedCandleCount ?? 0);
           job.savedCandleCount += requestedTimeframes.reduce((total, timeframe) => total + Number((timeframe === "D" ? result.daily : timeframe === "W" ? result.weekly : result.monthly)?.savedCandleCount ?? 0), 0);
@@ -156,7 +191,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
     // Each worker performs daily, weekly, monthly and quote requests. Keep
     // the fan-out below KIS per-second limits instead of creating bursts.
     await Promise.all(Array.from({ length: Math.min(2, Math.max(1, scopes.length)) }, worker));
-    if (selectedTimeframes.includes("D") && scopes.length > 0 && dailySuccessCount === 0) {
+    if (scopes.length > 0 && dueTimeframes.includes("D") && dailySuccessCount === 0) {
       throw new Error(`KR daily candle refresh returned no usable candles for ${scopes.length} instruments`);
     }
     const coverage = await getDb().execute(sql`WITH market_latest AS (
@@ -190,13 +225,14 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
     job.partialFailureCount = selectedTimeframes.includes("D") ? job.dailyCoverage.reduce((total, market) => total + market.gapCount, 0) : 0;
     job.status = "COMPLETED";
     (job as any).dailySuccessCount = dailySuccessCount;
-    if (!options.timeframes || options.timeframes.includes("W")) {
+    const followupStartedAt = performance.now();
+    if (selectedTimeframes.includes("W") && dailySuccessCount > 0) {
       (job as any).weeklyDerived = await upsertWeeklyFromDaily("KR", { runDailyTotal: scopes.length, runDailySuccess: dailySuccessCount });
     }
     // Partial KIS failures must not block follow-up caches for instruments
     // whose candles were saved successfully. The scanners read the DB cache
     // and naturally omit the failed instruments.
-    if (selectedTimeframes.includes("D") && job.successCount > 0) {
+    if (dailySuccessCount > 0) {
       const [bollingerCache, goldenCrossCache] = await Promise.all([
         refreshDailyBollingerCaches("KR"),
         refreshDailyGoldenCrossCache("KR"),
@@ -207,6 +243,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
       (job as any).bollingerCache = { skipped: true, reason: "daily_candle_failures", failureCount: job.failureCount };
       (job as any).goldenCrossCache = { skipped: true, reason: "daily_candle_failures", failureCount: job.failureCount };
     }
+    job.followupDurationMs = performance.now() - followupStartedAt;
   } catch (error) {
     job.status = "FAILED";
     job.error = error instanceof Error ? error.message : String(error);

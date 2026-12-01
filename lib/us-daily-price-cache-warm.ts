@@ -28,16 +28,18 @@ async function executeWarm(options: WarmOptions = {}) {
   const allTimeframes = Object.keys(freshness) as Array<keyof typeof freshness>;
   const timeframes = options.timeframes ? allTimeframes.filter((timeframe) => options.timeframes?.includes(timeframe)) : allTimeframes;
   const staleKeysByTimeframe = new Map<keyof typeof freshness, Set<string>>();
+  const dailyGapKeys = new Set<string>();
   // The refresh indexes support these three bounded scans. Keep the lanes
   // sequential to respect the upstream quota, but determine all due sets in
   // parallel so DB planning does not add latency before the first request.
   await Promise.all(timeframes.map(async (timeframe) => {
     const latestTable = timeframe === "D" ? "us_latest_daily_candles" : "us_instrument_universe_candles";
     const timeframeFilter = timeframe === "D" ? "" : ` AND c.timeframe = '${timeframe}'`;
-    const stale = await getDb().execute(sql.raw(timeframe === "D" ? `SELECT u.market, u.code
+    const stale = await getDb().execute(sql.raw(timeframe === "D" ? `SELECT u.market, u.code,
+      latest.code IS NULL OR COALESCE(latest.candle_date < market_latest.candle_date, false) AS daily_gap
       FROM us_common_stock_universe u
       LEFT JOIN us_latest_daily_candles latest ON latest.market = u.market AND latest.code = u.code AND ${validDailyCandleSql("latest")}
-      CROSS JOIN (SELECT MAX(s.candle_date) AS candle_date FROM us_latest_daily_candles s WHERE ${validDailyCandleSql("s")}) market_latest
+      LEFT JOIN (SELECT s.market, MAX(s.candle_date) AS candle_date FROM us_latest_daily_candles s WHERE ${validDailyCandleSql("s")} GROUP BY s.market) market_latest ON market_latest.market = u.market
       WHERE u.enabled = true
         AND u.instrument_type = 'COMMON_STOCK'
         AND COALESCE(u.is_etf, false) = false
@@ -67,14 +69,20 @@ async function executeWarm(options: WarmOptions = {}) {
         AND COALESCE(u.is_inverse, false) = false
         AND (latest.fetched_at IS NULL
           OR latest.fetched_at <= NOW() - (${freshness[timeframe]} * INTERVAL '1 millisecond'))`));
-    staleKeysByTimeframe.set(timeframe, new Set((stale.rows as Array<{ market: string; code: string }>).map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}`)));
+    const keys = new Set<string>();
+    for (const row of stale.rows as Array<{ market: string; code: string; daily_gap?: boolean }>) {
+      const key = `${row.market.toUpperCase()}:${row.code.toUpperCase()}`;
+      keys.add(key);
+      if (row.daily_gap) dailyGapKeys.add(key);
+    }
+    staleKeysByTimeframe.set(timeframe, keys);
   }));
   const dueTimeframes = options.force ? [...timeframes] : timeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0 || retryTimeframes.has(timeframe));
   // A global MAX(fetched_at) cannot prove that every ticker has enough
   // history. Backfill only symbols whose daily cache is below the scanner's
   // minimum history, even when the normal daily timeframe is not due yet.
   const underfilledDaily = new Set<string>();
-  const underfilled = await getDb().execute(sql`SELECT u.market, u.code
+  const underfilled = timeframes.includes("D") ? await getDb().execute(sql`SELECT u.market, u.code
     FROM us_common_stock_universe u
     WHERE u.enabled = true
       AND u.instrument_type = 'COMMON_STOCK'
@@ -100,14 +108,17 @@ async function executeWarm(options: WarmOptions = {}) {
             AND COALESCE(c.raw_payload, '') = ''
           LIMIT 1
         )
-      )`);
+      )`) : { rows: [] };
   for (const row of underfilled.rows as Array<{ market: string; code: string }>) underfilledDaily.add(`${String(row.market).toUpperCase()}:${String(row.code).toUpperCase()}`);
   const concurrency = Math.max(1, Math.min(Math.floor(options.concurrency ?? 4), 8));
+  if (timeframes.includes("D") && underfilledDaily.size && !dueTimeframes.includes("D")) dueTimeframes.push("D");
   let successCount = 0;
   let dailySuccessCount = 0;
   let candleCount = 0;
+  let writtenCandleCount = 0;
   let discardedOrDuplicateCandleCount = 0;
   let dbWriteDurationMs = 0;
+  let fetchDurationMs = 0;
   let processedCount = 0;
   const progressStarted = Date.now();
   const failures: Array<{ market: string; code: string; error: string }> = [];
@@ -121,6 +132,13 @@ async function executeWarm(options: WarmOptions = {}) {
       const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
       return options.force || retryKeys.has(`${key}:${timeframe}`) || staleKeysByTimeframe.get(timeframe)?.has(key) || (timeframe === "D" && underfilledDaily.has(key));
     });
+    const priority = (item: (typeof laneItems)[number]) => {
+      const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
+      if (timeframe === "D" && dailyGapKeys.has(key)) return 0;
+      if (retryKeys.has(`${key}:${timeframe}`)) return 1;
+      return timeframe === "D" && underfilledDaily.has(key) ? 2 : 3;
+    };
+    laneItems.sort((a, b) => priority(a) - priority(b));
     let cursor = 0;
     async function worker() {
     while (true) {
@@ -129,7 +147,9 @@ async function executeWarm(options: WarmOptions = {}) {
       const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
       const claimedRetry = retryRows.find((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}` === `${key}:${timeframe}`);
       try {
-        const response = await fetchUsDailyPrice({ code: item.code, market: item.market, timeframe });
+        const fetchStartedAt = performance.now();
+        const response = await fetchUsDailyPrice({ code: item.code, market: item.market, timeframe })
+          .finally(() => { fetchDurationMs += performance.now() - fetchStartedAt; });
         if (!response?.ok || response.candles.length === 0) {
           const error = `${timeframe}: ${!response ? "KIS access token unavailable" : !response.ok ? `KIS API failed (${response.status})` : "KIS returned no candles"}`;
           const failure = { market: item.market, code: item.code, error, retryQueued: true };
@@ -140,7 +160,9 @@ async function executeWarm(options: WarmOptions = {}) {
           const dbWriteStartedAt = Date.now();
           let savedCount = 0;
           try {
-            savedCount = await saveUsDailyCandles(item.market, item.code, response.candles, timeframe);
+            savedCount = await saveUsDailyCandles(item.market, item.code, response.candles, timeframe, {
+              onRowsWritten: (count) => { writtenCandleCount += count; },
+            });
             candleCount += savedCount;
           } finally {
             dbWriteDurationMs += Date.now() - dbWriteStartedAt;
@@ -177,8 +199,6 @@ async function executeWarm(options: WarmOptions = {}) {
   for (const timeframe of ["D", "W", "M"] as const) {
     if (dueTimeframes.includes(timeframe)) await runLane(timeframe);
   }
-  const completedAt = new Date().toISOString();
-  const durationMs = Date.parse(completedAt) - Date.parse(startedAt);
   const universeAvailable = Boolean((universe.universe as any).ok) && instruments.length > 0;
   const weeklyDerived = { skipped: true, reason: "US_WEEKLY_USES_KIS_ORIGINAL_CANDLES", source: "KIS" as const };
   // Partial KIS failures must not block follow-up caches for instruments
@@ -188,9 +208,11 @@ async function executeWarm(options: WarmOptions = {}) {
   // success must not make them run when every daily request failed.
   const followupBlocked = dailySuccessCount === 0;
   const skippedFollowup = { skipped: true, reason: "no_successful_daily_candles", failureCount: failures.length };
+  const followupStartedAt = performance.now();
   const [bollingerCache, goldenCrossCache] = followupBlocked
     ? [skippedFollowup, skippedFollowup]
     : await Promise.all([refreshDailyBollingerCaches("US"), refreshDailyGoldenCrossCache("US")]);
+  const followupDurationMs = performance.now() - followupStartedAt;
   const coverageResult = await getDb().execute(sql.raw(`WITH eligible AS (
     SELECT market, code FROM us_common_stock_universe
      WHERE enabled = true AND daily_active = true AND instrument_type = 'COMMON_STOCK'
@@ -221,7 +243,10 @@ async function executeWarm(options: WarmOptions = {}) {
     latestMarketDate: row.latest_market_date == null ? null : String(row.latest_market_date),
     latestFetchedAt: row.latest_fetched_at == null ? null : new Date(row.latest_fetched_at as string | Date).toISOString(),
   }));
-  return { ok: universeAvailable && failures.length === 0, status: universeAvailable ? undefined : "FAILED", universeAvailable, universe: universe.universe, dueTimeframes, dailySuccessCount, dailyCoverage, dailyCoverageStatus: dailyCoverage.length ? "AVAILABLE" : "UNAVAILABLE", weeklyDerived, backfillDailyCount: underfilledDaily.size, skippedTimeframes: (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !dueTimeframes.includes(timeframe)), startedAt, completedAt, durationMs, durationSeconds: Number((durationMs / 1000).toFixed(2)), instrumentCount: instruments.length, concurrency, successCount, failureCount: failures.length, savedCandleCount: candleCount, discardedOrDuplicateCandleCount, dbWriteDurationMs, failures, bollingerCache, goldenCrossCache };
+  const completedAt = new Date().toISOString();
+  const durationMs = Date.parse(completedAt) - Date.parse(startedAt);
+  const metrics = { writtenCandleCount, fetchDurationMs, dbWriteDurationMs, followupDurationMs };
+  return { ok: universeAvailable && failures.length === 0, status: universeAvailable ? undefined : "FAILED", universeAvailable, universe: universe.universe, dueTimeframes, dailySuccessCount, dailyCoverage, dailyCoverageStatus: dailyCoverage.length ? "AVAILABLE" : "UNAVAILABLE", weeklyDerived, backfillDailyCount: underfilledDaily.size, skippedTimeframes: (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !dueTimeframes.includes(timeframe)), startedAt, completedAt, durationMs, durationSeconds: Number((durationMs / 1000).toFixed(2)), instrumentCount: instruments.length, concurrency, successCount, failureCount: failures.length, savedCandleCount: candleCount, discardedOrDuplicateCandleCount, ...metrics, failures, bollingerCache, goldenCrossCache };
 }
 
 export function warmUsDailyPriceCache(options: WarmOptions = {}) {

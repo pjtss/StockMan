@@ -1,11 +1,10 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, getPool } from "@/lib/db";
 import { usCommonStockUniverse, usInstrumentUniverseCandles } from "@/lib/schema";
 import type { UsDailyCandle } from "@/lib/kis-us-daily-price";
 import { fetchUsDailyPrice, type UsDailyPriceResponse } from "@/lib/kis-us-daily-price";
 import { loadRemoteDailyCandlesBulk } from "@/lib/remote-daily-candle-cache";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
-import { refreshRecentDailyCandleCache } from "@/lib/recent-daily-candle-cache";
 import { isValidCompactCalendarDate } from "./calendar-date-quality.mjs";
 
 const memoryCache = new Map<string, { expiresAt: number; candles: UsDailyCandle[] }>();
@@ -139,7 +138,7 @@ export async function loadCachedUsDailyCandles(market: string, code: string, lim
   return candles.slice(0, limit);
 }
 
-export async function saveUsDailyCandles(market: string, code: string, candles: UsDailyCandle[], timeframe = "D") {
+export async function saveUsDailyCandles(market: string, code: string, candles: UsDailyCandle[], timeframe = "D", options: { onRowsWritten?: (count: number) => void } = {}) {
   market = market.trim().toUpperCase();
   code = code.trim().toUpperCase();
   timeframe = normalizeTimeframe(timeframe);
@@ -173,13 +172,26 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
   if (validCandles.length === 0) return 0;
   const periodEndDate = timeframe === "D" ? null : sql`excluded.candle_date`;
   const savedCandleCount = await db.transaction(async (tx) => {
-    const savedRows = await tx.insert(usInstrumentUniverseCandles).values(validCandles.map((candle) => ({ market, code, timeframe, candleDate: candle.date, periodEndDate: timeframe === "D" ? null : candle.date, candleTime: null, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume, priceSign: candle.priceSign ?? null, priceDiff: candle.priceDiff ?? null, changeRate: candle.changeRate ?? null, tradingValue: candle.tradingValue ?? null, rawPayload: JSON.stringify(candle.raw ?? {}), source: "KIS" }))).onConflictDoUpdate({ target: [usInstrumentUniverseCandles.market, usInstrumentUniverseCandles.code, usInstrumentUniverseCandles.timeframe, usInstrumentUniverseCandles.candleDate], set: { periodEndDate, open: sql`excluded.open`, high: sql`excluded.high`, low: sql`excluded.low`, close: sql`excluded.close`, volume: sql`excluded.volume`, priceSign: sql`excluded.price_sign`, priceDiff: sql`excluded.price_diff`, changeRate: sql`excluded.change_rate`, tradingValue: sql`excluded.trading_value`, rawPayload: sql`excluded.raw_payload`, source: sql`excluded.source`, fetchedAt: new Date() } }).returning({ candleDate: usInstrumentUniverseCandles.candleDate });
+    const savedRows = await tx.insert(usInstrumentUniverseCandles).values(validCandles.map((candle) => ({ market, code, timeframe, candleDate: candle.date, periodEndDate: timeframe === "D" ? null : candle.date, candleTime: null, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume, priceSign: candle.priceSign ?? null, priceDiff: candle.priceDiff ?? null, changeRate: candle.changeRate ?? null, tradingValue: candle.tradingValue ?? null, rawPayload: JSON.stringify(candle.raw ?? {}), source: "KIS" }))).onConflictDoUpdate({ target: [usInstrumentUniverseCandles.market, usInstrumentUniverseCandles.code, usInstrumentUniverseCandles.timeframe, usInstrumentUniverseCandles.candleDate], set: { periodEndDate, open: sql`excluded.open`, high: sql`excluded.high`, low: sql`excluded.low`, close: sql`excluded.close`, volume: sql`excluded.volume`, priceSign: sql`excluded.price_sign`, priceDiff: sql`excluded.price_diff`, changeRate: sql`excluded.change_rate`, tradingValue: sql`excluded.trading_value`, rawPayload: sql`excluded.raw_payload`, source: sql`excluded.source`, fetchedAt: new Date() },
+      // Refresh the newest observation timestamp and only rewrite changed history.
+      setWhere: sql`${usInstrumentUniverseCandles.candleDate} = ${validCandles.at(-1)!.date} OR
+        ROW(${usInstrumentUniverseCandles.open}, ${usInstrumentUniverseCandles.high}, ${usInstrumentUniverseCandles.low}, ${usInstrumentUniverseCandles.close}, ${usInstrumentUniverseCandles.volume}, ${usInstrumentUniverseCandles.tradingValue}, ${usInstrumentUniverseCandles.rawPayload}, ${usInstrumentUniverseCandles.source}, ${usInstrumentUniverseCandles.periodEndDate}, ${usInstrumentUniverseCandles.priceSign}, ${usInstrumentUniverseCandles.priceDiff}, ${usInstrumentUniverseCandles.changeRate})
+        IS DISTINCT FROM ROW(excluded.open, excluded.high, excluded.low, excluded.close, excluded.volume, excluded.trading_value, excluded.raw_payload, excluded.source, excluded.period_end_date, excluded.price_sign, excluded.price_diff, excluded.change_rate)`,
+    }).returning({ candleDate: usInstrumentUniverseCandles.candleDate });
     const savedDates = new Set(savedRows.map((row) => row.candleDate));
-    if (savedRows.length !== validCandles.length || validCandles.some((candle) => !savedDates.has(candle.date))) {
-      throw new Error(`US candle UPSERT verification mismatch: market=${market} code=${code} timeframe=${timeframe} expected=${validCandles.length} returned=${savedRows.length}`);
+    const unchangedDates = validCandles.filter((candle) => !savedDates.has(candle.date)).map((candle) => candle.date);
+    if (unchangedDates.length) {
+      const existing = await tx.select({ candleDate: usInstrumentUniverseCandles.candleDate }).from(usInstrumentUniverseCandles).where(and(
+        eq(usInstrumentUniverseCandles.market, market),
+        eq(usInstrumentUniverseCandles.code, code),
+        eq(usInstrumentUniverseCandles.timeframe, timeframe),
+        inArray(usInstrumentUniverseCandles.candleDate, unchangedDates),
+      ));
+      if (existing.length !== unchangedDates.length) {
+        throw new Error(`US candle UPSERT verification mismatch: market=${market} code=${code} timeframe=${timeframe}`);
+      }
     }
     if (timeframe === "D") {
-      await refreshRecentDailyCandleCache((statement) => tx.execute(statement), "US", market, code);
       await tx.execute(sql`DELETE FROM us_latest_daily_candles s WHERE s.market = ${market} AND s.code = ${code} AND NOT ${sql.raw(validDailyCandleSql("s"))}`);
       await tx.execute(sql`INSERT INTO us_latest_daily_candles (market, code, candle_date, open, high, low, close, volume, fetched_at)
       SELECT c.market, c.code, c.candle_date, c.open, c.high, c.low, c.close, c.volume, NOW()
@@ -192,5 +204,6 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
     return savedRows.length;
   });
   memoryCache.delete(cacheKeyFor(market, code, timeframe));
-  return savedCandleCount;
+  options.onRowsWritten?.(savedCandleCount);
+  return validCandles.length;
 }

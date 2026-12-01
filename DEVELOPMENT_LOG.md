@@ -11303,3 +11303,13 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 변경: raw query의 ID 타입을 문자열로 명시하고 복구 함수에서 양의 안전 정수 문자열/숫자를 검증해 SQL bigserial 키로 사용한다. lockless recovery route test도 문자열 ID를 이용해 회귀를 감지하도록 갱신했다.
 - 재발 감지: 회귀 테스트는 문자열 bigserial ID가 orphan row update로 전달되고 새 작업 실행까지 이어지는지 검사한다. 운영에서는 lockless RUNNING row 이후 cron 응답의 `recoveredOrphanRun:true`, 이전 행 FAILED, 신규 실행과 coverage 진행을 확인한다.
 - 검증/반영: recovery route targeted tests 3/3 통과. 전체 `npm run deploy:verify` 통과: 298 test files 중 297 passed·1 skipped, 1,737 passed·3 skipped, typecheck, docs/API/security/cron audits, production build, standalone HTTP 및 Chrome 데스크톱·모바일 smoke 성공. OCI activation recovery smoke도 통과했다. production database는 로컬 `.env.local`의 `DATABASE_URL`이 localhost라 직접 접속할 수 없으며 애플리케이션 API로만 확인한다. 이전 OCI 실행 `46600971804`는 성공했으나 운영 복구 요청은 bigserial 문자열 ID를 숫자 검증에서 거부해 실패했다. 수정 코드의 commit/push/deploy와 전체 국내 coverage 재확인은 이어서 수행한다.
+
+## [2026-12-01] 국내·미국 봉 캐시 갱신 효율화
+
+- 국내·미국 일·주·월봉의 KIS 응답에서 유효한 날짜별 봉 전체를 적재한다. 동일한 과거 행의 재쓰기를 건너뛰고, 신규·정정 봉과 최신 관측 시각을 저장한다. 봉 보존 및 실제 쓰기 건수를 구분한다.
+- 거래소별 최신 일봉 요약에서 누락 종목을 먼저 처리하고, 재시도와 일반 갱신을 이어간다. 미국의 이력 부족 단독 실행을 보완했다. 기존 운영 수동 강제 갱신과 주기 설정을 유지한다.
+- 배포 전 운영 GET에서 삼성전자·SK하이닉스·에코프로비엠의 월봉이 0개였다. 국내 정규 갱신은 일봉이 만료되면 주·월봉을 제거해 매시 실행에서 누락될 수 있었다. 일봉과 함께 주·월봉을 각 100종목까지 별도 배정하며, 이미 재시도 큐에 있는 종목은 큐의 정책을 따른다. 회귀 테스트는 일봉 누락 우선순위와 일봉이 밀려도 주·월봉이 선택되는지 확인한다.
+- 파생 주봉 작업은 KIS 원본을 덮어쓰거나 삭제하지 않는다. 다중 주기 볼린저밴드는 종목당 최신 일 20~21봉과 주·월 각 20봉을 조회한다.
+- PostgreSQL 호환 PGlite 임시 데이터베이스에서 양 시장·세 주기 각각 25봉 보존과 신규·반복·정정 쓰기 건수 25·1·2, 제한 조회와 주봉 원본 보호를 확인했다. 저장 회귀 테스트를 상시 검증에 추가했다.
+- 배포 후 보호된 갱신 상태에서 거래소별 누락과 재시도, 실제 쓰기 건수, 조회·저장·후속 계산 시간으로 성능을 비교한다. 운영 배치 실측 전에 동시성 수치를 조정하지 않는다.
+- 최종 배포 후보는 `oci`의 bigserial 복구 수정 `41979596`을 포함한다. `npm run deploy:verify`에서 프로덕션 빌드, standalone 실행 및 HTTP/브라우저 스모크, 테스트 1,741개, 타입 검사와 정책 감사를 확인했다.
