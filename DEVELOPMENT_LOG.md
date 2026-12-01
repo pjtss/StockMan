@@ -11134,7 +11134,42 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 변경: lib/db.ts 원격 Pool에만 min:1 설정, localhost 설정은 유지. lib/db.test.ts에 remote Pool 옵션 회귀 검증 추가. 공유 API DB에서 idle connection 한 개가 오래 유지되는 위험을 관찰한다. prior min:5 rollback 후보는 재시도하지 않는다.
 - 사전 근거 및 운영 rollback criteria는 docs/operations/public-daily-export-compact-v2-performance.md. 이제 전체 deploy verification 실행 후 통과 시 OCI에 배포하고, 이후 최소 세 natural timer cycle에서 speed/DB session/payload integrity를 판정한다.
 
-### 2026-12-01 — 원격 DB pool min:1 후보 운영 측정 및 rollback 결정
+### 2026-12-01 — 원격 DB pool min:1 후보 운영 측정 및 원복 완료
 - Candidate 794e37c9 OCI workflow46528717334 Verify/Package/Upload/Activate 성공. 배포 직후 health200, KR/US public gzip contract decode/hash/20봉/tuple 검사 오류0.
 - 세 natural cycle KR acquire 누계3,118/2,709/2,910ms, US10/203/90ms. KR HIT candidate total4,695/2,863ms로 baseline HIT sample median3,383ms 대비 반복 개선이 아니고 직접 acquire 비용이 남아 있다. unpaired/low-N 자료라 total 차이를 causal gain으로 주장하지 않는다. 상세 표는 docs/operations/public-daily-export-compact-v2-performance.md.
-- min:1 설정과 회귀 assertion을 원복했다. 다음으로 npm run deploy:verify 후 rollback commit/push/OCI deployment, health/API parity를 확인한다. 새로운 connection-level timing evidence 전까지 min:1/min:5 재시도 금지.
+- min:1 설정과 회귀 assertion 원복 후 `npm run deploy:verify` 통과. 원복 commit ee81a343를 기능/oci 브랜치에 순서대로 push하고 OCI workflow 46535461267 성공, health/API parity 오류0 확인. 새로운 connection-level timing evidence 전까지 min:1/min:5 재시도 금지.
+
+- Rollback commit ee81a343 OCI workflow [46535461267](https://github.com/pjtss/StockMan/actions/runs/46535461267) Verify/Package/Upload/Activate success. Post-rollback health200; KR/US public API gzip decode/schema/tuple8/max20 violation0. KR raw SHA baseline parity; current US raw SHA is 39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1. Latest activation timings KR2,521ms/acquire10/batch wall1,619; US3,315/acquire236/wall2,198. These are single samples. Detailed rollback data is in docs/operations/public-daily-export-compact-v2-performance.md.
+
+### 2026-12-01 — 원복 후 natural refresh 및 API 재검증
+- 23:34Z process-local timing에서 format별 total KR/US compact-v2 2,244/2,184ms, compact1,363/1,747ms, full1,304/2,897ms. Query/acquire 누계는 서로 중첩되며 timer job elapsed와 동일하지 않다. Legacy format warm target을 제외하면 freshness/요청 latency 영향을 줄 수 있어 사용 근거 없이 바꾸지 않는다.
+- 23:36Z default public API 양 시장 HTTP200/HIT, gzip decode, schema/ticker/marketCap/daily/tuple8/max20 violation0. KR gzip/raw998,048/4,392,521B baseline SHA 4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd; US2,314,780/9,437,203B SHA 39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1. Code/deploy change 없음. 상세는 compact-v2 performance report.
+
+### 2026-12-01 — 원복 후 format별 timing 및 usage observability 확인
+- Protected timing ring에서 원복 후 첫 natural cycle 여섯 형식 값을 기록하고 public gzip API의 payload integrity를 재확인했다. 값은 docs/operations/public-daily-export-compact-v2-performance.md에 기록.
+- Format별 실제 호출 빈도를 확인하려고 authenticated read-only stockman.service journal 15분/10줄 조회를 시도했지만 응답 endpoint가 40초 내 완료되지 않아 client timeout. 이미 알려진 journal read timeout과 동일하므로 반복하지 않음. Format usage 근거가 없어 warm target 변경은 보류했다. Runtime/API/DB/config/build/test/deploy 변경 없음.
+
+### 2026-12-01 — 운영 compact-v2/compact gzip HIT 지연 교차 비교
+- KR/US 각 format 10회 keep-alive 교차 GET, warm-up2회 제외 n=8. HTTP200/HIT/gzip, gunzip/schema/tuple8/max20 확인, 전체 normalized payload deep equality 통과.
+- KR complete p50 v2/compact 187.95/188.15ms, gzip998,048/1,027,989B. US 298.07/325.56ms, gzip2,314,780/2,376,690B. compact-v2는 두 시장에서 body가 더 작고 US 완료가27.49ms 빠름, KR p50은 동률 수준. Compact-v2 유지. 이 client run은 일반 percentile을 보장하지 않는다.
+- 상세 bytes/SHA/TTFB/p90은 docs/operations/public-daily-export-compact-v2-performance.md. Runtime/API/DB/build/test/deploy 변경 없음.
+
+### 2026-12-01 — 운영 public HIT server timing 관측 경계 재확인
+- 목적/대상: 새로운 API 변경 전, 실제 sub-second public gzip HIT의 지연을 기존 운영 계측만으로 서버 처리시간과 분리할 수 있는지 현재 route/cache/timing/Nginx 코드를 read-only로 대조했다.
+- 근거: public route는 `getPublicDailyExportFromRequest`만 호출한다. gzip cache HIT는 immutable bytes 반환이며 timing ring은 generation 종료 시에만 기록된다. public route에는 request ID/`Server-Timing`이 없고, Nginx 성공 요청 로그는 request time 1초 이상만 기록한다. sub-second HIT를 upstream 처리시간과 결합하는 기존 계측은 확인되지 않았다. 이전 authenticated systemd journal read-only 조회는 client timeout돼 재시도하지 않았다.
+- 판정/기록: 최근 output chunk, strategy, tuple 및 pool retention 후보는 production-common 반복 이득을 입증하지 못했고, 실제 client HIT 비교의 KR p50 차이는0.20ms, US는 v2가27.49ms 빨랐으나 n=8/format의 통제된 단일 run이다. 따라서 신규 code/deploy 후보가 현재 입증되지 않았다. 결과와 다음 증거 기준은 `docs/operations/public-daily-export-compact-v2-performance.md`에 기록했다. API/route/header/Nginx/DB 및 runtime/build/test/commit/push/deploy 변경 없음. 다음에는 사용자 계약이나 로그정책 변경을 전제하지 않고, 기존 observability로 request-correlated sub-second HIT metric 수집이 가능한지 확인한 뒤 실제 반복 개선이 입증된 경우만 구현·배포한다.
+
+### 2026-12-01 — 운영 gzip HIT 기준선 재측정 및 access log 관측 범위 교정
+- 운영 public default API를 KR/US 교차 keep-alive로 각12회 GET, warm-up2회 제외 n=10. 모두 HTTP200/HIT/application-gzip/Content-Encoding 없음, gzip decode/JSON/schema/ticker·marketCap·daily/tuple8/max20 통과. KR TTFB p50 48.98ms, complete p50/p90 173.11/216.20ms, gzip/raw998,048/4,392,521B, 2,336 tickers/46,720 candles, SHA `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`. US48.97ms,277.07/304.66ms,2,314,780/9,437,203B,5,011/98,500,SHA `39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1`. violations0.
+- `deploy/oci/nginx-stockman.conf`는 `$request_time`/`$upstream_response_time`을 로깅하나 2xx/3xx request time 1초 미만은 제외하고 `$bytes_sent`와 request ID는 기록하지 않는다. 따라서 느린 요청 URI의 server timing은 기존 nginx-access 조회 대상이고, 일반 sub-second HIT는 서버 처리·전송량을 같은 request로 연결할 수 없다. 직전 보고서의 계측 진술을 이 범위로 교정했다.
+- 세부 percentile/hash와 limitation은 `docs/operations/public-daily-export-compact-v2-performance.md`; 공개 매뉴얼 미러도 동기화. `git diff --check`, catalog check(156 docs), documentation check(28 entry points, 185 migrations) 통과. 문서/보고서 외 runtime/API/DB/Nginx 설정 변경, build/test/deploy/commit/push 없음.
+
+### 2026-12-01 — 운영 gzip HIT 동시 다운로드 client 비교
+- 목적/범위: KR/US 대용량 snapshot을 함께 요청할 때 client observed completion이 바뀌는지 production GET만으로 확인했다. default API HTTP/응답 contract는 수정하지 않았다.
+- 방법/결과: 단일 Node keep-alive fetch client에서 KR→US 순차 pair와 두 market parallel pair를6 round씩 요청하고 첫 round 제외 mode/market별 n=5 계산. 순차 complete p50/p90 KR207.50/222.56ms, US398.25/440.06ms; parallel KR311.49/384.31ms, US424.78/450.62ms. p50 delta +103.99/+26.53ms. 모두 HTTP200/HIT/gzip, raw SHA/bytes parity, schema/ticker·marketCap·daily/tuple8/max20 violation0.
+- 해석/후속: 한 client와 시간대별 uncontrolled ingress/network 상태이므로 증가 원인은 client 경로, link contention 또는 서버 중 어느 하나로 분리 불가. 실사용 동시성 전반이나 처리량 개선/저하를 일반화하지 않고 rate limit/queue/server 설정도 바꾸지 않는다. 상세 표와 제한은 성능 보고서에 추가했다. 문서 미러를 동기화한 뒤 문서/인코딩/diff 검사 예정; runtime/build/test/deploy/commit/push 없음.
+
+### 2026-12-01 — public 일봉 API Nginx upstream keepalive 후보
+- 목적/근거: API default compact-v2는 warm gzip cache HIT로 KR/US TTFB 약49ms, complete p50 173/277ms다. Nginx 현재 공통 location은 모든 일반 HTTP 요청에도 `Connection: upgrade`를 설정하며, public export 전용 upstream connection pool은 없다. 공식 NGINX upstream 문서는 HTTP/1.1 및 Connection header clear가 upstream keepalive 사용 조건이라고 명시한다([upstream keepalive](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive)). 앱의 chart WebSocket은 browser-to-KIS direct라 이 Next.js upstream location에 의존하지 않는다.
+- 변경 범위: `deploy/oci/nginx-stockman.conf`에서 `/api/public/daily-export/kr|us`만 upstream `stockman_api`의 per-worker idle keepalive8개를 쓰도록 분리하고 `Connection` header를 제거했다. 기존 forwarded headers 및 Cache-Control/Pragma/Expires는 유지했다. `scripts/check-oci-cron.mjs`에 exact route, keepalive cap, HTTP/1.1, Connection clear, cache headers 구조 감사를 추가했다. API 응답 body/gzip/DB/runtime query/20봉 규칙은 변경하지 않는다.
+- 검증/위험: 정적 OCI cron audit와 JS syntax check 통과. 이 Windows checkout에 Nginx binary와 동작 Docker daemon이 없어 local `nginx -t`는 불가하다. production activation은 실제 config install 후 `nginx -t`가 성공해야 reload한다. 업스트림 loopback handshake 절약은 크지 않을 수 있고 현재 1초 미만 server log가 없어 운영 client latency noisy baseline에서 인과를 분리하기 어렵다. 다음으로 full `npm run deploy:verify`, code+docs deploy, OCI activation `nginx -t`, health/API gzip/schema/hash/max20 검사, repeated warm HIT latency를 수행하고 반복 이득이 없거나 회귀가 있으면 rollback deploy한다.

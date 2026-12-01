@@ -780,4 +780,71 @@ KR에서만 높은 connection acquisition이 한 번 더 관측됐으나, 앞 ge
 
 KR acquire는 min:1 배포 뒤 세 cycle에서 약2.7–3.1초로 줄지 않았고 대기열이0인 cycle에서도 높았다. 전체 KR HIT cycle의 median(4,695/2,863ms)은2,863ms이며 baseline HIT 표본의 median은3,383ms지만 n=2 대 n=2, process/DB 부하와 timer 상태가 통제되지 않았고 첫 candidate cycle은 오히려 느렸다. 따라서 15% 차이를 candidate 인과 효과로 판단하지 않는다. KR total 개선은 반복적이지 않으며 직접 acquire 가설은 기각한다. US total도 baseline 대비 개선이 반복되지 않았다.
 
-post-cycle DB visibility는 시점별 visible session2–5, active0–1이며 active exporter query는0이었다. snapshots are not atomic and no DB pool limit issue was observed, but a single retained session did not remove KR acquisition cost. Response schema/data rules were unchanged. Candidate code and test are now reverted to the default min:0; a full deploy verification and OCI rollback deployment follow. Keep one-client retention rejected; do not retry min:1/min:5 without new evidence separating TCP/TLS/connect setup from driver pool checkout.
+post-cycle DB visibility는 시점별 visible session2–5, active0–1이며 active exporter query는0이었다. snapshot은 원자적이지 않으며 관측상 DB pool 상한 문제는 없었다. 연결 하나를 유지해도 KR acquisition 비용은 줄지 않았다. 응답 schema/data rule은 유지했다. 후보 코드와 테스트를 기본 min:0으로 원복했고, 전체 deploy verification과 OCI rollback 배포가 완료됐다. TCP/TLS 연결 준비와 driver pool checkout을 분리한 새 근거가 나오기 전까지 min:1/min:5는 재시도하지 않는다.
+
+
+원복 commit ee81a343의 OCI workflow [46535461267](https://github.com/pjtss/StockMan/actions/runs/46535461267)은 Verify·Package·Upload·Activate 성공으로 완료됐다. post-rollback /api/health는 HTTP200. 무인증 KR/US default gzip GET은 모두 HTTP200/HIT/application-gzip, Content-Encoding 없음이며 gzip decode/JSON/schema/ticker·marketCap·daily/8-field tuple/max20 검증 violation0이었다. KR2,336 ticker/46,720 candles/raw4,392,521B/gzip998,048B/SHA 4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd. US5,011/98,500/raw9,437,203B/gzip2,314,780B/SHA 39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1. 최신 US hash는 candidate activation 후 확인한 운영 데이터와 같으며 앞선 기준 raw hash는 당시 market data 시각이 달라 직접 parity 기준으로 쓰지 않는다.
+
+rollback activation generation(22:24:57Z KR,22:25:04Z US)은 각각 total2,521/3,315ms, batch wall1,619/2,198ms, pool acquire10/236ms, pool peak7/7, waiting peak4/5였고 gzip998,048/2,314,780B였다. 단일 activation sample이라 pool baseline 개선으로 해석하지 않는다. 원격 Pool 설정은 node-postgres default min0으로 복원됐다.
+
+
+### 원복 후 natural refresh와 default gzip API 재검증 — 2026-12-01
+
+원복 release 뒤 23:34 UTC natural timer에서 process-local protected timing ring에 여섯 warm generation이 생성됐다. 현재 OCI warm 순서는 KR compact-v2/compact/full, US compact-v2/compact/full이다. generation마다 ticker 수와 gzip 크기는 유지됐다.
+
+| 시장 | format | total | batch wall | pool acquire | query execution 누계 | gzip bytes |
+|---|---|---:|---:|---:|---:|---:|
+| KR | compact-v2 | 2,244ms | 1,850ms | 211ms | 6,501ms | 998,048 |
+| KR | compact | 1,363ms | 1,071ms | 191ms | 2,090ms | 1,027,989 |
+| KR | full | 1,304ms | 593ms | 8ms | 3,681ms | 1,226,488 |
+| US | compact-v2 | 2,184ms | 1,380ms | 103ms | 9,701ms | 2,314,780 |
+| US | compact | 1,747ms | 1,213ms | 9ms | 4,812ms | 2,376,690 |
+| US | full | 2,897ms | 1,897ms | 999ms | 8,982ms | 2,845,359 |
+
+이 세대는 원복 활성화 뒤 첫 natural refresh이며 format별 n=1이다. 모든 DB query·acquire·compression 누계는 내부 batch/stream 중첩을 포함하므로 합산해 job total로 해석하지 않는다. Legacy formats를 timer에서 제외하면 그 format의 cache freshness/후속 호출 latency에 영향이 있을 수 있으므로, 사용량/신선도 요구 근거 없이 warm target을 바꾸지 않는다. 총 timer elapsed는 process-local timing으로 직접 연결되지 않아 추정하지 않는다.
+
+23:36 UTC 무인증 public default API 재검증: KR HTTP200/HIT, 2,336 ticker/46,720 candle, gzip/raw998,048/4,392,521B, SHA 4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd. US HTTP200/HIT, 5,011/98,500, gzip/raw2,314,780/9,437,203B, SHA 39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1. gzip 해제, ticker/marketCap/daily, 8-field tuple, max20 검증 모두 violation0. Runtime code·API/DB 설정·배포는 변경하지 않았다.
+
+
+운영 format별 호출 빈도를 판별하려고 23:3x UTC에 authenticated read-only server journal의 stockman.service를 15분/10줄 범위로 조회했다. 응답 endpoint에서 40초 내 JSON 응답이 오지 않아 client timeout으로 종료됐다. 요청은 GET이며 DB/API 데이터 변경은 없다. 이미 확인된 systemd journal latency 한계와 같으므로 추가 반복하지 않는다. 따라서 현재 자료만으로 public consumer가 compact-v2 외 format을 사용하는 비율은 알 수 없다. Timer warm target 변경이나 format cache 정책 변경은 이 사용량 근거 없이 적용하지 않는다.
+
+
+### 운영 기본 compact-v2와 self-describing compact HIT latency 비교 — 2026-12-01
+
+원복 운영 API의 KR/US gzip cache HIT를 동일 Node.js fetch keep-alive pool에서 교차 조회했다. compact-v2와 compact를 시장별 각10회씩 요청했고 처음2회를 warm-up으로 제외해 format/market별 n=8을 계산했다. 각 응답 HTTP200/HIT/application-gzip, Content-Encoding 없음이었다. gzip을 해제해 ticker, marketCap, daily, 8-value candles, 최대20봉을 확인했다. 추가로 format별 ticker·marketCap·daily metadata·candle tuple 전체를 normalized deep equality로 대조해 compact-v2와 compact의 값 parity를 확인했다. compact에만 candleEncoding/candleFields 설명 필드가 있다.
+
+| 시장 | format | TTFB p50/p90 | 전체 완료 p50/p90 | gzip / raw bytes | tickers | raw SHA-256 |
+|---|---|---:|---:|---:|---:|---|
+| KR | compact-v2 | 52.72/99.78ms | 187.95/266.06ms | 998,048 / 4,392,521 | 2,336 | 4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd |
+| KR | compact | 49.56/66.49ms | 188.15/196.32ms | 1,027,989 / 4,663,497 | 2,336 | b9db9fdbd0f7bbb6c130162a96d46b1fb90ef6c07d1caf8e734390e26c27e99b |
+| US | compact-v2 | 49.08/56.69ms | 298.07/334.69ms | 2,314,780 / 9,437,203 | 5,011 | 39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1 |
+| US | compact | 50.06/69.06ms | 325.56/436.12ms | 2,376,690 / 10,018,479 | 5,011 | 1aedf9ddd01515b8bdcf7f611065052fd56391b5f6797e7540d2d6197872f2da |
+
+compact-v2 saved gzip bytes by270,059B KR (26.3%) and61,910B US (2.6%) versus compact; raw SHA differs because compact includes two schema description fields per ticker, while normalized payload values are identical. Whole-completion p50 KR was effectively tied (+0.20ms for compact), and US compact was27.49ms slower. KR TTFB favored compact-v2 by p50 3.16ms but compact-v2 p90 is noisy; this single controlled client run is not a production percentile or universal network result. The smaller default showed no measured transfer regression and was faster for US in these samples, so keep compact-v2 as default. No runtime/API/DB changes or deployment were made.
+
+### 운영 HIT 관측 공백 재확인 및 다음 성능 기준 — 2026-12-01
+
+현재 public route는 각 시장별 `getPublicDailyExportFromRequest`에 위임한다. 캐시 HIT는 저장된 gzip bytes를 재사용하며, 완료 timing ring은 generation stream 종료 시점에만 기록된다. route에는 request ID 또는 `Server-Timing` header가 없다. OCI Nginx access format에는 `$request_time`과 `$upstream_response_time`이 있으나 성공 응답은 1초 이상만 기록하고 `$bytes_sent`/request ID는 없다. 따라서 느린 요청은 URI별 ingress/upstream 시간 확인이 가능하지만, 일반적인 sub-second HIT의 wire bytes와 client 완료시간을 연결하는 request-level 표본은 기존 로그에 남지 않는다. 기존 read-only systemd journal 조회도 client timeout됐고, 더 반복하지 않는다.
+
+이 관측 조건에서는 새로운 코드 변경의 운영 효과를 검증할 수 없다. 최근 운영 matched HIT 비교에서 compact-v2/compact 차이는 사실상 동률인 KR과 compact-v2가 앞선 US 한 표본 집합이며, output chunk, gzip strategy, packed tuple, pool retention 등 generation 후보는 재현 가능한 공통 개선을 보이지 않아 롤백 또는 미채택됐다. 따라서 최신 근거상 production 변경/배포 후보는 없다. 다음 후보는 실제 sub-second HIT까지 포함해 기존 Nginx/journal 관측으로 upstream processing과 client TTFB/body time을 결합할 수 있는 방법이 있는지 확인하는 것이다. 이는 진단을 위한 것이며 공개 응답 schema/header 변경이나 Nginx 로그 정책 변경을 정당화하지 않는다. 그 계측이 확보되기 전까지 API/runtime/DB 설정은 변경하지 않고, 기존 9분 generation과 공개 gzip GET의 schema, tuple, max20, SHA, latency를 read-only로 계속 점검한다.
+
+### 운영 default gzip API 최신 HIT 기준선 — 2026-12-01
+
+`https://stockman.r-e.kr/api/public/daily-export/{kr,us}`를 동일 Node.js fetch keep-alive client에서 KR/US 교차 순서로 각12회 GET했다. 첫2회 warm-up을 제외해 시장별 n=10을 계산했다. 모든 응답은 HTTP200, `x-public-daily-export-cache: HIT`, `application/gzip`, `Content-Encoding` 없음이었다. Gzip decode/JSON parse와 ticker·marketCap·daily, 8-field candle tuple, max20 검증에서 violation은0이다.
+
+| 시장 | 표본 | TTFB p50 | 완료 p50/p90 | gzip/raw bytes | ticker/candle 수 | raw SHA-256 |
+|---|---:|---:|---:|---:|---:|---|
+| KR | 10 | 48.98ms | 173.11/216.20ms | 998,048 / 4,392,521 | 2,336 / 46,720 | `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd` |
+| US | 10 | 48.97ms | 277.07/304.66ms | 2,314,780 / 9,437,203 | 5,011 / 98,500 | `39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1` |
+
+이 결과는 현재 날짜의 운영 HIT client 기준선이며 서버 처리시간이나 이전 run 대비 인과적 개선을 뜻하지 않는다. 최근 n=8 교차 기준선(KR complete p50 187.95ms, US298.07ms)과 비교하면 이번 client sample은 각각14.84ms/21.00ms 낮지만, 실행 시점·네트워크 상태가 다른 표본이어서 release 효과로 귀속하지 않는다. API/runtime/DB/Nginx 설정 변경, build/test/deploy는 없다.
+
+동일 연결 pool에서 순차 KR→US와 두 시장 동시 요청을 각각6 round로 비교하고 첫 round를 제외해 mode/market별 n=5를 확인했다. 순차 complete p50/p90은 KR207.50/222.56ms, US398.25/440.06ms였고, parallel은 KR311.49/384.31ms, US424.78/450.62ms였다. Parallel p50 증가량은 KR103.99ms, US26.53ms다. 각 조건이 시간상 번갈아 수행됐으나 네트워크 및 shared ingress 부하를 통제하지 않은 한 클라이언트 실험이므로 이 차이를 서버 병목 또는 API 코드 효과로 귀속하지 않는다. 모든 응답은 HTTP200/HIT, 동일 gzip/raw bytes 및 SHA, schema/max20/tuple8 검증 violation0이었다. 이 자료는 여러 대용량 다운로드를 동시에 시작할 때 client 완료시간이 악화될 수 있다는 운영 client 관찰이며 API rate/queue 제한이나 응답 동작 변경 근거는 아니다.
+
+### 일봉 gzip 경로 Nginx→Next.js 업스트림 연결 재사용 후보 — 2026-12-01
+
+운영 edge GET baseline은 KR complete p50 173ms/US277ms이고 TTFB는 양쪽 약49ms다. 현재 Nginx `location /`은 `Connection: upgrade`를 상시 전달하며 public gzip route가 매 GET마다 별도 loopback upstream TCP connection을 사용할 수 있다. Node.js API가 응답하는 데 필요한 업그레이드는 없고 chart WebSocket은 브라우저에서 KIS endpoint에 직접 연결한다. Node.js 앱과 Nginx 사이의 loopback handshake를 재사용하면 짧은 server-side setup 비용과 socket churn을 줄일 가능성이 있으나, 이 구간은 기존 sub-second ingress 로그에서 분리되지 않아 예상 이득은 아직 수치화되지 않았다.
+
+후보 변경은 `deploy/oci/nginx-stockman.conf`에서 KR/US public daily-export 경로만 upstream keepalive 8개를 사용하는 HTTP/1.1 location으로 분리하고 `Connection`을 비운다. Cache-Control/Pragma/Expires 및 forwarded headers는 기존 동작을 유지하며 다른 경로는 건드리지 않는다. 정적 운영 게이트는 이 exact-route 범위, bounded keepalive, Connection clear와 cache headers를 검사한다. 공식 [NGINX upstream keepalive 문서](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive)는 HTTP/1.1과 Connection 제거를 연결 재사용 조건으로 설명한다. 현재 로컬 환경에 Nginx binary 또는 실행 중 Docker engine이 없어 local `nginx -t`는 수행할 수 없으며, OCI activation은 설정을 복사한 뒤 실제 `nginx -t` 통과 후 reload한다.
+
+전체 deploy verification 후 OCI에 배포해 server-config smoke와 public gzip API parity를 확인한다. 기존 non-matched client baseline은 관찰 기준일 뿐이므로 성공 판정은 새 deployment 뒤 각 route의 warm-up 이후 repeated HIT TTFB/complete latency 및 schema/hash/bytes를 함께 본다. 효과가 repeatable하지 않거나 response/header/WebSocket/application path 이상이 있으면 Nginx 설정을 baseline으로 되돌리고 전체 검증 후 rollback deploy한다. 이 변경은 HTTP API data contract, gzip 단일 압축, ticker·marketCap·daily 필드, 최대20봉을 변경하지 않는다.
