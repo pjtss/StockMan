@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { analyzeSecSubmission, collectMissingSecCompanyDocuments, loadPendingSecEvents, loadPendingSecRssIssuerCandidates, loadRecentSecSubmissions, markSecEventDiscord, retryFailedSecCodexAnalyses, syncSecCompany, syncSecCompanyFacts, syncSecRssCandidateSubmissions } from "@/lib/sec-edgar-repository";
 import { withAutomationRun } from "@/lib/automation-run";
 import { loadFeatureDiscordWebhook } from "@/lib/discord-config";
@@ -70,7 +70,7 @@ async function runSecRssCandidateSync(excludedCiks: string[] = []) {
 type SecRssCandidateRun = Awaited<ReturnType<typeof runSecRssCandidateSync>> | { ok: true; skipped: true; reason: string } | { ok: false; errorCode: string };
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
   try {
     const [settings, rssSettings] = await Promise.all([loadFeatureModuleSettings("sec-realtime"), loadFeatureModuleSettings("sec-edgar")]);
     const realtimeActive = settings.enabled && isWithinSchedule(settings, new Date());

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { withExclusiveAutomationRun } from "@/lib/automation-run";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
@@ -8,7 +8,7 @@ import { createUsDailyScanContext } from "@/lib/us-daily-scan-context";
 import { calculateGoldenCross, persistGoldenCrossResults, type GoldenCrossResult } from "@/lib/daily-golden-cross";
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
+
   const settings = await loadFeatureModuleSettings("us-golden-cross");
   const debugRun = new URL(request.url).searchParams.get("debug") === "true" || request.headers.get("x-debug-run") === "true";
   let running;

@@ -3,7 +3,6 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/cron-response-classifier.sh"
 
 BASE_URL="${STOCKMAN_BASE_URL:-http://127.0.0.1:3000}"
-CRON_SECRET="${CRON_SECRET:?CRON_SECRET is required}"
 
 TOTAL_COUNT=0
 SUCCESS_COUNT=0
@@ -31,7 +30,6 @@ run_cron_endpoint() {
   endpoint_start_ms="$(date +%s%3N)"
 
   if output=$(curl --fail-with-body --silent --show-error --max-time "$timeout" \
-    -H "x-cron-secret: ${CRON_SECRET}" \
     -H "x-request-id: ${request_id}" \
     -H "x-cron-run-id: ${CRON_RUN_ID}" \
     -X POST "${BASE_URL}${path}" 2>&1); then

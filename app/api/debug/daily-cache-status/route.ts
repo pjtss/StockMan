@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import Cursor from "pg-cursor";
 import { getPool } from "@/lib/db";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isDailyCandleAutomationEnabled } from "@/lib/us-daily-global-gate";
 import { isWithinSchedule } from "@/lib/schedule-time";
@@ -89,7 +89,7 @@ function compactRunSummary(value: unknown) {
 }
 
 export async function GET(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401, headers: { "cache-control": "no-store" } });
+
   const market = new URL(request.url).searchParams.get("market")?.trim().toUpperCase() as keyof typeof MARKET_CONFIG | undefined;
   if (market !== "KR" && market !== "US") return NextResponse.json({ ok: false, error: "INVALID_MARKET", supportedMarkets: ["KR", "US"] }, { status: 400, headers: { "cache-control": "no-store" } });
 

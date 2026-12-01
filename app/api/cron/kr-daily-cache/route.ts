@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { acquireAutomationLock } from "@/lib/automation-lock";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
@@ -12,7 +12,7 @@ import { notifyDailyCacheRefreshIssue } from "@/lib/automation-completion-discor
 export async function POST(request: Request) {
   let lease: Awaited<ReturnType<typeof acquireAutomationLock>> = null;
   try {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
   lease = await acquireAutomationLock("public-daily-cache-refresh:kr-daily-cache");
   if (lease === null) return NextResponse.json({ ok: true, skipped: true, reason: "already_running" }, { status: 202, headers: { "retry-after": "60" } });
   const settings = await loadFeatureModuleSettings("kr-daily-cache");

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { retryDiscordDeliveries } from "@/lib/discord-delivery-retry";
 import { withAutomationRun } from "@/lib/automation-run";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
@@ -7,7 +7,7 @@ import { isWithinSchedule } from "@/lib/schedule-time";
 import { recordSkippedAutomationRun } from "@/lib/automation-run-repository";
 
 async function handle(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
     const settings = await loadFeatureModuleSettings("discord-delivery-retry");
     if (!settings.enabled) { await recordSkippedAutomationRun("discord-delivery-retry", "disabled"); return NextResponse.json({ ok: true, skipped: true, reason: "disabled" }); }
@@ -23,5 +23,4 @@ async function handle(request: Request) {
     return NextResponse.json({ ok: false, error: "DISCORD_DELIVERY_RETRY_FAILED" }, { status: 502 });
   }
 }
-export const GET = handle;
 export const POST = handle;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { ingestMarketRssArticles, notifyPendingMarketRssArticles, translatePendingMarketRssArticles } from "@/lib/market-rss-pipeline";
 import { withAutomationRun } from "@/lib/automation-run";
 import { withAutomationLock } from "@/lib/automation-lock";
@@ -13,10 +13,8 @@ import type { MarketRssSource } from "@/lib/market-rss-sources";
 
 const MARKET_RSS_BATCH_SIZE = 20;
 
-function authorized(request: Request) { return isCronRequestAuthorized(request); }
-
 export async function POST(request: Request) {
-  if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
     const settings = await loadFeatureModuleSettings("market-rss");
     if (!settings.enabled) { await recordSkippedAutomationRun("market-rss", "disabled"); return NextResponse.json({ ok: true, mode: "COMMIT", skipped: true, reason: "disabled" }); }

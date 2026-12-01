@@ -75,7 +75,7 @@ export async function getHealthSnapshot() {
   const schema = await inspectDatabaseSchema();
   const database = summarizeDatabaseHealth(schema);
 
-  const requiredEnv = ["DATABASE_URL", "CRON_SECRET"];
+  const requiredEnv = ["DATABASE_URL"];
   const optionalIntegrations = ["KIS_APPKEY", "KIS_APPSECRET", "ALPACA_API_KEY", "ALPACA_API_SECRET", "US_TURNOVER_RATIO_NEW_DISCORD_WEBHOOK_URL", "US_TURNOVER_RATIO_INCREASE_DISCORD_WEBHOOK_URL", "US_TURNOVER_RATIO_WATCHLIST_DISCORD_WEBHOOK_URL", "US_DAILY_INDICATORS_DISCORD_WEBHOOK_URL", "NEWS_RADAR_DISCORD_WEBHOOK_URL", "MARKET_RSS_DISCORD_WEBHOOK_URL", "SEC_DISCORD_WEBHOOK_URL", "AUTOMATION_COMPLETION_DISCORD_WEBHOOK_URL", "SEC_USER_AGENT", "ADMIN_DASHBOARD_PASSWORD"];
   const providersConfigured = getMarketRssTranslationProviders();
   const rssTranslation = getMarketRssTranslationConfiguration(true, Boolean(providersConfigured.azure || providersConfigured.google), { azure: Boolean(providersConfigured.azure), google: Boolean(providersConfigured.google), primary: providersConfigured.azure ? "azure-translator" : providersConfigured.google ? "google-cloud-translation" : null });

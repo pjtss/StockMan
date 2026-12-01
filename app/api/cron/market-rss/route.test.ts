@@ -39,7 +39,6 @@ describe("market-rss cron route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.order.length = 0;
-    process.env.CRON_SECRET = "test-secret";
     process.env.RSS_TRANSLATION_BATCH_SIZE = "3";
     process.env.RSS_NOTIFICATION_BATCH_SIZE = "3";
     mocks.loadSettings.mockResolvedValue({ enabled: true, featureSettings: { marketRss: { enabledSources: ["STOCKTITAN"] } } });
@@ -56,7 +55,7 @@ describe("market-rss cron route", () => {
   it("runs ingest, bounded translation, and notification without blocking on the separate bullish mirror", async () => {
     const response = await POST(new Request("http://localhost/api/cron/market-rss", {
       method: "POST",
-      headers: { "x-cron-secret": "test-secret" },
+      headers: {},
     }));
 
     expect(response.status).toBe(200);
@@ -83,7 +82,7 @@ describe("market-rss cron route", () => {
 
     const response = await POST(new Request("http://localhost/api/cron/market-rss", {
       method: "POST",
-      headers: { "x-cron-secret": "test-secret", "x-rss-scheduler": "1" },
+      headers: { "x-rss-scheduler": "1" },
     }));
 
     expect(response.status).toBe(200);
@@ -92,15 +91,10 @@ describe("market-rss cron route", () => {
     expect(mocks.notify).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects unauthorized requests before reading settings or starting work", async () => {
-    const response = await POST(new Request("http://localhost/api/cron/market-rss", {
-      method: "POST",
-      headers: { "x-cron-secret": "wrong-secret" },
-    }));
-
-    expect(response.status).toBe(401);
-    expect(mocks.loadSettings).not.toHaveBeenCalled();
-    expect(mocks.order).toEqual([]);
+  it("allows requests without caller authentication", async () => {
+    const response = await POST(new Request("http://localhost/api/cron/market-rss", { method: "POST" }));
+    expect(response.status).toBe(200);
+    expect(mocks.loadSettings).toHaveBeenCalled();
   });
 
   it("records and returns disabled state without running RSS stages", async () => {
@@ -108,7 +102,7 @@ describe("market-rss cron route", () => {
 
     const response = await POST(new Request("http://localhost/api/cron/market-rss", {
       method: "POST",
-      headers: { "x-cron-secret": "test-secret" },
+      headers: {},
     }));
 
     expect(response.status).toBe(200);

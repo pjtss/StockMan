@@ -7,19 +7,12 @@ import { POST } from "./route";
 
 describe("health probe snapshot cron", () => {
   beforeEach(() => {
-    process.env.CRON_SECRET = "cron-test";
     state.query.mockReset();
     state.clientQuery.mockReset();
     state.release.mockReset();
   });
 
-  it("rejects requests without the cron secret", async () => {
-    const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", { method: "POST" }));
-    expect(response.status).toBe(401);
-    expect(state.query).not.toHaveBeenCalled();
-  });
-
-  it("accepts a Bearer authorization header", async () => {
+  it("runs without caller authentication", async () => {
     state.query.mockResolvedValue({ rows: [], rowCount: 0 });
     state.clientQuery.mockImplementation(async (input: string) => {
       if (input === "SELECT to_regclass('public.health_probe_history') IS NOT NULL AS ready") return { rows: [{ ready: true }], rowCount: 1 };
@@ -28,7 +21,7 @@ describe("health probe snapshot cron", () => {
 
     const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", {
       method: "POST",
-      headers: { authorization: "bEaReR   cron-test" },
+
     }));
 
     expect(response.status).toBe(200);
@@ -43,7 +36,7 @@ describe("health probe snapshot cron", () => {
       return { rows: [{ value: 1 }], rowCount: 1 };
     });
 
-    const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", { method: "POST", headers: { "x-cron-secret": "cron-test", "x-request-id": "test-run" } }));
+    const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", { method: "POST", headers: { "x-request-id": "test-run" } }));
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ ok: false, recorded: 3, probes: [{ name: "db_connection", ok: true }, { name: "automation_history_latest", ok: false, errorCode: "57014" }, { name: "health_schema", ok: true }] });
     expect(state.query).toHaveBeenCalledTimes(2);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { withAutomationRun } from "@/lib/automation-run";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { getPool } from "@/lib/db";
@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export const maxDuration = 900;
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
   if (!process.env.SEC_USER_AGENT?.trim()) return NextResponse.json({ ok: false, error: "SEC_USER_AGENT_REQUIRED" }, { status: 503 });
 
   try {

@@ -50,7 +50,7 @@ try {
   }
 
   runBash(["-lc", `tar -xzf '${shellPath(archive)}' -C '${shellPath(unpackDir)}'`]);
-  runBash(["-lc", "[[ -x ./scripts/oci-cron.sh && -x ./scripts/oci-fundamentals-cron.sh && -x ./scripts/oci-rss-cron.sh ]] && CRON_SECRET=test CRON_SCRIPT_SOURCE_ONLY=1 ./scripts/oci-cron.sh"], { cwd: unpackDir });
+  runBash(["-lc", "[[ -x ./scripts/oci-cron.sh && -x ./scripts/oci-fundamentals-cron.sh && -x ./scripts/oci-rss-cron.sh ]] && CRON_SCRIPT_SOURCE_ONLY=1 ./scripts/oci-cron.sh"], { cwd: unpackDir });
   console.log("OCI cron package smoke OK (all cron entry files, tar contents, extraction, executable modes, helper source)");
 } finally {
   if (tempRootIsContained && existsSync(tempRootResolved)) rmSync(tempRootResolved, { recursive: true, force: true });

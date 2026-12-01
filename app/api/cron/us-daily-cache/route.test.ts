@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  authorized: true,
   enabled: true,
   withinSchedule: false,
   postClose: true,
@@ -24,7 +23,6 @@ vi.mock("next/server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next/server")>();
   return { ...actual, after: (callback: () => Promise<void>) => { mocks.afterCallback = callback; } };
 });
-vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: () => mocks.authorized }));
 vi.mock("@/lib/automation-lock", () => ({ acquireAutomationLock: async () => ({ release: mocks.release }) }));
 vi.mock("@/lib/us-daily-price-cache-warm", () => ({ warmUsDailyPriceCache: mocks.warm }));
 vi.mock("@/lib/automation-run", () => ({ withAutomationRun: mocks.automationRun }));
@@ -46,7 +44,6 @@ const request = () => new Request("https://example.test/api/cron/us-daily-cache"
 
 describe("POST /api/cron/us-daily-cache", () => {
   beforeEach(() => {
-    mocks.authorized = true;
     mocks.enabled = true;
     mocks.withinSchedule = false;
     mocks.postClose = true;

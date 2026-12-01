@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { getPool } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -116,7 +116,7 @@ const RETENTION_JOBS: CleanupJob[] = [
 ];
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
   try {
     const pool = getPool();
     const deleted: Record<string, number> = {};

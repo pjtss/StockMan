@@ -10,10 +10,10 @@ export function findDoubleEscapedBearerParsers(files) {
     .map(({ file }) => file);
 }
 
-export function findNonCentralizedCronSecretRoutes(files) {
+export function findCronRoutesStillRequiringAuthentication(files) {
   return files
-    .filter(({ file, content }) => content.includes("CRON_SECRET")
-      && !content.includes("isCronRequestAuthorized(request)"))
+    .filter(({ file, content }) => /(?:^|[/\\])cron(?:[/\\]|$)/i.test(file)
+      && /CRON_SECRET|isCronRequestAuthorized|x-cron-secret|authorization/i.test(content))
     .map(({ file }) => file);
 }
 
@@ -29,16 +29,16 @@ function collectApiRoutes(directory, root = directory) {
 export function auditBearerAuth(root = process.cwd()) {
   const routes = collectApiRoutes(path.join(root, "app", "api"));
   const invalid = findDoubleEscapedBearerParsers(routes);
-  const nonCentralizedCronAuth = findNonCentralizedCronSecretRoutes(routes);
+  const authenticatedCronRoutes = findCronRoutesStillRequiringAuthentication(routes);
   if (invalid.length) {
     console.error(`Invalid double-escaped Bearer whitespace parser:\n${invalid.map((file) => `- ${file}`).join("\n")}`);
     return false;
   }
-  if (nonCentralizedCronAuth.length) {
-    console.error(`CRON_SECRET routes must use the shared request authenticator:\n${nonCentralizedCronAuth.map((file) => `- ${file}`).join("\n")}`);
+  if (authenticatedCronRoutes.length) {
+    console.error(`Cron routes must not require caller authentication:\n${authenticatedCronRoutes.map((file) => `- ${file}`).join("\n")}`);
     return false;
   }
-  console.log(`Auth source audit OK (${routes.length} API routes; cron auth centralized).`);
+  console.log(`Auth source audit OK (${routes.length} API routes; cron actions are unauthenticated).`);
   return true;
 }
 

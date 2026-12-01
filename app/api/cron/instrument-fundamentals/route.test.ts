@@ -9,7 +9,6 @@ const state: any = vi.hoisted(() => ({
   skipped: [] as string[],
 }));
 
-vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: () => true }));
 vi.mock("@/lib/feature-module-settings", () => ({ loadFeatureModuleSettings: async () => ({ enabled: true, intervalSeconds: 86400 }) }));
 vi.mock("@/lib/schedule-time", () => ({ isWithinSchedule: () => true }));
 vi.mock("@/lib/automation-run-repository", () => ({

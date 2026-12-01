@@ -39,7 +39,7 @@
         "GET",
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-read-and-action",
       "source": "app/api/bullish-rss/route.ts"
     },
     {
@@ -63,16 +63,15 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/db-retention/route.ts"
     },
     {
       "path": "/api/cron/discord-delivery-retry",
       "methods": [
-        "GET",
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/discord-delivery-retry/route.ts"
     },
     {
@@ -80,7 +79,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/health-probe-snapshot/route.ts"
     },
     {
@@ -88,7 +87,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/instrument-fundamentals/route.ts"
     },
     {
@@ -96,7 +95,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/kr-bollinger-band/route.ts"
     },
     {
@@ -104,7 +103,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/kr-bollinger-middle-lower/route.ts"
     },
     {
@@ -112,7 +111,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/kr-daily-cache/route.ts"
     },
     {
@@ -120,7 +119,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/kr-golden-cross/route.ts"
     },
     {
@@ -128,7 +127,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/market-rss/route.ts"
     },
     {
@@ -136,7 +135,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/sec-company-facts/route.ts"
     },
     {
@@ -144,7 +143,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/sec-edgar/route.ts"
     },
     {
@@ -152,16 +151,15 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/sec-smallcap-share-facts/route.ts"
     },
     {
       "path": "/api/cron/sync-filings",
       "methods": [
-        "GET",
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/sync-filings/route.ts"
     },
     {
@@ -169,7 +167,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-bollinger-band/route.ts"
     },
     {
@@ -177,16 +175,15 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-bollinger-middle-lower/route.ts"
     },
     {
       "path": "/api/cron/us-breaking-news-forwarder",
       "methods": [
-        "GET",
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-breaking-news-forwarder/route.ts"
     },
     {
@@ -194,7 +191,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-daily-breakout/route.ts"
     },
     {
@@ -202,7 +199,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-daily-cache/route.ts"
     },
     {
@@ -210,7 +207,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-daily-indicators/route.ts"
     },
     {
@@ -218,7 +215,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-daily-open-cache/route.ts"
     },
     {
@@ -226,7 +223,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-exchange-status/route.ts"
     },
     {
@@ -234,7 +231,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-golden-cross/route.ts"
     },
     {
@@ -242,7 +239,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-minute-bollinger-band/route.ts"
     },
     {
@@ -250,7 +247,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-minute-obv-adl/route.ts"
     },
     {
@@ -258,7 +255,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-obv-divergence-discord/route.ts"
     },
     {
@@ -266,7 +263,7 @@
       "methods": [
         "POST"
       ],
-      "access": "cron-guarded",
+      "access": "public-action",
       "source": "app/api/cron/us-obv-divergence-snapshot/route.ts"
     },
     {
@@ -306,7 +303,7 @@
       "methods": [
         "GET"
       ],
-      "access": "cron-guarded",
+      "access": "internal-or-operator",
       "source": "app/api/debug/daily-cache-status/route.ts"
     },
     {
@@ -314,7 +311,7 @@
       "methods": [
         "GET"
       ],
-      "access": "cron-guarded",
+      "access": "internal-or-operator",
       "source": "app/api/debug/us-daily-cache-status/route.ts"
     },
     {
@@ -725,7 +722,7 @@
       "methods": [
         "GET"
       ],
-      "access": "cron-guarded",
+      "access": "public-read-candidate",
       "source": "app/api/scan/multi-timeframe-bb-pullback/route.ts"
     },
     {
@@ -741,7 +738,7 @@
       "methods": [
         "GET"
       ],
-      "access": "cron-guarded",
+      "access": "public-read-candidate",
       "source": "app/api/scan/multi-timeframe-bb-rebound/route.ts"
     },
     {
@@ -749,7 +746,7 @@
       "methods": [
         "GET"
       ],
-      "access": "cron-guarded",
+      "access": "public-read-candidate",
       "source": "app/api/scan/multi-timeframe-recommendations/route.ts"
     },
     {

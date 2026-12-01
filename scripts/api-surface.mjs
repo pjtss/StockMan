@@ -47,6 +47,8 @@ function apiPath(file) {
 
 function accessFor(path, source, methods) {
   if (publicDailyCacheActionPaths.has(path)) return "public-action";
+  if (path === "/api/bullish-rss") return "public-read-and-action";
+  if (path.startsWith("/api/cron/")) return "public-action";
   if (path === "/api/events/collect") return requestAuthenticationPattern.test(source) ? "internal-or-operator" : "public-write-source-materialization";
   if (/requireAdminSession/.test(source)) return "admin-session";
   if (/isCronRequestAuthorized/.test(source)) return "cron-guarded";
@@ -374,7 +376,7 @@ async function makeOpenApi(allRoutes) {
     "/api/stock/us/top-rising-chart": "미국 상승률 상위 종목 조회",
   };
   for (const route of allRoutes) {
-    if (!route.methods.includes("GET") || route.access !== "public-read-candidate") continue;
+    if (!route.methods.includes("GET") || !["public-read-candidate", "public-read-and-action"].includes(route.access)) continue;
     const source = route.source;
     const summary = summaries[route.path] ?? titleFromPath(route.path);
     const pathItem = paths[route.path] ?? {};
@@ -447,11 +449,14 @@ for (const file of await routeFiles(apiRoot)) {
   if (!methods.length) continue;
   const path = apiPath(file);
   const access = accessFor(path, source, methods);
-  if (methods.includes("GET") && access === "public-read-candidate" && requestAuthenticationPattern.test(source)) {
+  if (methods.includes("GET") && ["public-read-candidate", "public-read-and-action"].includes(access) && requestAuthenticationPattern.test(source)) {
     routePolicyFailures.push(`Externally readable GET must not inspect caller authentication: ${path}`);
   }
   if (methods.includes("GET") && access === "service-bearer") {
     routePolicyFailures.push(`Externally readable GET must not require bearer authentication: ${path}`);
+  }
+  if (path.startsWith("/api/cron/") && requestAuthenticationPattern.test(source)) {
+    routePolicyFailures.push(`Cron endpoints must not inspect caller authentication: ${path}`);
   }
   routes.push({
     path,
@@ -540,11 +545,11 @@ for (const [path, pathItem] of Object.entries(openApi.paths ?? {})) {
     const upperMethod = method.toUpperCase();
     if (!route.methods.includes(upperMethod)) failures.push(`OpenAPI method ${upperMethod} is not implemented by ${path}`);
     if (upperMethod !== "GET") failures.push(`External OpenAPI only documents read-only GET operations: ${upperMethod} ${path}`);
-    if (route.access !== "public-read-candidate") failures.push(`OpenAPI exposes a restricted route (${route.access}): ${upperMethod} ${path}`);
+    if (!["public-read-candidate", "public-read-and-action"].includes(route.access)) failures.push(`OpenAPI exposes a restricted route (${route.access}): ${upperMethod} ${path}`);
     if (upperMethod === "GET" && Array.isArray(pathItem.security) && pathItem.security.length > 0) failures.push(`External read-only GET must not declare authentication: ${path}`);
   }
 }
-const expectedPublicPaths = routes.filter((route) => route.methods.includes("GET") && route.access === "public-read-candidate").map((route) => route.path).sort();
+const expectedPublicPaths = routes.filter((route) => route.methods.includes("GET") && ["public-read-candidate", "public-read-and-action"].includes(route.access)).map((route) => route.path).sort();
 const documentedPaths = Object.keys(openApi.paths ?? {}).sort();
 if (JSON.stringify(expectedPublicPaths) !== JSON.stringify(documentedPaths)) failures.push("OpenAPI public GET paths do not match the current route inventory; regenerate and review access classifications.");
 const expectedOpenApi = await makeOpenApi(routes);

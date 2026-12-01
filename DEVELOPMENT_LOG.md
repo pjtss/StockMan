@@ -11201,3 +11201,12 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 검증: 대상 테스트 13개 통과, API surface audit 통과. `npm run deploy:verify` 통과: 테스트 1,747 passed/3 skipped, typecheck, 문서/API/security/KIS/cron 감사, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke 통과. 실제 운영 캐시 갱신 요청은 보내지 않았다.
 - 커밋/푸시/배포: commit `da17ce1c`를 `origin/oci`에 push했다. OCI Deploy workflow [46549915560](https://github.com/pjtss/StockMan/actions/runs/46549915560) 성공. 운영 `/api/health` HTTP200/`ok`; 무인증 테스트 POST의 유효하지 않은 시장은 HTTP400 `INVALID_REFRESH_REQUEST`, 무인증 status GET의 유효하지 않은 requestId는 HTTP400 `INVALID_REQUEST_ID`로 route에 도달함을 확인했다. 실제 봉 갱신 POST는 보내지 않았다.
 
+<<<<<<< HEAD
+=======
+### 2026-12-01 — cron·진단 API 요청자 인증 제거
+- 목적/원인: 무인증 방향으로 작업하던 중 이전 검증이 `/api/cron/*`의 `CRON_SECRET` 필수 상태와 이를 기대하는 배포 smoke를 발견했다. 인증 검사가 공개 데이터/캐시 작업과 예약 작업 실행을 막고 있어 실행 API 및 운영 호출 경로가 일치하도록 조정했다.
+- 변경 범위: `/api/cron/*`, `/api/bullish-rss`와 세 multi-timeframe scan GET의 호출자 인증 검사를 제거했다. 디버그 캐시 진단 GET 두 개도 익명 호출로 열되 route inventory의 `internal-or-operator`로 남기고 OpenAPI에는 포함하지 않는다. 자동화 모듈 활성·일정·분산 lock·cooldown은 유지한다. 쓰기/전송을 하는 `sync-filings`, `discord-delivery-retry`, `us-breaking-news-forwarder`는 GET 별칭을 제거해 POST만 허용한다. OCI cron 스크립트, 필수 환경값/health 설정, API inventory/OpenAPI, 운영 문서, 회귀 테스트를 함께 갱신했다. `lib/cron-auth.ts` 및 해당 테스트를 삭제하고 API 소스 감사는 cron 경로의 인증 재도입을 실패 처리하게 바꿨다.
+- 검증: 대상 13개 테스트 파일 55건 통과. 전체 `npm run deploy:verify` 통과: 296개 테스트 파일(1,729 passed/3 skipped), typecheck, docs/API/security/KIS/cron 감사, production build, standalone HTTP와 Chrome desktop/390px mobile smoke. 익명 US OBV snapshot/health-probe cron 호출이 로컬 DB 미연결 환경에서도 401이 아닌 route 응답(502/500)까지 도달했다. 기존 smoke의 401 기대를 “401이 아닌 응답이면 route 도달” 검사로 교정했다. API surface 112 route files/52 공개 read GET 일치.
+- 재발 감지/위험: `scripts/audit-bearer-auth.mjs`가 cron route 내 `CRON_SECRET`, `x-cron-secret`, Authorization 검사를 거부한다. 익명 POST는 공개 인터넷에서 직접 호출할 수 있지만 기존 job 설정·시간 게이트·분산 실행 잠금이 계속 적용된다. DB/API 응답은 배포 smoke에서 익명 도달 상태로 확인한다.
+- 커밋/푸시/배포: 전체 deploy verify 통과. 커밋/푸시 및 운영 배포 결과는 완료 후 이 항목에 추가한다.
+>>>>>>> 3589a50c (feat: remove cron endpoint authentication)

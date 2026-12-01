@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
 import { runFilingSync } from "@/lib/filing-sync";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
 async function handleSyncFilings(request: Request) {
-  if (!isCronRequestAuthorized(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
 
   try {
     return NextResponse.json(await runFilingSync());
@@ -17,5 +13,4 @@ async function handleSyncFilings(request: Request) {
   }
 }
 
-export const GET = handleSyncFilings;
 export const POST = handleSyncFilings;

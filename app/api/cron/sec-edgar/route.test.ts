@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  isCronRequestAuthorized: vi.fn(),
   analyzeSecSubmission: vi.fn(),
   collectMissingSecCompanyDocuments: vi.fn(),
   loadPendingSecEvents: vi.fn(),
@@ -26,7 +25,6 @@ const mocks = vi.hoisted(() => ({
   classifyStockmanEventError: vi.fn(),
 }));
 
-vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: mocks.isCronRequestAuthorized }));
 vi.mock("@/lib/sec-edgar-repository", () => ({
   analyzeSecSubmission: mocks.analyzeSecSubmission,
   collectMissingSecCompanyDocuments: mocks.collectMissingSecCompanyDocuments,
@@ -64,7 +62,6 @@ const runtime = (overrides = {}) => ({ ciks: [], smallcapUniverse: false, syncXb
 describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isCronRequestAuthorized.mockReturnValue(true);
     mocks.withAutomationRun.mockImplementation(async (_module: string, task: () => Promise<unknown>) => task());
     mocks.loadFeatureModuleSettings.mockResolvedValue({ enabled: true, featureSettings: {} });
     mocks.isWithinSchedule.mockReturnValue(true);
@@ -88,7 +85,7 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
     mocks.loadPendingSecRssIssuerCandidates.mockResolvedValue([{ cik: CIK_A, accessions: [ACCESSION_A] }]);
     mocks.resolveSecEdgarRuntimeConfig.mockReturnValue(runtime({ syncXbrl: true }));
 
-    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { "x-cron-secret": "valid" } }));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { } }));
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -106,7 +103,7 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
     mocks.resolveSecEdgarRuntimeConfig.mockReturnValue(runtime({ ciks: [CIK_A], syncXbrl: true }));
     mocks.loadPendingSecRssIssuerCandidates.mockResolvedValue([{ cik: CIK_A, accessions: [ACCESSION_A] }, { cik: CIK_B, accessions: [ACCESSION_B] }]);
 
-    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { "x-cron-secret": "valid" } }));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { } }));
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -125,7 +122,7 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
     mocks.isWithinSchedule.mockReturnValueOnce(false).mockReturnValueOnce(true);
     mocks.loadPendingSecRssIssuerCandidates.mockResolvedValue([{ cik: CIK_A, accessions: [ACCESSION_A] }]);
 
-    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { "x-cron-secret": "valid" } }));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { } }));
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -141,7 +138,7 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
   it("does not query candidates outside the configured SEC schedule", async () => {
     mocks.isWithinSchedule.mockReturnValue(false);
 
-    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { "x-cron-secret": "valid" } }));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { } }));
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ ok: true, skipped: true, reason: "outside_schedule" });
@@ -153,7 +150,7 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
   it("returns a failed request when candidate lookup fails instead of reporting zero new filings", async () => {
     mocks.loadPendingSecRssIssuerCandidates.mockRejectedValue(new Error("candidate lookup unavailable"));
 
-    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { "x-cron-secret": "valid" } }));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST", headers: { } }));
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({ ok: false, errorCode: "DATABASE_ERROR", secEdgar: { submissionCoverage: { candidateLookupOk: false } } });

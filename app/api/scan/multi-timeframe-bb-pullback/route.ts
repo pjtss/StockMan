@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import { scanMultiTimeframeBbPullback } from "@/lib/multi-timeframe-bb-pullback";
 export async function GET(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
   const params = new URL(request.url).searchParams;
   const market = params.get("market")?.toUpperCase() === "KR" ? "KR" : "US";
   const mode = params.get("mode") === "all-middle-above" ? "all-middle-above" : "pullback";

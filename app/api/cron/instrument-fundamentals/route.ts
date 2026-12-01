@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { refreshInstrumentFundamentals } from "@/lib/instrument-fundamentals";
 import { withAutomationRun } from "@/lib/automation-run";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 const MAX_FUNDAMENTALS_RUNNING_SECONDS = 5 * 60 * 60;
 const MAX_BACKOFF_SCOPE_RECHECK_SECONDS = 60 * 60;
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const settings = await loadFeatureModuleSettings("instrument-fundamentals");
   if (!settings.enabled || !isWithinSchedule(settings)) {
     await recordSkippedAutomationRun("instrument-fundamentals", settings.enabled ? "outside_schedule" : "disabled");

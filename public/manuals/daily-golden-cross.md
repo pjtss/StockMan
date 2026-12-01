@@ -4,10 +4,10 @@
 
 ## API
 
-- `GET /api/cron/kr-golden-cross?debug=true`
-- `GET /api/cron/us-golden-cross?debug=true`
+- `POST /api/cron/kr-golden-cross`
+- `POST /api/cron/us-golden-cross`
 
-두 API 모두 `CRON_SECRET` 인증이 필요하다. `debug=true`는 일정·간격 조건을 건너뛰고 실제 DB 캐시를 갱신한다.
+두 API는 인증 없는 POST 작업 API다. 설정의 활성 상태·실행 일정·중복 실행 제어를 유지한다.
 
 ## 결과 캐시
 
@@ -25,4 +25,4 @@
 - `daily-bollinger:US:D:LOWER_OR_BELOW`
 - `daily-bollinger:US:D:MIDDLE_TO_LOWER`
 
-OCI cron은 각 시장별로 `일봉 캐시 → 볼린저밴드 결과 캐시 → 골든크로스 결과 캐시` 순서로 호출한다. 캐시 확인용 일회성 API는 `GET /api/debug/daily-golden-cross-cache`이며 `CRON_SECRET` 인증이 필요하다.
+OCI cron은 각 시장별로 `일봉 캐시 → 볼린저밴드 결과 캐시 → 골든크로스 결과 캐시` 순서로 호출한다. 캐시 확인용 일회성 API는 `GET /api/debug/daily-golden-cross-cache`다.

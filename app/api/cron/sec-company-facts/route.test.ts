@@ -18,22 +18,17 @@ import { POST } from "./route";
 
 describe("SEC Company Facts daily cron", () => {
   beforeEach(() => {
-    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-09-25T23:01:00.000Z")); process.env.CRON_SECRET = "cron-test";
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-09-25T23:01:00.000Z"));
     process.env.SEC_SYNC_CIKS = "";
     state.settings = { enabled: true, startTime: "08:00", endTime: "08:10", activeDays: [0, 1, 2, 3, 4, 5, 6], featureSettings: { secCompanyFacts: { ciks: ["0000000001", "0000000002"] } } };
     state.latest = null; state.ciks = []; state.secRows = []; state.eligible = []; state.factEligible = []; state.synced = []; state.lock = "run"; state.runResult = {};
-  });
-
-  it("refuses unauthenticated cron requests", async () => {
-    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST" }));
-    expect(response.status).toBe(401);
   });
 
   it("refreshes company identities for active common stocks and fetches only configured CIK facts", async () => {
     state.secRows = [{ cik: "0000000001", ticker: "COM", name: "Common Corp" }, { cik: "0000000002", ticker: "ETF", name: "Example ETF Trust" }];
     state.eligible = [{ cik: "0000000001", ticker: "COM", market: "NAS" }];
     state.factEligible = [{ cik: "0000000001", ticker: "COM", market: "NAS" }];
-    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST", headers: { "x-cron-secret": "cron-test" } }));
+    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST", headers: { } }));
     expect(response.status).toBe(200);
     expect(state.synced).toEqual(["0000000001"]);
     expect(state.runResult).toMatchObject({ instrumentCount: 1, excludedNonCommonOrInactiveCikCount: 1, successCount: 1, secCompanyMasterIssuerCount: 1, secCompanyMasterTickerCount: 1 });
@@ -43,7 +38,7 @@ describe("SEC Company Facts daily cron", () => {
     state.settings.featureSettings.secCompanyFacts.ciks = [];
     state.secRows = [{ cik: "0000000001", ticker: "COM", name: "Common Corp" }];
     state.eligible = [{ cik: "0000000001", ticker: "COM", name: "Common Corp", exchange: "NASDAQ", market: "NAS", universeCode: "COM", universeName: "Common Corp" }];
-    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST", headers: { "x-cron-secret": "cron-test" } }));
+    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST", headers: { } }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, instrumentCount: 0, secCompanyMasterIssuerCount: 1, secCompanyMasterTickerCount: 1 });
     expect(state.synced).toEqual([]);
@@ -51,7 +46,7 @@ describe("SEC Company Facts daily cron", () => {
 
   it("records a successful empty identity refresh when the KIS master confirms no SEC-listed common stock", async () => {
     state.secRows = [{ cik: "0000000002", ticker: "ETF", name: "Example ETF Trust" }];
-    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST", headers: { "x-cron-secret": "cron-test" } }));
+    const response = await POST(new Request("http://localhost/api/cron/sec-company-facts", { method: "POST", headers: { } }));
     expect(await response.json()).toMatchObject({ ok: true, instrumentCount: 0, secCompanyMasterIssuerCount: 0, secCompanyMasterTickerCount: 0 });
     expect(state.synced).toEqual([]);
   });

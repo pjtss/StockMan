@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { withAutomationRun } from "@/lib/automation-run";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { loadLatestExecutedAutomationRun } from "@/lib/automation-run-repository";
@@ -8,7 +8,7 @@ import { refreshUsObvDivergenceSnapshot } from "@/lib/us-obv-divergence-snapshot
 export const maxDuration = 1_200;
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
+
   try {
     const settings = await loadFeatureModuleSettings("us-obv-divergence-snapshot");
     if (!settings.enabled) return NextResponse.json({ ok: true, skipped: true, reason: "disabled" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDoubleEscapedBearerParsers, findNonCentralizedCronSecretRoutes } from "./audit-bearer-auth.mjs";
+import { findDoubleEscapedBearerParsers, findCronRoutesStillRequiringAuthentication } from "./audit-bearer-auth.mjs";
 
 describe("Bearer parser source audit", () => {
   it("flags a regex that matches a literal backslash-s instead of whitespace", () => {
@@ -14,10 +14,12 @@ describe("Bearer parser source audit", () => {
     ])).toEqual([]);
   });
 
-  it("requires CRON_SECRET routes to use the shared authenticator", () => {
-    expect(findNonCentralizedCronSecretRoutes([
+  it("rejects caller authentication in cron endpoints", () => {
+    expect(findCronRoutesStillRequiringAuthentication([
       { file: "cron/new/route.ts", content: 'if (request.headers.get("x-cron-secret") === process.env.CRON_SECRET) {}' },
-      { file: "cron/shared/route.ts", content: 'if (isCronRequestAuthorized(request)) {}' },
-    ])).toEqual(["cron/new/route.ts"]);
+      { file: "cron/old/route.ts", content: 'if (isCronRequestAuthorized(request)) {}' },
+      { file: "cron/open/route.ts", content: "export async function POST() {}" },
+      { file: "public/route.ts", content: 'request.headers.get("authorization")' },
+    ])).toEqual(["cron/new/route.ts", "cron/old/route.ts"]);
   });
 });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { withAutomationRun } from "@/lib/automation-run";
 import { loadLatestExecutedAutomationRun, recordSkippedAutomationRun } from "@/lib/automation-run-repository";
 import { withAutomationLock } from "@/lib/automation-lock";
@@ -16,7 +16,6 @@ export const runtime = "nodejs";
 export const maxDuration = 900;
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
   try {
     const settings = await loadFeatureModuleSettings("sec-company-facts");

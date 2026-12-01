@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { getPool } from "@/lib/db";
 import { describeError } from "@/lib/error-diagnostics";
 import type { PoolClient } from "pg";
@@ -15,7 +15,6 @@ const PROBES: Probe[] = [
 ];
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
   const pool = getPool();
   const requestId = request.headers.get("x-request-id")?.replace(/[^a-zA-Z0-9:_.-]/g, "").slice(0, 160) || null;

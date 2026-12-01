@@ -50,7 +50,6 @@ describe("health runtime metadata", () => {
 
   it("reports RSS translation configuration without treating its optional key as a service requirement", async () => {
     vi.stubEnv("DATABASE_URL", "postgres://health-check.test/stockman");
-    vi.stubEnv("CRON_SECRET", "health-check-secret");
     vi.stubEnv("GOOGLE_TRANSLATION_API_KEY", "");
     const healthySchema = {
       connectionOk: true,

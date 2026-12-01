@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
 import { withExclusiveAutomationRun } from "@/lib/automation-run";
@@ -7,7 +7,7 @@ import { scanUsMinuteBollingerBands } from "@/lib/us-minute-bollinger-band";
 import { sendUsMinuteBollingerBandSignals } from "@/lib/discord-us-minute-bollinger-band";
 import { loadLatestExecutedAutomationRun, loadRunningAutomationRun, recordSkippedAutomationRun } from "@/lib/automation-run-repository";
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const settings = await loadFeatureModuleSettings("us-minute-bollinger-band");
   if (!settings.enabled) return NextResponse.json({ ok: true, skipped: true, reason: "disabled" });
   if (!isWithinSchedule(settings, new Date())) return NextResponse.json({ ok: true, skipped: true, reason: "outside_schedule" });

@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import { scanMultiTimeframeBbRebound } from "@/lib/multi-timeframe-bb-rebound";
 export async function GET(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
   const p = new URL(request.url).searchParams;
   const market = p.get("market")?.toUpperCase() === "KR" ? "KR" : "US";
   const rawLimit = Number(p.get("limit") ?? 30);

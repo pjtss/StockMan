@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { resolveUsObvDivergenceWebhook, sendUsObvDivergenceToDiscord } from "@/lib/discord-us-obv-divergence";
 import { scanUsObvDivergenceOnDemand } from "@/lib/us-obv-divergence-scan";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const maxDuration = 600;
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
+
   try {
     const webhook = await resolveUsObvDivergenceWebhook();
     const payload = await scanUsObvDivergenceOnDemand();

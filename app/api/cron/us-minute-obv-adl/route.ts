@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
 import { withExclusiveAutomationRun } from "@/lib/automation-run";
@@ -8,7 +8,7 @@ import { scanUsMinuteObvAdl } from "@/lib/us-minute-obv-adl";
 import { sendUsMinuteObvAdlSignals } from "@/lib/discord-us-minute-obv-adl";
 import { readKisCache } from "@/lib/kis-cache";
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const settings = await loadFeatureModuleSettings("us-minute-obv-adl"); if (!settings.enabled) return NextResponse.json({ ok: true, skipped: true, reason: "disabled" }); if (!isWithinSchedule(settings, new Date())) return NextResponse.json({ ok: true, skipped: true, reason: "outside_schedule" });
   const interval = Math.max(60, settings.intervalSeconds ?? 60);
   let activeRun;

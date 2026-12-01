@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { runUsDailyBreakoutScan } from "@/lib/us-daily-breakout-automation";
 import { sendUsDailyBreakoutToDiscord } from "@/lib/discord-us-daily-breakout";
 import { withExclusiveAutomationRun } from "@/lib/automation-run";
@@ -9,7 +9,7 @@ import { isWithinSchedule } from "@/lib/schedule-time";
 import { loadLatestExecutedAutomationRun, loadRunningAutomationRun, recordSkippedAutomationRun } from "@/lib/automation-run-repository";
 
 export async function POST(request: Request) {
-  if (!isCronRequestAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   if (!(await isDailyCandleAutomationEnabled())) return NextResponse.json({ ok: true, skipped: true, reason: "daily_automation_disabled" });
   const settings = await loadFeatureModuleSettings("us-daily-breakout");
   if (!settings.enabled) { await recordSkippedAutomationRun("us-daily-breakout", "disabled"); return NextResponse.json({ ok: true, skipped: true, reason: "disabled" }); }

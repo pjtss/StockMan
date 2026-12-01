@@ -33,7 +33,7 @@ SEC RSS의 `detected_ticker`는 null인 항목이 많다. 배포된 후보 로�
 1. V166 event ledger 및 V167 missing-table repair migration은 forward-only로 OCI release workflow에 적용했다. 애플리케이션은 schema DDL을 실행하지 않는다.
 2. 운영 데이터 대량 backfill은 수행하지 않았다. 새로운 역사 데이터 backfill은 volume과 issuer/ticker 매핑을 read-only로 추정하고 별도 실행 범위를 정해야 한다.
 3. 배포 후 공개 health/event/report/status endpoint가 응답하고, event ledger 원본 테이블이 source materializer에서 실행 가능한 것을 확인했다. 최신 SEC Submissions coverage는 별도 runtime 성공 증거가 남아 있다.
-4. OCI의 기존 market-rss/sec-edgar cron을 재사용한다. route는 기존 `CRON_SECRET` 인증을 계속 요구한다. ledger 보조 단계가 실패해도 기존 RSS/SEC source rows는 삭제하지 않는다.
+4. OCI의 기존 market-rss/sec-edgar cron을 재사용한다. route는 요청자 인증 없이 호출하며 기존 실행 간격·중복 방지 설정을 유지한다. ledger 보조 단계가 실패해도 기존 RSS/SEC source rows는 삭제하지 않는다.
 5. 이벤트 조회 GET과 `POST /api/events/collect`는 무인증 공개다. POST는 SEC accession 또는 허용된 RSS source ID를 받아 이미 저장된 원본에서만 materialize하고 공유 write rate limit을 적용한다. 분석 등록/수정 POST는 관리자 session을 유지한다.
 
 운영 migration/배포는 사용자 요청에 따른 OCI release workflow로 적용했다. 후속 운영 직접 DB 변경이나 대량 backfill은 이 배포와 별개이며 사전 승인 없이 수행하지 않는다.

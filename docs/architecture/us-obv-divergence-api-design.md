@@ -15,7 +15,7 @@ KIS 공식 마스터의 us_common_stock_universe
         +
 us_instrument_universe_candles (완료 일봉)
         ↓
-POST /api/cron/us-obv-divergence-snapshot (CRON_SECRET)
+POST /api/cron/us-obv-divergence-snapshot (요청자 인증 없음)
         ↓
 lib/us-obv-divergence.ts 계산·판정
         ↓ coverage / 모집단 / 동시 실행 검증
@@ -24,10 +24,10 @@ us_obv_divergence_snapshot (Flyway V162, JSONB)
 GET /api/scan/us-obv-divergence (무인증, 읽기만)
 ```
 
-사용자가 요청 시점에 결과를 받아야 하는 경우는 공개 스냅샷 GET과 분리해 `POST /api/cron/us-obv-divergence-discord`를 호출한다. 이 내부 POST는 `CRON_SECRET`으로 요청자를 인증하고 공식 보통주·완료 일봉을 read-only transaction에서 즉석 재평가한 뒤, 후보 요약만 전용 Discord incoming webhook으로 전송한다. V162 snapshot table을 쓰거나 읽지 않으며, webhook URL은 feature settings의 `discordFormat.webhookUrl` 또는 서버 환경변수 `US_OBV_DIVERGENCE_DISCORD_WEBHOOK_URL`에서 가져온다.
+사용자가 요청 시점에 결과를 받아야 하는 경우는 공개 스냅샷 GET과 분리해 `POST /api/cron/us-obv-divergence-discord`를 호출한다. 이 POST는 요청자 인증 없이 호출하며 공식 보통주·완료 일봉을 read-only transaction에서 즉석 재평가한 뒤, 후보 요약만 전용 Discord incoming webhook으로 전송한다. V162 snapshot table을 쓰거나 읽지 않으며, webhook URL은 feature settings의 `discordFormat.webhookUrl` 또는 서버 환경변수 `US_OBV_DIVERGENCE_DISCORD_WEBHOOK_URL`에서 가져온다.
 
 ```text
-protected POST /api/cron/us-obv-divergence-discord (CRON_SECRET)
+POST /api/cron/us-obv-divergence-discord (요청자 인증 없음)
         ↓
 lib/us-obv-divergence-scan.ts (공유 v4 scan/query module, read-only)
         ↓
@@ -38,12 +38,11 @@ Discord channel incoming webhook
 
 incoming webhook은 Discord 채널에 결과를 보내는 출구다. Discord 채널에서 사용자가 입력한 메시지를 이 시스템으로 전달하는 명령 수신 기능은 제공하지 않는다. 이 POST는 외부 자동화/운영 클라이언트가 직접 호출해야 한다. Discord에서 slash command로 실행하려면 Discord Application Interaction 경로가 별도로 필요하다. 실행은 미국 동부 평일 18:10 이후로 제한해 완료 일봉을 사용하며, USD fundamentals 시총 대상 모집단·70% 캔들 coverage·v4 데이터 검증 조건은 스냅샷 계산과 공유한다.
 
-호출 예 (PowerShell, secret 값은 명령에 직접 쓰거나 로그에 출력하지 않는다):
+호출 예 (PowerShell):
 
 ```powershell
 Invoke-RestMethod -Method Post `
-  -Uri 'https://stockman.r-e.kr/api/cron/us-obv-divergence-discord' `
-  -Headers @{ 'x-cron-secret' = $env:CRON_SECRET }
+  -Uri 'https://stockman.r-e.kr/api/cron/us-obv-divergence-discord'
 ```
 
 POST 응답은 scan payload와 Discord 전송 결과를 반환한다. 미국 동부 평일 18:10 전 또는 주말 호출은 409이며, 완료 일봉/coverage가 부족하면 실패한다. 서버 설정에는 전용 `US_OBV_DIVERGENCE_DISCORD_WEBHOOK_URL` 또는 해당 feature module의 Discord webhook 설정이 필요하다. 요청 trigger는 보호된 StockMan API이고 Discord webhook은 완료 결과를 보내는 전용 transport다.
@@ -97,7 +96,7 @@ POST 응답은 scan payload와 Discord 전송 결과를 반환한다. 미국 동
 - `lib/us-obv-divergence-scan.ts`: 공식 유니버스/최대 160 완료 일봉 SELECT, coverage 검사, v4 평가를 담당하는 공통 scan module. on-demand 경로는 `BEGIN READ ONLY`로 실행한다.
 - `lib/us-obv-divergence-snapshot.ts`: 정기 스냅샷 경로의 ET guard, advisory lock, 공통 scan 호출, atomic DB upsert.
 - `lib/discord-us-obv-divergence.ts`: Webhook 설정 조회, 메시지 구성·분할, Discord 전송만 담당.
-- `app/api/cron/us-obv-divergence-discord/route.ts`: `CRON_SECRET`으로 보호하는 요청형 scan + webhook dispatch POST. Discord 앱 명령 수신 endpoint는 아니다.
+- `app/api/cron/us-obv-divergence-discord/route.ts`: 인증 없는 요청형 scan + webhook dispatch POST. Discord 앱 명령 수신 endpoint는 아니다.
 - `app/api/cron/us-obv-divergence-snapshot/route.ts`: cron secret으로 보호된 내부 실행.
 - `app/api/scan/us-obv-divergence/route.ts`: 공개 GET.
 - `db/migration/V162__us_obv_divergence_snapshot.sql`, `lib/schema.ts`, `lib/schema-health.ts`: 스냅샷 저장 구조와 운영 DB 진단.

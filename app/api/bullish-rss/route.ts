@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { listMarketRssBullishArticles, upsertMarketRssBullishArticles } from "@/lib/market-rss-bullish-repository";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
 
 export const dynamic = "force-dynamic";
-
-function authorized(request: Request) {
-  return isCronRequestAuthorized(request);
-}
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -30,7 +26,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!authorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
+
   try {
     const body = await request.json() as { articles?: unknown };
     if (!Array.isArray(body.articles) || body.articles.length > 5000) return NextResponse.json({ ok: false, error: "INVALID_ARTICLES" }, { status: 400 });

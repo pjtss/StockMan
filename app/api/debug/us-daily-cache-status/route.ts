@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { EXCLUDED_US_OFFICIAL_NAME } from "@/lib/us-top-rising-universe";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
 import { isDailyCandleAutomationEnabled } from "@/lib/us-daily-global-gate";
@@ -45,8 +45,6 @@ export async function GET(request: Request) {
     response.headers.set("content-type", "application/json; charset=utf-8");
     return withRequestTrace(response, requestId, startedAt);
   };
-
-  if (!isCronRequestAuthorized(request)) return respond({ ok: false, error: "UNAUTHORIZED" }, 401);
 
   try {
     const [settings, globalGateEnabled, marketResult, runResult] = await Promise.all([

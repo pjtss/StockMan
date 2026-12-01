@@ -1,5 +1,16 @@
 # 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
+## Nginx upstream keepalive 후보 원복 배포 사후검증 — 2026-12-01
+
+원복 commit `9e23820c`가 `oci`와 검증 브랜치에 push됐고 OCI workflow [46546616594](https://github.com/pjtss/StockMan/actions/runs/46546616594)이 Verify, standalone package, upload, activate 전체 성공으로 완료됐다. 원격 activation 로그에서 PostgreSQL schema V185가 up-to-date, 각 시장 compact-v2/compact/full warm 성공, `nginx -t` syntax/test 성공, Discord command registration을 확인했다. `server_name "_"` conflict warning은 이전 baseline activation에도 기록된 기존 경고다. 운영 health GET은 HTTP200/`status: ok`였다. public API는 HTTP200, `application/gzip`, Content-Encoding 없음으로 응답했고 아래 검증을 통과했다.
+
+| 시장 | gzip/raw bytes | ticker/candles | 종목별 최대 봉 | gzip·schema 위반 | 완료시간 p50/p90, n=10 |
+|---|---:|---:|---:|---:|---:|
+| KR | 998,048 / 4,392,521 | 2,336 / 46,720 | 20 | 0 | 164 / 380ms |
+| US | 2,314,780 / 9,437,203 | 5,011 / 98,500 | 20 | 0 | 352 / 441ms |
+
+검사는 gzip 해제, 최상위 array, `ticker`·`marketCap`·`daily`, 8-field candle tuple, ticker별 최대20봉과 전체 row/candle 수를 확인했다. 완료시간은 운영 단일 client에서 각 market GET 10회를 순차 측정한 end-to-end 값이다. TTFB는 KR336,50,45,46,45,44,46,52,52,49ms, US45,46,47,47,48,46,47,45,45,47ms였다. 첫 KR 요청 및 tail variance가 있어 이 수치는 client 측정 표본이며 후보 원복에 따른 속도 인과 효과로 해석하지 않는다. 응답 bytes는 baseline payload와 일치한다. 운영 API 계약 검증과 workflow activation은 모두 성공했지만 latency 측정은 후보 원복의 인과 속도 효과를 입증하지 않는다.
+
 <!-- catalog-description: compact-v2의 LLM token 감소 후보, 구현·전체 검증·OCI 배포와 운영 API parity/속도 실측을 기록합니다. -->
 
 ## 범위

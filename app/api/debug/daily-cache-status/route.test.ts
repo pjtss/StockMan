@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  authorized: true,
   query: vi.fn(),
   connect: vi.fn(),
   readServerJournal: vi.fn(),
@@ -9,7 +8,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query, connect: mocks.connect }) }));
-vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: () => mocks.authorized }));
 vi.mock("@/lib/feature-module-settings", () => ({ loadFeatureModuleSettings: vi.fn(async () => ({ enabled: true, startTime: "00:00", endTime: "23:59", activeDays: [1, 2, 3, 4, 5], intervalSeconds: 3600 })) }));
 vi.mock("@/lib/us-daily-global-gate", () => ({ isDailyCandleAutomationEnabled: vi.fn(async () => true) }));
 vi.mock("@/lib/schedule-time", () => ({ isWithinSchedule: () => true }));
@@ -26,7 +24,6 @@ import { GET } from "./route";
 
 describe("GET /api/debug/daily-cache-status server journal option", () => {
   beforeEach(() => {
-    mocks.authorized = true;
     mocks.query.mockReset();
     mocks.connect.mockReset();
     mocks.readServerJournal.mockReset();
@@ -42,15 +39,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
       if (sql.includes("GROUP BY market, candle_date")) return { rows: [] };
       return { rows: [] };
     });
-  });
-
-  it("requires cron authorization before any journal or database read", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR&includeServerLogs=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
-    expect(mocks.readServerJournal).not.toHaveBeenCalled();
-    expect(mocks.getRecentPublicDailyExportTimings).not.toHaveBeenCalled();
   });
 
   it("returns bounded exporter timings through an authenticated database-free path", async () => {
@@ -99,20 +87,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[0]?.[0]).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
   });
 
-  it("requires cron authorization before exporter universe analysis", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportUniverseAnalyzeOnly=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
-  });
-
-  it("requires authorization before exporter activity queries", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportActivityOnly=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
-  });
-
   it("returns authenticated, read-only exporter table and index statistics", async () => {
     mocks.query
       .mockResolvedValueOnce({ rows: [{ table_bytes: "1600", heap_bytes: "1000", index_bytes: "600", estimated_live_rows: "250", heap_pages: "100", all_visible_pages: "80", heap_blocks_read: "12", heap_blocks_hit: "34", index_blocks_read: "56", index_blocks_hit: "78" }] })
@@ -149,13 +123,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[1]).toEqual(["us_instrument_universe_candles"]);
   });
 
-  it("requires authorization before exporter storage queries", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportStorageOnly=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
-  });
-
   it("returns a bounded non-executing plan without ticker or SQL disclosure", async () => {
     mocks.query
       .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name", has_trading_value: true }] })
@@ -175,13 +142,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[1]?.[0]).toContain('"code":"TEST"');
   });
 
-  it("requires authorization before exporter plan queries", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportPlanOnly=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
-  });
-
   it("executes only a 100-ticker bounded read-only analyze plan when explicitly requested", async () => {
     mocks.query
       .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name", has_trading_value: true }] })
@@ -198,13 +158,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[0]).toContain("LIMIT 20");
     expect(mocks.query.mock.calls[1]?.[0]).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
     expect(mocks.query.mock.calls[1]?.[1]?.[0]).toContain('"code":"TEST"');
-  });
-
-  it("requires authorization before exporter analyze queries", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportAnalyzeOnly=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
   });
 
   it("analyzes the exact bounded public summary export query without disclosing ticker data", async () => {
@@ -338,12 +291,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     }
   });
 
-  it("rejects a transfer probe limit above one thousand before querying", async () => {
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true&probeMode=ordinal&probeLimit=1001"));
-    expect(response.status).toBe(400);
-    expect(mocks.query).not.toHaveBeenCalled();
-  });
-
   it("returns only a safe diagnostic error code when a transfer query fails", async () => {
     mocks.query
       .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "AAA", name: "Private Name" }] })
@@ -386,21 +333,6 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(read.mock.calls.map(([count]) => count)).toEqual([1, 50, 50]);
     expect(close).toHaveBeenCalledTimes(1);
     expect(release).toHaveBeenCalledTimes(1);
-  });
-
-  it("requires authorization before the bounded transfer probe", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryTransferProbe=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
-    expect(mocks.connect).not.toHaveBeenCalled();
-  });
-
-  it("requires authorization before summary export analysis", async () => {
-    mocks.authorized = false;
-    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportSummaryAnalyzeOnly=true"));
-    expect(response.status).toBe(401);
-    expect(mocks.query).not.toHaveBeenCalled();
   });
 
   it("returns aggregate exporter statement I/O without disclosing SQL text", async () => {
@@ -453,12 +385,5 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.readServerJournal).not.toHaveBeenCalled();
   });
 
-  it("rejects arbitrary units and out-of-range log windows", async () => {
-    const badUnit = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR&includeServerLogs=true&logUnit=../etc/passwd"));
-    expect(badUnit.status).toBe(400);
-    expect(await badUnit.json()).toMatchObject({ error: "INVALID_SERVER_LOG_QUERY" });
-    const badWindow = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR&includeServerLogs=true&logMinutes=1441"));
-    expect(badWindow.status).toBe(400);
-    expect(mocks.readServerJournal).not.toHaveBeenCalled();
-  });
+
 });

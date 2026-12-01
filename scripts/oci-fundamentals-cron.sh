@@ -2,13 +2,11 @@
 set -euo pipefail
 
 BASE_URL="${STOCKMAN_BASE_URL:-http://127.0.0.1:3000}"
-CRON_SECRET="${CRON_SECRET:?CRON_SECRET is required}"
 RUN_ID="${CRON_RUN_ID:-fundamentals-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
 REQUEST_ID="${RUN_ID}:instrument-fundamentals"
 START_MS="$(date +%s%3N)"
 
 if output=$(curl --fail-with-body --silent --show-error --max-time 15300 \
-  -H "x-cron-secret: ${CRON_SECRET}" \
   -H "x-request-id: ${REQUEST_ID}" \
   -H "x-cron-run-id: ${RUN_ID}" \
   -X POST "${BASE_URL}/api/cron/instrument-fundamentals" 2>&1); then
