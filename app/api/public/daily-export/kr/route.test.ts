@@ -357,7 +357,7 @@ describe("public gzip daily export", () => {
     expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({
       format: "compact-v4",
       tickerCount: 2,
-      jsonMinifyDurationMs: 0,
+      jsonMinifyDurationMs: expect.any(Number),
     });
   });
 

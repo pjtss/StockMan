@@ -238,7 +238,7 @@ function gzipJsonStream(
   level: number,
   metrics: ExportPerformanceMetrics,
   poolDiagnostics: PoolDiagnostics,
-  options: { discardOutput?: boolean; prefix?: string; suffix?: string; skipBatchMinify?: boolean } = {},
+  options: { discardOutput?: boolean; prefix?: string; suffix?: string } = {},
 ) {
   let compressor: ReturnType<typeof createGzip> | null = null;
   let stopHeartbeat = () => undefined;
@@ -393,7 +393,7 @@ function gzipJsonStream(
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
           const minifyStartedAt = performance.now();
-          const minifiedBatch = options.skipBatchMinify ? Buffer.from(batchItems, "utf8") : minifyPublicDailyExportBatch(batchItems);
+          const minifiedBatch = minifyPublicDailyExportBatch(batchItems);
           const minifyMs = performance.now() - minifyStartedAt;
           metrics.jsonMinifyDurationMs += minifyMs;
           // Minify the next ready DB batch while zlib processes the previous one.
@@ -647,7 +647,6 @@ export async function getPublicDailyExport(
     const gzipLevel = getPublicDailyExportGzipLevel(market, format);
     return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
       discardOutput: options.cacheOnly,
-      ...(format === "compact-v4" ? { skipBatchMinify: true } : {}),
       ...(format === "compact-v3" ? { prefix: COMPACT_V3_PREFIX, suffix: "]}" } : {}),
       ...(format === "compact-v4" ? { prefix: COMPACT_V4_PREFIX, suffix: "]}" } : {}),
     }), {
