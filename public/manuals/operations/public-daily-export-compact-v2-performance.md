@@ -12,6 +12,23 @@
 
 재발 감지는 KR v4 route test에서 2,336 ticker 순서, 5개 batch, 최대20봉을 검사하고 운영 배포 확인에서 gzip schema/parity와 first-data/total timing을 기록하는 방식으로 유지한다. 다음 개선은 운영 fresh MISS 반복 측정으로 query-first-write 지연과 전체 생성시간을 같은 조건에서 비교한다. 보고서와 공개 매뉴얼 갱신은 다음 문서 배포에 포함한다.
 
+## 운영 compact-v2/v4 소비 시간 최신 교차 기준선 — 2026-12-02
+
+OCI 문서 배포 후 공개 KR/US API를 동일 Node.js fetch keep-alive client로 시장·포맷 순서를 교대로 바꾸며 12회씩 요청했다. 처음 2회를 제외해 조합별 n=10을 계산했다. 각 응답은 HTTP200, cache HIT, `application/gzip`이었고, 압축 해제·JSON parse 후 ticker, marketCap, daily, 8 candle columns 및 최대20봉을 검사했다. 각 조합 내 raw gzip 해제 본문의 SHA-256은 10개 표본에서 같았다. 측정 구간에서 v2/v4 모두 새 시세 반영에 따른 byte 변동은 없었다.
+
+| 시장 | 포맷 | TTFB p50/p90 | body 수신 p50/p90 | 전체 완료 p50/p90 | gunzip p50 | JSON parse p50 | gzip / raw bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| KR | compact-v2 | 57.48 / 92.05ms | 164.17 / 301.04ms | 235.72 / 386.70ms | 12.29ms | 16.33ms | 998,264 / 4,392,533 |
+| KR | compact-v4 | 66.65 / 117.47ms | 180.56 / 208.99ms | 248.72 / 319.50ms | 11.06ms | 11.12ms | 806,253 / 3,935,245 |
+| US | compact-v2 | 55.70 / 197.06ms | 411.85 / 642.81ms | 548.08 / 692.71ms | 30.45ms | 45.85ms | 2,314,780 / 9,437,203 |
+| US | compact-v4 | 67.52 / 80.76ms | 368.13 / 426.30ms | 435.65 / 541.53ms | 24.44ms | 37.39ms | 1,878,199 / 8,457,716 |
+
+v4 gzip 절감은 KR 192,011B(19.2%), US 436,581B(18.9%)였다. gunzip+JSON parse p50 합은 KR 28.62→22.18ms, US 76.30→61.83ms로 줄었다. 전체 client completion은 KR에서 12.99ms 증가했고 US에서112.43ms 감소했다. v4 TTFB는 양 시장에서 9–12ms 높았고 KR p50은 v2보다 느렸다. 크기·parse 이득만으로 end-to-end 개선을 보장하지 않으며, single client의 서로 다른 연결·시점 variation이 남는다. 이 결과로 기본 format은 바꾸지 않고 `compact-v4` opt-in을 유지한다.
+
+같은 시각의 protected read-only process timing ring에서 기존 자연 fresh generation 1건/시장도 확인했다. KR v4는 total1,015ms, universe HIT, first ticker117ms, batch wall519ms, SQL query sum1,950ms, pool acquire9ms, minify133ms, gzip write callback 누계873ms, process CPU user/system720/63ms, gzip806,253B였다. US는 total1,695ms, first ticker196ms, batch wall720ms, SQL sum3,311ms, acquire19ms, minify378ms, gzip callback1,001ms, CPU1,051/75ms, gzip1,878,199B였다. 양쪽 모두 표본 하나이며 query/stream 단계가 중첩되고 CPU는 process-wide 차분이라 값을 단순 합산하거나 원인으로 단정하지 않는다. 다만 관측에서 pool 대기는 작고 query·압축 pipeline 및 CPU 사용이 나타나 pool 설정 조정은 다음 후보에서 제외한다.
+
+새 runtime 후보는 이 측정에서 채택하지 않았다. 후보 채택 조건은 동일 조건 반복 MISS timing에서 안정적인 total/first-data 개선이 확인되고, 운영 gzip raw parity·크기·max20·공개 계약이 보존되는 것이다. 측정기 첫 실행은 compact-v2가 최상위 array이고 v4의 빈 봉 row는 0열일 수 있는 스키마를 잘못 가정해 중단됐다. 소비자 가정에 맞게 validator를 수정한 뒤 완료된 전 표본을 통과시켰으며 이는 운영 API 오류가 아니었다. 변경은 성능 보고서와 개발 로그에 한정하고, 후속 측정 전에 다른 운영 설정을 바꾸지 않는다.
+
 ## 저장형 compact-v4 공백 수정 배포 후 결과 — 2026-12-01
 
 저장형 `compact_candle_columns`을 읽는 v4 경로에서 공통 batch whitespace minifier를 다시 적용한 commit `8efb6e9a`가 OCI workflow [46591196833](https://github.com/pjtss/StockMan/actions/runs/46591196833)에서 Verify·Package·Upload·Activate 모두 성공했다. 운영 공개 API `compact-v3`/`compact-v4`를 다시 GET해 gzip 해제 후 v4 candle columns를 v3 tuple로 복원하여 전체 envelope를 비교했다. KR/US 모두 deep equality, HTTP200, cache HIT, 8개 candle field, ticker 순서, 일봉 metadata, `returnedCount`, 종목별 최대20봉이 통과했다. 비교 스크립트의 첫 US 결과는 `chunks` envelope를 복원하지 않은 잘못된 비교였고, 올바른 chunk-aware 비교에서는 차이가 없었다.
