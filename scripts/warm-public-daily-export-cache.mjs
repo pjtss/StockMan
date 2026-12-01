@@ -3,12 +3,14 @@ import { fileURLToPath } from "node:url";
 
 const MAX_CACHED_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MARKET_CODES = new Set(["kr", "us"]);
-const FORMATS = new Set(["compact", "compact-v2", "full"]);
+const FORMATS = new Set(["compact", "compact-v2", "compact-v3", "full"]);
 const WARM_TARGETS = [
   ["kr", "compact-v2"],
+  ["kr", "compact-v3"],
   ["kr", "compact"],
   ["kr", "full"],
   ["us", "compact-v2"],
+  ["us", "compact-v3"],
   ["us", "compact"],
   ["us", "full"],
 ];
@@ -16,7 +18,7 @@ const WARM_TARGETS = [
 export async function warmPublicDailyExportCache(market, baseUrl = "http://127.0.0.1:3000", format = "compact-v2") {
   const normalizedMarket = String(market).trim().toLowerCase();
   if (!MARKET_CODES.has(normalizedMarket)) throw new Error("market must be kr or us");
-  if (!FORMATS.has(format)) throw new Error("format must be compact, compact-v2, or full");
+  if (!FORMATS.has(format)) throw new Error("format must be compact, compact-v2, compact-v3, or full");
 
   const formatQuery = `?format=${format}`;
   const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/public/daily-export/${normalizedMarket}${formatQuery}`, {

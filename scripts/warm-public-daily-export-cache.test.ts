@@ -63,7 +63,7 @@ describe("warmPublicDailyExportCache", () => {
   });
 
   it("warms all market and format snapshots serially and continues after one failure", async () => {
-    const statuses = ["HIT", "MISS", "STALE", "HIT", "HIT", "HIT"];
+    const statuses = ["HIT", "MISS", "STALE", "HIT", "HIT", "HIT", "HIT", "HIT"];
     const fetchMock = vi.fn(async () => {
       const status = statuses.shift();
       if (status === "MISS") return new Response("unavailable", { status: 503 });
@@ -77,12 +77,14 @@ describe("warmPublicDailyExportCache", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     await expect(warmPublicDailyExportCaches()).rejects.toThrow("1 public daily export cache warm target(s) failed");
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock).toHaveBeenCalledTimes(8);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "http://127.0.0.1:3000/api/public/daily-export/kr?format=compact-v2",
+      "http://127.0.0.1:3000/api/public/daily-export/kr?format=compact-v3",
       "http://127.0.0.1:3000/api/public/daily-export/kr?format=compact",
       "http://127.0.0.1:3000/api/public/daily-export/kr?format=full",
       "http://127.0.0.1:3000/api/public/daily-export/us?format=compact-v2",
+      "http://127.0.0.1:3000/api/public/daily-export/us?format=compact-v3",
       "http://127.0.0.1:3000/api/public/daily-export/us?format=compact",
       "http://127.0.0.1:3000/api/public/daily-export/us?format=full",
     ]);
@@ -95,7 +97,7 @@ describe("warmPublicDailyExportCache", () => {
     await expect(warmPublicDailyExportCache("NASDAQ")).rejects.toThrow("market must be kr or us");
     expect(fetchMock).not.toHaveBeenCalled();
 
-    await expect(warmPublicDailyExportCache("US", "http://127.0.0.1:3000", "gzip")).rejects.toThrow("format must be compact, compact-v2, or full");
+    await expect(warmPublicDailyExportCache("US", "http://127.0.0.1:3000", "gzip")).rejects.toThrow("format must be compact, compact-v2, compact-v3, or full");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

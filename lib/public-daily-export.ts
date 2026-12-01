@@ -10,11 +10,23 @@ import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query
 import { minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
 
 type ExportMarket = PublicDailyExportMarket;
-export type PublicDailyExportFormat = "full" | "compact" | "compact-v2";
+export type PublicDailyExportFormat = "full" | "compact" | "compact-v2" | "compact-v3";
+
+const COMPACT_V3_HEADER = JSON.stringify({
+  format: "compact-v3",
+  alignment: "same index within each chunk",
+  fields: {
+    ticker: ["market", "code", "name"],
+    marketCap: ["value", "currency", "observedAt", "fetchedAt"],
+    daily: ["candles", "latestCandleDate", "dataUpdatedAt", "returnedCount"],
+    candle: ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"],
+  },
+});
+const COMPACT_V3_PREFIX = `${COMPACT_V3_HEADER.slice(0, -1)},"chunks":[`;
 
 const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
-  KR: { compact: 5, "compact-v2": 7, full: 5 },
-  US: { compact: 5, "compact-v2": 7, full: 5 },
+  KR: { compact: 5, "compact-v2": 7, "compact-v3": 7, full: 5 },
+  US: { compact: 5, "compact-v2": 7, "compact-v3": 7, full: 5 },
 };
 
 export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
@@ -132,7 +144,8 @@ const EXPORT_CONFIG: Record<ExportMarket, {
     eligibility: `u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`,
     // Full format is larger and showed a repeatable one-wave query wall improvement with 800-row batches.
     batchSize: 800,
-    // Compact is the default format; production totals did not consistently improve at 800 rows.
+    // Compact-v2 is the compatibility default and compact-v3 uses the same batch sizes.
+    // Production totals did not consistently improve at 800 rows.
     compactBatchSize: 1_000,
     // Compact starts with50 keys to reduce first-data query work without adding a query at current universe size.
     compactFirstBatchSize: 100,
@@ -214,7 +227,7 @@ function gzipJsonStream(
   level: number,
   metrics: ExportPerformanceMetrics,
   poolDiagnostics: PoolDiagnostics,
-  options: { discardOutput?: boolean } = {},
+  options: { discardOutput?: boolean; prefix?: string; suffix?: string } = {},
 ) {
   let compressor: ReturnType<typeof createGzip> | null = null;
   let stopHeartbeat = () => undefined;
@@ -360,7 +373,7 @@ function gzipJsonStream(
       });
 
       void (async () => {
-        await write("[");
+        await write(options.prefix ?? "[");
         await flush();
         let hasWrittenBatch = false;
         let batchIndex = 0;
@@ -391,7 +404,7 @@ function gzipJsonStream(
           hasWrittenBatch = true;
         }
         if (pendingBatchWrite) await pendingBatchWrite;
-        activeCompressor.end("]");
+        activeCompressor.end(options.suffix ?? "]");
       })().catch((error: unknown) => activeCompressor.destroy(error instanceof Error ? error : new Error("GZIP_STREAM_FAILED")));
     },
     cancel() {
@@ -509,12 +522,36 @@ export async function getPublicDailyExport(
           const queryStartedAt = performance.now();
           try {
             // node-postgres caches a named prepared statement per connection.
-            // compact and compact-v2 have different SQL text, so they must not share a name.
-            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v4`;
+            // Format-specific SQL texts must not share a prepared statement name.
+            const queryName = `public-daily-export-${market.toLowerCase()}-${format}-batch-v${format === "compact-v3" ? "1" : "4"}`;
             const serializedKeys = JSON.stringify(keys);
             const queryFlight = getOrLoadPublicDailyExportQuery(`${queryName}:${serializedKeys}`, () => queryWithPoolDiagnostics(pool, poolDiagnostics, (client) => client.query<ExportRow>({
               name: queryName,
-              text: `/* public-daily-export-market: ${market.toLowerCase()} */
+              text: format === "compact-v3" ? `/* public-daily-export-market: ${market.toLowerCase()} */
+      WITH requested AS (
+        SELECT market, code, name
+          FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
+      )
+      SELECT json_build_object(
+               'ticker', COALESCE(json_agg(json_build_array(r.market, r.code, r.name) ORDER BY r.market, r.code), '[]'::json),
+               'marketCap', COALESCE(json_agg(json_build_array(
+                 CASE WHEN f.market_cap > 0 AND f.market_cap < '1.7976931348623157e308'::double precision THEN f.market_cap ELSE NULL END,
+                 COALESCE(NULLIF(f.currency, ''), CASE WHEN r.market IN ('KOSPI', 'KOSDAQ') THEN 'KRW' ELSE 'USD' END),
+                 CASE WHEN f.observed_at IS NULL THEN NULL ELSE to_char(f.observed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
+                 CASE WHEN f.fetched_at IS NULL THEN NULL ELSE to_char(f.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END
+               ) ORDER BY r.market, r.code), '[]'::json),
+               'daily', COALESCE(json_agg(json_build_array(
+                 COALESCE(d.compact_candles, '[]'::json), d.latest_candle_date,
+                 CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
+                 COALESCE(d.returned_count, 0)::int
+               ) ORDER BY r.market, r.code), '[]'::json)
+             )::text AS items_json
+        FROM requested r
+        LEFT JOIN instrument_fundamental_snapshots f
+          ON f.market = r.market AND f.code = r.code
+        LEFT JOIN public_daily_export_candle_summaries d
+          ON d.market = r.market AND d.code = r.code
+              ` : `/* public-daily-export-market: ${market.toLowerCase()} */
       WITH requested AS (
         SELECT market, code, name
           FROM jsonb_to_recordset($1::jsonb) AS item(market text, code text, name text)
@@ -598,6 +635,7 @@ export async function getPublicDailyExport(
     const gzipLevel = getPublicDailyExportGzipLevel(market, format);
     return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
       discardOutput: options.cacheOnly,
+      ...(format === "compact-v3" ? { prefix: COMPACT_V3_PREFIX, suffix: "]}" } : {}),
     }), {
       status: 200,
       headers: {
@@ -618,11 +656,11 @@ export async function getPublicDailyExport(
 }
 
 export function getPublicDailyExportFromRequest(market: ExportMarket, requestedFormat: string | null) {
-  if (requestedFormat !== null && requestedFormat !== "full" && requestedFormat !== "compact" && requestedFormat !== "compact-v2") {
+  if (requestedFormat !== null && requestedFormat !== "full" && requestedFormat !== "compact" && requestedFormat !== "compact-v2" && requestedFormat !== "compact-v3") {
     return Response.json({ ok: false, error: "INVALID_FORMAT" }, {
       status: 400,
       headers: { "cache-control": "no-store" },
     });
   }
-  return getPublicDailyExport(market, requestedFormat === "full" ? "full" : requestedFormat === "compact" ? "compact" : "compact-v2");
+  return getPublicDailyExport(market, requestedFormat === "full" ? "full" : requestedFormat === "compact" ? "compact" : requestedFormat === "compact-v3" ? "compact-v3" : "compact-v2");
 }

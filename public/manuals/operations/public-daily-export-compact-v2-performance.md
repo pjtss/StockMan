@@ -1,5 +1,46 @@
 # 공개 일봉 gzip API 속도 개선 후속 실측 — 2026-11-30
 
+### compact-v3 batch-columnar candidate local replay — 2026-12-01
+
+동일한 API 의미를 더 빠르게 소비할 수 있는 표현을 찾기 위해 운영 compact-v2 gzip의 raw JSON을 가져와 exact source 값으로 compact-v3 후보를 재구성했다. Node.js v24.14.0에서 운영 batch 경계 KR 500×4+336, US100+1,000×4+911마다 `ticker`, `marketCap`, `daily` 각각의 value tuple 배열을 담는 columnar chunk를 만들었다. 응답 header의 `fields`가 tuple 열 이름과 순서를 설명하고, 같은 chunk/index의 세 배열이 같은 종목이다. `daily` 배열의 candle은 기존 8-field tuple을 유지했다. 후보를 decode해 기존 object-per-ticker로 되돌린 결과 전체 JSON 값, ticker 순서와 모든 candle/metadata의 deep equality가 양 시장에서 일치했다.
+
+Baseline raw와 compact-v3 parse를 34-round interleave, 첫6회 제외 n=28로 비교했다. Candidate gzip은 Node.js zlib `gzipSync` level7/windowBits12, 시장별 memLevel, chunk64KiB로 만들었다([Node.js v24.14.0 zlib API](https://nodejs.org/download/release/v24.14.0/docs/api/zlib.html#zlibgzipbuffer-options-callback)). 운영 source gzip bytes와 local stream output은 flush boundary 때문에 KR7B/US7B 다르게 재현됐으므로 표의 byte 절감은 운영 source gzip 크기와 local candidate output을 비교한 보수적 값이며, production gzip exact size로 간주하지 않는다.
+
+| 시장 | 운영 compact-v2 gzip → v3 replay | gzip 감소 | JSON.parse p50 v2 → v3 | p90 v2 → v3 |
+|---|---:|---:|---:|---:|
+| KR | 998,048 → 958,442B | 39,606B (3.97%) | 23.75 → 19.46ms (−18.1%) | 51.40 → 37.36ms (−27.3%) |
+| US | 2,314,780 → 2,163,470B | 151,310B (6.54%) | 159.98 → 114.35ms (−28.5%) | 215.21 → 177.31ms (−17.6%) |
+
+값은 local Windows Node JSON.parse와 zlib replay이며 운영 client completion, 사용자 LLM runtime, OCI query/write/CPU는 포함하지 않는다. Raw API schema 자체를 기본값에서 교체하지 않고 opt-in `?format=compact-v3`로 추가한다. v2/compact/full 기본·기존 format은 그대로 두고 v3는 same-index-aligned batch chunks, 8-candle tuple과 metadata를 fields로 명시한다. 이를 client가 기존 데이터로 lossless 복원하는 회귀 테스트를 둔다. 추가 format을 stale 전에 유지하려고 OCI process cache cap은 6→8 entries, activation/timer warm targets는 시장별 v3를 포함해 총 8개가 된다. 따라서 매 9분 refresh 작업이 기존보다 두 generation(약33%) 증가하므로 운영 stage timing·warm cycle 완료·public gzip HIT end-to-end를 배포 후 확인하고, 순차 completion p50/p90이나 DB timer 부담이 악화되면 warm target/format을 재조정한다. 사용자에게 실제 개선이 확인되기 전까지 compact-v3를 기본값으로 바꾸지 않는다.
+
+### 운영 gzip HIT 기준선 재측정 및 TLS HTTP/2 협상 확인 — 2026-12-01
+
+공개 운영 API를 동일 HTTP/1.1 keep-alive Node client로 KR/US 순차 교차 12회씩 호출했다. 첫2회/market은 warm-up으로 제외해 n=10/market을 계산했다. 각 gzip body를 모두 읽고 gunzip/JSON parse 후 top-level rows의 `ticker`, `marketCap`, `daily.candles`, candle tuple 길이8, 종목별 최대20봉을 확인했다.
+
+| market | status/cache | TTFB p50/p90 | completion p50/p90 | gzip/raw bytes | ticker/candles | raw SHA-256 |
+|---|---|---:|---:|---:|---:|---|
+| KR | 200/HIT | 48.32/84.16ms | 390.02/546.30ms | 998,048 / 4,392,521 | 2,336 / 46,720 | `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd` |
+| US | 200/HIT | 56.19/64.11ms | 870.20/1,055.30ms | 2,314,780 / 9,437,203 | 5,011 / 98,500 | `39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1` |
+
+모든 응답은 `application/gzip`, `Content-Encoding` 없음, HTTP/1.1 chunked였고 schema/tuple/max20 위반은0이다. 과거 기준선보다 completion p50은 이번 표본에서 길지만 TTFB는 약48–56ms이고, 이 단일 클라이언트 run은 측정 시점별 egress/network 또는 외부 load를 통제하지 않는다. 따라서 차이를 API code나 운영 CPU/Nginx 탓으로 귀속하지 않는다. HTTP/2도 Node TLS ALPN `h2` 시도로 확인했지만 endpoint가 `no application protocol` TLS alert를 반환해 연결이 성립하지 않았다. 현재 public ingress에 HTTP/2를 강제하는 변경은 근거가 없고 해당 전송 후보를 적용하지 않았다. runtime/API/DB/Nginx 설정은 바뀌지 않았으며 배포도 없다.
+
+### Gzip level 8/9 운영 payload replay 후보 기각 — 2026-12-01
+
+속도 개선 가능성을 확인하려고 운영 default API에서 읽은 KR/US raw gzip payload를 로컬 Node.js zlib로 재생했다. raw JSON을 재직렬화하지 않고 top-level item bytes를 나눠 현재 운영 batch 경계(KR 500×4+336, US 100+1,000×4+911)를 재구성했다. level7/8/9를 interleave 14회 실행하고 각 조건 첫4회를 제외해 n=10을 계산했다. `windowBits=12`, 시장별 현재 `memLevel`(KR8/US9), `chunkSize=64KiB`, default strategy, 기존 opening/flush/comma/write/final stream 동작을 유지했다. 각 결과 gunzip SHA-256과 raw byte 길이가 운영 input과 일치했다. 재생 gzip의 source 대비 1–2 byte 차이는 stream flush boundary 차이로 raw data parity에는 영향이 없다.
+
+| 시장 | level | gzip bytes | level7 대비 절감 | 압축 p50/p90 |
+|---|---:|---:|---:|---:|
+| KR | 7 | 998,047 | 기준 | 97.63 / 110.17ms |
+| KR | 8 | 997,833 | 214B (0.021%) | 104.04 / 118.77ms |
+| KR | 9 | 997,832 | 215B (0.022%) | 104.41 / 122.33ms |
+| US | 7 | 2,314,778 | 기준 | 724.90 / 858.96ms |
+| US | 8 | 2,313,364 | 1,414B (0.061%) | 683.91 / 1,180.02ms |
+| US | 9 | 2,313,364 | 1,414B (0.061%) | 689.07 / 907.28ms |
+
+후보는 gzip을 몇십~1,400 byte 더 줄이는 데 그쳤고 US p90 편차도 컸다. 압축 level을 높이면 크기가 줄 수 있지만 실행시간을 늘릴 수 있다는 Node.js 공식 zlib 문서의 설명과도 부합한다([zlib options](https://nodejs.org/api/zlib.html#class-options)). 기존 운영 HIT 완료시간이 KR/US 수백 ms인 조건에서 이 전송량 차이는 실사용 개선을 뒷받침하지 못하므로 production gzip level7을 유지한다. 이건 운영 서버의 압축시간 비교가 아니라 운영 raw bytes를 로컬에서 replay한 결과이며, 운영 CPU·동시성·network 영향을 측정하지 않았다. 재생 요약의 SHA는 KR `4da7b979f3d9b405ce4363e5416c1f0ee52794772cbd1dce5cb787c872fe8bfd`, US `39f0000a8054c903161248249d1e43dbbe68140a621083d26f0a9523da2be7c1`이다.
+
+운영 authenticated read-only timing에서 compact-v2/compact/full은 해당 activation 뒤 각각 1회씩만 관측했다. DB query elapsed는 batch 내부 중첩 누계이므로 total과 더하지 않으며, 한 cycle의 값으로 compact-v2가 느리거나 특정 DB stage가 원인이라고 판정하지 않는다. 다음 generation 개선은 format별 여러 natural cycle이 같은 방향의 stage 변화와 함께 반복될 때만 후보화한다. runtime/API/DB/Nginx 설정은 변경하지 않았고 배포도 없었다.
+
 ## Nginx upstream keepalive 후보 원복 배포 사후검증 — 2026-12-01
 
 원복 commit `9e23820c`가 `oci`와 검증 브랜치에 push됐고 OCI workflow [46546616594](https://github.com/pjtss/StockMan/actions/runs/46546616594)이 Verify, standalone package, upload, activate 전체 성공으로 완료됐다. 원격 activation 로그에서 PostgreSQL schema V185가 up-to-date, 각 시장 compact-v2/compact/full warm 성공, `nginx -t` syntax/test 성공, Discord command registration을 확인했다. `server_name "_"` conflict warning은 이전 baseline activation에도 기록된 기존 경고다. 운영 health GET은 HTTP200/`status: ok`였다. public API는 HTTP200, `application/gzip`, Content-Encoding 없음으로 응답했고 아래 검증을 통과했다.

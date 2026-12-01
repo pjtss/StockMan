@@ -3,7 +3,7 @@ import type { PublicDailyExportMarket } from "@/lib/public-daily-export-timing";
 
 const TTL_MS = 8 * 60_000;
 const STALE_GRACE_MS = 5 * 60_000;
-const MAX_ENTRIES = 6;
+const MAX_ENTRIES = 8;
 const MAX_ENTRY_BYTES = 16 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
 

@@ -81,10 +81,10 @@ function queryParameters(source, path) {
       limit: { type: "integer", minimum: 1, maximum: 300, default: 120 },
     },
     "/api/public/daily-export/kr": {
-      format: { type: "string", enum: ["full", "compact", "compact-v2"], default: "compact-v2", description: "기본 compact-v2는 compact와 같은 8개 열 tuple 봉에서 반복 candleEncoding/candleFields를 제거해 LLM context 사용량을 줄입니다. 기존 self-describing tuple-v1은 compact, 객체형 봉은 full입니다." },
+      format: { type: "string", enum: ["full", "compact", "compact-v2", "compact-v3"], default: "compact-v2", description: "compact-v3는 batch별 columnar chunk에서 같은 index의 ticker, marketCap, daily가 한 종목을 나타내며 필드 순서는 응답 fields가 정의합니다. default compact-v2는 종목별 객체와 8개 열 candle tuple을 반환하고, compact는 self-describing tuple-v1, full은 객체형 candle입니다." },
     },
     "/api/public/daily-export/us": {
-      format: { type: "string", enum: ["full", "compact", "compact-v2"], default: "compact-v2", description: "기본 compact-v2는 compact와 같은 8개 열 tuple 봉에서 반복 candleEncoding/candleFields를 제거해 LLM context 사용량을 줄입니다. 기존 self-describing tuple-v1은 compact, 객체형 봉은 full입니다." },
+      format: { type: "string", enum: ["full", "compact", "compact-v2", "compact-v3"], default: "compact-v2", description: "compact-v3는 batch별 columnar chunk에서 같은 index의 ticker, marketCap, daily가 한 종목을 나타내며 필드 순서는 응답 fields가 정의합니다. default compact-v2는 종목별 객체와 8개 열 candle tuple을 반환하고, compact는 self-describing tuple-v1, full은 객체형 candle입니다." },
     },
     "/api/public/instrument-fundamentals": {
       market: { type: "string", enum: ["KR", "US", "KOSPI", "KOSDAQ", "NAS", "NASDAQ", "NYS", "NYSE", "AMS", "AMEX"] },
@@ -387,14 +387,14 @@ async function makeOpenApi(allRoutes) {
       description: route.path === "/api/public/us-stock-metadata"
         ? "인증 없는 읽기 전용 티커 조회입니다. 공식 활성 COMMON_STOCK 마스터에서 ticker를 검증하고 회사 식별정보, 캐시된 SEC Company Facts, 저장된 시세 스냅샷과 freshness를 반환합니다. 요청 중 외부 시세 조회나 DB 쓰기는 하지 않습니다."
         : route.path.startsWith("/api/public/daily-export/")
-          ? "인증 없이 호출하는 국내 또는 미국 활성 COMMON_STOCK gzip 파일 다운로드입니다. 완료된 gzip snapshot은 프로세스별 메모리에 fresh 8분 동안 보관합니다. 만료 후 최대 5분은 X-Public-Daily-Export-Cache: STALE로 이전 snapshot을 즉시 반환하고 market/format별 중복 없는 백그라운드 갱신을 시작합니다. 따라서 stale grace 내 응답은 최대 13분 전 snapshot일 수 있습니다. 캐시는 서버 프로세스 간 공유되지 않으며 HTTP Cache-Control은 no-store입니다. STALE 응답은 원래 시세 관측 시각을 payload metadata에 유지합니다. cache MISS 또는 stale 유예 만료 후에는 해당 요청이 DB 조회와 gzip 생성을 기다립니다. 기본 format=compact-v2는 8개 tuple 열 순서 [date, open, high, low, close, volume, tradingValue, fetchedAt]를 사용하고 ticker마다 반복되는 schema 설명 필드를 제외합니다. format=compact는 self-describing tuple-v1과 candleFields를 포함하며, format=full은 객체형 JSON입니다. 종목별 일봉은 최대 20개입니다."
+          ? "인증 없이 호출하는 국내 또는 미국 활성 COMMON_STOCK gzip 파일 다운로드입니다. 완료된 gzip snapshot은 프로세스별 메모리에 fresh 8분 동안 보관합니다. 만료 후 최대 5분은 X-Public-Daily-Export-Cache: STALE로 이전 snapshot을 즉시 반환하고 market/format별 중복 없는 백그라운드 갱신을 시작합니다. 따라서 stale grace 내 응답은 최대 13분 전 snapshot일 수 있습니다. 캐시는 서버 프로세스 간 공유되지 않으며 HTTP Cache-Control은 no-store입니다. STALE 응답은 원래 시세 관측 시각을 payload metadata에 유지합니다. cache MISS 또는 stale 유예 만료 후에는 해당 요청이 DB 조회와 gzip 생성을 기다립니다. 기본 format=compact-v2는 종목별 객체와 8개 tuple 열 순서 [date, open, high, low, close, volume, tradingValue, fetchedAt]를 사용합니다. compact-v3는 batch별 columnar chunk를 반환하며 같은 index의 ticker, marketCap, daily 배열 항목이 한 종목을 뜻하고 각 배열 필드는 fields에 기록합니다. format=compact는 self-describing tuple-v1을 포함하며, format=full은 객체형 candle입니다. 종목별 일봉은 최대 20개입니다."
         : `${route.path === "/api/automation-settings" ? "Deprecated: 응답 헤더 Deprecation=true이며 관리자 feature-module 설정으로 대체되었습니다. " : ""}인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 ${source}의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.`,
       parameters: queryParameters(await readFile(join(root, source), "utf8"), route.path),
       security: [],
       responses: {
         "200": route.path.startsWith("/api/public/daily-export/")
           ? {
-            description: "다운로드 가능한 gzip 압축 JSON 파일. 압축 해제 후 각 종목 항목에는 ticker, marketCap, daily가 포함됩니다. compact-v2는 schema를 반복하지 않고 각 봉을 [date, open, high, low, close, volume, tradingValue, fetchedAt] 순서의 8개 tuple로 반환합니다. compact는 daily.candleEncoding=tuple-v1과 daily.candleFields를 포함하며, full은 객체형 봉입니다.",
+            description: "다운로드 가능한 gzip 압축 JSON 파일. compact-v2는 ticker, marketCap, daily를 종목별 객체로 반환합니다. compact-v3는 응답 fields에서 각 배열의 순서를 선언하고 chunks마다 같은 index로 정렬된 ticker, marketCap, daily 배열을 반환합니다. compact-v2/v3 daily candle은 [date, open, high, low, close, volume, tradingValue, fetchedAt] 순서의 8개 tuple이며 최대 20개입니다. compact는 candleEncoding=tuple-v1을 포함하고, full은 객체형 봉입니다.",
             headers: {
               "X-Public-Daily-Export-Cache": {
                 description: "MISS는 DB 조회와 gzip 생성, HIT은 fresh 프로세스 캐시, STALE은 stale-grace 응답과 단일 백그라운드 재검증입니다.",

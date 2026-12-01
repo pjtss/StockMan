@@ -87,9 +87,11 @@ describe("public gzip daily export", () => {
   it.each([
     ["KR", "compact", 5],
     ["KR", "compact-v2", 7],
+    ["KR", "compact-v3", 7],
     ["KR", "full", 5],
     ["US", "compact", 5],
     ["US", "compact-v2", 7],
+    ["US", "compact-v3", 7],
     ["US", "full", 5],
   ] as const)("uses configured gzip level for %s %s", (market, format, expectedLevel) => {
     expect(getPublicDailyExportGzipLevel(market, format)).toBe(expectedLevel);
@@ -238,6 +240,82 @@ describe("public gzip daily export", () => {
     expect(payload[0].daily.candles.length).toBeLessThanOrEqual(20);
     expect(sql).toContain("d.compact_candles");
     expect(name).toBe("public-daily-export-kr-compact-v2-batch-v4");
+  });
+
+  it("returns compact-v3 batch-columnar chunks with field order and value parity", async () => {
+    const rows = [
+      JSON.parse(makeRow("KOSPI", "005930", "KRW").item_json),
+      JSON.parse(makeRow("KOSDAQ", "000660", "KRW").item_json),
+    ];
+    const candleFields = ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"] as const;
+    const columnarBatch = {
+      ticker: rows.map((row) => [row.ticker.market, row.ticker.code, row.ticker.name]),
+      marketCap: rows.map((row) => [row.marketCap.value, row.marketCap.currency, row.marketCap.observedAt, row.marketCap.fetchedAt]),
+      daily: rows.map((row) => [
+        row.daily.candles.map((entry: Record<string, unknown>) => candleFields.map((field) => entry[field])),
+        row.daily.metadata.latestCandleDate,
+        row.daily.metadata.dataUpdatedAt,
+        row.daily.metadata.returnedCount,
+      ]),
+    };
+    queryMock
+      .mockResolvedValueOnce({ rows: [
+        { market: "KOSPI", code: "005930", name: "Example Common Stock" },
+        { market: "KOSDAQ", code: "000660", name: "Example Common Stock" },
+      ] })
+      .mockResolvedValueOnce({ rows: [{ items_json: JSON.stringify(columnarBatch, null, 2) }] });
+
+    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr?format=compact-v3"));
+    const compressed = Buffer.from(await response.arrayBuffer());
+    const payload = JSON.parse(gunzipSync(compressed).toString("utf8"));
+    const sql = (queryMock.mock.calls[1]?.[0] as { text: string }).text;
+    const name = (queryMock.mock.calls[1]?.[0] as { name: string }).name;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/gzip");
+    expect(response.headers.get("content-disposition")).toContain("daily-candles-kr-compact-v3.json.gz");
+    expect(response.headers.get("x-public-daily-export-cache")).toBe("MISS");
+    expect(payload.format).toBe("compact-v3");
+    expect(payload.alignment).toBe("same index within each chunk");
+    expect(payload.fields).toEqual({
+      ticker: ["market", "code", "name"],
+      marketCap: ["value", "currency", "observedAt", "fetchedAt"],
+      daily: ["candles", "latestCandleDate", "dataUpdatedAt", "returnedCount"],
+      candle: candleFields,
+    });
+    expect(payload.chunks).toEqual([columnarBatch]);
+    expect(payload.chunks[0].ticker.map((ticker: string[]) => ticker[1])).toEqual(["005930", "000660"]);
+    expect(payload.chunks[0].daily.every((daily: unknown[]) => Array.isArray(daily[0]) && daily[0].length <= 20 && daily[0].every((tuple: unknown) => Array.isArray(tuple) && tuple.length === 8))).toBe(true);
+    expect(sql).toContain("json_agg(json_build_array(r.market, r.code, r.name) ORDER BY r.market, r.code)");
+    expect(sql).toContain("COALESCE(d.compact_candles, '[]'::json)");
+    expect(name).toBe("public-daily-export-kr-compact-v3-batch-v1");
+    expect(getRecentPublicDailyExportTimings("KR")[0]).toMatchObject({ format: "compact-v3", tickerCount: 2 });
+  });
+
+  it("keeps compact-v3 chunks valid across database batch boundaries", async () => {
+    const universe = Array.from({ length: 501 }, (_, index) => ({
+      market: "KOSPI",
+      code: String(index + 1).padStart(6, "0"),
+      name: `Stock ${index + 1}`,
+    }));
+    const batchJson = (keys: typeof universe) => JSON.stringify({
+      ticker: keys.map((key) => [key.market, key.code, key.name]),
+      marketCap: keys.map(() => [null, "KRW", null, null]),
+      daily: keys.map(() => [[], null, null, 0]),
+    });
+    queryMock
+      .mockResolvedValueOnce({ rows: universe })
+      .mockResolvedValueOnce({ rows: [{ items_json: batchJson(universe.slice(0, 500)) }] })
+      .mockResolvedValueOnce({ rows: [{ items_json: batchJson(universe.slice(500)) }] });
+
+    const response = await getKrExport(new Request("http://localhost/api/public/daily-export/kr?format=compact-v3"));
+    const payload = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
+
+    expect(payload.chunks).toHaveLength(2);
+    expect(payload.chunks.map((chunk: { ticker: unknown[] }) => chunk.ticker.length)).toEqual([500, 1]);
+    expect(payload.chunks[0].ticker[0]).toEqual(["KOSPI", "000001", "Stock 1"]);
+    expect(payload.chunks[1].ticker[0]).toEqual(["KOSPI", "000501", "Stock 501"]);
+    expect(queryMock).toHaveBeenCalledTimes(3);
   });
 
   it("prewarms the eligible universe so the first export skips its cold universe query", async () => {
