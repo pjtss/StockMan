@@ -59,15 +59,6 @@
       "source": "app/api/collection-status/route.ts"
     },
     {
-      "path": "/api/cron/candle-cache/refresh",
-      "methods": [
-        "GET",
-        "POST"
-      ],
-      "access": "cron-guarded",
-      "source": "app/api/cron/candle-cache/refresh/route.ts"
-    },
-    {
       "path": "/api/cron/db-retention",
       "methods": [
         "POST"
@@ -542,6 +533,22 @@
       ],
       "access": "public-action",
       "source": "app/api/public/daily-cache/kr/refresh/route.ts"
+    },
+    {
+      "path": "/api/public/daily-cache/refresh",
+      "methods": [
+        "POST"
+      ],
+      "access": "public-action",
+      "source": "app/api/public/daily-cache/refresh/route.ts"
+    },
+    {
+      "path": "/api/public/daily-cache/refresh/status",
+      "methods": [
+        "GET"
+      ],
+      "access": "public-read-candidate",
+      "source": "app/api/public/daily-cache/refresh/status/route.ts"
     },
     {
       "path": "/api/public/daily-cache/us/refresh",

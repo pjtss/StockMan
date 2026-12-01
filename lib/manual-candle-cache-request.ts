@@ -3,7 +3,7 @@ export type ManualCandleCacheRequest = {
   timeframe: "D" | "W" | "M";
 };
 
-/** Strict request contract used by the authenticated manual refresh endpoint. */
+/** Strict request contract used by the public manual refresh endpoint. */
 export function parseManualCandleCacheRequest(value: unknown): ManualCandleCacheRequest | null {
   if (value == null || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;

@@ -13,6 +13,7 @@ const requestAuthenticationPattern = /(?:headers\.get\(["'](?:authorization|x-ap
 const publicDailyCacheActionPaths = new Set([
   "/api/public/daily-cache/kr/refresh",
   "/api/public/daily-cache/us/refresh",
+  "/api/public/daily-cache/refresh",
 ]);
 const publicDailyCacheActionHelper = "lib/public-daily-cache-refresh.ts";
 const publicDailyCacheCronPaths = [
@@ -178,6 +179,7 @@ function queryParameters(source, path) {
       timeframe: { type: "string", enum: ["D", "W", "M"], default: "D" },
     },
     "/api/stock/lookup": { market: { type: "string", enum: ["KR", "US"], default: "KR" }, codes: { type: "string", description: "쉼표 구분 최대 100개 코드." } },
+    "/api/public/daily-cache/refresh/status": { requestId: { type: "string", format: "uuid", required: true, description: "갱신 요청 응답의 requestId." } },
     "/api/kis/investor-flow": {
       code: { type: "string", pattern: "^\\d{6}$", required: true },
       market: { type: "string", default: "J" },
@@ -214,6 +216,7 @@ function responseSchema(path) {
     "/api/reports": { type: "object", required: ["ok", "reportType", "asOf", "timezone", "count", "markdown", "items"], properties: { ok: { const: true }, reportType: { type: "string" }, asOf: { type: "string", format: "date-time" }, timezone: { const: "Asia/Seoul" }, count: { type: "integer" }, markdown: { type: "string" }, items: { type: "array", items: { type: "object", additionalProperties: true } } } },
     "/api/reports/latest": { type: "object", required: ["ok", "reportType", "asOf", "timezone", "count", "markdown", "items"], properties: { ok: { const: true }, reportType: { type: "string" }, asOf: { type: "string", format: "date-time" }, timezone: { const: "Asia/Seoul" }, count: { type: "integer" }, markdown: { type: "string" }, items: { type: "array", items: { type: "object", additionalProperties: true } } } },
     "/api/collection-status": { type: "object", required: ["ok", "asOf", "sources"], properties: { ok: { const: true }, asOf: { type: "string", format: "date-time" }, sources: { type: "array", items: { type: "object", additionalProperties: true } } } },
+    "/api/public/daily-cache/refresh/status": { type: "object", required: ["ok", "requestId", "status"], properties: { ok: { type: "boolean" }, requestId: { type: "string", format: "uuid" }, runId: { type: "integer" }, status: { type: "string", enum: ["STARTING", "RUNNING", "SUCCESS", "PARTIAL", "FAILED", "SKIPPED"] }, startedAt: { type: ["string", "null"], format: "date-time" }, finishedAt: { type: ["string", "null"], format: "date-time" }, metrics: { type: "object", additionalProperties: true }, error: { type: "string" } } },
     "/api/health": { type: "object", required: ["status", "checkedAt", "responseTimeMs", "requestId"], properties: { status: { type: "string", enum: ["ok", "degraded"] }, checkedAt: { type: "string", format: "date-time" }, responseTimeMs: { type: "integer" }, requestId: { type: "string" } } },
     "/api/stock/lookup": { type: "object", required: ["names"], properties: { names: { type: "object", additionalProperties: { type: "string" } } } },
     "/api/disclosures": { type: "object", properties: { ok: { type: "boolean" }, date: { type: ["string", "null"], format: "date" }, window: { type: ["object", "null"] }, source: { type: "string" }, sort: { const: "publishedAt_desc" }, page: { type: ["integer", "null"] }, pageSize: { type: ["integer", "null"] }, items: { type: "array", items: { type: "object", additionalProperties: true, properties: { source: { type: "string" }, sourceType: { type: "string" }, title: { type: "string" }, summary: { type: "string" }, link: { type: "string" }, publishedAt: { type: ["string", "null"], format: "date-time" }, companyNames: { type: "array", items: { type: "string" } }, tickers: { type: "array", items: { type: "string" } }, contentStatus: { type: "string", enum: ["FULL", "METADATA_ONLY"] } } } }, total: { type: "integer" }, hasMore: { type: "boolean" } } },
@@ -472,7 +475,7 @@ for (const path of publicDailyCacheActionPaths) {
   if (requestAuthenticationPattern.test(source)) {
     routePolicyFailures.push(`Public daily-cache action must not inspect caller authentication: ${path}`);
   }
-  if (!source.includes("acquireAutomationLock") || !source.includes("loadLatestExecutedAutomationRun") || !source.includes("PUBLIC_REFRESH_MIN_INTERVAL_SECONDS = 3_600")) {
+  if (!source.includes("acquireAutomationLock") || !source.includes("loadLatestExecutedAutomationRun") || !/(?:PUBLIC|MANUAL)_REFRESH_MIN_INTERVAL_SECONDS = 3_600/.test(source)) {
     routePolicyFailures.push(`Public daily-cache action must preserve the distributed lock and minimum cooldown: ${path}`);
   }
   if (!source.includes("after(async") || !source.includes("lease.release()") || !source.includes("maxDuration = 5_400")) {

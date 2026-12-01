@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   after: vi.fn(),
   background: undefined as undefined | (() => Promise<void>),
-  authorized: true,
   acquireLock: vi.fn(),
   release: vi.fn(),
   enabled: true,
@@ -12,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   runKr: vi.fn(),
   runUs: vi.fn(),
   query: vi.fn(),
+  latestRun: vi.fn(),
 }));
 
 vi.mock("next/server", async (importOriginal) => {
@@ -20,21 +20,21 @@ vi.mock("next/server", async (importOriginal) => {
 });
 vi.mock("@/lib/automation-lock", () => ({ acquireAutomationLock: mocks.acquireLock }));
 vi.mock("@/lib/automation-run", () => ({ withAutomationRun: mocks.runWithAutomation }));
-vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: () => mocks.authorized }));
+vi.mock("@/lib/automation-run-repository", () => ({ loadLatestExecutedAutomationRun: mocks.latestRun }));
 vi.mock("@/lib/feature-module-settings", () => ({ loadFeatureModuleSettings: async () => ({ enabled: mocks.enabled }) }));
 vi.mock("@/lib/kr-daily-cache-job", () => ({ runKrDailyCacheNow: mocks.runKr }));
 vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query }) }));
 vi.mock("@/lib/us-daily-global-gate", () => ({ isDailyCandleAutomationEnabled: async () => mocks.globalEnabled }));
 vi.mock("@/lib/us-daily-price-cache-warm", () => ({ warmUsDailyPriceCache: mocks.runUs }));
 
-import { GET, POST } from "@/app/api/cron/candle-cache/refresh/route";
+import { POST } from "@/app/api/public/daily-cache/refresh/route";
+import { GET } from "@/app/api/public/daily-cache/refresh/status/route";
 
-const jsonRequest = (body: unknown) => new Request("https://example.test/api/cron/candle-cache/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const jsonRequest = (body: unknown) => new Request("https://example.test/api/public/daily-cache/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 describe("manual candle cache refresh route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.authorized = true;
     mocks.enabled = true;
     mocks.globalEnabled = true;
     mocks.after.mockImplementation((callback: () => Promise<void>) => { mocks.background = callback; });
@@ -42,14 +42,23 @@ describe("manual candle cache refresh route", () => {
     mocks.runWithAutomation.mockImplementation(async (_key: string, task: () => Promise<unknown>) => task());
     mocks.runKr.mockResolvedValue({ instrumentCount: 4, successCount: 4, failureCount: 0, savedCandleCount: 8 });
     mocks.runUs.mockResolvedValue({ instrumentCount: 4, successCount: 4, failureCount: 0, savedCandleCount: 8 });
+    mocks.latestRun.mockResolvedValue(null);
   });
 
-  it("requires cron authentication and validates the request before locking", async () => {
-    mocks.authorized = false;
-    expect((await POST(jsonRequest({ market: "US", timeframe: "D" }))).status).toBe(401);
-    mocks.authorized = true;
+  it("accepts a request without authentication and validates before locking", async () => {
+    expect((await POST(jsonRequest({ market: "US", timeframe: "D" }))).status).toBe(202);
+    vi.clearAllMocks();
     expect((await POST(jsonRequest({ market: "JP", timeframe: "D" }))).status).toBe(400);
     expect(mocks.acquireLock).not.toHaveBeenCalled();
+  });
+
+  it("enforces the public refresh cooldown and releases the shared lock", async () => {
+    mocks.latestRun.mockResolvedValue({ status: "SUCCESS", started_at: new Date().toISOString() });
+    const response = await POST(jsonRequest({ market: "US", timeframe: "D" }));
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: "DAILY_CACHE_REFRESH_COOLDOWN", intervalSeconds: 3_600 });
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.release).toHaveBeenCalledOnce();
   });
 
   it("queues only the requested market and timeframe and releases the shared lock", async () => {
@@ -68,7 +77,7 @@ describe("manual candle cache refresh route", () => {
   it("returns bounded run status metrics without exposing the stored summary", async () => {
     const requestId = "123e4567-e89b-12d3-a456-426614174000";
     mocks.query.mockResolvedValue({ rows: [{ id: "9", status: "PARTIAL", started_at: "2026-12-01T00:00:00.000Z", finished_at: null, summary: { instrumentCount: 4, failureCount: 1, failures: [{ code: "SECRET" }] } }] });
-    const response = await GET(new Request(`https://example.test/api/cron/candle-cache/refresh?requestId=${requestId}`));
+    const response = await GET(new Request(`https://example.test/api/public/daily-cache/refresh/status?requestId=${requestId}`));
     const body = await response.json();
     expect(body).toMatchObject({ ok: false, requestId, runId: 9, status: "PARTIAL", metrics: { instrumentCount: 4, failureCount: 1 } });
     expect(JSON.stringify(body)).not.toContain("SECRET");
