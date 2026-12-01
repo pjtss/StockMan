@@ -7,7 +7,7 @@ import { recordCompletedPublicDailyExportTiming, type CompletedPublicDailyExport
 import { getCachedPublicDailyExport, setCachedPublicDailyExport } from "@/lib/public-daily-export-response-cache";
 import { getOrLoadPublicDailyExportUniverse, type PublicDailyExportUniverseCacheStatus } from "@/lib/public-daily-export-universe-cache";
 import { getOrLoadPublicDailyExportQuery } from "@/lib/public-daily-export-query-flight";
-import { minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
+import { convertCompactV3BatchToCompactV4, minifyPublicDailyExportBatch } from "@/lib/public-daily-export-json";
 
 type ExportMarket = PublicDailyExportMarket;
 export type PublicDailyExportFormat = "full" | "compact" | "compact-v2" | "compact-v3" | "compact-v4";
@@ -66,6 +66,7 @@ type ExportPerformanceMetrics = {
   batchQueryCoalescedCount: number;
   batchWaveCount: number;
   batchQuerySamples: Array<{ completionMs: number; resultCodeUnits: number }>;
+  jsonTransformDurationMs: number;
   jsonMinifyDurationMs: number;
   gzipInputWriteCallbackDurationMs: number;
   gzipFlushCallbackDurationMs: number;
@@ -238,7 +239,7 @@ function gzipJsonStream(
   level: number,
   metrics: ExportPerformanceMetrics,
   poolDiagnostics: PoolDiagnostics,
-  options: { discardOutput?: boolean; prefix?: string; suffix?: string } = {},
+  options: { discardOutput?: boolean; prefix?: string; suffix?: string; skipBatchMinify?: boolean } = {},
 ) {
   let compressor: ReturnType<typeof createGzip> | null = null;
   let stopHeartbeat = () => undefined;
@@ -303,6 +304,7 @@ function gzipJsonStream(
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
           batchQuerySamples: metrics.batchQuerySamples,
+          jsonTransformDurationMs: Math.round(metrics.jsonTransformDurationMs),
           jsonMinifyDurationMs: Math.round(metrics.jsonMinifyDurationMs),
           gzipInputWriteCallbackDurationMs: Math.round(metrics.gzipInputWriteCallbackDurationMs),
           gzipFlushCallbackDurationMs: Math.round(metrics.gzipFlushCallbackDurationMs),
@@ -341,6 +343,7 @@ function gzipJsonStream(
           batchQueryCoalescedCount: metrics.batchQueryCoalescedCount,
           batchWaveCount: metrics.batchWaveCount,
           batchQuerySamples: metrics.batchQuerySamples,
+          jsonTransformDurationMs: timing.jsonTransformDurationMs,
           jsonMinifyDurationMs: timing.jsonMinifyDurationMs,
           gzipInputWriteCallbackDurationMs: timing.gzipInputWriteCallbackDurationMs,
           gzipFlushCallbackDurationMs: timing.gzipFlushCallbackDurationMs,
@@ -393,7 +396,7 @@ function gzipJsonStream(
           if (!batchItems) continue;
           firstTickerWriteAt ??= performance.now();
           const minifyStartedAt = performance.now();
-          const minifiedBatch = minifyPublicDailyExportBatch(batchItems);
+          const minifiedBatch = options.skipBatchMinify ? Buffer.from(batchItems, "utf8") : minifyPublicDailyExportBatch(batchItems);
           const minifyMs = performance.now() - minifyStartedAt;
           metrics.jsonMinifyDurationMs += minifyMs;
           // Minify the next ready DB batch while zlib processes the previous one.
@@ -499,6 +502,7 @@ export async function getPublicDailyExport(
       batchQueryCoalescedCount: 0,
       batchWaveCount: 0,
       batchQuerySamples: [],
+      jsonTransformDurationMs: 0,
       jsonMinifyDurationMs: 0,
       gzipInputWriteCallbackDurationMs: 0,
       gzipFlushCallbackDurationMs: 0,
@@ -553,7 +557,7 @@ export async function getPublicDailyExport(
                  CASE WHEN f.fetched_at IS NULL THEN NULL ELSE to_char(f.fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END
                ) ORDER BY r.market, r.code), '[]'::json),
                'daily', COALESCE(json_agg(json_build_array(
-                 ${format === "compact-v4" ? "candle_columns.candles" : "COALESCE(d.compact_candles, '[]'::json)"}, d.latest_candle_date,
+                 COALESCE(d.compact_candles, '[]'::json), d.latest_candle_date,
                  CASE WHEN d.data_updated_at IS NULL THEN NULL ELSE to_char(d.data_updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
                  COALESCE(d.returned_count, 0)::int
                ) ORDER BY r.market, r.code), '[]'::json)
@@ -563,19 +567,6 @@ export async function getPublicDailyExport(
           ON f.market = r.market AND f.code = r.code
         LEFT JOIN public_daily_export_candle_summaries d
           ON d.market = r.market AND d.code = r.code
-        ${format === "compact-v4" ? `CROSS JOIN LATERAL (
-          SELECT json_build_array(
-            COALESCE(json_agg(c.candle -> 0 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 1 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 2 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 3 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 4 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 5 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 6 ORDER BY c.ordinality), '[]'::json),
-            COALESCE(json_agg(c.candle -> 7 ORDER BY c.ordinality), '[]'::json)
-          ) AS candles
-          FROM json_array_elements(COALESCE(d.compact_candles, '[]'::json)) WITH ORDINALITY AS c(candle, ordinality)
-        ) candle_columns` : ""}
               ` : `/* public-daily-export-market: ${market.toLowerCase()} */
       WITH requested AS (
         SELECT market, code, name
@@ -644,7 +635,14 @@ export async function getPublicDailyExport(
           const itemsJson = result.rows[0]?.items_json;
           if (result.rows.length === 1 && typeof itemsJson === "string") {
             if (itemsJson.length === 0) throw new Error("EMPTY_PUBLIC_DAILY_EXPORT_BATCH");
-            yield itemsJson;
+            if (format === "compact-v4") {
+              const transformStartedAt = performance.now();
+              const transformed = convertCompactV3BatchToCompactV4(itemsJson);
+              metrics.jsonTransformDurationMs += performance.now() - transformStartedAt;
+              yield transformed;
+            } else {
+              yield itemsJson;
+            }
           } else {
             for (const row of result.rows) {
               if (typeof row.item_json !== "string") throw new Error("EMPTY_PUBLIC_DAILY_EXPORT_BATCH");
@@ -660,6 +658,7 @@ export async function getPublicDailyExport(
     const gzipLevel = getPublicDailyExportGzipLevel(market, format);
     return new Response(gzipJsonStream(items, gzipLevel, metrics, poolDiagnostics, {
       discardOutput: options.cacheOnly,
+      ...(format === "compact-v4" ? { skipBatchMinify: true } : {}),
       ...(format === "compact-v3" ? { prefix: COMPACT_V3_PREFIX, suffix: "]}" } : {}),
       ...(format === "compact-v4" ? { prefix: COMPACT_V4_PREFIX, suffix: "]}" } : {}),
     }), {

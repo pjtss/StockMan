@@ -32,6 +32,23 @@ v4 gzip body는 KR179,758B(18.01%), US436,292B(18.85%) 감소했다. 해제 JSON
 
 이는 단일 client·단일 운영 구간의 HIT n=10/조합으로 population percentile이나 독립적인 부하 시험은 아니다. 두 순서와 시장을 interleave했지만 시간에 따른 server/network variation을 제거하지 못한다. 그럼에도 양 시장에서 gzip bytes, parse p50, body p50 및 전체 completion p50/p90가 모두 감소했고 전체 데이터 동등성이 검증되어 v4를 opt-in 성능 포맷으로 유지한다. 기존 공개 API 기본 응답 계약과 기존 소비자 호환성을 위해 default compact-v2는 바꾸지 않았다. API consumers는 `?format=compact-v4`를 명시해야 한다. 다음 성능 조사는 fresh MISS의 SQL/query/gzip stage와 반복 자연 warm cycle의 CPU/DB 부담을 따로 측정한다.
 
+### compact-v4 fresh generation 내부 계측과 빠른 SQL 후보 — 2026-12-01
+
+마지막 운영 프로세스 activation cache warm이 남긴 `getRecentPublicDailyExportTimings`를 read-only `exportTimingsOnly` 진단 응답으로 확인했다. 여기서 `universeCacheStatus=HIT`은 종목 universe 메모리 캐시 hit이고, 아래 응답은 각각 새 gzip cache를 생성한 API cache MISS다. warm 호출은 sequential이므로 이 표본은 통제 실험이 아니라 실제 생성 경로를 찾는 진단 근거다. `batchQueryWallMs`는 parallel wave wall time이며 `batchQueryDurationMs`는 개별 SQL 수행시간의 합이다.
+
+| 시장/format | batch 수 | batch SQL wall | SQL 시간 합 | JSON minify | gzip write callback 합 | API 생성 완료 | gzip bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| KR compact-v2 | 5 | 1,785ms | 7,294ms | 226ms | 688ms | 2,501ms | 998,048 |
+| KR compact-v3 | 5 | 306ms | 1,198ms | 194ms | 1,083ms | 1,402ms | 958,346 |
+| KR compact-v4 | 5 | 1,395ms | 5,586ms | 200ms | 588ms | 2,007ms | 818,287 |
+| US compact-v2 | 6 | 2,395ms | 10,726ms | 404ms | 1,300ms | 3,690ms | 2,314,780 |
+| US compact-v3 | 6 | 894ms | 3,274ms | 295ms | 1,105ms | 1,904ms | 2,163,289 |
+| US compact-v4 | 6 | 6,495ms | 29,047ms | 523ms | 3,110ms | 7,995ms | 1,879,133 |
+
+V4 소비자 응답 크기는 가장 작지만 fresh generation에서는 특히 US가 v2보다4.3초, 빠른 v3 SQL 경로보다6.1초 느렸다. 첫 구현이 SQL에서 각 candle tuple array를 여덟 번 `json_array_elements`/`json_agg`해 열 배열을 만들면서 DB 작업을 크게 늘린 것이 원인이다. 이를 확인하려고 운영 v3 batch 응답을 local Node.js로 parse하고 tuples를 column으로 transpose한 뒤 JSON.stringify/gzipSync로 replay했다. 34회 interleave, 앞6회 제외 n=28에서 v4 batch를 구성하는 parse+transpose p50/p90은 KR13.43/79.44ms, US60.16/277.14ms; stringify는 KR17.33/22.96ms, US50.87/88.80ms였다. 전체 raw output은 운영 v4 대비3B 차이(KR)/동일(US)였고, decode한 chunks의 전체 JSON 값은 양쪽 운영 v4 payload와 deep equality였다. gzipSync replay의 KR819,264B/US1,878,510B는 production stream의 exact size가 아니지만 운영 v4 크기와 각각977B/623B 차이다.
+
+새 구현은 v4 응답 contract를 유지하고 DB에서는 더 빠른 v3 batch JSON을 가져와 Node에서 한 batch씩 v4 candle columns로 변환한다. `JSON.stringify` 결과는 이미 compact이므로 v4 batch에서 별도 whitespace minifier도 생략한다. 이 후보는 운영 MISS timing에서 추가 확인해야 하며 로컬 replay만으로 실제 개선 완료라고 판정하지 않는다. 재발 방지로 운영 timing에 SQL, transform, minify, gzip write stage를 분리 기록한다. 배포 후 KR/US activation warm 로그에서 gzip 완료를 확인하고 fresh generation timing을 재비교한다.
+
 ## compact-v3 OCI 배포 후 운영 API A/B — 2026-12-01
 
 Commit `3f0f7a24` 배포 workflow [46566146770](https://github.com/pjtss/StockMan/actions/runs/46566146770)이 Verify, Package, Upload, Activate 모두 성공했다. 같은 HTTPS HTTP/1.1 keep-alive 연결에서 `compact-v2`/`compact-v3`를 시장별 12회 교차 호출하고 format별 첫2회를 제외해 각각 n=10을 계산했다. 모든 응답은 HTTP200, `application/gzip`, `Content-Encoding` 없음, `X-Public-Daily-Export-Cache: HIT`였다.

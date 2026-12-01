@@ -13,6 +13,7 @@ export type CompletedPublicDailyExportTiming = {
   batchQueryCoalescedCount: number;
   batchWaveCount: number;
   batchQuerySamples: Array<{ completionMs: number; resultCodeUnits: number }>;
+  jsonTransformDurationMs: number;
   jsonMinifyDurationMs: number;
   gzipInputWriteCallbackDurationMs: number;
   gzipFlushCallbackDurationMs: number;
