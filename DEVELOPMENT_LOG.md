@@ -20,12 +20,38 @@
 
 ### 개선 과제
 - 기존 API에는 시간봉 신호가 없었다. 반복 감지는 회귀 테스트, `insufficientSixtyMinuteDataCount`·`staleSixtyMinuteDataCount`, 배포 후 coverage 비교로 한다.
-- 개선 과제 ID: CI-2026-12-03-001
+- 개선 과제 ID: CI-2026-12-03-002
 - 성과 판정: PARTIAL
 - 근거: 구현·운영 검증 완료 전이며, 배포 뒤 실제 종목 coverage와 응답 시간을 측정해야 한다.
 
 ### 커밋·푸시·배포
 - 커밋·푸시·배포: 검증 완료, 실행 대기.
+
+## [2026-12-03] 유형별 문서 작성 템플릿·보안 표준 추가
+
+### 목표
+- 문서 작성을 유형별 공통 구조로 정형화하고 민감정보 공개를 방지하는 기준을 추가해 최신 `oci` 운영 기준으로 배포한다.
+
+### 반영
+- `docs/development/document-standards.md`에 공통 메타데이터, 5개 문서 유형별 필수 항목·복사 템플릿, 보안·공개 검토와 변경 완료 기준을 추가했다.
+- `docs/development/README.md`에서 표준을 연결했다. 기존 문서 일괄 변환은 하지 않는다.
+
+### 검증
+- 원격 `origin/oci` 기준 별도 worktree에서 `npm ci --no-audit --no-fund` 통과(206 packages). `npm run docs:check` 통과(검색 문서 467건, 공개 매뉴얼 511건, migration V186까지 확인).
+- `npm run deploy:verify` 통과: dependency audit 취약점 0건, OCI activation preflight, 전체 테스트 299개 파일 중 298개 통과·1개 skip, 1,749개 테스트 통과·3개 skip, typecheck, production build, standalone HTTP/API·Chrome desktop/390px mobile smoke, docs/API/auth/KIS/cron gates.
+- 보안 검토: 신규 표준·템플릿에 실제 credential, 개인정보, 운영 내부 주소가 없다. 공개 카탈로그 생성기의 credential scan과 전용 보안/auth 문서 제외 검사 통과. 공개등급 미검토·판단 불확실 문서는 내부 전용으로 분류해 제외 정책에 등록하도록 명시했다.
+
+### 다음 개선
+- 신규·주요 개정 문서에서 유형별 템플릿 사용성을 살펴 필수 항목 누락이 반복될 때만 자동 검사를 보강한다.
+
+### 개선 과제
+- 정형 문서 템플릿의 실제 사용과 공개 전 민감정보 검사를 추적한다.
+- 개선 과제 ID: CI-2026-12-03-001
+- 성과 판정: PARTIAL
+- 근거: 표준·템플릿과 보안 공개 검토를 완료하고 deploy:verify도 통과했다. 커밋·push-triggered 배포 및 운영 health 확인은 아직 수행 전이다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. 검증을 완료한 뒤 상태를 갱신한다.
 
 ## [2026-12-02] 규칙 문서 개선 범위와 검증 계약 정리
 

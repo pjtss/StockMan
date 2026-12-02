@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 466,
+  "documentCount": 467,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -5028,6 +5028,38 @@
       ]
     },
     {
+      "id": "development-document-standards",
+      "title": "프로젝트 문서 작성·보안 표준",
+      "category": "development",
+      "format": "md",
+      "description": "이 표준은 새 문서와 크게 개정하는 문서의 구조, 최신성, 공개 여부를 일관되게 관리한다. 기존 문서를 일괄 변환하지 않는다. 수정할 때 해당 문서의 내용과 독자에게 맞는 유형을 선택하고, 중복되는 계약은 정본에 두고 링크로 연결한다.",
+      "url": "/manuals/development/document-standards.md",
+      "indexUrl": "/manuals/development/README.md",
+      "relatedPaths": [
+        "docs/architecture/documentation-and-srp.md",
+        "docs/development/delivery-lifecycle.md",
+        "docs/operations/continuous-improvement.md"
+      ],
+      "sourcePath": "docs/development/document-standards.md",
+      "related": [
+        {
+          "title": "문서 관리·SRP 검증 기준",
+          "url": "/manuals/architecture/documentation-and-srp.md",
+          "sourcePath": "docs/architecture/documentation-and-srp.md"
+        },
+        {
+          "title": "기획·개발·테스트·배포·개선 생명주기",
+          "url": "/manuals/development/delivery-lifecycle.md",
+          "sourcePath": "docs/development/delivery-lifecycle.md"
+        },
+        {
+          "title": "지속 개선 운영 기준",
+          "url": "/manuals/operations/continuous-improvement.md",
+          "sourcePath": "docs/operations/continuous-improvement.md"
+        }
+      ]
+    },
+    {
       "id": "development-readme",
       "title": "개발 문서 인덱스",
       "category": "development",
@@ -5038,7 +5070,8 @@
       "relatedPaths": [
         "docs/development/conventions.md",
         "docs/development/delivery-lifecycle.md",
-        "docs/architecture/documentation-and-srp.md"
+        "docs/architecture/documentation-and-srp.md",
+        "docs/development/document-standards.md"
       ],
       "sourcePath": "docs/development/README.md",
       "related": [
@@ -5056,6 +5089,11 @@
           "title": "문서 관리·SRP 검증 기준",
           "url": "/manuals/architecture/documentation-and-srp.md",
           "sourcePath": "docs/architecture/documentation-and-srp.md"
+        },
+        {
+          "title": "프로젝트 문서 작성·보안 표준",
+          "url": "/manuals/development/document-standards.md",
+          "sourcePath": "docs/development/document-standards.md"
         }
       ]
     },
