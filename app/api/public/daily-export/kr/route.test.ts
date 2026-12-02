@@ -88,12 +88,12 @@ describe("public gzip daily export", () => {
     ["KR", "compact", 5],
     ["KR", "compact-v2", 7],
     ["KR", "compact-v3", 7],
-    ["KR", "compact-v4", 2],
+    ["KR", "compact-v4", 4],
     ["KR", "full", 5],
     ["US", "compact", 5],
     ["US", "compact-v2", 7],
     ["US", "compact-v3", 7],
-    ["US", "compact-v4", 2],
+    ["US", "compact-v4", 4],
     ["US", "full", 5],
   ] as const)("uses configured gzip level for %s %s", (market, format, expectedLevel) => {
     expect(getPublicDailyExportGzipLevel(market, format)).toBe(expectedLevel);

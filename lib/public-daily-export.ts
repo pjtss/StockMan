@@ -36,8 +36,8 @@ const COMPACT_V4_HEADER = JSON.stringify({
 const COMPACT_V4_PREFIX = `${COMPACT_V4_HEADER.slice(0, -1)},"chunks":[`;
 
 const PUBLIC_EXPORT_GZIP_LEVEL: Record<ExportMarket, Record<PublicDailyExportFormat, number>> = {
-  KR: { compact: 5, "compact-v2": 7, "compact-v3": 7, "compact-v4": 2, full: 5 },
-  US: { compact: 5, "compact-v2": 7, "compact-v3": 7, "compact-v4": 2, full: 5 },
+  KR: { compact: 5, "compact-v2": 7, "compact-v3": 7, "compact-v4": 4, full: 5 },
+  US: { compact: 5, "compact-v2": 7, "compact-v3": 7, "compact-v4": 4, full: 5 },
 };
 
 export function getPublicDailyExportGzipLevel(market: ExportMarket, format: PublicDailyExportFormat) {
