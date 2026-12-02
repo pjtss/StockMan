@@ -28,7 +28,7 @@
 - 커밋: `b600fc1d` 기능 반영, `2645c103` 원격 `oci`와 동시 문서 커밋 병합.
 - 푸시: `2645c103a12653f5de6990eeda560b702da07d06`까지 `oci` 반영.
 - 운영 반영 확인: 이후 운영 `GET /api/scan/daytrade?market=KR&limit=1`이 HTTP 200, `timeframes=[D,60m]`, `latest completed 60-minute close >= EMA(10)`, `minimumBars=10`, `failClosed=true`를 반환했다. 운영 `/api/health`도 HTTP 200/status `ok` (2026-12-02T17:03:35Z)이며 기능 코드 반영은 확인했다. 해당 SHA의 GitHub Actions run은 API 조회상 생성되지 않아 CI 실행 기록은 미확인이다.
-- 남은 운영 위험: 미국 `GET /api/scan/daytrade?market=US&limit=1`은 연속 2회 Gateway HTTP 504(각 최대 90초 대기)였다. 원인과 기존 경로 대비 영향을 아직 분리하지 못했으므로 미국 단타 응답 성능은 미완료로 두고 후속 진단한다. 국내 API의 검증 시점 응답은 HTTP 200/`COMPLETED`였지만 당일 `analyzedCount=0`, `qualifiedCount=0`이라 실제 후보 커버리지는 미확인이다.
+- 남은 운영 위험: 미국 `GET /api/scan/daytrade?market=US&limit=1`은 연속 2회 Gateway HTTP 504(각 최대 90초 대기)였다. 60분봉 게이트를 타지 않는 기존 `GET /api/scan/multi-timeframe-recommendations?market=US&mode=all&limit=1`도 HTTP 504라서 60분봉만의 병목으로 특정할 수 없다. 로컬 PostgreSQL 5432/5433 모두 미접속이라 운영 쿼리 비교 재현은 불가능했다. 원인과 기존 경로 대비 영향을 분리하기 전까지 미국 단타 응답 성능은 미완료다. 국내 API의 검증 시점 응답은 HTTP 200/`COMPLETED`였지만 당일 `analyzedCount=0`, `qualifiedCount=0`이라 실제 후보 커버리지는 미확인이다.
 
 ## [2026-12-03] 유형별 문서 작성 템플릿·보안 표준 추가
 
