@@ -1,3 +1,30 @@
+## [2026-12-02] 규칙 문서 개선 범위와 검증 계약 정리
+
+### 목표
+- 규칙 중복을 줄이고 작업 유형별 기록·배포 기준, 문서 우선순위, 자동 검사 보장 범위를 일관되게 명시한다.
+
+### 반영
+- AGENTS.md의 반복된 미국장 이벤트·FDA·역분할·촉매 규칙을 하나씩만 유지하고, 읽기 전용 조사와 변경 작업의 기록 항목을 구분했다.
+- docs/development/delivery-lifecycle.md에 문서별 역할·충돌 우선순위, 작업 유형별 산출물·배포 적용, 검사별 보장 한계를 추가했다.
+- docs/operations/continuous-improvement.md를 생명주기 문서의 작업 유형별 기록 정책에 연결했다.
+
+### 검증
+- npm run docs:check 통과: 이벤트 데이터 validator 9종, API surface 112개 route/62개 공개 GET, 문서 카탈로그 466개/8개 범주, 문서·migration 계약 통과.
+- npm run deploy:verify 통과: 테스트 298개 파일 통과·1개 skip, 테스트 1,749개 통과·3개 skip, 타입 검사, production build, standalone HTTP/API/Chrome desktop·mobile smoke 포함.
+- 문서 변경 범위의 보안 검토에서 자격증명·비밀정보 유입 및 배포 차단 우려를 찾지 못했다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. 배포 검증 통과 후 OCI workflow 실행을 위해 commit/push하며, workflow 종료와 운영 health 확인 결과는 후속 기록한다.
+
+### 다음 개선
+- 규칙별 자동 검사 또는 수동 근거 절차가 문서와 CI에서 계속 유효한지 정기 검토한다.
+
+### 개선 과제
+- 반복 규칙과 완료 기준 차이를 정본·링크·작업 유형별 기준으로 통합했다.
+- 개선 과제 ID: CI-2026-12-02-005
+- 성과 판정: PARTIAL
+- 근거: 문서 게이트와 전체 deploy:verify는 통과했으나 OCI 배포 및 운영 health 확인은 아직 남아 있다.
+
 
 ## [2026-12-02] 작업 완료 후 보안 검수·배포를 기본 게이트로 지정
 
