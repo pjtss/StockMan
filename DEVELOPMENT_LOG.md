@@ -14,7 +14,7 @@
 - 문서 변경 범위의 보안 검토에서 자격증명·비밀정보 유입 및 배포 차단 우려를 찾지 못했다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미실행. 배포 검증 통과 후 OCI workflow 실행을 위해 commit/push하며, workflow 종료와 운영 health 확인 결과는 후속 기록한다.
+- 커밋·푸시·운영 배포 완료: 보안 검수 후 commit `531df77d4f605f387d24434da9ad3d465da3c597`을 `oci`에 push했다. GitHub Actions `Deploy OCI` run [#1707](https://github.com/pjtss/StockMan/actions/runs/46864025429)의 검증·패키징·SSH·업로드·활성화가 모두 성공했다. 운영 `GET /api/health`는 HTTP 200, `status: ok`이며, `git ls-remote`의 `oci` HEAD가 해당 SHA와 일치한다.
 
 ### 다음 개선
 - 규칙별 자동 검사 또는 수동 근거 절차가 문서와 CI에서 계속 유효한지 정기 검토한다.
@@ -22,8 +22,8 @@
 ### 개선 과제
 - 반복 규칙과 완료 기준 차이를 정본·링크·작업 유형별 기준으로 통합했다.
 - 개선 과제 ID: CI-2026-12-02-005
-- 성과 판정: PARTIAL
-- 근거: 문서 게이트와 전체 deploy:verify는 통과했으나 OCI 배포 및 운영 health 확인은 아직 남아 있다.
+- 성과 판정: IMPROVED
+- 근거: 문서 게이트·전체 deploy:verify, OCI 자동 배포, 운영 health 확인이 모두 통과했다.
 
 
 ## [2026-12-02] 작업 완료 후 보안 검수·배포를 기본 게이트로 지정
