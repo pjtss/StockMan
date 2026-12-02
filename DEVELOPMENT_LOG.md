@@ -32,7 +32,7 @@
 - 범위/변경: `public/api-reference.md`에 무인증 및 설정 조건부 무인증 POST 39개 경로와 기능·요청 요약·주요 제한을 정리했다. `/openapi.json`은 외부 읽기 전용 계약으로 GET만 유지한다. `docs/api/README.md`와 발행본 `public/manuals/api/README.md`에 route 추가 시 POST 전체와 handler 인증 가드를 대조하는 관리 기준을 연결했다.
 - 근거/분류: 최신 route inventory의 POST 44개와 실제 route handler를 확인했다. `/api/bullish-rss` 저장 POST, KIS realtime 수신, 일반·시장별 일봉 갱신 POST도 요청자 인증이 없어 포함했다. Telegram webhook은 `TELEGRAM_WEBHOOK_SECRET` 설정 시에만 secret header 검증을 하므로 미설정 조건을 표시했다. 다음 단계에서 공개 Nginx 프록시와 실제 handler를 확인해 cron POST 26개도 무인증임을 발견하여 포함했다. Discord 서명 및 사용자 데이터 세션/증명값이 필요한 API는 제외했다.
 - 검증: `node scripts/api-surface.mjs check` (112 routes, 공개 GET 62) 및 `node docs/api/document-catalog.mjs check` (466 documents, 8 categories) 통과. route inventory POST 44개와 handler를 대조하고, 무인증 39개와 Telegram 설정 조건부 1개를 매뉴얼 표에서 확인했다. 전체 `npm run deploy:verify` 통과: dependency audit 취약점 0, 298개 테스트 파일 통과(1 skipped), 1,749 tests passed(3 skipped), typecheck, docs/migration, API surface, verify-scope, KIS boundary, Bearer-auth, OCI cron gates, production build, standalone API/HTML/static chunks 및 Chrome desktop/mobile smoke 통과.
-- Git·배포: 새 원격 기준 `c0760f5d` 위에서 검증을 다시 수행하고 문서 전용 commit을 push한다. Deploy OCI 성공과 운영 health/API 매뉴얼 GET을 확인한다.
+- Git·배포: 원격 `oci` 기준 `1b3ecc2a`에서 재검증 후 `cdc69c28` (`docs(api): document unauthenticated POST routes`)을 push했다. Deploy OCI run [#46850139022](https://github.com/pjtss/StockMan/actions/runs/46850139022)의 Verify·Package·Upload·Activate가 모두 성공했다. 배포 후 운영 `GET /api/health`와 `GET /api-reference.md`는 모두 HTTP 200, health `status: ok`; 새 매뉴얼 응답에서 cron 경로와 39개 표기를 확인했다.
 
 
 ### 2026-12-02 — compact-v4 운영 전송 및 gzip level2 후보 재평가
