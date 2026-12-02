@@ -14,16 +14,16 @@
 - 문서 게이트가 갱신한 `public/manuals/development/delivery-lifecycle.md`, `public/manuals/operations/deployment-checklist.md`, `public/document-catalog.json`을 소스와 함께 반영한다. 빌드의 자동 변경인 `next-env.d.ts`와 `tsconfig.json`은 원격 기준으로 복구했다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·운영 배포: 미실행. 전체 검증은 통과했고 문서 게이트를 다시 확인한 후 커밋·푸시한다. `Deploy OCI` workflow 성공 및 운영 health 확인은 push 이후 대기.
+- 커밋·푸시·운영 배포 완료: 보안 검수 후 commit `c0760f5d7f0e04a7f161dc466f4f1fe9626b784e`를 `oci`에 push했다. `Deploy OCI` run [#1703](https://github.com/pjtss/StockMan/actions/runs/46841826333) Verify·Package·Upload·Activate 모두 성공했고, run 로그에서 migration 186 up-to-date 및 release warming을 확인했다. 운영 `GET /api/health`는 HTTP 200, `status: ok`였으며 `git ls-remote`의 `oci` HEAD도 해당 SHA와 일치한다.
 
 ### 다음 개선
-- 변경 문서만 커밋·푸시하고 `Deploy OCI` workflow 결과, 운영 `/api/health`, 적용 commit을 확인한다.
+- 이후에도 모든 변경은 보안 검수, 전체 배포 검증, 운영 배포와 적용 SHA/health 확인을 마친 뒤 완료 처리한다.
 
 ### 개선 과제
 - 업무 변경이 테스트 통과만으로 완료 처리되는 간극을 최우선 지침과 실행 체크리스트에 연결해 차단한다.
 - 개선 과제 ID: CI-2026-12-02-004
-- 성과 판정: PARTIAL
-- 근거: 원격 최신 브랜치 기준 문서와 생성 매뉴얼에 정책을 반영하고 보안 검토 및 전체 배포 검증을 통과했으나 실제 push-triggered 배포와 운영 health 확인은 아직 수행 전이다.
+- 성과 판정: IMPROVED
+- 근거: 최우선 지침·개발/운영 문서와 생성 매뉴얼에 보안 검수·배포 완료 게이트를 반영했고, 전체 배포 검증, OCI workflow activation, 운영 health 및 적용 SHA 확인을 마쳤다.
 
 ### 2026-12-02 — compact-v4 운영 전송 및 gzip level2 후보 재평가
 - 목적/범위: 속도 최우선 일봉 gzip API의 운영 HIT에서 기본 compact-v2와 compact-v4 전송·완료시간을 대조하고, 현재 v4 gzip level4를 level2로 더 낮출 수 있는지 byte-exact replay로 평가했다.
