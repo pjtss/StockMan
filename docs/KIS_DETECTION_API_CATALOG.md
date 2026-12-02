@@ -1,5 +1,7 @@
 # KIS 종목 탐지 API 카탈로그
 
+이 문서의 공개 KIS 시세·시장 데이터 GET은 호출자 인증 없이 사용할 수 있다. 공개 명세는 `/openapi.json` 및 [API 매뉴얼](/api-reference.md)을 참고한다. 서버 내부 KIS 자격증명은 응답하지 않으며, 데이터 사용 이력은 `kis_signal_snapshots`에 기록될 수 있다. `/api/kis/realtime/approval`은 WebSocket 승인키 발급 경로이므로 공개 데이터 API 범위에서 제외한다.
+
 이 문서는 KIS Developers 공식 API와 공식 GitHub 샘플을 기준으로, 종목 탐지에 사용할 수 있는 API를 데이터 원천·탐지 목적·현재 프로젝트 연결 상태로 관리한다.
 
 ## 우선 적용 API

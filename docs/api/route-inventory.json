@@ -39,7 +39,7 @@
         "GET",
         "POST"
       ],
-      "access": "public-read-and-action",
+      "access": "write-or-action",
       "source": "app/api/bullish-rss/route.ts"
     },
     {
@@ -63,7 +63,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/db-retention/route.ts"
     },
     {
@@ -71,7 +71,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/discord-delivery-retry/route.ts"
     },
     {
@@ -79,7 +79,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/health-probe-snapshot/route.ts"
     },
     {
@@ -87,7 +87,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/instrument-fundamentals/route.ts"
     },
     {
@@ -95,7 +95,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/kr-bollinger-band/route.ts"
     },
     {
@@ -103,7 +103,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/kr-bollinger-middle-lower/route.ts"
     },
     {
@@ -111,7 +111,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/kr-daily-cache/route.ts"
     },
     {
@@ -119,7 +119,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/kr-golden-cross/route.ts"
     },
     {
@@ -127,7 +127,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/market-rss/route.ts"
     },
     {
@@ -135,7 +135,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/sec-company-facts/route.ts"
     },
     {
@@ -143,7 +143,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/sec-edgar/route.ts"
     },
     {
@@ -151,7 +151,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/sec-smallcap-share-facts/route.ts"
     },
     {
@@ -159,7 +159,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/sync-filings/route.ts"
     },
     {
@@ -167,7 +167,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-bollinger-band/route.ts"
     },
     {
@@ -175,7 +175,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-bollinger-middle-lower/route.ts"
     },
     {
@@ -183,7 +183,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-breaking-news-forwarder/route.ts"
     },
     {
@@ -191,7 +191,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-daily-breakout/route.ts"
     },
     {
@@ -199,7 +199,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-daily-cache/route.ts"
     },
     {
@@ -207,7 +207,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-daily-indicators/route.ts"
     },
     {
@@ -215,7 +215,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-daily-open-cache/route.ts"
     },
     {
@@ -223,7 +223,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-exchange-status/route.ts"
     },
     {
@@ -231,7 +231,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-golden-cross/route.ts"
     },
     {
@@ -239,7 +239,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-minute-bollinger-band/route.ts"
     },
     {
@@ -247,7 +247,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-minute-obv-adl/route.ts"
     },
     {
@@ -255,7 +255,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-obv-divergence-discord/route.ts"
     },
     {
@@ -263,7 +263,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "internal-or-operator",
       "source": "app/api/cron/us-obv-divergence-snapshot/route.ts"
     },
     {
@@ -383,7 +383,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/detection-candidates/route.ts"
     },
     {
@@ -391,7 +391,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/detection-scan/route.ts"
     },
     {
@@ -399,7 +399,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/financial-ratios/route.ts"
     },
     {
@@ -415,7 +415,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/investment-opinion/route.ts"
     },
     {
@@ -431,7 +431,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/market-flow/route.ts"
     },
     {
@@ -439,7 +439,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/market-funds/route.ts"
     },
     {
@@ -447,7 +447,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/market-investor-flow/route.ts"
     },
     {
@@ -455,7 +455,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/program-flow/route.ts"
     },
     {
@@ -479,7 +479,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/us-industry/route.ts"
     },
     {
@@ -487,7 +487,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/us-ranking/route.ts"
     },
     {
@@ -495,7 +495,7 @@
       "methods": [
         "GET"
       ],
-      "access": "read-with-side-effect",
+      "access": "public-kis-data",
       "source": "app/api/kis/us-search/route.ts"
     },
     {
@@ -536,7 +536,7 @@
       "methods": [
         "POST"
       ],
-      "access": "public-action",
+      "access": "write-or-action",
       "source": "app/api/public/daily-cache/refresh/route.ts"
     },
     {

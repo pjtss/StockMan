@@ -1,4 +1,4 @@
-# StockMan 외부 읽기 전용 API 매뉴얼
+# StockMan 외부 공개 API 매뉴얼
 
 이 문서는 현재 저장소의 Route Handler 구현을 기준으로 한다. 프로젝트는 Next.js App Router를 사용하며 HTTP 계약은 app/api/**/route.ts에 있다. 공식 표준은 [OpenAPI Specification 3.1.1](https://spec.openapis.org/oas/v3.1.1.html), 프레임워크 동작은 [Next.js 15 Route Handlers 공식 문서](https://nextjs.org/docs/15/app/getting-started/route-handlers-and-middleware)를 따른다.
 
@@ -22,7 +22,7 @@
 
 `GET /api/public/api-manual`은 현재 `/openapi.json`에 등재된 무인증 외부 GET operation을 페이지 단위로 돌려준다. 각 항목은 method/path, 기능 설명, path/query/header 입력과 필수 여부, 응답 상태·schema, 인증 분류, `sourcePath` 및 `sourceUrl`을 포함한다. Query는 `q`(최대 120자), `tag`, `category`(`disclosure-news`, `market-data`, `screeners`, `market-events`, `system`), `limit`(1~100, 기본 20), `cursor`다. 응답의 `nextCursor`를 그대로 전달하고 `q`/`tag`/`category`를 유지한다. `detail=generic-schema`인 응답은 DTO가 OpenAPI에 구체적으로 적히지 않은 것이므로 연결된 기능 문서나 구현 경로에서 확인한다.
 
-`GET /api/public/document-catalog`은 프로젝트 기능 문서를 찾아준다. Query는 `q`(최대 120자), `category`(`architecture`, `development`, `operations`, `api`, `reference`, `company-analysis`, `project-guide`), `limit`(1~100, 기본 20), `cursor`다. 응답의 `items[].url`은 배포된 `/manuals/...` 원문 URL이고 `related[]`는 연관 문서 링크다. 다음 페이지에 `nextCursor`를 그대로 쓰고 `q`와 `category`를 유지한다. 두 탐색 API는 인증 없는 읽기 GET이며 잘못된 query는 HTTP 400이다.
+`GET /api/public/document-catalog`은 프로젝트 기능 문서를 찾아준다. 개별 작업에서는 `q`와 `category`로 검색한 뒤 선택 문서만 읽고, `/document-catalog.json` 전체 목록은 넓은 탐색이 필요할 때 사용한다. Query는 `q`(최대 120자), `category`(`architecture`, `development`, `operations`, `api`, `reference`, `company-analysis`, `fixtures`, `project-guide`), `limit`(1~100, 기본 20), `cursor`다. 검증 계약은 예를 들어 `q=contract-id&category=fixtures`로 검색한다. 응답의 `items[].url`은 원문 URL, `items[].format`은 `md`, `json`, `html` 중 하나, `items[].indexUrl`은 해당 문서가 속한 가장 가까운 소유 인덱스 URL, `related[]`는 항목당 최대 20개의 본문 연결 문서다. 다음 페이지에 `nextCursor`를 그대로 쓰고 `q`와 `category`를 유지한다. 두 탐색 API는 인증 없는 읽기 GET이며 잘못된 query는 HTTP 400이다.
 
 LLM은 각 작업에서 라이브 OpenAPI·메뉴얼·카탈로그를 다시 조회해야 한다. 이 경로는 배포되어 공개 문서에 반영된 내용만 제공하며 비공개 API나 문서화되지 않은 구현을 노출하지 않는다.
 
@@ -33,15 +33,16 @@ LLM은 각 작업에서 라이브 OpenAPI·메뉴얼·카탈로그를 다시 조
 | 분류 | 외부 AI 사용 | 의미 |
 |---|---|---|
 | public-read-candidate | 명세에 등재된 GET | 사용자 세션 없이 읽는 API. 빈 결과와 stale 데이터 가능. |
+| public-kis-data | 명세에 등재된 KIS 시세·시장 GET | 무인증 조회. 내부 진단 신호 snapshot을 기록할 수 있음. |
 | service-bearer | 외부 공개 명세 등록 금지 | 외부 읽기 전용 API는 Bearer/API key 인증을 요구하지 않는다. |
-| read-with-side-effect | 금지 | GET이어도 진단 스냅샷 저장 또는 realtime 승인 키 발급을 수행. |
+| read-with-side-effect | 금지 | KIS 공개 데이터 allowlist 밖의 GET 부수효과 또는 realtime 승인 키 발급. |
 | signed-link | 금지 | 만료 서명 토큰을 URL에 넣는 HTML 다운로드 경로. |
 | user-session-or-user-data | 금지 | 사용자 세션 또는 개인정보에 연결. |
 | admin-session, internal-or-operator, internal-secret | 금지 | 관리자·진단·내부 관측 전용. |
 | cron-guarded, provider-webhook, write-or-action | 금지 | 예약 실행, callback, 변경/작업 실행 경계. |
 | public-action | 별도 명시된 무인증 POST만 허용 | 이 문서의 일봉 캐시 갱신 API 두 경로에만 적용하며 OpenAPI 읽기 명세에는 포함하지 않는다. |
 
-HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 외부 공개 데이터 GET은 사용자·관리자 정보에 접근하지 않고 호출에 따른 DB 쓰기나 작업 실행이 없어야 한다. 관리자·cron 인증을 외부 AI에 넘겨 실행하지 않는다. 새 외부 데이터 GET은 인증 없이 구현하고 `node scripts/api-surface.mjs write` 및 `npm run audit:api-surface`로 무인증 계약을 갱신·검증한다. service-bearer GET은 API surface 검증에서 실패한다.
+HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이터 GET은 호출자 인증을 요구하지 않으며 사용자·관리자 정보를 반환하지 않는다. `public-kis-data` 경로는 서버 KIS 토큰으로 공개 시세·시장 데이터를 조회하고 내부 신호 snapshot을 기록할 수 있다. KIS 자격증명·계정·주문·realtime 승인키 발급은 포함하지 않는다. 새 공개 GET은 인증 없이 구현하고 `node scripts/api-surface.mjs write` 및 `npm run audit:api-surface`로 계약을 갱신·검증한다. service-bearer GET은 API surface 검증에서 실패한다.
 
 일봉 캐시 갱신은 사용자가 명시적으로 요청한 공개 작업 기능이다. GET 안전 의미를 유지하기 위해 POST로만 제공하며, 정확히 국내/미국 경로 두 개만 route inventory에서 `public-action`으로 분류한다. 각 시장에서 최소 1시간 동안 한 번만 실행되고, 이미 실행 중이면 중복 작업을 시작하지 않는다. 수동 POST는 요청에 따라 D 봉만 갱신한다. 예약 cron은 기존 timeframe freshness 정책을 유지한다. 처리 시간이 외부 reverse proxy의 요청 제한보다 길어질 수 있어 POST는 요청을 접수하면 HTTP 202를 즉시 반환하고, Next.js `after()`가 self-hosted Node 서버에서 백그라운드 작업을 이어간다([공식 문서](https://nextjs.org/docs/15/app/api-reference/functions/after)).
 
@@ -77,7 +78,7 @@ curl -X POST https://<host>/api/public/daily-cache/kr/refresh
 curl -X POST https://<host>/api/public/daily-cache/us/refresh
 ```
 
-완료 여부는 `GET /api/public/daily-candles`와 automation run 결과를 확인한다. 운영 진단자는 cron 인증을 사용해 `GET /api/debug/daily-cache-status?market=KR|US`에서 거래소별 최신 거래일·coverage·retry/failure 분류·최근 실행 요약을 읽을 수 있다. `includeServerLogs=true`를 추가하면 앱·cron·Nginx systemd journal을 읽으며, `logMinutes`는 1–1440분, `logLimit`은 source당 1–100행, 반복 `logUnit`은 허용 source만 선택한다. 기본은 최근 60분·source당 50행이다. DB 진단 쿼리 지연과 무관하게 로그를 조회하려면 `logsOnly=true`도 함께 지정한다. 로그 메시지는 민감정보 패턴을 마스킹하고 1,500자로 제한한다. source별 조회 실패는 `serverLogs.units[].errorCode`에 `JOURNALCTL_UNAVAILABLE`, `JOURNAL_ACCESS_DENIED`, `JOURNAL_READ_TIMEOUT`, `JOURNAL_READ_FAILED`, `JOURNAL_OUTPUT_INVALID`로 표시한다. `nginx-access`는 query string 없이 4xx/5xx 또는 1초 이상 요청의 경로·상태·upstream 처리시간을 포함한다. 기본 진단은 KIS 호출과 데이터 변경을 하지 않으며, 선택형 `probeSource=true`는 거래소별 최대 3개 종목을 KIS에서 읽어 캐시 최신일과 대조한다. 실제 완료·부분 실패·실패 및 stale worker 감지 알림은 module별 Discord debug webhook 설정을 우선 사용하고, 없으면 `STOCKMAN_DEBUG_DISCORD_WEBHOOK_URL`을 사용한다.
+완료 여부는 `GET /api/public/daily-candles`와 automation run 결과를 확인한다. 운영 진단자는 cron 인증을 사용해 `GET /api/debug/daily-cache-status?market=KR|US`에서 거래소별 최신 거래일·coverage·retry/failure 분류·최근 실행 요약을 읽을 수 있다. `executionHealth`는 최근 RUNNING 이력과 worker advisory lock을 대조해 `IDLE`, `RUNNING_WITH_WORKER_LOCK`, `RUNNING_WITH_STALE_PROGRESS`, `RUNNING_WITHOUT_LOCK`, `STALE_RUN_WITHOUT_LOCK`, `LOCK_WITHOUT_RUNNING_RUN`, `MULTIPLE_RUNNING_RUNS` 중 하나를 반환하며, 조회 전용이고 자동 복구를 수행하지 않는다. 일봉 실행 요약의 `progress`에는 처리 건수와 마지막 heartbeat 시각이 포함된다. 선택형 `includeDbActivity=true`는 SQL 원문 없이 PostgreSQL 세션 상태·wait event 및 가장 오래된 backend/transaction/query 경과 초를 집계한다. 선택형 `includeServerLogs=true`는 허용된 systemd journal을 추가한다. `logUnit`은 `stockman.service`, `stockman-cron.service`, `stockman-rss.service`, `stockman-fundamentals.service`, `nginx.service`, `nginx-access`만 허용하며, `logMinutes`는 1–1440분, `logLimit`은 source당 1–100행이다. 기본 조회는 최근 60분·source당 50행이며, 결과 메시지는 민감정보 패턴을 마스킹하고 1,500자로 제한한다. journal을 읽지 못한 source는 `available=false`와 비민감 `errorCode`(`JOURNALCTL_UNAVAILABLE`, `JOURNAL_ACCESS_DENIED`, `JOURNAL_READ_TIMEOUT`, `JOURNAL_READ_FAILED`, `JOURNAL_OUTPUT_INVALID`)를 반환한다. `nginx-access`에는 query string을 제외한 실패(4xx/5xx) 또는 1초 이상 처리된 HTTP 요청의 경로·상태·request/upstream 처리시간이 들어간다. 기본 진단은 KIS 호출과 데이터 변경을 하지 않으며, 선택형 `probeSource=true`는 거래소별 최대 3개 종목을 KIS에서 읽어 캐시 최신일과 대조한다. 실제 완료·부분 실패·실패 및 stale worker 감지 알림은 module별 Discord debug webhook 설정을 우선 사용하고, 없으면 `STOCKMAN_DEBUG_DISCORD_WEBHOOK_URL`을 사용한다.
 
 이 두 POST는 외부 읽기 전용 OpenAPI 문서에 들어가지 않으며, 쓰기·작업 실행 API 중 문서에서 별도로 명시한 유일한 무인증 경로다.
 
@@ -110,24 +111,20 @@ hours(1~24) 또는 date(서울 기준 YYYY-MM-DD, 생략 시 오늘 UTC 날짜 �
 
 ### 국내 활성 보통주 일봉 gzip 다운로드 — GET /api/public/daily-export/kr
 
-인증 없이 호출한다. 선택 query `format`은 `compact-v2`(기본), `compact`, `full`이다. 성공한 gzip snapshot은 프로세스별 cache에서 fresh 8분, stale 5분까지 제공하며 cache miss 시 활성 COMMON_STOCK 마스터, 최신 저장 시가총액 스냅샷, 저장된 최근 일봉을 조회해 gzip을 만든다. Node.js 공식 [zlib 압축 옵션](https://nodejs.org/api/zlib.html#zlib-class-options)에 따라 gzip level 5를 사용한다. 외부 시세 API를 호출하거나 DB에 쓰지 않는다. 모든 활성 국내 보통주를 포함하고 종목별 일봉은 최대 20개다. 시가총액 스냅샷이 없으면 `marketCap.value`와 시각 필드는 null일 수 있고, 일봉 캐시가 없으면 `daily.candles`는 빈 배열이다.
+인증·query parameter 없이 호출한다. 호출할 때마다 활성 COMMON_STOCK 마스터, 최신 저장 시가총액 스냅샷, 저장된 최근 일봉을 조회하고 공식 [Node.js zlib 압축 옵션](https://nodejs.org/api/zlib.html#zlib_class_options) 범위의 최대 gzip level 9로 새 `.json.gz` 파일을 만든다. 응답 압축 파일이나 API 결과를 캐싱하지 않으며 외부 시세 API를 호출하거나 DB에 쓰지 않는다. 모든 활성 국내 보통주를 포함하고 종목별 일봉은 최대 20개다. 시가총액 스냅샷이 없으면 `marketCap.value`와 시각 필드는 null일 수 있고, 일봉 캐시가 없으면 `daily.candles`는 빈 배열이다.
 
-압축 해제 후 JSON은 종목 객체 배열이다. 각 항목의 최상위 필드는 `ticker`, `marketCap`, `daily` 세 가지다. 기본 `compact-v2`는 각 봉을 `[date, open, high, low, close, volume, tradingValue, fetchedAt]` 순서의 8개 tuple로 반환한다. 순서는 이 문서/OpenAPI의 형식 정의에 있으므로 ticker별 반복 schema 설명 필드는 없다. 이 형식은 LLM 입력 token 수를 줄인다. `compact`를 명시하면 기존 self-describing tuple 형식으로 같은 봉 순서를 반환하며 `daily.candleFields`와 `daily.candleEncoding="tuple-v1"`를 포함한다. `full`에서는 ticker는 market/code/name, marketCap은 value/currency/observedAt/fetchedAt, daily는 candles와 latestCandleDate/dataUpdatedAt/returnedCount metadata를 제공하고 각 봉을 객체로 반환한다. 각 봉에는 거래일(YYYYMMDD), OHLC, volume, tradingValue, fetchedAt이 있다. 국내 tradingValue는 공식 저장 컬럼이 있으면 그 값을 쓰고, 구형 스키마에서 컬럼이 없으면 `close × volume`을 사용한다. 파일 이름은 기본 `daily-candles-kr-compact-v2.json.gz`, 기존 tuple `daily-candles-kr-compact.json.gz`, 객체 `daily-candles-kr.json.gz`이며 media type은 `application/gzip`이다. 알 수 없는 format은 400 `INVALID_FORMAT`, DB 또는 gzip 생성 실패는 503 `DAILY_EXPORT_UNAVAILABLE`이다.
+압축 해제 후 JSON은 종목 객체 배열이다. 각 항목의 최상위 필드는 `ticker`, `marketCap`, `daily` 세 가지다. ticker는 market/code/name, marketCap은 value/currency/observedAt/fetchedAt, daily는 candles와 latestCandleDate/dataUpdatedAt/returnedCount metadata를 제공한다. 각 봉에는 거래일(YYYYMMDD), OHLC, volume, tradingValue, fetchedAt이 있다. 국내 tradingValue는 공식 저장 컬럼이 있으면 그 값을 쓰고, 구형 스키마에서 컬럼이 없으면 `close × volume`을 사용한다. 파일 이름은 `daily-candles-kr.json.gz`, media type은 `application/gzip`이다. DB 또는 gzip 생성 실패는 503 `DAILY_EXPORT_UNAVAILABLE`이다.
 
 ```sh
-curl -L https://<host>/api/public/daily-export/kr --output daily-candles-kr-compact-v2.json.gz
-curl -L 'https://<host>/api/public/daily-export/kr?format=compact' --output daily-candles-kr-compact.json.gz
-curl -L 'https://<host>/api/public/daily-export/kr?format=full' --output daily-candles-kr.json.gz
+curl -L https://<host>/api/public/daily-export/kr --output daily-candles-kr.json.gz
 ```
 
 ### 미국 활성 보통주 일봉 gzip 다운로드 — GET /api/public/daily-export/us
 
-국내 endpoint와 같은 응답·압축·오류 계약으로 미국 활성 COMMON_STOCK 전체를 반환한다. US 마스터의 상품 분류·DR 설명 제외 규칙을 적용한다. 기본 파일 이름은 `daily-candles-us-compact-v2.json.gz`이며 `format=compact` 지정 시 `daily-candles-us-compact.json.gz`, `format=full` 지정 시 `daily-candles-us.json.gz`다.
+국내 endpoint와 같은 응답·압축·오류 계약으로 미국 활성 COMMON_STOCK 전체를 반환한다. US 마스터의 상품 분류·DR 설명 제외 규칙을 적용한다. 파일 이름은 `daily-candles-us.json.gz`다.
 
 ```sh
-curl -L https://<host>/api/public/daily-export/us --output daily-candles-us-compact-v2.json.gz
-curl -L 'https://<host>/api/public/daily-export/us?format=compact' --output daily-candles-us-compact.json.gz
-curl -L 'https://<host>/api/public/daily-export/us?format=full' --output daily-candles-us.json.gz
+curl -L https://<host>/api/public/daily-export/us --output daily-candles-us.json.gz
 ```
 
 ### 저장 일·주·월봉 — GET /api/public/daily-candles
@@ -184,7 +181,7 @@ KIS 공식 활성 `COMMON_STOCK` 마스터와 저장된 완료 일봉으로 사�
 - DART: /api/dart, /api/dart/ranking, /api/dart/history, /api/dart/contract
 - 공시·뉴스: /api/disclosures, /api/stock/news, /api/stock/us/news, /api/stock/us/news-radar
 - 운영 캐시·공시 이벤트: /api/public/daily-candles, /api/public/instrument-fundamentals, /api/public/market-intelligence, /api/public/market-impact-events, /api/public/market-impact-events/guide, /api/public/us-smallcap-shares
-- KIS 수급: /api/kis/investor-flow, /api/kis/intraday-mvp
+- KIS 공개 시세·수급: /api/kis/detection-candidates, /api/kis/detection-scan, /api/kis/financial-ratios, /api/kis/investment-opinion, /api/kis/intraday-mvp, /api/kis/investor-flow, /api/kis/market-flow, /api/kis/market-funds, /api/kis/market-investor-flow, /api/kis/program-flow, /api/kis/us-industry, /api/kis/us-ranking, /api/kis/us-search
 - 국내 탐지: /api/scan/daytrade, /api/scan/kr-accumulation, /api/scan/kr-bollinger-rebound-ema9-rvol-avg, /api/scan/kr-bollinger-rebound-rvol, /api/scan/kr-ema9-rvol, /api/scan/kr-ema9-touch-rvol
 - 미국 탐지: /api/scan/us-accumulation, /api/scan/us-daily-sideways-obv-adl, /api/scan/us-obv-divergence, /api/stock/us/ams-scout, /api/stock/us/dmi, /api/stock/us/macd, /api/stock/us/mfi-oversold
 - 종목·시장: /api/stock/chart, /api/stock/kr/top-rising-chart, /api/stock/lookup, /api/stock/us/top-rising, /api/stock/us/top-rising-chart
@@ -192,7 +189,7 @@ KIS 공식 활성 `COMMON_STOCK` 마스터와 저장된 완료 일봉으로 사�
 
 ## 외부 AI 호출 절차
 
-1. /openapi.json을 읽고 operation이 GET이며 x-access-classification이 public-read-candidate인지 확인한다. 공개 operation에는 인증 요구가 없다.
+1. /openapi.json을 읽고 operation이 GET이며 x-access-classification이 public-read-candidate 또는 public-kis-data인지 확인한다. 공개 operation에는 인증 요구가 없다.
 2. x-code-path와 이 문서에서 query 기본값, enum, 상한, 상태 코드를 확인한다. 생성된 discovery OpenAPI의 응답 schema는 일반 object이므로 모든 route의 response DTO를 완전히 보장한다고 가정하지 않는다.
 3. URL encode 후 요청하고 x-request-id, HTTP status, JSON body를 보존한다.
 4. 기사·공시 분석은 원문 링크와 실제 반환된 원문 텍스트만 근거로 쓴다. METADATA_ONLY를 본문 근거로 추론하지 않는다.

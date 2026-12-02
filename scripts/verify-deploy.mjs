@@ -272,7 +272,7 @@ async function verifyRuntime() {
     if (stockMetadataOperation.security?.length || !stockMetadataOperation.parameters?.some((parameter) => parameter.name === "ticker" && parameter.required === true)) {
       throw new Error("Standalone OpenAPI smoke failed: stock metadata must be an anonymous GET with a required ticker parameter.");
     }
-    for (const [path, marker] of [["/api-reference.md", "StockMan 외부 읽기 전용 API 매뉴얼"], ["/llms.txt", "StockMan API"], ["/document-catalog.json", "stockman-document-catalog.v1"], ["/manuals/README.md", "StockMan 문서 인덱스"], ["/manuals/architecture/README.md", "아키텍처·기능 설계 인덱스"], ["/manuals/fixtures/disclosure/README.md", "공시·투자 검증 fixture 인덱스"], ["/manuals/references/sec-filing-detail-summary/README.md", "SEC 공시 요약 계약 아카이브"], ["/manuals/operations/us-common-stocks-under-1-20261020.md", "미국 보통주 $1 이하 후보 목록"]]) {
+    for (const [path, marker] of [["/api-reference.md", "StockMan 외부 공개 API 매뉴얼"], ["/llms.txt", "StockMan API"], ["/document-catalog.json", "stockman-document-catalog.v1"], ["/manuals/README.md", "StockMan 문서 인덱스"], ["/manuals/architecture/README.md", "아키텍처·기능 설계 인덱스"], ["/manuals/fixtures/disclosure/README.md", "공시·투자 검증 fixture 인덱스"], ["/manuals/references/sec-filing-detail-summary/README.md", "SEC 공시 요약 계약 아카이브"], ["/manuals/operations/us-common-stocks-under-1-20261020.md", "미국 보통주 $1 이하 후보 목록"]]) {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(smokeRequestTimeoutMs) });
       const body = await response.text();
       if (!response.ok || !body.includes(marker)) throw new Error(`Standalone API documentation smoke failed for ${path}: HTTP ${response.status}`);

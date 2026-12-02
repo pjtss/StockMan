@@ -24,9 +24,9 @@ API path는 현재 `/api`이며 major version prefix는 없다. OpenAPI `info.ve
 
 ## 공개 범위 결정
 
-외부 AI 공개 범위는 읽기 API를 기본으로 한다. GET method는 무변경을 보증하지 않으므로 라우트 본문에서 확인된 snapshot write 및 KIS realtime ticket 발급 route를 `read-with-side-effect`로 따로 분류한다. URL query에 서명 토큰을 싣는 다운로드 경로는 `signed-link`로 분류해 외부 AI 명세에서 제외한다. 로그인·개인정보, 관리자, debug, cron, internal, webhook, 일반 쓰기/작업 실행 route는 public OpenAPI에 넣지 않는다. 사용자가 명시적으로 요청한 국내·미국 일봉 캐시 갱신 POST 두 경로만 `public-action`으로 별도 허용하고 `public/api-reference.md`에 계약을 문서화한다. 경로/메서드 전체는 운영·개발자가 발견할 수 있게 inventory에 유지한다.
+외부 공개 범위는 무인증 데이터 조회를 기본으로 한다. 일반 snapshot write 및 KIS realtime 승인키 발급 GET은 `read-with-side-effect`로 분류해 공개 명세에서 제외한다. 단, 사용자가 공개 대상으로 지정한 KIS 시세·시장 데이터 GET 11개는 `public-kis-data`로 별도 분류해 OpenAPI와 API 매뉴얼에 포함한다. 해당 라우트는 응답 데이터와 요청 시각을 내부 신호 snapshot에 기록할 수 있으며, 호출자 인증은 요구하지 않는다. KIS 자격증명·계정·주문·realtime 승인키 발급은 공개 대상이 아니다. URL query에 서명 토큰을 싣는 다운로드 경로는 `signed-link`로 분류한다. 로그인·개인정보, 관리자, debug, cron, internal, webhook, 일반 쓰기/작업 실행 route는 public OpenAPI에 넣지 않는다. 일봉 캐시 갱신 POST 두 경로는 `public-action`으로 별도 문서화한다. 경로/메서드 전체는 inventory에 유지한다.
 
-외부 공개 OpenAPI에 포함되는 모든 읽기 전용 GET은 무인증이어야 한다. 사용자·관리자 정보, 내부 진단, 쓰기·작업 실행 및 GET 부수효과가 있는 route는 공개 명세에서 제외한다. 일봉 갱신 POST는 읽기 OpenAPI 밖에서만 문서화하며, 시장별 최소 1시간 cooldown, 공용 cron/action 분산 잠금, 운영 활성화 설정을 적용한다. 긴 갱신 작업은 Next.js `after()`로 넘기고 접수 즉시 202를 돌려준다. API surface 감사는 외부 GET의 Bearer 인증과 공개 후보 route의 요청자 인증 확인, 허용목록 밖의 공개 action, cron/action 간 잠금 키 불일치를 실패 처리한다.
+외부 공개 OpenAPI에 포함되는 GET은 호출자 인증이 없어야 한다. KIS 데이터 GET의 내부 snapshot 기록은 허용된 부수효과이며, 그 외 사용자·관리자 정보, 내부 진단, 작업 실행 및 승인키 발급 route는 공개 명세에서 제외한다. 일봉 갱신 POST는 읽기 OpenAPI 밖에서 문서화하며, 시장별 최소 1시간 cooldown, 공용 cron/action 분산 잠금, 운영 활성화 설정을 적용한다. API surface 감사는 공개 GET의 요청자 인증, 공개 KIS 경로 allowlist 이탈, 허용목록 밖 공개 action, cron/action 간 잠금 키 불일치를 실패 처리한다.
 
 인벤토리의 `service-bearer`는 내부·운영 전용 분류로만 남길 수 있으며 외부 읽기 전용 GET 명세에 포함할 수 없다.
 

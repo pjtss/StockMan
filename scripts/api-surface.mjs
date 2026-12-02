@@ -13,7 +13,12 @@ const requestAuthenticationPattern = /(?:headers\.get\(["'](?:authorization|x-ap
 const publicDailyCacheActionPaths = new Set([
   "/api/public/daily-cache/kr/refresh",
   "/api/public/daily-cache/us/refresh",
-  "/api/public/daily-cache/refresh",
+]);
+const publicKisDataPaths = new Set([
+  "/api/kis/detection-candidates", "/api/kis/detection-scan", "/api/kis/financial-ratios",
+  "/api/kis/investment-opinion", "/api/kis/market-flow", "/api/kis/market-funds",
+  "/api/kis/market-investor-flow", "/api/kis/program-flow", "/api/kis/us-industry",
+  "/api/kis/us-ranking", "/api/kis/us-search",
 ]);
 const publicDailyCacheActionHelper = "lib/public-daily-cache-refresh.ts";
 const publicDailyCacheCronPaths = [
@@ -47,8 +52,7 @@ function apiPath(file) {
 
 function accessFor(path, source, methods) {
   if (publicDailyCacheActionPaths.has(path)) return "public-action";
-  if (path === "/api/bullish-rss") return "public-read-and-action";
-  if (path.startsWith("/api/cron/")) return "public-action";
+  if (publicKisDataPaths.has(path)) return "public-kis-data";
   if (path === "/api/events/collect") return requestAuthenticationPattern.test(source) ? "internal-or-operator" : "public-write-source-materialization";
   if (/requireAdminSession/.test(source)) return "admin-session";
   if (/isCronRequestAuthorized/.test(source)) return "cron-guarded";
@@ -79,12 +83,6 @@ function queryParameters(source, path) {
       codes: { type: "string", description: "쉼표로 구분한 최대 100개 종목 코드." },
       timeframe: { type: "string", enum: ["D", "W", "M"], default: "D" },
       limit: { type: "integer", minimum: 1, maximum: 300, default: 120 },
-    },
-    "/api/public/daily-export/kr": {
-      format: { type: "string", enum: ["full", "compact", "compact-v2", "compact-v3", "compact-v4"], default: "compact-v2", description: "compact-v3는 batch별 columnar chunk에서 같은 index의 ticker, marketCap, daily가 한 종목을 나타냅니다. compact-v4는 candle을 필드별 정렬 배열로 반환합니다. 배열 필드 순서는 응답 fields가 정의합니다. default compact-v2는 종목별 객체와 8개 열 candle tuple을 반환하고, compact는 self-describing tuple-v1, full은 객체형 candle입니다." },
-    },
-    "/api/public/daily-export/us": {
-      format: { type: "string", enum: ["full", "compact", "compact-v2", "compact-v3", "compact-v4"], default: "compact-v2", description: "compact-v3는 batch별 columnar chunk에서 같은 index의 ticker, marketCap, daily가 한 종목을 나타냅니다. compact-v4는 candle을 필드별 정렬 배열로 반환합니다. 배열 필드 순서는 응답 fields가 정의합니다. default compact-v2는 종목별 객체와 8개 열 candle tuple을 반환하고, compact는 self-describing tuple-v1, full은 객체형 candle입니다." },
     },
     "/api/public/instrument-fundamentals": {
       market: { type: "string", enum: ["KR", "US", "KOSPI", "KOSDAQ", "NAS", "NASDAQ", "NYS", "NYSE", "AMS", "AMEX"] },
@@ -181,7 +179,6 @@ function queryParameters(source, path) {
       timeframe: { type: "string", enum: ["D", "W", "M"], default: "D" },
     },
     "/api/stock/lookup": { market: { type: "string", enum: ["KR", "US"], default: "KR" }, codes: { type: "string", description: "쉼표 구분 최대 100개 코드." } },
-    "/api/public/daily-cache/refresh/status": { requestId: { type: "string", format: "uuid", required: true, description: "갱신 요청 응답의 requestId." } },
     "/api/kis/investor-flow": {
       code: { type: "string", pattern: "^\\d{6}$", required: true },
       market: { type: "string", default: "J" },
@@ -218,7 +215,6 @@ function responseSchema(path) {
     "/api/reports": { type: "object", required: ["ok", "reportType", "asOf", "timezone", "count", "markdown", "items"], properties: { ok: { const: true }, reportType: { type: "string" }, asOf: { type: "string", format: "date-time" }, timezone: { const: "Asia/Seoul" }, count: { type: "integer" }, markdown: { type: "string" }, items: { type: "array", items: { type: "object", additionalProperties: true } } } },
     "/api/reports/latest": { type: "object", required: ["ok", "reportType", "asOf", "timezone", "count", "markdown", "items"], properties: { ok: { const: true }, reportType: { type: "string" }, asOf: { type: "string", format: "date-time" }, timezone: { const: "Asia/Seoul" }, count: { type: "integer" }, markdown: { type: "string" }, items: { type: "array", items: { type: "object", additionalProperties: true } } } },
     "/api/collection-status": { type: "object", required: ["ok", "asOf", "sources"], properties: { ok: { const: true }, asOf: { type: "string", format: "date-time" }, sources: { type: "array", items: { type: "object", additionalProperties: true } } } },
-    "/api/public/daily-cache/refresh/status": { type: "object", required: ["ok", "requestId", "status"], properties: { ok: { type: "boolean" }, requestId: { type: "string", format: "uuid" }, runId: { type: "integer" }, status: { type: "string", enum: ["STARTING", "RUNNING", "SUCCESS", "PARTIAL", "FAILED", "SKIPPED"] }, startedAt: { type: ["string", "null"], format: "date-time" }, finishedAt: { type: ["string", "null"], format: "date-time" }, metrics: { type: "object", additionalProperties: true }, error: { type: "string" } } },
     "/api/health": { type: "object", required: ["status", "checkedAt", "responseTimeMs", "requestId"], properties: { status: { type: "string", enum: ["ok", "degraded"] }, checkedAt: { type: "string", format: "date-time" }, responseTimeMs: { type: "integer" }, requestId: { type: "string" } } },
     "/api/stock/lookup": { type: "object", required: ["names"], properties: { names: { type: "object", additionalProperties: { type: "string" } } } },
     "/api/disclosures": { type: "object", properties: { ok: { type: "boolean" }, date: { type: ["string", "null"], format: "date" }, window: { type: ["object", "null"] }, source: { type: "string" }, sort: { const: "publishedAt_desc" }, page: { type: ["integer", "null"] }, pageSize: { type: ["integer", "null"] }, items: { type: "array", items: { type: "object", additionalProperties: true, properties: { source: { type: "string" }, sourceType: { type: "string" }, title: { type: "string" }, summary: { type: "string" }, link: { type: "string" }, publishedAt: { type: ["string", "null"], format: "date-time" }, companyNames: { type: "array", items: { type: "string" } }, tickers: { type: "array", items: { type: "string" } }, contentStatus: { type: "string", enum: ["FULL", "METADATA_ONLY"] } } } }, total: { type: "integer" }, hasMore: { type: "boolean" } } },
@@ -376,7 +372,7 @@ async function makeOpenApi(allRoutes) {
     "/api/stock/us/top-rising-chart": "미국 상승률 상위 종목 조회",
   };
   for (const route of allRoutes) {
-    if (!route.methods.includes("GET") || !["public-read-candidate", "public-read-and-action"].includes(route.access)) continue;
+    if (!route.methods.includes("GET") || !["public-read-candidate", "public-kis-data"].includes(route.access)) continue;
     const source = route.source;
     const summary = summaries[route.path] ?? titleFromPath(route.path);
     const pathItem = paths[route.path] ?? {};
@@ -384,29 +380,18 @@ async function makeOpenApi(allRoutes) {
       tags: [route.path.split("/")[2] ?? "general"],
       operationId: `get${route.path.replace(/^\/api\//, "").split(/[\/{}-]/).filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("")}`,
       summary,
-      description: route.path === "/api/public/us-stock-metadata"
+      description: route.access === "public-kis-data"
+        ? "인증 없이 호출할 수 있는 KIS 공개 시세·시장 데이터 GET입니다. 서버가 보유한 KIS 자격증명으로 공급자 데이터를 조회하며, 응답 데이터와 요청 시각을 내부 진단용 신호 스냅샷에 기록할 수 있습니다. KIS 자격증명이나 사용자 계정 데이터는 응답하지 않습니다."
+        : route.path === "/api/public/us-stock-metadata"
         ? "인증 없는 읽기 전용 티커 조회입니다. 공식 활성 COMMON_STOCK 마스터에서 ticker를 검증하고 회사 식별정보, 캐시된 SEC Company Facts, 저장된 시세 스냅샷과 freshness를 반환합니다. 요청 중 외부 시세 조회나 DB 쓰기는 하지 않습니다."
         : route.path.startsWith("/api/public/daily-export/")
-          ? "인증 없이 호출하는 국내 또는 미국 활성 COMMON_STOCK gzip 파일 다운로드입니다. 완료된 gzip snapshot은 프로세스별 메모리에 fresh 8분 동안 보관합니다. 만료 후 최대 5분은 X-Public-Daily-Export-Cache: STALE로 이전 snapshot을 즉시 반환하고 market/format별 중복 없는 백그라운드 갱신을 시작합니다. 따라서 stale grace 내 응답은 최대 13분 전 snapshot일 수 있습니다. 캐시는 서버 프로세스 간 공유되지 않으며 HTTP Cache-Control은 no-store입니다. STALE 응답은 원래 시세 관측 시각을 payload metadata에 유지합니다. cache MISS 또는 stale 유예 만료 후에는 해당 요청이 DB 조회와 gzip 생성을 기다립니다. 기본 format=compact-v2는 종목별 객체와 8개 tuple 열 순서 [date, open, high, low, close, volume, tradingValue, fetchedAt]를 사용합니다. compact-v3는 batch별 columnar chunk를 반환하며 같은 index의 ticker, marketCap, daily 배열 항목이 한 종목을 뜻합니다. compact-v4는 candleColumns의 8개 필드 배열에서 같은 index가 한 candle을 나타냅니다. 각 배열 필드는 fields에 기록합니다. format=compact는 self-describing tuple-v1을 포함하며, format=full은 객체형 candle입니다. 종목별 일봉은 최대 20개입니다."
+          ? "인증 없이 호출하는 국내 또는 미국 활성 COMMON_STOCK gzip 파일 다운로드입니다. 매 요청마다 운영 DB의 최신 캐시를 조회하고 gzip level 9로 새 .json.gz를 생성하며 응답 캐시를 사용하지 않습니다. JSON은 ticker, marketCap, daily 세 필드로 구성되고 종목별 일봉은 최대 20개입니다."
         : `${route.path === "/api/automation-settings" ? "Deprecated: 응답 헤더 Deprecation=true이며 관리자 feature-module 설정으로 대체되었습니다. " : ""}인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 ${source}의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.`,
       parameters: queryParameters(await readFile(join(root, source), "utf8"), route.path),
       security: [],
       responses: {
         "200": route.path.startsWith("/api/public/daily-export/")
-          ? {
-            description: "다운로드 가능한 gzip 압축 JSON 파일. compact-v2는 ticker, marketCap, daily를 종목별 객체로 반환합니다. compact-v3는 chunks마다 같은 index로 정렬된 ticker, marketCap, daily 배열을 반환합니다. compact-v4는 각 종목의 candleColumns에서 같은 index가 한 candle인 8개 필드 배열을 반환합니다. compact-v2/v3 daily candle은 [date, open, high, low, close, volume, tradingValue, fetchedAt] 순서의 8개 tuple이며 최대 20개입니다. 각 배열 순서는 응답 fields에서 선언합니다. compact는 candleEncoding=tuple-v1을 포함하고, full은 객체형 봉입니다.",
-            headers: {
-              "X-Public-Daily-Export-Cache": {
-                description: "MISS는 DB 조회와 gzip 생성, HIT은 fresh 프로세스 캐시, STALE은 stale-grace 응답과 단일 백그라운드 재검증입니다.",
-                schema: { type: "string", enum: ["MISS", "HIT", "STALE"] },
-              },
-              "Cache-Control": {
-                description: "외부 HTTP cache는 사용하지 않습니다. 프로세스 내부 snapshot cache 상태는 X-Public-Daily-Export-Cache를 확인하세요.",
-                schema: { type: "string", enum: ["no-store", "no-store, no-cache, must-revalidate, proxy-revalidate"] },
-              },
-            },
-            content: { "application/gzip": { schema: { type: "string", format: "binary" } } },
-          }
+          ? { description: "다운로드 가능한 gzip 압축 JSON 파일. 압축 해제 후 각 종목 항목에는 ticker, marketCap, daily만 포함됩니다.", content: { "application/gzip": { schema: { type: "string", format: "binary" } } } }
           : { description: route.path === "/api/public/us-stock-metadata" ? "종목 식별·보통주 분류·회사 연결·저장 시세 스냅샷 및 데이터 신선도 반환." : "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.", content: { "application/json": { schema: responseSchema(route.path) } } },
         "400": { description: "입력값 검증 실패(해당 endpoint에 한함)." },
         "429": { description: "요청 제한 초과(해당 endpoint에 한함)." },
@@ -428,9 +413,9 @@ async function makeOpenApi(allRoutes) {
   return {
     openapi: "3.1.1",
     info: {
-      title: "StockMan Read-only Public API",
+      title: "StockMan Public API",
       version: "1.0.0",
-      description: "프로젝트 코드에서 발견한 외부 읽기 전용 GET 경로의 발견용 명세입니다. 상세 계약·필터 제한·응답 metadata는 /api-reference.md와 각 operation의 x-code-path를 기준으로 합니다. 쓰기·관리자·진단·cron·사용자 세션 API는 의도적으로 제외했습니다.",
+      description: "외부 무인증 GET 데이터 조회 명세입니다. KIS 공개 시세 GET은 내부 신호 snapshot을 기록할 수 있습니다. 관리자·진단·cron·사용자 세션·승인키 발급 API는 제외했습니다. 별도 문서화된 일봉 캐시 갱신 POST는 포함하지 않습니다.",
       contact: { name: "StockMan API Documentation", url: "/api-reference.md" },
     },
     servers: [{ url: "/", description: "현재 배포 host 기준 상대 경로" }],
@@ -449,14 +434,14 @@ for (const file of await routeFiles(apiRoot)) {
   if (!methods.length) continue;
   const path = apiPath(file);
   const access = accessFor(path, source, methods);
-  if (methods.includes("GET") && ["public-read-candidate", "public-read-and-action"].includes(access) && requestAuthenticationPattern.test(source)) {
+  if (methods.includes("GET") && ["public-read-candidate", "public-kis-data"].includes(access) && requestAuthenticationPattern.test(source)) {
     routePolicyFailures.push(`Externally readable GET must not inspect caller authentication: ${path}`);
+  }
+  if (publicKisDataPaths.has(path) && (!methods.includes("GET") || requestAuthenticationPattern.test(source) || /issueKisRealtimeApprovalKey/.test(source))) {
+    routePolicyFailures.push(`Public KIS data route must be unauthenticated GET data without realtime approval issuance: ${path}`);
   }
   if (methods.includes("GET") && access === "service-bearer") {
     routePolicyFailures.push(`Externally readable GET must not require bearer authentication: ${path}`);
-  }
-  if (path.startsWith("/api/cron/") && requestAuthenticationPattern.test(source)) {
-    routePolicyFailures.push(`Cron endpoints must not inspect caller authentication: ${path}`);
   }
   routes.push({
     path,
@@ -480,7 +465,7 @@ for (const path of publicDailyCacheActionPaths) {
   if (requestAuthenticationPattern.test(source)) {
     routePolicyFailures.push(`Public daily-cache action must not inspect caller authentication: ${path}`);
   }
-  if (!source.includes("acquireAutomationLock") || !source.includes("loadLatestExecutedAutomationRun") || !/(?:PUBLIC|MANUAL)_REFRESH_MIN_INTERVAL_SECONDS = 3_600/.test(source)) {
+  if (!source.includes("acquireAutomationLock") || !source.includes("loadLatestExecutedAutomationRun") || !source.includes("PUBLIC_REFRESH_MIN_INTERVAL_SECONDS = 3_600")) {
     routePolicyFailures.push(`Public daily-cache action must preserve the distributed lock and minimum cooldown: ${path}`);
   }
   if (!source.includes("after(async") || !source.includes("lease.release()") || !source.includes("maxDuration = 5_400")) {
@@ -501,10 +486,8 @@ if (routePolicyFailures.length) {
   process.exit(1);
 }
 if (mode === "write") {
-  await Promise.all([
-    mkdir(join(root, "docs", "api"), { recursive: true }),
-    mkdir(join(root, "public"), { recursive: true }),
-  ]);
+  await mkdir(join(root, "docs", "api"), { recursive: true });
+  await mkdir(join(root, "public"), { recursive: true });
   const openApiOutput = await makeOpenApi(routes);
   for (const [path, content] of [
     [inventoryPath, `${JSON.stringify({ generatedFrom: "app/api/**/route.ts", routes }, null, 2)}\n`],
@@ -512,7 +495,11 @@ if (mode === "write") {
   ]) {
     let current = null;
     try { current = await readFile(path, "utf8"); } catch {}
-    if (current !== content) await writeFile(path, content, "utf8");
+    if (current !== content) {
+      const temporaryPath = `${path}.tmp`;
+      await writeFile(temporaryPath, content, "utf8");
+      await (await import("node:fs/promises")).rename(temporaryPath, path);
+    }
   }
   console.log(`Wrote ${routes.length} API routes and ${Object.keys(openApiOutput.paths).length} public GET operations.`);
   process.exit(0);
@@ -545,11 +532,11 @@ for (const [path, pathItem] of Object.entries(openApi.paths ?? {})) {
     const upperMethod = method.toUpperCase();
     if (!route.methods.includes(upperMethod)) failures.push(`OpenAPI method ${upperMethod} is not implemented by ${path}`);
     if (upperMethod !== "GET") failures.push(`External OpenAPI only documents read-only GET operations: ${upperMethod} ${path}`);
-    if (!["public-read-candidate", "public-read-and-action"].includes(route.access)) failures.push(`OpenAPI exposes a restricted route (${route.access}): ${upperMethod} ${path}`);
+    if (!["public-read-candidate", "public-kis-data"].includes(route.access)) failures.push(`OpenAPI exposes a restricted route (${route.access}): ${upperMethod} ${path}`);
     if (upperMethod === "GET" && Array.isArray(pathItem.security) && pathItem.security.length > 0) failures.push(`External read-only GET must not declare authentication: ${path}`);
   }
 }
-const expectedPublicPaths = routes.filter((route) => route.methods.includes("GET") && ["public-read-candidate", "public-read-and-action"].includes(route.access)).map((route) => route.path).sort();
+const expectedPublicPaths = routes.filter((route) => route.methods.includes("GET") && ["public-read-candidate", "public-kis-data"].includes(route.access)).map((route) => route.path).sort();
 const documentedPaths = Object.keys(openApi.paths ?? {}).sort();
 if (JSON.stringify(expectedPublicPaths) !== JSON.stringify(documentedPaths)) failures.push("OpenAPI public GET paths do not match the current route inventory; regenerate and review access classifications.");
 const expectedOpenApi = await makeOpenApi(routes);
@@ -558,4 +545,4 @@ if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`API surface OK (${routes.length} route files; ${Object.keys(openApi.paths).length} externally documented read-only paths).`);
+console.log(`API surface OK (${routes.length} route files; ${Object.keys(openApi.paths).length} externally documented public GET paths).`);
