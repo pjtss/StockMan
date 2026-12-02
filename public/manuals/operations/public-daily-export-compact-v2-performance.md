@@ -1098,3 +1098,28 @@ V186을 포함한 OCI 배포 [46588833521](https://github.com/pjtss/StockMan/act
 | US | 42.14/55.54ms | 244.72/274.50ms | 9,228,140 |
 
 후보는 KR 약 4.5배, US 약 5.8배 느려 기각했고 production 코드는 바꾸지 않았다. 이 replay 시 다른 worktree의 `deploy:verify`/Vitest가 공유 CPU에서 진행 중이었으므로 절대시간은 운영 기준선으로 쓰지 않는다. interleave 결과의 큰 상대 차이와 byte parity만 후보 선택에 사용했다. 운영 KR gzip endpoint는 HTTP200, `application/gzip`, 818,355B로 재확인했다. 이 한 건은 cache MISS 생성시간이 아니라 gzip API 요청 확인이며, 이 turn에서 새 배포는 없었다. 다음 개선은 경쟁 부하 없는 replay 및 운영 fresh MISS/HIT completion에서 반복 이득이 검증된 후보에 한해 적용한다.
+## compact-v4 운영 HIT 교차 측정 및 gzip level2 운영 후보 — 2026-12-02
+
+새로운 consumer가 압축 전송량과 JSON 파싱 작업을 줄일 수 있는지 확인하기 위해 운영 KR/US의 기본 `compact-v2`와 `format=compact-v4`를 동일 Node.js keep-alive client에서 번갈아 각각 12회 GET했다. 첫2회는 warm-up으로 제외해 각 시장·format n=10을 계산했다. 모든 호출은 HTTP200, `HIT`, `application/gzip`이었고 gzip 해제/JSON parsing, v2 object 또는 v4 chunk 정렬, ticker·marketCap·daily 필드, candle tuple/column 길이, 종목별 최대20봉이 통과했다. 각 조합의 반복 raw SHA와 gzip 크기는 일정했다.
+
+| 시장 | 포맷 | TTFB p50 | 전체 완료 p50/p90 | gzip/raw bytes | ticker 수 |
+|---|---|---:|---:|---:|---:|
+| KR | compact-v2 | 48.57ms | 218.29/563.86ms | 998,326 / 4,392,533 | 2,336 |
+| KR | compact-v4 | 49.36ms | 188.13/477.59ms | 831,719 / 3,935,245 | 2,336 |
+| US | compact-v2 | 52.47ms | 432.14/891.23ms | 2,314,780 / 9,437,203 | 5,011 |
+| US | compact-v4 | 47.65ms | 354.46/641.19ms | 1,942,937 / 8,457,716 | 5,011 |
+
+이 run에서 v4는 v2보다 gzip bytes가 KR166,607B(16.7%), US371,843B(16.1%) 작았다. 완료 p50 차이는 KR30.16ms, US77.68ms, p90 차이는 KR86.27ms, US250.03ms로 v4가 짧았다. TTFB는 거의 같고 client/network 시간은 통제되지 않았으므로 모든 차이를 서버 코드의 인과적 효과로 해석하지 않는다. 다만 API 응답을 직접 비교한 같은 run의 표본에서는 작은 v4 body가 p50 및 p90 전체 완료와 함께 개선됐다. 공개 API의 기존 기본값 `compact-v2`는 하위 호환성을 위해 바꾸지 않는다. 신규 속도 우선 소비자는 명시적으로 `?format=compact-v4`를 지정할 수 있다.
+
+같은 운영 v4 gzip 원문을 byte-exact하게 chunk 경계로 분리하고 level2와 현재 level4를 운영 prefix, 첫 flush, chunk/comma write 순서, KR windowBits11/memLevel8, US windowBits12/memLevel9, 64KiB, default strategy로 14회 interleave했다. 첫4회를 제외한 n=10에서 gzip 해제 원문은 모든 결과가 source와 byte-identical이었다. level4 replay의 gzip 길이는 운영 gzip과 정확히 같았다.
+
+| 시장 | level | stream p50/p90 | gzip bytes |
+|---|---:|---:|---:|
+| KR | 2 | 44.45/46.40ms | 857,981 |
+| KR | 4 | 56.27/59.35ms | 831,719 |
+| US | 2 | 107.28/114.31ms | 2,025,332 |
+| US | 4 | 127.82/134.13ms | 1,942,937 |
+
+level2는 이 재생에서 압축 stream p50이 KR11.82ms, US20.54ms 빨랐지만 gzip은 각각26,262B(3.2%), 82,395B(4.2%) 커졌다. cache HIT은 gzip을 재압축하지 않으므로 이 추가 bytes가 반복 전송에 적용되고, MISS는 압축 CPU와 전송이 겹친다. 따라서 stream replay만으로 전체 API 속도 승자를 판정할 수 없다. JSON parse/stringify로 재생 원문을 구성한 첫 경로는 큰 정수의 lexical representation을 바꿔 exact raw parity에 실패해 버렸다. gzip 해제 원문에서 각 top-level chunk의 원래 byte span을 tokenizer로 잘라 source byte parity가 성립하는 방식으로 재실행했으며, 이 유효 표본만 사용한다. 속도 최우선 후보로 opt-in `compact-v4`의 level2를 배포해 warm MISS 및 반복 HIT의 운영 완료시간/크기를 비교한다. 기존 기본 compact-v2, 다른 포맷, gzip format, response cache, schema/max20 계약은 바꾸지 않는다. 운영 완료시간에서 일관된 개선이 나타나지 않거나 tail이 악화되면 level4로 복구하고 재배포한다.
+
+Runtime change는 `lib/public-daily-export.ts`에서 KR/US `compact-v4`만 gzip level4→2로 낮춘 것이다. 회귀 검사는 `app/api/public/daily-export/kr/route.test.ts`에서 양 시장 v4의 level2를 고정한다. 기본 v2 및 다른 format은 유지한다. 전체 배포 검증 후 OCI에 배포하고, 운영 gzip raw/schema/alignment/max20 parity, size, fresh generation stage 및 공개 API 반복 HIT completion을 비교한다. 사용자 체감 운영 결과가 악화되면 level4로 rollback하고 같은 전체 검증·배포·운영 확인 절차를 거친다.
