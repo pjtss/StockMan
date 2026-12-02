@@ -12,7 +12,7 @@
 
 재발 감지는 KR v4 route test에서 2,336 ticker 순서, 5개 batch, 최대20봉을 검사하고 운영 배포 확인에서 gzip schema/parity와 first-data/total timing을 기록하는 방식으로 유지한다. 다음 개선은 운영 fresh MISS 반복 측정으로 query-first-write 지연과 전체 생성시간을 같은 조건에서 비교한다. 보고서와 공개 매뉴얼 갱신은 다음 문서 배포에 포함한다.
 
-## compact-v4 gzip level 4 속도 후보 — 배포 검증 대기 — 2026-12-02
+## compact-v4 gzip level 4 배포 및 1차 운영 결과 — 반복 확인 중 — 2026-12-02
 
 최근 운영 gzip 원문을 그대로 해제하고 실제 v4 `chunks` 객체 경계, API prefix/suffix, 초기 zlib flush 및 별도 comma/chunk write를 복원해 level7 baseline과 level4 후보를 replay했다. Node.js v24.14.0의 현재 production windowBits(KR11/US12), memLevel(KR8/US9), 64KiB chunk와 `Z_DEFAULT_STRATEGY`를 유지하고 조합별 24회 interleave, 앞4회 제외 n=20을 측정했다. 모든 결과는 gzip 해제 후 source raw bytes와 일치했다.
 
@@ -21,7 +21,17 @@
 | KR | 43.41 / 46.34ms | 35.30 / 38.33ms | 806,253→831,719B (+25,466B, 3.16%) | 통과 |
 | US | 95.38 / 98.94ms | 78.13 / 80.97ms | 1,878,199→1,942,937B (+64,738B, 3.45%) | 통과 |
 
-이번 replay는 이전 동기/부분 stream 후보보다 실제 운영 v4 payload와 batch 경계를 더 정확히 반영하지만 DB query, 운영 Node scheduling, client/network completion은 포함하지 않는다. 사용자의 속도 우선 지시에 따라 opt-in `compact-v4`만 level4로 설정하고 기존 기본 compact-v2/v3 및 full/compact 설정은 유지하는 후보를 적용했다. 다음 검증은 full `deploy:verify`, OCI activation, fresh generation stage timing, 실제 gzip API HIT의 body/전체 completion과 schema/max20 확인이다. 실제 API 종단 지연이 악화되거나 서버 fresh total/first-data 개선이 재현되지 않으면 level7으로 되돌린다.
+이번 replay는 이전 동기/부분 stream 후보보다 실제 운영 v4 payload와 batch 경계를 더 정확히 반영하지만 DB query, 운영 Node scheduling, client/network completion은 포함하지 않는다. 사용자의 속도 우선 지시에 따라 opt-in `compact-v4`만 level4로 설정하고 기존 기본 compact-v2/v3 및 full/compact 설정은 유지했다.
+
+Commit `9031b04a`의 OCI workflow [46774244030](https://github.com/pjtss/StockMan/actions/runs/46774244030)이 Verify·Package·Upload·Activate 성공했다. 전체 `npm run deploy:verify`는 dependency/docs/API/security/KIS/cron gates, production build, standalone HTTP·Chrome desktop/mobile smoke, 298 test files (1,749 passed, 3 skipped), typecheck를 통과했다. 운영 KR/US `compact-v4` GET은 HTTP200/HIT/application-gzip 및 gzip 해제/JSON/schema/max20 검증을 통과했고 ticker/candle은 각각 2,336/46,720과 5,011/98,500이었다. 배포 후 gzip은 KR831,719B, US1,942,937B였다.
+
+배포 warm generation 직후 timing은 KR total1,267ms/batch wall313ms/pool acquire9ms/minify120ms/gzip callback1,033ms/first ticker263ms, US total3,796ms/wall2,102ms/acquire197ms/minify411ms/callback1,905ms/first ticker1,010ms였다. 이는 시장별 단일 activation 표본이다. 앞서 level7로 기록한 한 generation KR1,015ms/US1,695ms보다 이 sample은 느렸지만 DB query/pool stage와 운영 부하가 다르므로 원인으로 gzip level을 지목하지 않는다.
+
+첫 자연 warm generation(level4)은 KR total906ms, batch wall477ms, acquire7ms, minify94ms, gzip callback505ms, first ticker398ms였고, US total1,506ms, wall1,084ms, acquire17ms, minify137ms, callback694ms, first ticker203ms였다. 직전 level7 single sample보다 각각109ms/189ms 짧아 stream replay와 같은 방향이지만, 이전 한 건뿐이라 속도 향상으로 확정하지 않는다. 뒤이은 natural generation은 DB 경합이 컸다: KR total6,422ms/5,099ms batch wall/2,054ms acquire, US total4,201ms/3,082ms wall/1,049ms acquire. 다음 KR sample도 total4,708ms, batch wall4,002ms, acquire 누계12,983ms였다. 같은 시간대 read-only activity query는 DB visible sessions11, active2, exporter query0을 보였다. 이 표본은 gzip 비교에서 제외한다.
+
+배포 뒤 cache HIT 각 시장 n=10(첫2회 warmup 제외)에서 KR body p50/p90 157.27/224.65ms, 전체 208.80/275.31ms였고 US body363.80/400.05ms, 전체411.39/446.65ms였다. 직전 level7 시점 sample KR body180.56ms/전체248.72ms, US368.13ms/435.65ms보다 낮지만 연결·시간·네트워크가 matched되지 않았으므로 level 변경 효과로 돌리지 않는다. 각 포맷의 raw hash와 schema/max20은 통과했다.
+
+판정: level4는 replay에서 두 시장 모두 gzip stream p50 약18% 개선했으며 첫 자연 generation도 기존 single sample보다 짧았다. 실제 운영 종단 지연 인과 비교와 안정적 server generation 개선은 아직 증명되지 않았다. speed-first 후보로 level4를 유지하면서 다음 low-contention natural cycle들을 계속 모은다. 반복 가능한 수준에서 fresh total/first-data가 악화되거나 API completion의 matched A/B가 크기 증가를 상쇄하지 못함을 보이면 level7 rollback을 full verification→deploy→production verification으로 수행한다.
 
 ## 운영 compact-v2/v4 소비 시간 최신 교차 기준선 — 2026-12-02
 
