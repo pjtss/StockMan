@@ -39,6 +39,32 @@
 - 푸시: `2645c103a12653f5de6990eeda560b702da07d06`까지 `oci` 반영.
 - 운영 반영 확인: 이후 운영 `GET /api/scan/daytrade?market=KR&limit=1`이 HTTP 200, `timeframes=[D,60m]`, `latest completed 60-minute close >= EMA(10)`, `minimumBars=10`, `failClosed=true`를 반환했다. 운영 `/api/health`도 HTTP 200/status `ok` (2026-12-02T17:03:35Z)이며 기능 코드 반영은 확인했다. 해당 SHA의 GitHub Actions run은 API 조회상 생성되지 않아 CI 실행 기록은 미확인이다.
 - 남은 운영 위험: 미국 `GET /api/scan/daytrade?market=US&limit=1`은 연속 2회 Gateway HTTP 504(각 최대 90초 대기)였다. 60분봉 게이트를 타지 않는 기존 `GET /api/scan/multi-timeframe-recommendations?market=US&mode=all&limit=1`도 HTTP 504라서 60분봉만의 병목으로 특정할 수 없다. 로컬 PostgreSQL 5432/5433 모두 미접속이라 운영 쿼리 비교 재현은 불가능했다. 원인과 기존 경로 대비 영향을 분리하기 전까지 미국 단타 응답 성능은 미완료다. 국내 API의 검증 시점 응답은 HTTP 200/`COMPLETED`였지만 당일 `analyzedCount=0`, `qualifiedCount=0`이라 실제 후보 커버리지는 미확인이다.
+## [2026-12-03] 공개 문서 토큰 형식 탐지 보강
+
+### 목표
+- 공개 문서 발행 전 민감정보 검사에서 할당문 없이 본문에 들어간 식별 가능한 공급자 토큰 형식도 차단한다.
+
+### 반영
+- `docs/api/document-catalog.mjs`에 GitHub, AWS, Stripe, Slack, Telegram 토큰 패턴 검사를 추가하고 각 형식 및 명시적 placeholder에 대한 자체 검증 probe를 추가했다.
+- 문서 표준과 문서 카탈로그 구조 기준에 탐지 범위, 공식 근거, 범용 DLP가 아니라는 한계를 기록했다.
+
+### 검증
+- `npm run docs:catalog:generate`와 `npm run docs:catalog:check` 통과(467개 검색 문서, 511개 공개 매뉴얼). 최초 check는 원본 문서 수정 뒤 발행 매뉴얼이 오래된 상태를 정확히 검출했고, 생성 후 재검사에서 통과했다.
+- `npm run docs:check` 통과: 467개 카탈로그 문서, 511개 공개 매뉴얼, 공개 API 62개, entrypoint 35개, migration V186.
+- 전체 `npm run deploy:verify` 통과: dependency audit 취약점 0건, 1,749개 테스트 통과·3개 skip, typecheck, production build, standalone HTTP/API·Chrome desktop/390px mobile smoke, 문서/API/KIS/auth/cron 게이트.
+- 검증 과정에서 최신 작업 로그에 실행 명령이 없으면 docs 게이트가 차단하는 점을 확인해 이번 검증 명령을 기록하고 통과시켰다.
+
+### 다음 개선
+- 공식 공급자 문서의 토큰 형식이 바뀌는지 주기적으로 확인하고, 오탐 또는 새 포맷 발견 시 probe와 탐지 계약을 갱신한다.
+
+### 개선 과제
+- 변수 이름 없이 문장·표 안에 직접 노출된 공급자 자격증명 형식의 공개 발행을 차단한다.
+- 개선 과제 ID: CI-2026-12-03-003
+- 성과 판정: PARTIAL
+- 근거: 새 패턴을 가진 문서 probe, 전체 문서 게이트, dependency audit, build·test·runtime smoke가 통과했다. OCI 배포와 운영 health 확인은 완료 후 갱신한다.
+
+### 커밋·푸시·배포
+- 미실행. 전체 검증과 보안 검토 후 진행한다.
 
 ## [2026-12-03] 유형별 문서 작성 템플릿·보안 표준 추가
 

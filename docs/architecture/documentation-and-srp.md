@@ -24,7 +24,7 @@
 
 ## 문서 인덱싱 흐름
 
-문서 검색의 정본은 `docs/` 아래 원본 파일이다. `docs/README.md`는 사람을 위한 분류와 주요 진입점을 제공하고, `public/document-catalog.json`은 검색 API와 LLM discovery가 사용하는 검색 산출물이다. `public/manuals/`는 공개 정책을 통과한 모든 Markdown·HTML·JSON·CSV와 검토된 공식 Office 참고 문서의 발행본이므로 카탈로그보다 범위가 넓다. 크기 때문에 검색에서 제외한 문서와 연결된 JSON/CSV 산출물도 발행본에 포함한다. 발행본은 직접 편집하지 않는다. 인증·보안 전용 문서, 내부 route inventory, 대용량 로컬 캐시, 환경변수·credential 설정을 포함한 로컬 운영 문서, 개인 입력 원자료는 `scripts/document-publication-policy.json`에서 공개 제외 사유와 함께 관리한다. Office 문서는 형식별 검토 후 명시적으로 포함하며, 분류되지 않은 파일은 문서 검사를 실패시킨다. `npm run build`의 prebuild와 OCI 배포 검증이 카탈로그·매뉴얼 생성 및 실제 응답을 확인한다.
+문서 검색의 정본은 `docs/` 아래 원본 파일이다. `docs/README.md`는 사람을 위한 분류와 주요 진입점을 제공하고, `public/document-catalog.json`은 검색 API와 LLM discovery가 사용하는 검색 산출물이다. `public/manuals/`는 공개 정책을 통과한 모든 Markdown·HTML·JSON·CSV와 검토된 공식 Office 참고 문서의 발행본이므로 카탈로그보다 범위가 넓다. 크기 때문에 검색에서 제외한 문서와 연결된 JSON/CSV 산출물도 발행본에 포함한다. 발행본은 직접 편집하지 않는다. 인증·보안 전용 문서, 내부 route inventory, 대용량 로컬 캐시, 환경변수·credential 설정을 포함한 로컬 운영 문서, 개인 입력 원자료는 `scripts/document-publication-policy.json`에서 공개 제외 사유와 함께 관리한다. Office 문서는 형식별 검토 후 명시적으로 포함하며, 분류되지 않은 파일은 문서 검사를 실패시킨다. 문서 검사기는 구조화 민감 필드·할당형 비밀값·개인키·웹훅 및 일부 공급자 토큰 형식을 차단하지만 범용 DLP를 대체하지 않으므로 수동 보안 검토를 함께 수행한다. `npm run build`의 prebuild와 OCI 배포 검증이 카탈로그·매뉴얼 생성 및 실제 응답을 확인한다.
 
 문서를 추가·이동·삭제하거나 제목, 요약, 링크를 바꿀 때는 다음 순서로 반영한다.
 

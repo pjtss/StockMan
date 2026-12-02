@@ -130,6 +130,7 @@
 ## 보안 및 공개 검토
 
 - 실제 API 키, 토큰, 비밀번호, 쿠키, Authorization 헤더, 개인키, webhook URL, 실제 계정·사용자 식별 정보는 문서·예시·스크린샷·로그에 넣지 않는다. 예시는 합성값 또는 `process.env.NAME` 같은 변수 참조만 사용한다.
+- 문서 발행 검사는 변수 할당·구조화 민감 필드·개인키·웹훅 URL 외에 알려진 GitHub·AWS·Stripe·Slack·Telegram 토큰 형식도 검색한다. 이 형식 검사는 알려진 패턴의 노출을 막는 보조 게이트이며, 모든 비밀·개인정보를 찾아내는 DLP 검사는 아니다. 사람의 보안 검토를 생략하지 말고, 검사 결과가 불확실하면 공개를 중단한다. 공급자별 패턴은 공식 문서 ([GitHub](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/github-credential-types), [AWS](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html), [Stripe](https://docs.stripe.com/keys), [Slack](https://docs.slack.dev/authentication/tokens/), [Telegram](https://core.telegram.org/bots/api))를 기준으로 주기적으로 재검토한다.
 - 내부 전용 endpoint, 관리자 작업, 진단 상세, DB 접속 정보, 접근 제한·우회 절차는 공개 문서와 카탈로그에 포함하지 않는다. 기능상 공개 계약만 필요한 경우 내부 운영 절차와 분리해 공개 가능한 내용만 문서화한다.
 - 문서 생성·발행 전 민감정보 검사와 제외 정책을 확인한다. 검출 결과가 불명확하거나 비밀값 노출이 의심되면 발행·배포를 멈추고 범위와 원인을 확인한다. 실제 자격증명이 노출된 경우 문서만 지우는 것으로 끝내지 말고 해당 자격증명 폐기·회전을 운영 절차로 처리한다.
 - 발행 대상은 `docs/` 원본을 기준으로 생성한다. `public/manuals/`, 카탈로그, API 참조 산출물을 직접 편집하지 않는다. 공개 제외 사유와 검사 결과를 변경 로그에 기록한다.

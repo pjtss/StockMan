@@ -40,6 +40,14 @@ function isPublicationExcluded(sourcePath, isDirectory = false) {
 
 function containsCredentialLikeValue(content) {
   if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(content)) return true;
+  const tokenPatterns = [
+    /(?:^|[^A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})(?![A-Za-z0-9_])/,
+    /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
+    /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/,
+    /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
+    /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/,
+  ];
+  if (tokenPatterns.some((pattern) => pattern.test(content))) return true;
   const webhookPattern = /https?:\/\/(?:discord(?:app)?\.com\/api\/webhooks|hooks\.slack\.com\/services)\/[^\s"'<>]+/gi;
   if ([...content.matchAll(webhookPattern)].some(([value]) => !/(?:\$\{|YOUR|REDACT|PLACEHOLDER|EXAMPLE|<|>)/i.test(value))) return true;
   const assignmentPattern = /^\s*(?:export\s+)?(?:(?:const|let|var)\s+)?([A-Z][A-Z0-9_]*(?:API_KEY|APPKEY|APPSECRET|SECRET|TOKEN|PASSWORD|WEBHOOK_URL|DATABASE_URL|SERVICE_ROLE_KEY)[A-Z0-9_]*)\s*[:=]\s*(.*?)\s*$/gim;
@@ -745,6 +753,19 @@ const linkedDescriptionProbe = descriptionFromContent("Summary [linked label](./
 if (linkedDescriptionProbe !== "Summary linked label remains readable.") failures.push("Markdown links in catalog summaries must preserve their link text.");
 if (!containsCredentialLikeValue(JSON.stringify({ credentials: { clientSecret: "q7Jw8fQ3VmL2p9Rt" } }))) failures.push("Structured credential scanning must reject a non-placeholder client secret.");
 if (containsCredentialLikeValue(JSON.stringify({ apiKey: "<API_KEY>", authorization: "REQUIRED" }))) failures.push("Structured credential scanning must allow documented placeholders and authorization states.");
+const tokenPatternProbes = [
+  ["ghp_" + "A".repeat(24), "GitHub personal access token"],
+  ["github_pat_" + "A".repeat(24), "GitHub fine-grained token"],
+  ["AKIA" + "A".repeat(16), "AWS access key ID"],
+  ["ASIA" + "A".repeat(16), "AWS temporary access key ID"],
+  ["sk_live_" + "A".repeat(20), "Stripe secret key"],
+  ["xoxb-" + "A".repeat(20), "Slack bot token"],
+  ["123456789:" + "A".repeat(35), "Telegram bot token"],
+];
+for (const [probe, label] of tokenPatternProbes) {
+  if (!containsCredentialLikeValue(`Documentation text with a standalone ${probe} value.`)) failures.push(`Credential scanning must reject a standalone ${label} format.`);
+}
+if (containsCredentialLikeValue("ghp_<TOKEN> github_pat_<TOKEN> AKIA<ACCESS_KEY_ID> sk_live_<SECRET_KEY>")) failures.push("Credential scanning must allow visibly redacted provider token placeholders.");
 if (documentIdFromPath("operations/sample-report.html") !== "operations-sample-report") failures.push("Document IDs must omit the supported source extension consistently, including HTML.");
 const htmlTitleProbe = "<html><head><title>Catalog HTML title</title></head><body><p>HTML summary &amp; context.</p></body></html>";
 if (titleFromContent(htmlTitleProbe, "probe.html") !== "Catalog HTML title" || descriptionFromContent(htmlTitleProbe, "Catalog HTML title", "probe.html") !== "HTML summary & context.") failures.push("Standalone HTML catalog entries must use the HTML title and summary.");
