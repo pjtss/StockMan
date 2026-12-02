@@ -76,6 +76,9 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.results[0].timeframeMeta.sixtyMinute.bars[0]).toHaveProperty("updatedAt");
     expect(result.results[0].reasons).toContain("60분봉 종가가 EMA(10) 이상");
     expect(result.policy.sixtyMinuteGate).toMatchObject({ minimumBars: 10, minimumObservedMinutesPerBar: 45, failClosed: true });
+    expect(result.policy.dailyHistoryBars).toBe(60);
+    const dailySql = mocks.execute.mock.calls[0][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
+    expect(dailySql).toContain("rn <= 60");
     expect(result.responseMeta.dataSource).toBe("DB_DAILY_CACHE+DB_INTRADAY_OBSERVATIONS");
   });
 });
