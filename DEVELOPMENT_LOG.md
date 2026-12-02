@@ -47,11 +47,11 @@
 ### 개선 과제
 - 정형 문서 템플릿의 실제 사용과 공개 전 민감정보 검사를 추적한다.
 - 개선 과제 ID: CI-2026-12-03-001
-- 성과 판정: PARTIAL
-- 근거: 표준·템플릿과 보안 공개 검토를 완료하고 deploy:verify도 통과했다. 커밋·push-triggered 배포 및 운영 health 확인은 아직 수행 전이다.
+- 성과 판정: IMPROVED
+- 근거: 유형별 표준·복사 템플릿을 추가하고 문서 공개 보안 게이트와 전체 deploy:verify를 통과했다. OCI 배포와 운영 health, 공개 문서·카탈로그 확인까지 완료했다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미실행. 검증을 완료한 뒤 상태를 갱신한다.
+- 커밋·푸시·운영 배포 완료: `0a19305622ecfef970977d67821bf7368c15b4e1`을 `oci`에 push했다. GitHub Actions [`Deploy OCI` run #46921143770](https://github.com/pjtss/StockMan/actions/runs/46921143770)의 verify, package, upload, activate 단계가 모두 성공했다. 배포 후 `GET /api/health`는 `status=ok`(응답 1,404ms), 원격 `oci` HEAD는 해당 SHA와 일치했다. 새 문서 원문은 HTTP 200이며 검색 카탈로그에 `development-document-standards`로 포함되고 문서 수는 467건이다.
 
 ## [2026-12-02] 규칙 문서 개선 범위와 검증 계약 정리
 
