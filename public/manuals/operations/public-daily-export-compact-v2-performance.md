@@ -39,7 +39,16 @@ Level2 trial commit `b1511f44`의 OCI workflow [46787775552](https://github.com/
 
 ### level2 복구 결과
 
-확인 대기: full `npm run deploy:verify`, OCI Verify·Package·Upload·Activate, 운영 health, gzip raw/schema/alignment/max20, gzip body 크기와 repeated HIT completion을 복구 후 채운다.
+복구 commit `1a96a8df`의 OCI workflow [46791084086](https://github.com/pjtss/StockMan/actions/runs/46791084086)는 Verify·Package·Upload·Activate 모두 성공했다. commit 전 `npm run deploy:verify`도 dependency/docs/API/security/KIS/cron gates, Next.js production build, standalone HTTP·Chrome desktop/mobile smoke, Vitest 298 files(1,749 passed, 3 skipped), typecheck를 통과했다.
+
+운영 `/api/health`는 HTTP200/status=ok를 반환했다. level4 복구 후 KR/US v4를 시장별12회 GET해 앞2회 warm-up을 제외한 n=10을 측정했다. 모든 응답은 HTTP200/HIT/application-gzip, `Content-Encoding` 없음이었다. gzip decode/JSON, ticker·marketCap·daily, v4 chunk 정렬, candle column 8개(빈 봉 허용), 종목별 최대20봉, ticker/candle counts가 모두 통과했다. level4 압축 bytes와 raw SHA는 trial 전 기준선과 정확히 같았다.
+
+| 시장 | 표본 | TTFB p50 | 전체 완료 p50/p90 | gzip/raw bytes | ticker/candle 수 | raw SHA-256 |
+|---|---:|---:|---:|---:|---:|---|
+| KR | 10 | 47.41ms | 225.89/359.52ms | 831,719 / 3,935,245 | 2,336 / 46,720 | `c34c6a9017f95679b2200d563e9a24c44a7c35f23e96c207b86077a924896e90` |
+| US | 10 | 50.82ms | 361.89/617.04ms | 1,942,937 / 8,457,716 | 5,011 / 98,500 | `70eac745b3f63e89cf5274191a43828950d866b8f90f74c77cd871731226921f` |
+
+이 run의 health diagnostics `responseTimeMs`는1,969ms였다. 서버/DB 부하가 높았을 수 있고 이전 실행과 client 환경도 다르므로 완료 latency를 pre-level2 기준선과 인과 비교하지 않는다. 복구의 직접 검증 근거는 level4 gzip 길이/raw hash 재현과 API 계약 무결성이다. Trial 중 확인한 level2의 양 시장 공통 HIT 속도 이득 부재 및 모든 HIT에 반복되는 더 큰 gzip body에 따라 compact-v4는 level4로 복구 완료했다. 다음 후보는 level 변경 반복이 아니라 protected natural MISS stage에서 반복 관측되는 query wall/first ticker/pool 대기 병목으로 제한한다.
 
 ## 한국 compact-v4 첫 배치 축소 배포 실측 — 2026-12-02
 
