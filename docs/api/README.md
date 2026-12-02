@@ -18,13 +18,15 @@
 
 새 route의 외부 공개 여부와 OpenAPI 반영은 아래 공개 범위 결정 및 생성 절차를 따른다. 이 문서들은 API별 계약 설명이고 `public/api-reference.md`와 OpenAPI JSON의 대체물이 아니다.
 
+무인증 POST는 외부 읽기 전용 OpenAPI에 포함하지 않더라도 숨은 문서 경계가 되지 않도록 `public/api-reference.md`의 「무인증 POST API」에 모든 공개 경로를 기록한다. route inventory의 POST 전체를 실제 핸들러 인증 검사와 대조하며, 예약 인증·Discord 서명·사용자 세션/증명값이 필요한 경로는 공개 무인증 목록에서 제외한다. Telegram webhook은 secret 환경변수가 비어 있으면 인증 검사가 생략되는 구현 조건을 매뉴얼에 표시한다.
+
 Next.js `public/` 파일은 동일 경로에서 정적으로 제공한다. OpenAPI `servers`는 `/` 상대 경로를 쓰므로 로컬·스테이징·운영 도메인에 주소를 하드코딩하지 않는다. 실제 프로젝트 계약은 각 operation의 `x-code-path`와 현재 `app/api/**/route.ts` 구현이다.
 
 API path는 현재 `/api`이며 major version prefix는 없다. OpenAPI `info.version`은 문서 버전이며 API endpoint version으로 해석하지 않는다.
 
 ## 공개 범위 결정
 
-외부 공개 범위는 무인증 데이터 조회를 기본으로 한다. 일반 snapshot write 및 KIS realtime 승인키 발급 GET은 `read-with-side-effect`로 분류해 공개 명세에서 제외한다. 단, 사용자가 공개 대상으로 지정한 KIS 시세·시장 데이터 GET 11개는 `public-kis-data`로 별도 분류해 OpenAPI와 API 매뉴얼에 포함한다. 해당 라우트는 응답 데이터와 요청 시각을 내부 신호 snapshot에 기록할 수 있으며, 호출자 인증은 요구하지 않는다. KIS 자격증명·계정·주문·realtime 승인키 발급은 공개 대상이 아니다. URL query에 서명 토큰을 싣는 다운로드 경로는 `signed-link`로 분류한다. 로그인·개인정보, 관리자, debug, cron, internal, webhook, 일반 쓰기/작업 실행 route는 public OpenAPI에 넣지 않는다. 일봉 캐시 갱신 POST 두 경로는 `public-action`으로 별도 문서화한다. 경로/메서드 전체는 inventory에 유지한다.
+외부 공개 범위는 무인증 데이터 조회를 기본으로 한다. 일반 snapshot write 및 KIS realtime 승인키 발급 GET은 `read-with-side-effect`로 분류해 공개 명세에서 제외한다. 단, 사용자가 공개 대상으로 지정한 KIS 시세·시장 데이터 GET 11개는 `public-kis-data`로 별도 분류해 OpenAPI와 API 매뉴얼에 포함한다. 해당 라우트는 응답 데이터와 요청 시각을 내부 신호 snapshot에 기록할 수 있으며, 호출자 인증은 요구하지 않는다. KIS 자격증명·계정·주문·realtime 승인키 발급은 공개 대상이 아니다. URL query에 서명 토큰을 싣는 다운로드 경로는 `signed-link`로 분류한다. 로그인·개인정보, 관리자, debug, cron, internal, webhook, 일반 쓰기/작업 실행 route는 public OpenAPI에 넣지 않는다. 무인증 POST는 OpenAPI에 넣지 않고 `public/api-reference.md`에 별도 문서화한다. 경로/메서드 전체는 inventory에 유지한다.
 
 외부 공개 OpenAPI에 포함되는 GET은 호출자 인증이 없어야 한다. KIS 데이터 GET의 내부 snapshot 기록은 허용된 부수효과이며, 그 외 사용자·관리자 정보, 내부 진단, 작업 실행 및 승인키 발급 route는 공개 명세에서 제외한다. 일봉 갱신 POST는 읽기 OpenAPI 밖에서 문서화하며, 시장별 최소 1시간 cooldown, 공용 cron/action 분산 잠금, 운영 활성화 설정을 적용한다. API surface 감사는 공개 GET의 요청자 인증, 공개 KIS 경로 allowlist 이탈, 허용목록 밖 공개 action, cron/action 간 잠금 키 불일치를 실패 처리한다.
 

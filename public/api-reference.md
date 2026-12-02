@@ -11,7 +11,7 @@
 - HTTPS와 UTF-8 JSON을 사용한다. API base path는 /api다.
 - 외부 서버/AI backend에서 호출할 때 브라우저 CORS는 필요하지 않다. 브라우저에서 직접 호출하는 외부 origin은 지원한다고 보장하지 않는다.
 - 외부 공개 읽기 전용 GET API는 별도 인증 없이 호출한다. 종목·시장 정보와 저장된 캔들 조회를 포함한다.
-- 일봉 캐시 갱신은 별도 명시된 공개 POST 작업 API이며, 호출자 인증 없이 사용할 수 있다. 부하 방지를 위해 시장별 최소 1시간 간격, 운영 활성화 설정, 분산 잠금을 적용한다.
+- 외부 공개 GET 외에도 무인증으로 호출되는 POST가 있다. 이 매뉴얼의 「무인증 POST API」에 경로와 용도를 모두 기록하며, OpenAPI 읽기 명세에는 POST를 포함하지 않는다.
 
 예시:
 
@@ -40,11 +40,11 @@ LLM은 각 작업에서 라이브 OpenAPI·메뉴얼·카탈로그를 다시 조
 | user-session-or-user-data | 금지 | 사용자 세션 또는 개인정보에 연결. |
 | admin-session, internal-or-operator, internal-secret | 금지 | 관리자·진단·내부 관측 전용. |
 | cron-guarded, provider-webhook, write-or-action | 금지 | 예약 실행, callback, 변경/작업 실행 경계. |
-| public-action | 별도 명시된 무인증 POST만 허용 | 이 문서의 일봉 캐시 갱신 API 두 경로에만 적용하며 OpenAPI 읽기 명세에는 포함하지 않는다. |
+| public-action | 별도 명시된 무인증 POST | 이 문서의 「무인증 POST API」에 기록하며 OpenAPI 읽기 명세에는 포함하지 않는다. |
 
 HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이터 GET은 호출자 인증을 요구하지 않으며 사용자·관리자 정보를 반환하지 않는다. `public-kis-data` 경로는 서버 KIS 토큰으로 공개 시세·시장 데이터를 조회하고 내부 신호 snapshot을 기록할 수 있다. KIS 자격증명·계정·주문·realtime 승인키 발급은 포함하지 않는다. 새 공개 GET은 인증 없이 구현하고 `node scripts/api-surface.mjs write` 및 `npm run audit:api-surface`로 계약을 갱신·검증한다. service-bearer GET은 API surface 검증에서 실패한다.
 
-일봉 캐시 갱신은 사용자가 명시적으로 요청한 공개 작업 기능이다. GET 안전 의미를 유지하기 위해 POST로만 제공하며, 정확히 국내/미국 경로 두 개만 route inventory에서 `public-action`으로 분류한다. 각 시장에서 최소 1시간 동안 한 번만 실행되고, 이미 실행 중이면 중복 작업을 시작하지 않는다. 수동 POST는 요청에 따라 D 봉만 갱신한다. 예약 cron은 기존 timeframe freshness 정책을 유지한다. 처리 시간이 외부 reverse proxy의 요청 제한보다 길어질 수 있어 POST는 요청을 접수하면 HTTP 202를 즉시 반환하고, Next.js `after()`가 self-hosted Node 서버에서 백그라운드 작업을 이어간다([공식 문서](https://nextjs.org/docs/15/app/api-reference/functions/after)).
+무인증 POST는 읽기, 제한된 원본 반영, 캐시 작업, 로그인·회원가입 등 용도별로 구분해 아래에 문서화한다. 일봉 캐시 갱신은 시장별 최소 1시간 간격·운영 활성화 설정·분산 잠금을 적용하고, 요청 접수 후 HTTP 202를 즉시 반환한다. Next.js `after()`가 self-hosted Node 서버에서 백그라운드 작업을 이어간다([공식 문서](https://nextjs.org/docs/15/app/api-reference/functions/after)).
 
 ## 인증
 
@@ -61,6 +61,54 @@ HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이�
 - 빈 배열이나 null은 데이터 부재일 수 있다. 오류나 Mock 데이터로 바꾸지 않는다.
 
 ## 상세 API 계약
+
+### 무인증 POST API
+
+아래 경로는 요청자 세션이나 API key 없이 호출할 수 있다. Telegram webhook은 아래 표에 적은 secret 설정 여부에 따라 인증 검사가 조건부로 적용된다. `/api/cron/*`도 현재 handler 차원의 요청자 인증이 없어 이 목록에 포함했다. OCI Nginx는 해당 경로를 일반 공개 프록시로 전달하므로, 예약 작업 실행과 같은 쓰기/작업 부수효과를 유의한다. 외부 읽기 전용 명세인 `/openapi.json`에는 POST operation을 싣지 않으므로, 이 표와 각 API 설명을 사용한다. 이 목록은 `docs/api/route-inventory.json` 및 실제 Route Handler를 기준으로 관리한다.
+
+| 경로 | 용도 및 요청 요약 | 제한·주의 |
+|---|---|---|
+| `POST /api/auth/login` | JSON `{username, password}`로 로그인하고 사용자 세션 쿠키를 발급한다. | 인증 전 자격증명 제출 endpoint이며 잘못된 로그인은 401이다. |
+| `POST /api/auth/register` | JSON `{username, password}`로 계정을 등록한다. | 중복 username은 409. 사용자 인증 기능이다. |
+| `POST /api/auth/logout` | 현재 사용자 세션을 종료하고 세션 쿠키를 제거한다. | 세션이 없어도 성공 응답을 반환한다. |
+| `POST /api/cron/db-retention` | 만료된 운영 데이터를 제한된 batch 단위로 정리한다. | 요청자 인증 없음. retention 정책 및 batch 제한에 따라 DB 삭제 작업을 실행한다. |
+| `POST /api/cron/discord-delivery-retry` | 재시도 가능한 Discord 전송을 다시 처리한다. | 요청자 인증 없음. 기능 설정·예약 시간·재시도 상태를 따른다. |
+| `POST /api/cron/health-probe-snapshot` | DB 연결·운영 schema·최근 automation 상태를 읽어 health probe snapshot을 저장한다. | 요청자 인증 없음. 제한된 read-only probe 및 저장 작업을 수행한다. |
+| `POST /api/cron/instrument-fundamentals` | 공식 종목 마스터 기준 활성 보통주 펀더멘털 데이터를 갱신한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격·중복 실행 방지 조건을 따른다. |
+| `POST /api/cron/kr-bollinger-band` | 국내 일봉 볼린저밴드 신호를 계산하고 설정된 전달 경로로 전송한다. | 요청자 인증 없음. 운영 활성화·예약 시간·실행 간격을 따른다. `debug=true`/`x-debug-run`은 실행 제한을 우회할 수 있다. |
+| `POST /api/cron/kr-bollinger-middle-lower` | 국내 볼린저밴드 중단·하단 이탈 신호를 계산·전송한다. | 요청자 인증 없음. 운영 활성화·예약 시간·실행 간격을 따른다. debug 실행은 일부 gate를 우회할 수 있다. |
+| `POST /api/cron/kr-daily-cache` | 국내 일봉 캐시 수집·갱신 작업을 실행한다. | 요청자 인증 없음. 운영 활성화·예약 시간·실행 간격·중복 방지 조건을 따른다. |
+| `POST /api/cron/kr-golden-cross` | 국내 골든크로스 후보를 계산하고 설정된 알림을 처리한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격을 따른다. |
+| `POST /api/cron/market-rss` | 설정된 시장 RSS 소스를 수집·처리한다. | 요청자 인증 없음. 소스 설정 및 자동화 실행 제한을 따른다. |
+| `POST /api/cron/sec-company-facts` | SEC Company Facts 데이터를 공식 종목 적격성 정책에 따라 갱신한다. | 요청자 인증 없음. 기능 설정·예약 시간·종목 master 검증을 따른다. |
+| `POST /api/cron/sec-edgar` | SEC EDGAR 공시 피드를 수집·처리한다. | 요청자 인증 없음. 자동화 설정과 중복 실행 정책을 따른다. |
+| `POST /api/cron/sec-smallcap-share-facts` | SEC 자료에서 소형주 주식수 관련 facts를 수집·갱신한다. | 요청자 인증 없음. 운영 설정·종목 적격성·실행 제한을 따른다. |
+| `POST /api/cron/sync-filings` | DART 공시 동기화 및 처리 batch를 실행한다. | 요청자 인증 없음. POST 호출만으로 동기화가 시작되며 외부 호출 제한은 handler에 없다. |
+| `POST /api/cron/us-bollinger-band` | 미국 일봉 볼린저밴드 신호를 계산·전송한다. | 요청자 인증 없음. 운영 활성화·예약 시간·실행 간격을 따른다. debug 실행은 일부 gate를 우회할 수 있다. |
+| `POST /api/cron/us-bollinger-middle-lower` | 미국 볼린저밴드 중단·하단 이탈 신호를 계산·전송한다. | 요청자 인증 없음. 운영 활성화·예약 시간·실행 간격을 따른다. debug 실행은 일부 gate를 우회할 수 있다. |
+| `POST /api/cron/us-breaking-news-forwarder` | 미국장 급등 이벤트 알림 전달 작업을 실행한다. | 요청자 인증 없음. 시장 시간·설정 및 전송 로직의 제한을 따른다. |
+| `POST /api/cron/us-daily-breakout` | 미국 일봉 돌파 후보를 스캔하고 설정된 알림을 처리한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격을 따른다. |
+| `POST /api/cron/us-daily-cache` | 미국 일봉 캐시 수집·갱신 작업을 실행한다. | 요청자 인증 없음. 운영 활성화·예약 시간·실행 간격·중복 방지 조건을 따른다. |
+| `POST /api/cron/us-daily-indicators` | 미국 일봉 지표 계산·캐시 갱신 작업을 실행한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격을 따른다. |
+| `POST /api/cron/us-daily-open-cache` | 미국 일봉 시가 관련 cache 작업을 수행한다. | 요청자 인증 없음. 운영 설정과 실행 상태 gate를 따른다. |
+| `POST /api/cron/us-exchange-status` | 미국 거래소 휴장·거래 상태 정보를 동기화한다. | 요청자 인증 없음. handler 자체의 호출자·중복 실행 gate 없음. |
+| `POST /api/cron/us-golden-cross` | 미국 골든크로스 후보를 계산하고 설정된 알림을 처리한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격을 따른다. |
+| `POST /api/cron/us-minute-bollinger-band` | 미국 분봉 볼린저밴드 신호를 계산·전송한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격·중복 방지 조건을 따른다. |
+| `POST /api/cron/us-minute-obv-adl` | 미국 분봉 OBV/ADL 조건을 계산하고 신규 신호를 처리한다. | 요청자 인증 없음. 기능 설정·예약 시간·실행 간격·중복 방지 조건을 따른다. |
+| `POST /api/cron/us-obv-divergence-discord` | 미국 OBV divergence 스캔을 실행하고 Discord로 전송한다. | 요청자 인증 없음. 직접 호출 시 스캔 및 외부 Discord 전송을 시작한다. |
+| `POST /api/cron/us-obv-divergence-snapshot` | 미국 OBV divergence snapshot을 갱신한다. | 요청자 인증 없음. 기능 설정·최소 실행 간격·중복 실행 정책을 따른다. |
+| `POST /api/bullish-rss` | JSON `{articles:[...]}`에 호재 RSS 기사 배열을 전달해 저장한다. | 요청자 인증 없음. 배열 최대 5,000개. 입력 원소는 저장소의 기사 계약을 따른다. |
+| `POST /api/client-errors` | JSON `{message, path}`의 브라우저 오류를 운영 오류 보고기에 전달한다. | JSON만 허용, 본문 최대 64 KiB, IP별 분당 30건 제한. 오류 보고 실패는 클라이언트 응답을 실패시키지 않는다. |
+| `POST /api/events/collect` | JSON source key(`{source:"SEC_EDGAR", accession}` 또는 `{source:"RSS", provider, externalId}`)로 이미 저장된 원본 1건을 이벤트 ledger에 멱등 반영한다. | 임의 분석·이벤트 입력은 받지 않으며 공유 write rate limit, 최대 본문 4 KiB를 적용한다. |
+| `POST /api/kis/realtime/events` | KIS 실시간 webhook payload의 시장·종목·채널·거래 ID·값을 저장한다. | 인증 헤더는 요구하지 않는다. payload schema 검증, 최대 24 KiB, IP별 rate limit을 적용한다. |
+| `POST /api/public/daily-cache/refresh` | JSON `{market:"KR"|"US", timeframe:"D"|"W"|"M"}`로 국내/미국의 지정 봉 주기 캐시 갱신 작업을 접수한다. | 시장별 최소 1시간 간격, 운영 활성화 및 공용 분산 잠금 적용. HTTP 202의 `statusUrl`로 실행 상태를 확인한다. |
+| `POST /api/public/daily-cache/kr/refresh` | 국내 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. 요청 접수는 202. |
+| `POST /api/public/daily-cache/us/refresh` | 미국 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. 요청 접수는 202. |
+| `POST /api/screener/run` | 검증된 JSON 스크리너 조건을 실행하고 결과를 반환한다. | 입력 검증과 짧은 기간의 중복 실행/결과 캐시를 적용한다. |
+| `POST /api/sec/company-facts` | JSON `{query}`에 ticker 또는 CIK를 넣어 활성 미국 보통주 SEC Company Facts를 수동 조회·갱신한다. | 공개 rate limit 및 입력 크기 제한 적용. 종목 적격성을 확인할 수 없으면 fail-closed 처리한다. |
+| `POST /api/telegram/webhook` | Telegram Bot webhook update를 처리한다. | `TELEGRAM_WEBHOOK_SECRET` 설정 시 `x-telegram-bot-api-secret-token` 검증이 필수다. 미설정 환경에서는 인증 검사가 생략되므로 공개 배포 전에 secret을 설정해야 한다. |
+
+이 표에는 무인증 POST 39개와 설정에 따라 인증이 생략될 수 있는 Telegram webhook이 포함된다. 이는 기능상 공개 진입점이라는 뜻이며, 사용량 제한·입력 검증·종목 적격성 검사 등 endpoint별 통제를 대체하지 않는다. Discord 서명 webhook 및 사용자 데이터 세션/증명값이 필요한 API는 이 목록에서 제외한다.
 
 ### 국내 일봉 캐시 갱신 — POST /api/public/daily-cache/kr/refresh
 
@@ -80,7 +128,7 @@ curl -X POST https://<host>/api/public/daily-cache/us/refresh
 
 완료 여부는 `GET /api/public/daily-candles`와 automation run 결과를 확인한다. 운영 진단자는 cron 인증을 사용해 `GET /api/debug/daily-cache-status?market=KR|US`에서 거래소별 최신 거래일·coverage·retry/failure 분류·최근 실행 요약을 읽을 수 있다. `executionHealth`는 최근 RUNNING 이력과 worker advisory lock을 대조해 `IDLE`, `RUNNING_WITH_WORKER_LOCK`, `RUNNING_WITH_STALE_PROGRESS`, `RUNNING_WITHOUT_LOCK`, `STALE_RUN_WITHOUT_LOCK`, `LOCK_WITHOUT_RUNNING_RUN`, `MULTIPLE_RUNNING_RUNS` 중 하나를 반환하며, 조회 전용이고 자동 복구를 수행하지 않는다. 일봉 실행 요약의 `progress`에는 처리 건수와 마지막 heartbeat 시각이 포함된다. 선택형 `includeDbActivity=true`는 SQL 원문 없이 PostgreSQL 세션 상태·wait event 및 가장 오래된 backend/transaction/query 경과 초를 집계한다. 선택형 `includeServerLogs=true`는 허용된 systemd journal을 추가한다. `logUnit`은 `stockman.service`, `stockman-cron.service`, `stockman-rss.service`, `stockman-fundamentals.service`, `nginx.service`, `nginx-access`만 허용하며, `logMinutes`는 1–1440분, `logLimit`은 source당 1–100행이다. 기본 조회는 최근 60분·source당 50행이며, 결과 메시지는 민감정보 패턴을 마스킹하고 1,500자로 제한한다. journal을 읽지 못한 source는 `available=false`와 비민감 `errorCode`(`JOURNALCTL_UNAVAILABLE`, `JOURNAL_ACCESS_DENIED`, `JOURNAL_READ_TIMEOUT`, `JOURNAL_READ_FAILED`, `JOURNAL_OUTPUT_INVALID`)를 반환한다. `nginx-access`에는 query string을 제외한 실패(4xx/5xx) 또는 1초 이상 처리된 HTTP 요청의 경로·상태·request/upstream 처리시간이 들어간다. 기본 진단은 KIS 호출과 데이터 변경을 하지 않으며, 선택형 `probeSource=true`는 거래소별 최대 3개 종목을 KIS에서 읽어 캐시 최신일과 대조한다. 실제 완료·부분 실패·실패 및 stale worker 감지 알림은 module별 Discord debug webhook 설정을 우선 사용하고, 없으면 `STOCKMAN_DEBUG_DISCORD_WEBHOOK_URL`을 사용한다.
 
-이 두 POST는 외부 읽기 전용 OpenAPI 문서에 들어가지 않으며, 쓰기·작업 실행 API 중 문서에서 별도로 명시한 유일한 무인증 경로다.
+두 일봉 갱신 POST는 외부 읽기 전용 OpenAPI 문서에 들어가지 않는다. 다른 무인증 POST 경로는 위 「무인증 POST API」 표를 참조한다.
 
 ### 종목명 — GET /api/stock/lookup
 
