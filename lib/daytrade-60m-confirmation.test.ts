@@ -16,6 +16,22 @@ describe("day-trade 60-minute EMA(10) confirmation", () => {
     expect(evaluateSixtyMinuteEma10(hourly([12, 12, 12, 12, 12, 12, 12, 12, 12, 10]))).toMatchObject({ qualifies: false, status: "REJECTED", candleCount: 10 });
   });
 
+  it("warms EMA(10) with all available completed bars while exposing the latest ten", () => {
+    const candles = Array.from({ length: 20 }, (_, index) => ({
+      date: `202612${String(index + 1).padStart(2, "0")}`,
+      time: "1000",
+      close: index < 10 ? 100 : 120,
+      observationCount: 60,
+      updatedAt: null,
+    }));
+    const result = evaluateSixtyMinuteEma10(candles);
+
+    expect(result.candleCount).toBe(20);
+    expect(result.usedBars).toHaveLength(10);
+    expect(result.ema10).toBeGreaterThan(100);
+    expect(result.close).toBe(120);
+  });
+
   it("forms fully observed KRX hours and excludes the partial closing segment", () => {
     const observations = [] as Array<{ date: string; localTime: string; price: number; updatedAt: string }>;
     for (const date of ["20261201", "20261202"]) {

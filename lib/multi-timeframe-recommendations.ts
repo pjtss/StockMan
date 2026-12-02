@@ -24,6 +24,8 @@ export const calculateDayTradeFlowState = (rows: Candle[]) => {
 export const latestCompletedDailyDate = (groups: Iterable<{ D: Candle[] }>) => [...groups].flatMap((item) => item.D.map((row) => row.date)).sort().at(-1) ?? null;
 
 export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = "all", limit = 30) {
+  const resultLimit = Math.max(1, Math.min(Math.trunc(limit) || 30, 100));
+  const dailyCandidateLimit = mode === "scalp" ? Math.min(100, resultLimit * 3) : resultLimit;
   const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
   const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
   const db = getDb();
@@ -113,7 +115,7 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
     })
     .filter(Boolean)
     .sort((a: any, b: any) => b.score - a.score)
-    .slice(0, Math.max(1, Math.min(limit, 100)));
+    .slice(0, dailyCandidateLimit);
   let insufficientSixtyMinuteDataCount = 0;
   let rejectedSixtyMinuteCount = 0;
   let staleSixtyMinuteDataCount = 0;
@@ -152,9 +154,9 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
       reasons: [...result.reasons, "60분봉 종가가 EMA(10) 이상"],
     };
   }) : dailyResults;
-  const results = confirmedResults.slice(0, Math.max(1, Math.min(limit, 100)));
+  const results = confirmedResults.slice(0, resultLimit);
   const generatedAt = new Date().toISOString();
-  const policy = { source: "*_instrument_universe_candles + intraday_turnover_observations", timeframes: mode === "scalp" ? ["D", "60m"] : ["D", "W", "M"], sixtyMinuteGate: mode === "scalp" ? { condition: "latest completed 60-minute close >= EMA(10)", minimumBars: 10, minimumObservedMinutesPerBar: 45, failClosed: true } : null, maxResults: 100, eligibility: "official COMMON_STOCK/product/status filter", marketCapFloorKrw: market === "KR" ? { minimumExclusive: 30_000_000_000, unknownOrStale: "excluded", maxSnapshotAgeHours: KR_MARKET_CAP_MAX_AGE_HOURS } : null, disclaimer: "기술적 조건 기반 후보이며 투자 수익을 보장하지 않음" };
+  const policy = { source: "*_instrument_universe_candles + intraday_turnover_observations", timeframes: mode === "scalp" ? ["D", "60m"] : ["D", "W", "M"], sixtyMinuteGate: mode === "scalp" ? { condition: "latest completed 60-minute close >= EMA(10)", minimumBars: 10, minimumObservedMinutesPerBar: 45, emaHistory: "all complete 60-minute bars in the retained 30-day window", failClosed: true } : null, dailyCandidateLimit, maxResults: 100, eligibility: "official COMMON_STOCK/product/status filter", marketCapFloorKrw: market === "KR" ? { minimumExclusive: 30_000_000_000, unknownOrStale: "excluded", maxSnapshotAgeHours: KR_MARKET_CAP_MAX_AGE_HOURS } : null, disclaimer: "기술적 조건 기반 후보이며 투자 수익을 보장하지 않음" };
   const insufficientDataCount = insufficientTimeframeDataCount + staleDailyDateCount + invalidLatestVolumeCount + insufficientSixtyMinuteDataCount + staleSixtyMinuteDataCount;
   const dataComplete = scopes.rows.length > 0 && insufficientDataCount === 0;
   const status = !scopes.rows.length ? "FAILED" : dataComplete ? "COMPLETED" : "PARTIAL";
