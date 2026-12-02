@@ -4,12 +4,12 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { calculateDayTradeFlowState, latestCompletedDailyDate, recommendMultiTimeframe } from "./multi-timeframe-recommendations";
 import { validDailyCandleSql } from "./candle-sql-quality";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn(), queryEligibleUniverse: vi.fn(), loadKrMarketCapSnapshots: vi.fn() }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), queryEligibleUniverse: vi.fn(), loadKrMarketCapSnapshots: vi.fn(), evaluateDayTradeSignal: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ execute: mocks.execute }) }));
 vi.mock("@/lib/instrument-eligibility", () => ({ queryEligibleUniverse: mocks.queryEligibleUniverse }));
 vi.mock("@/lib/kis-cache", () => ({ writeKisCache: vi.fn() }));
 vi.mock("@/lib/technical-entry-analysis", () => ({ analyzeTechnicalEntry: vi.fn() }));
-vi.mock("@/lib/daytrade-signal", () => ({ evaluateDayTradeSignal: vi.fn() }));
+vi.mock("@/lib/daytrade-signal", () => ({ evaluateDayTradeSignal: mocks.evaluateDayTradeSignal }));
 vi.mock("@/lib/kr-market-cap", () => ({
   KR_MARKET_CAP_MAX_AGE_HOURS: 24,
   loadKrMarketCapSnapshots: mocks.loadKrMarketCapSnapshots,
@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.queryEligibleUniverse.mockResolvedValue({ rows: [{ market: "KOSPI", code: "005930", name: "Samsung" }], compatibilityFallback: false });
   mocks.loadKrMarketCapSnapshots.mockResolvedValue(new Map([["KOSPI:005930", 50_000_000_000_000]]));
+  mocks.evaluateDayTradeSignal.mockReturnValue({ qualifies: true, state: "QUALIFIED", score: 100, signalDate: "20261202" });
   mocks.execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", marketCap: "50000000000000", currency: "KRW", fetchedAt: new Date().toISOString() }] });
 });
 
@@ -54,5 +55,27 @@ describe("multi-timeframe day-trade flow", () => {
     expect(fundamentalSql).toContain("currency = 'KRW'");
     expect(fundamentalSql).toContain("fetched_at >= NOW() - INTERVAL '24 hours'");
     expect(result.policy.marketCapFloorKrw).toEqual({ minimumExclusive: 30_000_000_000, unknownOrStale: "excluded", maxSnapshotAgeHours: 24 });
+  });
+
+  it("returns only daily candidates confirmed above the latest completed 60-minute EMA(10)", async () => {
+    const dailyCandles = Array.from({ length: 40 }, (_, index) => ({ market: "KOSPI", code: "005930", timeframe: "D", date: index === 39 ? "20261202" : new Date(Date.UTC(2026, 9, index + 1)).toISOString().slice(0, 10).replace(/-/g, ""), open: 99 + index, high: 101 + index, low: 98 + index, close: 100 + index, volume: 100_000, updatedAt: new Date("2026-12-02T07:00:00.000Z") }));
+    const minuteObservations = ["20261201", "20261202"].flatMap((date) => Array.from({ length: 6 * 60 }, (_, index) => {
+      const minute = 9 * 60 + index % 360;
+      return { market: "KOSPI", code: "005930", date, localTime: `${String(Math.floor(minute / 60)).padStart(2, "0")}${String(minute % 60).padStart(2, "0")}`, price: 100 + index / 1000, updatedAt: new Date("2026-12-02T06:00:00.000Z") };
+    }));
+    mocks.execute.mockReset()
+      .mockResolvedValueOnce({ rows: dailyCandles })
+      .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", marketCap: "50000000000000", currency: "KRW", fetchedAt: new Date().toISOString() }] })
+      .mockResolvedValueOnce({ rows: minuteObservations });
+
+    const result = await recommendMultiTimeframe("KR", "scalp", 30);
+
+    expect(result.qualifiedCount).toBe(1);
+    expect(result.results[0]).toMatchObject({ code: "005930", timeframeMeta: { sixtyMinute: { period: 10, averageType: "EMA", intervalMinutes: 60 } } });
+    expect(result.results[0].timeframeMeta.sixtyMinute.bars).toHaveLength(10);
+    expect(result.results[0].timeframeMeta.sixtyMinute.bars[0]).toHaveProperty("updatedAt");
+    expect(result.results[0].reasons).toContain("60분봉 종가가 EMA(10) 이상");
+    expect(result.policy.sixtyMinuteGate).toMatchObject({ minimumBars: 10, minimumObservedMinutesPerBar: 45, failClosed: true });
+    expect(result.responseMeta.dataSource).toBe("DB_DAILY_CACHE+DB_INTRADAY_OBSERVATIONS");
   });
 });

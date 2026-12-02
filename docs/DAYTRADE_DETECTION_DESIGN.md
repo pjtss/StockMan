@@ -22,6 +22,8 @@ OBV는 종가 방향에 따른 거래량 누적을 사용하고, ADL은 각 봉�
 
 운영 호출은 전용 `GET /api/scan/daytrade?market=KR|US&limit=30` 라우트를 사용한다. `market`은 국내(`KR`) 또는 해외(`US`, 기본값)로 고정하고 `limit`은 1~100으로 제한한다. 내부 오류는 HTML 오류 페이지가 아닌 `{ ok: false, error: "DAYTRADE_SCAN_UNAVAILABLE" }` JSON과 HTTP 503으로 반환하여 UI와 디버깅 API가 동일한 계약을 사용한다. 이 라우트는 기존 `scalp` 판정기를 재사용하므로 신호 기준이 분기되지 않는다.
 
+`scalp` 후보에는 60분봉 EMA(10) 확인을 추가한다. 활성 보통주 후보만 `intraday_turnover_observations`의 저장된 1분 관측값으로 60분 종가를 구성하며, 한국은 09:00 시작, 미국은 09:30 ET 시작의 정규장 기준 여섯 개 완성 시간 구간을 사용한다. 각 구간은 60분 중 최소 45개 관측이 있고 시작 5분 이내부터 종료 5분 이내까지 관측되어야 완성 봉으로 인정한다. 세션 마지막 30분의 짧은 구간과 진행 중인 시간봉은 제외한다. 최근 30일 데이터에서 완성 60분봉이 10개 미만이거나 최신 60분봉 날짜가 일봉 신호일보다 오래되면 후보를 통과시키지 않는다. 최신 10개 완성 60분봉 종가로 EMA(10)을 계산하며, 마지막 종가가 EMA(10) 이상일 때만 `QUALIFIED` 후보로 반환한다. 응답 `timeframeMeta.sixtyMinute.bars`는 계산에 사용한 10개 봉의 거래일·시각·종가·갱신시각·관측 수를 제공한다. 분봉 관측 coverage가 부족한 후보는 `insufficientSixtyMinuteDataCount`, 오래된 분봉은 `staleSixtyMinuteDataCount`로 구분한다. 이 확인은 worker가 이미 적재한 관측값만 읽으며 요청 시 KIS를 추가 호출하지 않는다. 따라서 worker가 추적하지 않은 종목은 데이터가 쌓일 때까지 fail-closed로 제외된다.
+
 ## 실제 DB 검증
 
 `scripts/backtest-daytrade.mjs`는 `.env.local`의 `DATABASE_URL`로 국내 또는 해외 보통주·활성·일봉 캐시를 읽는다. 기본 최근 180일을 시간순으로 재생하며, 다음 조합을 비교한다.

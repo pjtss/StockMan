@@ -349,7 +349,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/market-impact-events/guide": "공시 영향 이벤트 분석·JSON 갱신 가이드 조회",
     "/api/public/market-intelligence": "티커 통합 시장·공시 정보 조회",
     "/api/public/us-smallcap-shares": "미국 보통주 시총·발행주식 수 조회",
-    "/api/scan/daytrade": "일봉 기반 단타 후보 조회",
+    "/api/scan/daytrade": "일봉 단타 신호와 완성 60분봉 EMA(10) 조건을 충족한 후보 조회",
     "/api/scan/kr-accumulation": "국내 매집 후보 조회",
     "/api/scan/kr-bollinger-rebound-ema9-rvol-avg": "국내 EMA9·RVOL 볼린저 반등 후보",
     "/api/scan/kr-bollinger-rebound-rvol": "국내 RVOL 볼린저 반등 후보",

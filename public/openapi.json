@@ -5017,7 +5017,7 @@
           "scan"
         ],
         "operationId": "getScanDaytrade",
-        "summary": "일봉 기반 단타 후보 조회",
+        "summary": "일봉 단타 신호와 완성 60분봉 EMA(10) 조건을 충족한 후보 조회",
         "description": "인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 app/api/scan/daytrade/route.ts의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.",
         "parameters": [
           {

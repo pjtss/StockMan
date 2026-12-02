@@ -1,0 +1,77 @@
+export type IntradayPriceObservation = { date: string; localTime: string; price: number; updatedAt: string | null };
+export type HourCandle = { date: string; time: string; close: number; observationCount: number; updatedAt: string | null };
+export type SixtyMinuteConfirmation = {
+  qualifies: boolean;
+  status: "QUALIFIED" | "REJECTED" | "INSUFFICIENT_HISTORY" | "STALE_DATA";
+  close: number | null;
+  ema10: number | null;
+  signalDate: string | null;
+  signalTime: string | null;
+  dataUpdatedAt: string | null;
+  candleCount: number;
+  requiredCandleCount: number;
+  observationCount: number;
+  usedBars: HourCandle[];
+};
+
+const HHMM = /^\d{4}$/;
+const minuteOfDay = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(2, 4));
+
+/** Build only fully observed regular-session 60-minute close bars from persisted one-minute observations. */
+export function aggregateSixtyMinuteBars(input: {
+  market: "KR" | "US";
+  observations: IntradayPriceObservation[];
+  sessionDateNow: string;
+  localMinuteNow: number;
+  minObservationsPerBar?: number;
+}): HourCandle[] {
+  const sessionOpen = input.market === "KR" ? 9 * 60 : 9 * 60 + 30;
+  const lastFullHourEnd = (input.market === "KR" ? 15 * 60 + 30 : 16 * 60) - 30;
+  const minObservations = input.minObservationsPerBar ?? 45;
+  const grouped = new Map<string, IntradayPriceObservation[]>();
+  for (const observation of input.observations) {
+    const date = String(observation.date ?? "").replace(/\D/g, "").slice(0, 8);
+    const localTime = String(observation.localTime ?? "").replace(/\D/g, "").slice(0, 4);
+    if (!/^\d{8}$/.test(date) || !HHMM.test(localTime) || !Number.isFinite(observation.price) || observation.price <= 0) continue;
+    const minute = minuteOfDay(localTime);
+    const bucket = Math.floor((minute - sessionOpen) / 60);
+    // Keep the six complete regular-session hours; the final 30-minute segment is excluded.
+    if (bucket < 0 || bucket > 5) continue;
+    const bucketStart = sessionOpen + bucket * 60;
+    const bucketEnd = bucketStart + 60;
+    if (bucketEnd > lastFullHourEnd) continue;
+    // Never treat the current, still-forming hour as a complete bar.
+    if (date === input.sessionDateNow && input.localMinuteNow < bucketEnd) continue;
+    const key = `${date}:${bucket}`;
+    const rows = grouped.get(key) ?? [];
+    rows.push({ ...observation, date, localTime });
+    grouped.set(key, rows);
+  }
+  return [...grouped.entries()].flatMap(([key, rows]) => {
+    const unique = new Map(rows.map((row) => [row.localTime, row]));
+    const ordered = [...unique.values()].sort((a, b) => a.localTime.localeCompare(b.localTime));
+    if (ordered.length < minObservations) return [];
+    const bucket = Number(key.split(":").at(-1));
+    const bucketStart = sessionOpen + bucket * 60;
+    const firstMinute = minuteOfDay(ordered[0].localTime);
+    const lastMinute = minuteOfDay(ordered.at(-1)!.localTime);
+    if (firstMinute > bucketStart + 5 || lastMinute < bucketStart + 55) return [];
+    const [date] = key.split(":");
+    return [{ date, time: `${String(Math.floor((bucketStart + 60) / 60)).padStart(2, "0")}${String((bucketStart + 60) % 60).padStart(2, "0")}`, close: ordered.at(-1)!.price, observationCount: ordered.length, updatedAt: ordered.at(-1)!.updatedAt ?? null }];
+  }).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+}
+
+export function evaluateSixtyMinuteEma10(candles: HourCandle[], minCandles = 10): SixtyMinuteConfirmation {
+  const ordered = candles.filter((bar) => Number.isFinite(bar.close) && bar.close > 0).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const latest = ordered.at(-1);
+  const observationCount = latest?.observationCount ?? 0;
+  if (ordered.length < minCandles) return { qualifies: false, status: "INSUFFICIENT_HISTORY", close: latest?.close ?? null, ema10: null, signalDate: latest?.date ?? null, signalTime: latest?.time ?? null, dataUpdatedAt: latest?.updatedAt ?? null, candleCount: ordered.length, requiredCandleCount: minCandles, observationCount, usedBars: ordered };
+  const usedBars = ordered.slice(-minCandles);
+  const values = usedBars.map((bar) => bar.close);
+  const k = 2 / 11;
+  let ema10 = values[0];
+  for (const close of values.slice(1)) ema10 = close * k + ema10 * (1 - k);
+  const lastUsed = usedBars.at(-1)!;
+  const qualifies = lastUsed.close >= ema10;
+  return { qualifies, status: qualifies ? "QUALIFIED" : "REJECTED", close: lastUsed.close, ema10, signalDate: lastUsed.date, signalTime: lastUsed.time, dataUpdatedAt: lastUsed.updatedAt ?? null, candleCount: ordered.length, requiredCandleCount: minCandles, observationCount, usedBars };
+}
