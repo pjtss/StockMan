@@ -1,3 +1,30 @@
+## [2026-12-02] 작업 완료 후 보안 검수·배포를 기본 게이트로 지정
+
+### 목표
+- 사용자의 상시 지시에 따라 작업 종료 전에 보안 검수, 정식 배포, 운영 적용 확인이 필수임을 최우선 프로젝트 지침과 개발·운영 문서에 명시한다.
+
+### 반영
+- `AGENTS.md`에 코드·문서 변경 모두 보안 영향 및 비밀정보 노출 검수, `npm run deploy:verify`, 정식 배포, 운영 적용 버전과 health 확인을 작업 완료 조건으로 추가했다. 문서 전용 변경도 예외로 두지 않으며, 검증·보안·배포 장애가 있으면 미완료로 보고하도록 했다.
+- `docs/development/delivery-lifecycle.md`에 보안 검수 단계와 배포·운영 완료 게이트를 반영했다. `docs/operations/deployment-checklist.md`에 인증·권한·외부 입력·비밀정보 검수 항목을 추가했다.
+
+### 검증
+- 변경 범위를 검토해 자격증명이나 운영 비밀정보를 문서에 넣지 않았고, 보안 우려가 남으면 배포를 중단하도록 규칙을 작성했다.
+- 원격 `oci` HEAD 기반 isolated worktree에서 `npm ci --no-audit --no-fund`와 전체 `npm run deploy:verify`를 통과했다. 검증은 299개 테스트 파일 중 298개 통과·1개 skip, 1,749개 테스트 통과·3개 skip, production build, typecheck, standalone 문서/API·HTTP·Chrome desktop/mobile smoke, 문서/Flyway/API/auth/KIS/cron 게이트를 포함한다.
+- 보안 검수: 변경 파일에 자격증명·비밀정보를 넣지 않았고, 보안 우려가 남을 경우 배포를 금지하는 조건을 최상위 지침과 사전 체크리스트에 명시했다.
+- 문서 게이트가 갱신한 `public/manuals/development/delivery-lifecycle.md`, `public/manuals/operations/deployment-checklist.md`, `public/document-catalog.json`을 소스와 함께 반영한다. 빌드의 자동 변경인 `next-env.d.ts`와 `tsconfig.json`은 원격 기준으로 복구했다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·운영 배포: 미실행. 전체 검증은 통과했고 문서 게이트를 다시 확인한 후 커밋·푸시한다. `Deploy OCI` workflow 성공 및 운영 health 확인은 push 이후 대기.
+
+### 다음 개선
+- 변경 문서만 커밋·푸시하고 `Deploy OCI` workflow 결과, 운영 `/api/health`, 적용 commit을 확인한다.
+
+### 개선 과제
+- 업무 변경이 테스트 통과만으로 완료 처리되는 간극을 최우선 지침과 실행 체크리스트에 연결해 차단한다.
+- 개선 과제 ID: CI-2026-12-02-004
+- 성과 판정: PARTIAL
+- 근거: 원격 최신 브랜치 기준 문서와 생성 매뉴얼에 정책을 반영하고 보안 검토 및 전체 배포 검증을 통과했으나 실제 push-triggered 배포와 운영 health 확인은 아직 수행 전이다.
+
 ### 2026-12-02 — compact-v4 운영 전송 및 gzip level2 후보 재평가
 - 목적/범위: 속도 최우선 일봉 gzip API의 운영 HIT에서 기본 compact-v2와 compact-v4 전송·완료시간을 대조하고, 현재 v4 gzip level4를 level2로 더 낮출 수 있는지 byte-exact replay로 평가했다.
 - 운영 측정: KR/US × v2/v4를 keep-alive client에서 교차 12회 요청하고 warm-up2를 제외해 n=10을 계산했다. 모든 응답 HTTP200/HIT/application-gzip이며 gzip decode/JSON/schema/alignment/max20 검사가 통과했다. v4 대비 v2 gzip body는 KR 831,719/998,326B, US 1,942,937/2,314,780B; 완료 p50/p90은 KR188.13/477.59 대218.29/563.86ms, US354.46/641.19 대432.14/891.23ms였다. TTFB는 양 포맷이 약48–52ms였다. 이 client/network 측정은 코드의 인과효과를 입증하지 않으며 default v2 계약은 유지한다. 신규 속도 우선 consumer는 공개 API의 `format=compact-v4`를 지정할 수 있다.
