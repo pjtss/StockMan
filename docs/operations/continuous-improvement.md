@@ -141,7 +141,7 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 배포 후 비교할 지표: route probe reason, TLS hostname/SNI 성공, probe SHA와 public health SHA.
 - 상태: IMPLEMENTED
 - 남은 위험: loopback route probe의 TLS/SNI/Host 검증 및 외부 health/SHA 일치는 OCI에서 확인됐다. OCI Nginx duplicate `_` 경고 및 관련 기본 vhost/TLS/proxy/upload 구성이 남은 별도 조사 항목이다.
-- 배포 검증: OCI run `47124489831` 성공 및 외부 live health/commit 일치. 결과를 문서화한 후속 변경도 `npm run deploy:verify` 전체 게이트를 통과했다.
+- 배포 검증: OCI run `47124489831` 및 후속 문서 commit의 run `47133244624`가 모두 성공했고, route probe와 외부 live health/commit이 일치했다. 문서 변경은 `npm run deploy:verify` 전체 게이트도 통과했다.
 
 ### CI-2026-12-03-005 — US 소형주 이벤트 배치 자동 발견
 

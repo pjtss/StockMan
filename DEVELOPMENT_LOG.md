@@ -67,6 +67,7 @@
 
 ### 다음 개선
 - OCI run `47124489831`이 commit `23298572da9328cc53492100ac0cd36ef05a1510`으로 성공했다. activation의 Nginx route probe에서 loopback HTTP redirect와 canonical HTTPS health/SHA가 통과했고, HTTPS hostname/SNI 및 TLS 인증서 검증도 운영에서 확인됐다. 별도 외부 live check는 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 동일 SHA였다.
+- 배포 결과 문서 commit `e5878313512153877fd6bf5191051380c4f41800`의 OCI run `47133244624`도 검증·패키징·업로드·activation이 성공했다. route probe가 같은 SHA로 통과했고 외부 `/api/health`는 HTTP 200/status=ok, `/health-check`는 HTTP 200 및 동일 SHA를 반환했다.
 - Nginx `conflicting server name "_"` 경고는 run `47124489831`에도 남았다. sanitized inventory가 확인한 기본 vhost 및 canonical TLS/proxy/upload 영향은 계속 조사하되, 증거 없이 운영 구성을 변경하지 않는다.
 
 ### 개선 과제
