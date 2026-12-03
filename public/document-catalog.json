@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 472,
+  "documentCount": 473,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -6886,6 +6886,32 @@
           "title": "SEC EDGAR 공식 API 참고 문서",
           "url": "/manuals/sec-edgar-official-reference.md",
           "sourcePath": "docs/sec-edgar-official-reference.md"
+        }
+      ]
+    },
+    {
+      "id": "operations-sec-risk-review-rvol-ge2-60m-20261202",
+      "title": "미국 RVOL ≥2·60분 EMA10 이상 종목 SEC 공시 리스크 요약 — 2026-12-02",
+      "category": "operations",
+      "format": "md",
+      "description": "위험 문구는 최신 정기보고서와 선정된 최근 제출에서 확인한 핵심사항이다. 일반 위험요소는 실제 발생 사건과 같지 않으며, 추가/후속 공시가 선택 문서 밖에 있을 수 있다.",
+      "url": "/manuals/operations/sec-risk-review-rvol-ge2-60m-20261202.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [
+        "docs/architecture/sec-ticker-disclosure-analysis-design.md",
+        "docs/operations/sec-filing-detail-summary-standard.md"
+      ],
+      "sourcePath": "docs/operations/sec-risk-review-rvol-ge2-60m-20261202.md",
+      "related": [
+        {
+          "title": "SEC Ticker 공시 수집·Codex 분석 설계",
+          "url": "/manuals/architecture/sec-ticker-disclosure-analysis-design.md",
+          "sourcePath": "docs/architecture/sec-ticker-disclosure-analysis-design.md"
+        },
+        {
+          "title": "SEC 공시 상세 요약 표준",
+          "url": "/manuals/operations/sec-filing-detail-summary-standard.md",
+          "sourcePath": "docs/operations/sec-filing-detail-summary-standard.md"
         }
       ]
     },

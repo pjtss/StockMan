@@ -39,7 +39,38 @@
 - 운영 확인: `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 SHA `0fa94197b338d8a50b3200b1c0855f1971023b7a` 일치. US `limit=30`은 20.8초·후보 상한 30·분석 3·결과 3·KIS 오류 0, `limit=100`은 9.9초·상한 100·분석 8·결과 8·오류 0으로 둘 다 `DB_DAILY_CACHE+KIS_LIVE_60M` 응답이었다.
 - KR `limit=30/100`은 각각 HTTP 200/3.1초 및 200/0.8초였으나 신선한 시총 snapshot 부재로 `candidateScopeCount=0`, `PARTIAL`, 결과 0이었다. 시총 적격 후보가 없어 KIS는 호출되지 않았다.
 - 커밋·푸시·배포 완료: feature commit `0fa94197`을 `oci`에 push했고 Deploy OCI run `47091156352` 성공했다. 운영 측정 기록은 후속 로그 커밋으로 반영한다.
+## [2026-12-03] 미국 RVOL 후보 SEC 공시 리스크 보고서
 
+### 목표
+- 2026-12-02 미국 RVOL≥2·마지막 정규장 60분봉 EMA10 이상 후보의 SEC 공시 리스크를 표로 제공한다.
+
+### 반영
+- `docs/operations/sec-risk-review-rvol-ge2-60m-20261202.md`에 164개 티커의 회사명·공시 기반 위험·최근 SEC 제출 링크를 정리했다.
+- `data/daily-exports/daytrade-us-rvol-ge2-60m-ema10-2026-12-02.json`에 지표·시점·후보 전체의 재현용 스냅샷을 보존하고 운영 문서 인덱스에서 연결했다.
+- 공식 SEC ticker/CIK 및 제출 원문을 기준으로 조사했다. 선택한 주 문서 범위, 후속 공시 누락 가능성, shelf/ATM 한도와 실제 조달의 차이, 비보통주 가능성이 확인된 FCNCN의 분류 한계를 보고서에 표시했다.
+- 통합 중 `origin/oci`가 실시간 KIS 60분봉 변경으로 갱신되어 개발 로그 같은 영역에 동시 수정이 생겼다. rebase 충돌 표식이 로컬 로그에 남은 것을 푸시 전 diff 검토에서 발견해 제거하고 양쪽 기록 및 고유 과제 ID를 보존했다. 푸시 전이라 운영 영향은 없다.
+
+### 검증
+- 원본 스크리닝과 보고서 표: 후보 164개, 고유 ticker 164개, 정렬 일치 및 SEC 원문 링크 320개를 대조했다. 선택한 SEC 원문 320건은 HTTP 성공으로 읽었다.
+- 한국어 UTF-8 및 출력 집계 확인: 보고서 164행·164 고유 ticker, 대체문자 없음.
+- 보안 검토: SEC 공개 공시와 종목·시장 지표만 포함한다. 자격증명, 사용자 정보 또는 인증 경로를 추가하지 않는다.
+- `npm ci --no-audit --no-fund` 통과(206 packages). 최신 `origin/oci` 실시간 KIS scan 통합본 기준 `npm run deploy:verify` 전체 통과: production dependency audit 0 vulnerabilities, OCI activation recovery smoke, 문서/API/verify-scope/KIS/Bearer/cron 감사, Next.js production build 및 54개 정적 페이지, standalone HTTP와 Chrome 데스크톱·390px 모바일 smoke, 테스트 309개 파일 중 308 passed·1 skipped 및 1,829 passed·3 skipped, typecheck.
+- 충돌 정리 후 최신 로그 계약을 포함한 `npm run docs:check` 통과: 배치 9쌍, API 113 routes·63 public GET, 검색 문서 473건, 공개 manuals 517개, 문서·마이그레이션 검사(최신 V186).
+- `git diff --check` 통과. 빌드가 자동 변경한 `tsconfig.json`은 원래 내용으로 복원했다. 공개 보고서·원본 JSON·인덱스·카탈로그만 추가하며 인증/비밀값 및 사용자 데이터에 영향이 없다.
+
+### 다음 개선
+- 중요 위험 ticker의 후속 8-K/6-K, 재판매 등록 잔량, 상장 재준수 및 거래 결과를 최신 공시로 계속 대조한다.
+- FCNCN은 보고서가 지적한 예탁우선주 가능성을 공식 활성 COMMON_STOCK 마스터와 대조하고, 비보통주면 스크리너 유니버스 원인을 별도 수정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-014
+- 성과 판정: PARTIAL
+- 근거: 기준일 후보 164개 전체에 대해 320개 선택 주 SEC 원문 및 링크가 포함된 위험표와 재현 JSON을 작성했다. 전 accession/exhibit와 모든 후속 이벤트를 전수 조사한 것은 아니다.
+- 재발 자동 감지: 문서 검사에서 JSON 링크, SEC 원문 링크 및 보고서 구조를 확인하고, 다음 조사에서는 후보·행·고유 ticker 수의 일치를 다시 검증한다.
+- 남은 위험: 선택 문서 이후 공시 및 FCNCN의 공식 종목 분류는 별도 확인이 필요하다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. conflict 표식을 정리하고 전체 배포 검증·문서 게이트를 통과했다. 보고서 파일 범위로 정규화된 최종 커밋을 만든 뒤 원격 OCI 배포와 health를 순차 확인한다.
 ## [2026-12-03] KR·US 60분 RVOL/EMA10 급등주 API
 
 ### 목표

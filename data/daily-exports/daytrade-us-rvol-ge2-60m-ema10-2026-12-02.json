@@ -1,0 +1,3651 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T06:31:02Z",
+  "market": "US",
+  "criteria": {
+    "signalDate": "20261202",
+    "dailyRvol": {
+      "threshold": 2,
+      "definition": "latest completed daily volume divided by arithmetic mean volume of the prior 20 completed daily candles"
+    },
+    "sixtyMinute": {
+      "threshold": "latest completed regular-session 60-minute close >= EMA10",
+      "regularSession": "09:30-16:00 America/New_York",
+      "emaMethod": "first-close seed, then alpha 2/(10+1)",
+      "historyBarsMinimum": 10
+    }
+  },
+  "sources": {
+    "daily": "GET /api/public/daily-candles?market=US&codes=...&timeframe=D&limit=140 (OPERATING_DB_CACHE)",
+    "minute": "GET /api/kis/market-flow?mode=minute&minute=60&count=120 (official KIS read)",
+    "master": "GET /api/public/us-stock-metadata?ticker=... (official active COMMON_STOCK check)"
+  },
+  "dailyLatestDates": {
+    "AMS": "20261202",
+    "NAS": "20261202",
+    "NYS": "20261202"
+  },
+  "counts": {
+    "officialUniverse": 5011,
+    "dailyRvolCandidates": 287,
+    "minuteStatus": {
+      "PASS": 164
+    },
+    "qualifiedCommonStocks": 164,
+    "qualifiedByExchange": {
+      "NAS": 135,
+      "NYS": 21,
+      "AMS": 8
+    }
+  },
+  "candidates": [
+    {
+      "market": "NAS",
+      "code": "OXBR",
+      "name": "옥스브리지 리 홀딩스",
+      "rvol": 1357.869,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:09.044Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.7536,
+        "ema10": 0.5979,
+        "regularBarsUsed": 98,
+        "collectedAt": "2026-12-03T06:30:03.860Z"
+      },
+      "instrumentMaster": {
+        "name": "옥스브리지 리 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "EZGO",
+      "name": "이지고 테크놀로지스",
+      "rvol": 1102.616,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:42.753Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 4.37,
+        "ema10": 3.7677,
+        "regularBarsUsed": 62,
+        "collectedAt": "2026-12-03T06:30:04.262Z"
+      },
+      "instrumentMaster": {
+        "name": "이지고 테크놀로지스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:02.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "VGAS",
+      "name": "버드 클린 퓨얼스",
+      "rvol": 84.808,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:52:05.313Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.98,
+        "ema10": 2.5798,
+        "regularBarsUsed": 96,
+        "collectedAt": "2026-12-03T06:30:04.560Z"
+      },
+      "instrumentMaster": {
+        "name": "버드 클린 퓨얼스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:36.415Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BSIN",
+      "name": "빅스카이인더스트리얼",
+      "rvol": 60.922,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:24.619Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.25,
+        "ema10": 1.2353,
+        "regularBarsUsed": 67,
+        "collectedAt": "2026-12-03T06:30:04.664Z"
+      },
+      "instrumentMaster": {
+        "name": "빅스카이인더스트리얼",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:13.207Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "TWG",
+      "name": "탑 웰스 그룹 홀딩",
+      "rvol": 52.021,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:13.136Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.7397,
+        "ema10": 3.118,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:04.778Z"
+      },
+      "instrumentMaster": {
+        "name": "탑 웰스 그룹 홀딩",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:30.292Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BYAH",
+      "name": "박 하 바이올로지컬 테크놀로지",
+      "rvol": 49.691,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:18:25.009Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.45,
+        "ema10": 1.9899,
+        "regularBarsUsed": 64,
+        "collectedAt": "2026-12-03T06:30:05.722Z"
+      },
+      "instrumentMaster": {
+        "name": "박 하 바이올로지컬 테크놀로지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:19.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SXTP",
+      "name": "60 디그리스 파머슈티컬스",
+      "rvol": 38.271,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:49.025Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 5.01,
+        "ema10": 2.7349,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:05.815Z"
+      },
+      "instrumentMaster": {
+        "name": "60 디그리스 파머슈티컬스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:17.158Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HHS",
+      "name": "하트 행크스",
+      "rvol": 37.503,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:17.909Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 4.4208,
+        "ema10": 4.27,
+        "regularBarsUsed": 103,
+        "collectedAt": "2026-12-03T06:30:06.520Z"
+      },
+      "instrumentMaster": {
+        "name": "하트 행크스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ISPC",
+      "name": "아이스페시맨",
+      "rvol": 35.714,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:18.416Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.7685,
+        "ema10": 3.0776,
+        "regularBarsUsed": 72,
+        "collectedAt": "2026-12-03T06:30:06.754Z"
+      },
+      "instrumentMaster": {
+        "name": "아이스페시맨",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SLGB",
+      "name": "스마트 로지스틱스 글로벌",
+      "rvol": 33.943,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:16:49.035Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.2064,
+        "ema10": 0.156,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:07.191Z"
+      },
+      "instrumentMaster": {
+        "name": "스마트 로지스틱스 글로벌",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:10.789Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LBGJ",
+      "name": "리방 인터내셔널",
+      "rvol": 27.632,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:51.203Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2,
+        "ema10": 1.7788,
+        "regularBarsUsed": 81,
+        "collectedAt": "2026-12-03T06:30:07.513Z"
+      },
+      "instrumentMaster": {
+        "name": "리방 인터내셔널",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:52.421Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BFRG",
+      "name": "불프로그 AI 홀딩스",
+      "rvol": 26.078,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:49.684Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.42,
+        "ema10": 2.7802,
+        "regularBarsUsed": 64,
+        "collectedAt": "2026-12-03T06:30:07.888Z"
+      },
+      "instrumentMaster": {
+        "name": "불프로그 AI 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:06.738Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ANPA",
+      "name": "리치 스파클 홀딩스",
+      "rvol": 25.042,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:27.612Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.3,
+        "ema10": 1.2463,
+        "regularBarsUsed": 61,
+        "collectedAt": "2026-12-03T06:30:08.232Z"
+      },
+      "instrumentMaster": {
+        "name": "리치 스파클 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:46.911Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GRAN",
+      "name": "그란데 그룹",
+      "rvol": 15.929,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:02.326Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.68,
+        "ema10": 1.5115,
+        "regularBarsUsed": 39,
+        "collectedAt": "2026-12-03T06:30:08.665Z"
+      },
+      "instrumentMaster": {
+        "name": "그란데 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:15.804Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FOFO",
+      "name": "항펑 테크놀로지 이노베이션",
+      "rvol": 15.066,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:53.714Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.55,
+        "ema10": 3.3746,
+        "regularBarsUsed": 85,
+        "collectedAt": "2026-12-03T06:30:09.606Z"
+      },
+      "instrumentMaster": {
+        "name": "항펑 테크놀로지 이노베이션",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:09.344Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SWAG",
+      "name": "스트란 & CO",
+      "rvol": 13.185,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:44.624Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.65,
+        "ema10": 1.4637,
+        "regularBarsUsed": 94,
+        "collectedAt": "2026-12-03T06:30:10.018Z"
+      },
+      "instrumentMaster": {
+        "name": "스트란 & CO",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:17.158Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LOOP",
+      "name": "루프 인더스트리",
+      "rvol": 12.874,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:36.509Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.5688,
+        "ema10": 0.251,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:10.162Z"
+      },
+      "instrumentMaster": {
+        "name": "루프 인더스트리",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "PBT",
+      "name": "퍼미언 베이슨 로열티 트러스트",
+      "rvol": 10.476,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:06.390Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 30.49,
+        "ema10": 29.6434,
+        "regularBarsUsed": 92,
+        "collectedAt": "2026-12-03T06:30:10.909Z"
+      },
+      "instrumentMaster": {
+        "name": "퍼미언 베이슨 로열티 트러스트",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BNGO",
+      "name": "바이오나노 지노믹스",
+      "rvol": 9.288,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:44.526Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.0564,
+        "ema10": 1.0216,
+        "regularBarsUsed": 71,
+        "collectedAt": "2026-12-03T06:30:11.210Z"
+      },
+      "instrumentMaster": {
+        "name": "바이오나노 지노믹스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "TGEN",
+      "name": "티코젠",
+      "rvol": 8.781,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:32.304Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.75,
+        "ema10": 2.5063,
+        "regularBarsUsed": 74,
+        "collectedAt": "2026-12-03T06:30:11.365Z"
+      },
+      "instrumentMaster": {
+        "name": "티코젠",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-25T05:39:50.932Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ZDAI",
+      "name": "프리메가 그룹 홀딩스",
+      "rvol": 8.567,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:46.409Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.33,
+        "ema10": 1.3262,
+        "regularBarsUsed": 101,
+        "collectedAt": "2026-12-03T06:30:11.523Z"
+      },
+      "instrumentMaster": {
+        "name": "프리메가 그룹 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:49.147Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "STEM",
+      "name": "스템",
+      "rvol": 8.077,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:39.207Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.7221,
+        "ema10": 1.618,
+        "regularBarsUsed": 62,
+        "collectedAt": "2026-12-03T06:30:11.665Z"
+      },
+      "instrumentMaster": {
+        "name": "스템",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:25:06.417Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CLIK",
+      "name": "클릭 홀딩스",
+      "rvol": 7.712,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:34.012Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.7166,
+        "ema10": 0.6868,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:11.975Z"
+      },
+      "instrumentMaster": {
+        "name": "클릭 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:26.398Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FMFC",
+      "name": "칸달 엠 벤처",
+      "rvol": 7.401,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:00.609Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.31,
+        "ema10": 1.223,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:12.370Z"
+      },
+      "instrumentMaster": {
+        "name": "칸달 엠 벤처",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:09.344Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FCNCN",
+      "name": "퍼스트 시티즌스 뱅크셰어스 예탁주(비누적)",
+      "rvol": 7.106,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:18:54.413Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 22.4,
+        "ema10": 22.2583,
+        "regularBarsUsed": 106,
+        "collectedAt": "2026-12-03T06:30:12.673Z"
+      },
+      "instrumentMaster": {
+        "name": "퍼스트 시티즌스 뱅크셰어스 예탁주(비누적)",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:02.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CTOR",
+      "name": "시티우스 온콜로지",
+      "rvol": 6.943,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:38.317Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.6192,
+        "ema10": 0.5925,
+        "regularBarsUsed": 91,
+        "collectedAt": "2026-12-03T06:30:12.975Z"
+      },
+      "instrumentMaster": {
+        "name": "시티우스 온콜로지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:32.979Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GTLB",
+      "name": "깃랩",
+      "rvol": 6.833,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:05.125Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 53.1,
+        "ema10": 51.9236,
+        "regularBarsUsed": 60,
+        "collectedAt": "2026-12-03T06:30:13.123Z"
+      },
+      "instrumentMaster": {
+        "name": "깃랩",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LAES",
+      "name": "실SQ",
+      "rvol": 6.629,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:52.515Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.92,
+        "ema10": 2.6265,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:13.575Z"
+      },
+      "instrumentMaster": {
+        "name": "실SQ",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:52.421Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GCGR",
+      "name": "제너럴 카탈리스트 글로벌 리질리언스",
+      "rvol": 6.617,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:36.710Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 10.03,
+        "ema10": 10.0091,
+        "regularBarsUsed": 10,
+        "collectedAt": "2026-12-03T06:30:13.715Z"
+      },
+      "instrumentMaster": {
+        "name": "제너럴 카탈리스트 글로벌 리질리언스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:09.344Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "JCTC",
+      "name": "주잇 카메론 트레이딩",
+      "rvol": 6.496,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:51:01.715Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.81,
+        "ema10": 2.7805,
+        "regularBarsUsed": 82,
+        "collectedAt": "2026-12-03T06:30:13.873Z"
+      },
+      "instrumentMaster": {
+        "name": "주잇 카메론 트레이딩",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "NEN",
+      "name": "뉴 잉글랜드 리얼티 어소시에이트",
+      "rvol": 6.216,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:38.411Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 38.99,
+        "ema10": 38.9132,
+        "regularBarsUsed": 35,
+        "collectedAt": "2026-12-03T06:30:14.165Z"
+      },
+      "instrumentMaster": {
+        "name": "뉴 잉글랜드 리얼티 어소시에이트",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "IBG",
+      "name": "이노베이션 베버리지 그룹",
+      "rvol": 5.904,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:28:49.018Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.9721,
+        "ema10": 0.8998,
+        "regularBarsUsed": 70,
+        "collectedAt": "2026-12-03T06:30:14.774Z"
+      },
+      "instrumentMaster": {
+        "name": "이노베이션 베버리지 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:29.304Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FFAI",
+      "name": "패러데이 퓨처 인텔리전트 일렉트릭",
+      "rvol": 5.818,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:44.407Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.0961,
+        "ema10": 0.0957,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:14.927Z"
+      },
+      "instrumentMaster": {
+        "name": "패러데이 퓨처 인텔리전트 일렉트릭",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:02.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CTW",
+      "name": "CTW",
+      "rvol": 5.76,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:28:24.406Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.17,
+        "ema10": 1.1422,
+        "regularBarsUsed": 49,
+        "collectedAt": "2026-12-03T06:30:15.229Z"
+      },
+      "instrumentMaster": {
+        "name": "CTW",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:38.974Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "TDIC",
+      "name": "드림랜드",
+      "rvol": 5.674,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:43.426Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.25,
+        "ema10": 2.176,
+        "regularBarsUsed": 58,
+        "collectedAt": "2026-12-03T06:30:15.377Z"
+      },
+      "instrumentMaster": {
+        "name": "드림랜드",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:23.432Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HMR",
+      "name": "하이드마 마리타임 홀딩스",
+      "rvol": 5.637,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:19.510Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.6893,
+        "ema10": 1.6388,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:15.533Z"
+      },
+      "instrumentMaster": {
+        "name": "하이드마 마리타임 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "AIFU",
+      "name": "AIFU",
+      "rvol": 5.327,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:54:06.518Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 11.0825,
+        "ema10": 11.0265,
+        "regularBarsUsed": 44,
+        "collectedAt": "2026-12-03T06:30:15.827Z"
+      },
+      "instrumentMaster": {
+        "name": "AIFU",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:36.904Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LFTO",
+      "name": "리프트오프 모바일",
+      "rvol": 5.151,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:47:21.623Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 26.3,
+        "ema10": 25.8224,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:16.019Z"
+      },
+      "instrumentMaster": {
+        "name": "리프트오프 모바일",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:52.421Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "IZM",
+      "name": "IC줌 그룹",
+      "rvol": 5.139,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:43.912Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.5879,
+        "ema10": 0.5226,
+        "regularBarsUsed": 80,
+        "collectedAt": "2026-12-03T06:30:16.293Z"
+      },
+      "instrumentMaster": {
+        "name": "IC줌 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "SBXE",
+      "name": "실버박스 V",
+      "rvol": 4.963,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:16:57.210Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "150000",
+        "close": 10.16,
+        "ema10": 10.1534,
+        "regularBarsUsed": 10,
+        "collectedAt": "2026-12-03T06:30:16.419Z"
+      },
+      "instrumentMaster": {
+        "name": "실버박스 V",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:58.272Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SEED",
+      "name": "오리진 애그리테크",
+      "rvol": 4.741,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:41.505Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.5888,
+        "ema10": 0.5586,
+        "regularBarsUsed": 85,
+        "collectedAt": "2026-12-03T06:30:16.585Z"
+      },
+      "instrumentMaster": {
+        "name": "오리진 애그리테크",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ZNB",
+      "name": "제타 네트워크 그룹",
+      "rvol": 4.725,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:47.812Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.2981,
+        "ema10": 0.2778,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:16.738Z"
+      },
+      "instrumentMaster": {
+        "name": "제타 네트워크 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:49.147Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NWL",
+      "name": "뉴웰 브랜즈",
+      "rvol": 4.261,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:01.610Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 7.04,
+        "ema10": 6.7202,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:17.946Z"
+      },
+      "instrumentMaster": {
+        "name": "뉴웰 브랜즈",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "JYD",
+      "name": "자위다 글로벌 로지스틱스",
+      "rvol": 4.167,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:45.808Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.7316,
+        "ema10": 1.7103,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:18.093Z"
+      },
+      "instrumentMaster": {
+        "name": "자위다 글로벌 로지스틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "SI",
+      "name": "숄더 이노베이션스",
+      "rvol": 3.97,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:03.808Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 24.18,
+        "ema10": 22.5048,
+        "regularBarsUsed": 102,
+        "collectedAt": "2026-12-03T06:30:18.840Z"
+      },
+      "instrumentMaster": {
+        "name": "숄더 이노베이션스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:58.272Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "GBR",
+      "name": "뉴 컨셉 에너지",
+      "rvol": 3.957,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:24.932Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.567,
+        "ema10": 0.5578,
+        "regularBarsUsed": 97,
+        "collectedAt": "2026-12-03T06:30:18.986Z"
+      },
+      "instrumentMaster": {
+        "name": "뉴 컨셉 에너지",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GRML",
+      "name": "그린란드 마인스",
+      "rvol": 3.941,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:03.217Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 5,
+        "ema10": 4.4205,
+        "regularBarsUsed": 57,
+        "collectedAt": "2026-12-03T06:30:19.140Z"
+      },
+      "instrumentMaster": {
+        "name": "그린란드 마인스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GAUZ",
+      "name": "고지",
+      "rvol": 3.835,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:51:12.324Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 4,
+        "ema10": 3.8748,
+        "regularBarsUsed": 85,
+        "collectedAt": "2026-12-03T06:30:19.612Z"
+      },
+      "instrumentMaster": {
+        "name": "고지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:09.344Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ANTX",
+      "name": "AN2 테라퓨틱스",
+      "rvol": 3.828,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:28.110Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 5.89,
+        "ema10": 5.8031,
+        "regularBarsUsed": 83,
+        "collectedAt": "2026-12-03T06:30:19.752Z"
+      },
+      "instrumentMaster": {
+        "name": "AN2 테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:46.911Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BTQ",
+      "name": "BTQ 테크놀로지스",
+      "rvol": 3.797,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:31:09.639Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.71,
+        "ema10": 2.3448,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:20.091Z"
+      },
+      "instrumentMaster": {
+        "name": "BTQ 테크놀로지스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:19.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GTBP",
+      "name": "GT 바이오파머",
+      "rvol": 3.746,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:53:02.790Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.03,
+        "ema10": 2.9212,
+        "regularBarsUsed": 73,
+        "collectedAt": "2026-12-03T06:30:20.258Z"
+      },
+      "instrumentMaster": {
+        "name": "GT 바이오파머",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MAAS",
+      "name": "마스",
+      "rvol": 3.737,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:41.917Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 12.7777,
+        "ema10": 12.0194,
+        "regularBarsUsed": 104,
+        "collectedAt": "2026-12-03T06:30:20.352Z"
+      },
+      "instrumentMaster": {
+        "name": "마스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:05.523Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FIVE",
+      "name": "파이브 빌로우",
+      "rvol": 3.735,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:47.606Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 221.6348,
+        "ema10": 210.8708,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:20.499Z"
+      },
+      "instrumentMaster": {
+        "name": "파이브 빌로우",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ACON",
+      "name": "애클래리언",
+      "rvol": 3.694,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:50.903Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.88,
+        "ema10": 1.8017,
+        "regularBarsUsed": 95,
+        "collectedAt": "2026-12-03T06:30:20.651Z"
+      },
+      "instrumentMaster": {
+        "name": "애클래리언",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:30.207Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "JEM",
+      "name": "707 케이맨 홀딩스",
+      "rvol": 3.657,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:45.113Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 25.4,
+        "ema10": 21.7994,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:20.802Z"
+      },
+      "instrumentMaster": {
+        "name": "707 케이맨 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GROW",
+      "name": "US 글로벌 인베스터스",
+      "rvol": 3.629,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:31.531Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.57,
+        "ema10": 2.5454,
+        "regularBarsUsed": 96,
+        "collectedAt": "2026-12-03T06:30:21.107Z"
+      },
+      "instrumentMaster": {
+        "name": "US 글로벌 인베스터스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "QNC",
+      "name": "QUANTUM EMOTION CORP",
+      "rvol": 3.608,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:52:06.707Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.4471,
+        "ema10": 1.2697,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:21.272Z"
+      },
+      "instrumentMaster": {
+        "name": "QUANTUM EMOTION CORP",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-25T05:39:50.932Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "BNS",
+      "name": "뱅크 오브 노바스코샤",
+      "rvol": 3.586,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:51.540Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 84.16,
+        "ema10": 84.1557,
+        "regularBarsUsed": 70,
+        "collectedAt": "2026-12-03T06:30:21.567Z"
+      },
+      "instrumentMaster": {
+        "name": "뱅크 오브 노바스코샤",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HDRN",
+      "name": "하드론 에너지",
+      "rvol": 3.539,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:37.206Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.3002,
+        "ema10": 0.2956,
+        "regularBarsUsed": 70,
+        "collectedAt": "2026-12-03T06:30:21.712Z"
+      },
+      "instrumentMaster": {
+        "name": "하드론 에너지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "SU",
+      "name": "선코어 에너지",
+      "rvol": 3.528,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:54.691Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 68.4452,
+        "ema10": 67.7371,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:21.858Z"
+      },
+      "instrumentMaster": {
+        "name": "선코어 에너지",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "BRCC",
+      "name": "BRC",
+      "rvol": 3.513,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:16.513Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 7.01,
+        "ema10": 6.9784,
+        "regularBarsUsed": 87,
+        "collectedAt": "2026-12-03T06:30:22.012Z"
+      },
+      "instrumentMaster": {
+        "name": "BRC",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:07.573Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ARQQ",
+      "name": "아킷 퀀텀",
+      "rvol": 3.484,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:24:37.909Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 18.96,
+        "ema10": 16.7346,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:22.160Z"
+      },
+      "instrumentMaster": {
+        "name": "아킷 퀀텀",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:58.608Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HAIN",
+      "name": "하인 셀레스티얼 그룹",
+      "rvol": 3.473,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:08.109Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.129,
+        "ema10": 0.1231,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:22.309Z"
+      },
+      "instrumentMaster": {
+        "name": "하인 셀레스티얼 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "RETO",
+      "name": "리토 에코 솔루션스",
+      "rvol": 3.38,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:30.804Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 29.9443,
+        "ema10": 17.8897,
+        "regularBarsUsed": 58,
+        "collectedAt": "2026-12-03T06:30:23.106Z"
+      },
+      "instrumentMaster": {
+        "name": "리토 에코 솔루션스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NCEW",
+      "name": "뉴 센추리 로지스틱스",
+      "rvol": 3.364,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:51.709Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 17.5,
+        "ema10": 17.4247,
+        "regularBarsUsed": 22,
+        "collectedAt": "2026-12-03T06:30:23.430Z"
+      },
+      "instrumentMaster": {
+        "name": "뉴 센추리 로지스틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:18.721Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SIGA",
+      "name": "시가 테크놀로지스",
+      "rvol": 3.3,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:45.507Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.02,
+        "ema10": 2.9677,
+        "regularBarsUsed": 77,
+        "collectedAt": "2026-12-03T06:30:25.007Z"
+      },
+      "instrumentMaster": {
+        "name": "시가 테크놀로지스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "TVGN",
+      "name": "티보젠",
+      "rvol": 3.293,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:53:25.507Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 8.08,
+        "ema10": 7.6386,
+        "regularBarsUsed": 100,
+        "collectedAt": "2026-12-03T06:30:26.630Z"
+      },
+      "instrumentMaster": {
+        "name": "티보젠",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:30.292Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LTGO",
+      "name": "라티고 바이오테라퓨틱스",
+      "rvol": 3.278,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:48:00.705Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 13.35,
+        "ema10": 13.2383,
+        "regularBarsUsed": 92,
+        "collectedAt": "2026-12-03T06:30:27.317Z"
+      },
+      "instrumentMaster": {
+        "name": "라티고 바이오테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:59.477Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "PAVM",
+      "name": "파브메드",
+      "rvol": 3.246,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:09.505Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.93,
+        "ema10": 1.6891,
+        "regularBarsUsed": 82,
+        "collectedAt": "2026-12-03T06:30:28.020Z"
+      },
+      "instrumentMaster": {
+        "name": "파브메드",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "WXM",
+      "name": "WF 인터내셔널",
+      "rvol": 3.225,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:40.260Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.1383,
+        "ema10": 1.0809,
+        "regularBarsUsed": 70,
+        "collectedAt": "2026-12-03T06:30:28.199Z"
+      },
+      "instrumentMaster": {
+        "name": "WF 인터내셔널",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:42.719Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HELP",
+      "name": "헬러스 파마",
+      "rvol": 3.219,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:17.630Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 8.8,
+        "ema10": 8.6917,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:28.486Z"
+      },
+      "instrumentMaster": {
+        "name": "헬러스 파마",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "AGRZ",
+      "name": "아그로즈",
+      "rvol": 3.182,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:52.806Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2,
+        "ema10": 1.9745,
+        "regularBarsUsed": 92,
+        "collectedAt": "2026-12-03T06:30:28.601Z"
+      },
+      "instrumentMaster": {
+        "name": "아그로즈",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:36.904Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "RKT",
+      "name": "로켓 컴퍼니스",
+      "rvol": 3.167,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:27:10.004Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 15.5,
+        "ema10": 15.4419,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:28.748Z"
+      },
+      "instrumentMaster": {
+        "name": "로켓 컴퍼니스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:52.108Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ELUT",
+      "name": "일루시아",
+      "rvol": 3.164,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:18:33.818Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.9999,
+        "ema10": 0.9806,
+        "regularBarsUsed": 105,
+        "collectedAt": "2026-12-03T06:30:28.910Z"
+      },
+      "instrumentMaster": {
+        "name": "일루시아",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:54.834Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ASPI",
+      "name": "ASP 아이소토프",
+      "rvol": 3.139,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:03.818Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.34,
+        "ema10": 2.123,
+        "regularBarsUsed": 58,
+        "collectedAt": "2026-12-03T06:30:29.749Z"
+      },
+      "instrumentMaster": {
+        "name": "ASP 아이소토프",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:58.608Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MSLE",
+      "name": "사텔로스 바이오사이언스",
+      "rvol": 3.122,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:07.130Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 6.34,
+        "ema10": 6.2943,
+        "regularBarsUsed": 103,
+        "collectedAt": "2026-12-03T06:30:30.816Z"
+      },
+      "instrumentMaster": {
+        "name": "사텔로스 바이오사이언스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:11.941Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BGDE",
+      "name": "빅 디지털 에너지",
+      "rvol": 3.11,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:34.743Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.28,
+        "ema10": 2.9002,
+        "regularBarsUsed": 75,
+        "collectedAt": "2026-12-03T06:30:31.013Z"
+      },
+      "instrumentMaster": {
+        "name": "빅 디지털 에너지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:06.738Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FATN",
+      "name": "팻파이프",
+      "rvol": 3.096,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:26.908Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 4.6727,
+        "ema10": 4.5228,
+        "regularBarsUsed": 89,
+        "collectedAt": "2026-12-03T06:30:31.514Z"
+      },
+      "instrumentMaster": {
+        "name": "팻파이프",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:02.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "DFLI",
+      "name": "드래건플라이 에너지 홀딩스",
+      "rvol": 3.047,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:39.680Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.18,
+        "ema10": 2.0626,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:31.805Z"
+      },
+      "instrumentMaster": {
+        "name": "드래건플라이 에너지 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:38.974Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CHNR",
+      "name": "차이나 내추럴 리소시스",
+      "rvol": 3.044,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:23.610Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.27,
+        "ema10": 3.1662,
+        "regularBarsUsed": 91,
+        "collectedAt": "2026-12-03T06:30:32.025Z"
+      },
+      "instrumentMaster": {
+        "name": "차이나 내추럴 리소시스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MNOV",
+      "name": "메디치노바",
+      "rvol": 3.012,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:49.022Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.71,
+        "ema10": 1.6883,
+        "regularBarsUsed": 78,
+        "collectedAt": "2026-12-03T06:30:32.630Z"
+      },
+      "instrumentMaster": {
+        "name": "메디치노바",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "BOX",
+      "name": "박스",
+      "rvol": 2.988,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:22.152Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 49.79,
+        "ema10": 48.6921,
+        "regularBarsUsed": 62,
+        "collectedAt": "2026-12-03T06:30:33.221Z"
+      },
+      "instrumentMaster": {
+        "name": "박스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "CNI",
+      "name": "캐나디안 내셔널 레일웨이",
+      "rvol": 2.956,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:52.185Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 129.31,
+        "ema10": 129.1237,
+        "regularBarsUsed": 72,
+        "collectedAt": "2026-12-03T06:30:34.117Z"
+      },
+      "instrumentMaster": {
+        "name": "캐나디안 내셔널 레일웨이",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "VSTS",
+      "name": "베스티스",
+      "rvol": 2.949,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:28:11.275Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 16.37,
+        "ema10": 16.1277,
+        "regularBarsUsed": 83,
+        "collectedAt": "2026-12-03T06:30:34.557Z"
+      },
+      "instrumentMaster": {
+        "name": "베스티스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:25:12.605Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LUCD",
+      "name": "루시드 다이어그노스틱스",
+      "rvol": 2.937,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:47.742Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.5761,
+        "ema10": 0.528,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:34.927Z"
+      },
+      "instrumentMaster": {
+        "name": "루시드 다이어그노스틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:59.477Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "OCGN",
+      "name": "오큐젠",
+      "rvol": 2.936,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:29.152Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.884,
+        "ema10": 0.8431,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:35.132Z"
+      },
+      "instrumentMaster": {
+        "name": "오큐젠",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:25.104Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "VHUB",
+      "name": "벤허브 글로벌",
+      "rvol": 2.931,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:55.538Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.1903,
+        "ema10": 0.1834,
+        "regularBarsUsed": 75,
+        "collectedAt": "2026-12-03T06:30:35.314Z"
+      },
+      "instrumentMaster": {
+        "name": "벤허브 글로벌",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:36.415Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "COLL",
+      "name": "콜레지움 파머슈티컬",
+      "rvol": 2.929,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:54.913Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 24.81,
+        "ema10": 24.7744,
+        "regularBarsUsed": 76,
+        "collectedAt": "2026-12-03T06:30:35.409Z"
+      },
+      "instrumentMaster": {
+        "name": "콜레지움 파머슈티컬",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CRNC",
+      "name": "세렌스",
+      "rvol": 2.925,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:37.727Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 7.7825,
+        "ema10": 7.5834,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:35.609Z"
+      },
+      "instrumentMaster": {
+        "name": "세렌스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:32.979Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CABR",
+      "name": "캐어링 브랜드",
+      "rvol": 2.904,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:30.602Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.7201,
+        "ema10": 0.6425,
+        "regularBarsUsed": 76,
+        "collectedAt": "2026-12-03T06:30:35.921Z"
+      },
+      "instrumentMaster": {
+        "name": "캐어링 브랜드",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:19.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "EDTK",
+      "name": "스킬풀 크래프츠맨 에듀케이션 테크놀로지",
+      "rvol": 2.902,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:42.360Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "150000",
+        "close": 0.97,
+        "ema10": 0.9578,
+        "regularBarsUsed": 55,
+        "collectedAt": "2026-12-03T06:30:36.111Z"
+      },
+      "instrumentMaster": {
+        "name": "스킬풀 크래프츠맨 에듀케이션 테크놀로지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:45.584Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "RENX",
+      "name": "렌엑스엔터",
+      "rvol": 2.896,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:16:05.322Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.75,
+        "ema10": 0.7487,
+        "regularBarsUsed": 83,
+        "collectedAt": "2026-12-03T06:30:36.363Z"
+      },
+      "instrumentMaster": {
+        "name": "렌엑스엔터",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:51.102Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "VGZ",
+      "name": "비스타 골드",
+      "rvol": 2.884,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:45.939Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.47,
+        "ema10": 2.4448,
+        "regularBarsUsed": 85,
+        "collectedAt": "2026-12-03T06:30:36.668Z"
+      },
+      "instrumentMaster": {
+        "name": "비스타 골드",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HCWB",
+      "name": "HCW 바이오로직스",
+      "rvol": 2.869,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:17.413Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.7705,
+        "ema10": 0.732,
+        "regularBarsUsed": 71,
+        "collectedAt": "2026-12-03T06:30:36.823Z"
+      },
+      "instrumentMaster": {
+        "name": "HCW 바이오로직스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "BBW",
+      "name": "빌드어베어 워크숍",
+      "rvol": 2.83,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:22:18.072Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 27,
+        "ema10": 26.8236,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:37.269Z"
+      },
+      "instrumentMaster": {
+        "name": "빌드어베어 워크숍",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "MG",
+      "name": "미스트라스 그룹",
+      "rvol": 2.805,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:25:58.840Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 20.33,
+        "ema10": 20.3229,
+        "regularBarsUsed": 95,
+        "collectedAt": "2026-12-03T06:30:37.721Z"
+      },
+      "instrumentMaster": {
+        "name": "미스트라스 그룹",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BYND",
+      "name": "비욘드 미트",
+      "rvol": 2.754,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:53.335Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 6.1798,
+        "ema10": 5.95,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:38.018Z"
+      },
+      "instrumentMaster": {
+        "name": "비욘드 미트",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "APVO",
+      "name": "앱티보 테라퓨틱스",
+      "rvol": 2.733,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:28:47.607Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.3815,
+        "ema10": 0.3789,
+        "regularBarsUsed": 60,
+        "collectedAt": "2026-12-03T06:30:38.168Z"
+      },
+      "instrumentMaster": {
+        "name": "앱티보 테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FAC",
+      "name": "팩토리얼 에너지",
+      "rvol": 2.724,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:48:00.504Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 4.71,
+        "ema10": 4.4747,
+        "regularBarsUsed": 70,
+        "collectedAt": "2026-12-03T06:30:38.322Z"
+      },
+      "instrumentMaster": {
+        "name": "팩토리얼 에너지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:02.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CYN",
+      "name": "신젠",
+      "rvol": 2.712,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:26:08.309Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.2804,
+        "ema10": 0.2691,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:38.468Z"
+      },
+      "instrumentMaster": {
+        "name": "신젠",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:38.974Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SANA",
+      "name": "사나 바이오테크놀로지",
+      "rvol": 2.671,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:33:29.821Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.79,
+        "ema10": 2.6472,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:39.524Z"
+      },
+      "instrumentMaster": {
+        "name": "사나 바이오테크놀로지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:57.921Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "AUPH",
+      "name": "오리니아 파머슈티컬스",
+      "rvol": 2.634,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:13.742Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 15.04,
+        "ema10": 14.7349,
+        "regularBarsUsed": 77,
+        "collectedAt": "2026-12-03T06:30:39.695Z"
+      },
+      "instrumentMaster": {
+        "name": "오리니아 파머슈티컬스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "LPA",
+      "name": "로지스틱 프라퍼티스 오브 아메리카",
+      "rvol": 2.586,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:53:08.256Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.56,
+        "ema10": 2.5402,
+        "regularBarsUsed": 84,
+        "collectedAt": "2026-12-03T06:30:40.583Z"
+      },
+      "instrumentMaster": {
+        "name": "로지스틱 프라퍼티스 오브 아메리카",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-25T05:39:33.413Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SPRO",
+      "name": "스페로 테라퓨틱스",
+      "rvol": 2.571,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:53.921Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.01,
+        "ema10": 0.9676,
+        "regularBarsUsed": 83,
+        "collectedAt": "2026-12-03T06:30:40.745Z"
+      },
+      "instrumentMaster": {
+        "name": "스페로 테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "KNTK",
+      "name": "키네틱 홀딩스",
+      "rvol": 2.569,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:31:14.348Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 59.89,
+        "ema10": 59.7737,
+        "regularBarsUsed": 77,
+        "collectedAt": "2026-12-03T06:30:40.923Z"
+      },
+      "instrumentMaster": {
+        "name": "키네틱 홀딩스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:32.677Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "AGCC",
+      "name": "에젠시아 커머셜 스피리츠",
+      "rvol": 2.567,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:18:53.903Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 11.54,
+        "ema10": 11.4381,
+        "regularBarsUsed": 101,
+        "collectedAt": "2026-12-03T06:30:41.096Z"
+      },
+      "instrumentMaster": {
+        "name": "에젠시아 커머셜 스피리츠",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:36.904Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "VRAX",
+      "name": "바이랙스 바이오랩스 그룹",
+      "rvol": 2.55,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:45.716Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.5438,
+        "ema10": 0.4989,
+        "regularBarsUsed": 62,
+        "collectedAt": "2026-12-03T06:30:41.237Z"
+      },
+      "instrumentMaster": {
+        "name": "바이랙스 바이오랩스 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:36.415Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GANX",
+      "name": "게인 테라퓨틱스",
+      "rvol": 2.511,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:56.717Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.07,
+        "ema10": 1.0161,
+        "regularBarsUsed": 69,
+        "collectedAt": "2026-12-03T06:30:41.589Z"
+      },
+      "instrumentMaster": {
+        "name": "게인 테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:09.344Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SCYX",
+      "name": "사이넥시스",
+      "rvol": 2.502,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:41.309Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.0075,
+        "ema10": 2.8673,
+        "regularBarsUsed": 92,
+        "collectedAt": "2026-12-03T06:30:41.978Z"
+      },
+      "instrumentMaster": {
+        "name": "사이넥시스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "PXS",
+      "name": "픽시스 탱커스",
+      "rvol": 2.471,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:18.842Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 5.63,
+        "ema10": 5.4439,
+        "regularBarsUsed": 87,
+        "collectedAt": "2026-12-03T06:30:42.467Z"
+      },
+      "instrumentMaster": {
+        "name": "픽시스 탱커스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LHAI",
+      "name": "링크홈 홀딩스",
+      "rvol": 2.462,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:34.006Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.68,
+        "ema10": 0.6318,
+        "regularBarsUsed": 79,
+        "collectedAt": "2026-12-03T06:30:42.641Z"
+      },
+      "instrumentMaster": {
+        "name": "링크홈 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:59.477Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "WOK",
+      "name": "워크 메디컬 테크놀로지 그룹",
+      "rvol": 2.46,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:16:34.005Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.36,
+        "ema10": 1.2945,
+        "regularBarsUsed": 61,
+        "collectedAt": "2026-12-03T06:30:42.820Z"
+      },
+      "instrumentMaster": {
+        "name": "워크 메디컬 테크놀로지 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:42.719Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "YCBD",
+      "name": "CBDMD",
+      "rvol": 2.446,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:48.007Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.429,
+        "ema10": 0.4197,
+        "regularBarsUsed": 79,
+        "collectedAt": "2026-12-03T06:30:43.355Z"
+      },
+      "instrumentMaster": {
+        "name": "CBDMD",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "CDRE",
+      "name": "캐드리 홀딩스",
+      "rvol": 2.432,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:22:40.426Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 31.58,
+        "ema10": 31.4795,
+        "regularBarsUsed": 96,
+        "collectedAt": "2026-12-03T06:30:43.881Z"
+      },
+      "instrumentMaster": {
+        "name": "캐드리 홀딩스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:07.573Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ENTX",
+      "name": "엔테라 바이오",
+      "rvol": 2.427,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:25:43.618Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.9331,
+        "ema10": 3.766,
+        "regularBarsUsed": 81,
+        "collectedAt": "2026-12-03T06:30:44.052Z"
+      },
+      "instrumentMaster": {
+        "name": "엔테라 바이오",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LMNR",
+      "name": "리모네이라",
+      "rvol": 2.372,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:35.606Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 10.71,
+        "ema10": 10.7004,
+        "regularBarsUsed": 99,
+        "collectedAt": "2026-12-03T06:30:44.580Z"
+      },
+      "instrumentMaster": {
+        "name": "리모네이라",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SMMT",
+      "name": "서밋 테라퓨틱스",
+      "rvol": 2.368,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:32:42.730Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 27.5807,
+        "ema10": 25.9962,
+        "regularBarsUsed": 58,
+        "collectedAt": "2026-12-03T06:30:44.756Z"
+      },
+      "instrumentMaster": {
+        "name": "서밋 테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SIEB",
+      "name": "시버트 파이낸셜",
+      "rvol": 2.361,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:52:30.840Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.83,
+        "ema10": 1.8032,
+        "regularBarsUsed": 81,
+        "collectedAt": "2026-12-03T06:30:45.116Z"
+      },
+      "instrumentMaster": {
+        "name": "시버트 파이낸셜",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "AMS",
+      "code": "GNS",
+      "name": "지니어스 그룹",
+      "rvol": 2.354,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:01.432Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.75,
+        "ema10": 0.645,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:45.457Z"
+      },
+      "instrumentMaster": {
+        "name": "지니어스 그룹",
+        "securityType": "2",
+        "market": "AMS",
+        "masterUpdatedAt": "2026-10-25T05:39:33.413Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CHRS",
+      "name": "코히러스 온콜로지",
+      "rvol": 2.341,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:26.615Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.5511,
+        "ema10": 0.5157,
+        "regularBarsUsed": 65,
+        "collectedAt": "2026-12-03T06:30:45.803Z"
+      },
+      "instrumentMaster": {
+        "name": "코히러스 온콜로지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ARBB",
+      "name": "ARB IOT 그룹",
+      "rvol": 2.318,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:33:24.126Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.96,
+        "ema10": 3.7022,
+        "regularBarsUsed": 19,
+        "collectedAt": "2026-12-03T06:30:46.147Z"
+      },
+      "instrumentMaster": {
+        "name": "ARB IOT 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:46.911Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "SNOW",
+      "name": "스노우플레이크",
+      "rvol": 2.316,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:42.325Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 323.65,
+        "ema10": 302.401,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:46.331Z"
+      },
+      "instrumentMaster": {
+        "name": "스노우플레이크",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:58.272Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NTRP",
+      "name": "넥스트트립",
+      "rvol": 2.309,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:49:03.206Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.1,
+        "ema10": 1.0356,
+        "regularBarsUsed": 95,
+        "collectedAt": "2026-12-03T06:30:46.512Z"
+      },
+      "instrumentMaster": {
+        "name": "넥스트트립",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:25.104Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ABTC",
+      "name": "아메리칸 비트코인",
+      "rvol": 2.298,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:29.517Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 5.9263,
+        "ema10": 5.8277,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:46.689Z"
+      },
+      "instrumentMaster": {
+        "name": "아메리칸 비트코인",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:19:30.207Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "RBBN",
+      "name": "리본 커뮤니케이션스",
+      "rvol": 2.297,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:28.117Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.44,
+        "ema10": 1.3725,
+        "regularBarsUsed": 82,
+        "collectedAt": "2026-12-03T06:30:46.860Z"
+      },
+      "instrumentMaster": {
+        "name": "리본 커뮤니케이션스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "AKA",
+      "name": "AKA 브랜즈 홀딩",
+      "rvol": 2.292,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:22:02.948Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 9.21,
+        "ema10": 8.3482,
+        "regularBarsUsed": 13,
+        "collectedAt": "2026-12-03T06:30:47.021Z"
+      },
+      "instrumentMaster": {
+        "name": "AKA 브랜즈 홀딩",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:23:55.507Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "PTRN",
+      "name": "패턴 그룹",
+      "rvol": 2.289,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:57.624Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 23.66,
+        "ema10": 22.3936,
+        "regularBarsUsed": 74,
+        "collectedAt": "2026-12-03T06:30:47.385Z"
+      },
+      "instrumentMaster": {
+        "name": "패턴 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:44.589Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "KBSX",
+      "name": "FST",
+      "rvol": 2.276,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:28:56.411Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.1,
+        "ema10": 1.0977,
+        "regularBarsUsed": 105,
+        "collectedAt": "2026-12-03T06:30:47.570Z"
+      },
+      "instrumentMaster": {
+        "name": "FST",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ALEC",
+      "name": "알렉터",
+      "rvol": 2.27,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:27:02.609Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.93,
+        "ema10": 2.8617,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:47.732Z"
+      },
+      "instrumentMaster": {
+        "name": "알렉터",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "IRWD",
+      "name": "아이언우드 파머슈티컬스",
+      "rvol": 2.254,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:42.943Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 6.11,
+        "ema10": 5.9982,
+        "regularBarsUsed": 64,
+        "collectedAt": "2026-12-03T06:30:47.909Z"
+      },
+      "instrumentMaster": {
+        "name": "아이언우드 파머슈티컬스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "VOR",
+      "name": "보어 바이오파머",
+      "rvol": 2.253,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:26.918Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 20.92,
+        "ema10": 20.8102,
+        "regularBarsUsed": 72,
+        "collectedAt": "2026-12-03T06:30:48.119Z"
+      },
+      "instrumentMaster": {
+        "name": "보어 바이오파머",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:36.415Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SNGX",
+      "name": "솔리제닉스",
+      "rvol": 2.232,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:44.411Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.2449,
+        "ema10": 0.2434,
+        "regularBarsUsed": 67,
+        "collectedAt": "2026-12-03T06:30:49.015Z"
+      },
+      "instrumentMaster": {
+        "name": "솔리제닉스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SHMD",
+      "name": "슈미드 그룹",
+      "rvol": 2.218,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:26:08.615Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.3331,
+        "ema10": 2.3195,
+        "regularBarsUsed": 70,
+        "collectedAt": "2026-12-03T06:30:50.413Z"
+      },
+      "instrumentMaster": {
+        "name": "슈미드 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:04.337Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CADL",
+      "name": "칸델 테라퓨틱스",
+      "rvol": 2.216,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:26.055Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 2.605,
+        "ema10": 2.57,
+        "regularBarsUsed": 66,
+        "collectedAt": "2026-12-03T06:30:50.815Z"
+      },
+      "instrumentMaster": {
+        "name": "칸델 테라퓨틱스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:19.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MWH",
+      "name": "솔브 에너지",
+      "rvol": 2.216,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:07.928Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 31.18,
+        "ema10": 30.3737,
+        "regularBarsUsed": 76,
+        "collectedAt": "2026-12-03T06:30:51.721Z"
+      },
+      "instrumentMaster": {
+        "name": "솔브 에너지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:11.941Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "DG",
+      "name": "달러 제너럴",
+      "rvol": 2.215,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:23:21.705Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 135.6,
+        "ema10": 133.8155,
+        "regularBarsUsed": 59,
+        "collectedAt": "2026-12-03T06:30:52.403Z"
+      },
+      "instrumentMaster": {
+        "name": "달러 제너럴",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NTGR",
+      "name": "넷기어",
+      "rvol": 2.212,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:59.011Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 21.13,
+        "ema10": 20.9239,
+        "regularBarsUsed": 100,
+        "collectedAt": "2026-12-03T06:30:52.642Z"
+      },
+      "instrumentMaster": {
+        "name": "넷기어",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NTSK",
+      "name": "넷스코프",
+      "rvol": 2.206,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:57.817Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 31.5549,
+        "ema10": 28.3693,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:53.039Z"
+      },
+      "instrumentMaster": {
+        "name": "넷스코프",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:25.104Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ROMA",
+      "name": "로마 그린 파이낸스",
+      "rvol": 2.203,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:16:35.406Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 5.52,
+        "ema10": 5.5122,
+        "regularBarsUsed": 54,
+        "collectedAt": "2026-12-03T06:30:52.863Z"
+      },
+      "instrumentMaster": {
+        "name": "로마 그린 파이낸스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:57.921Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MQ",
+      "name": "마르케타",
+      "rvol": 2.189,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:03.034Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 16.94,
+        "ema10": 16.8792,
+        "regularBarsUsed": 88,
+        "collectedAt": "2026-12-03T06:30:53.805Z"
+      },
+      "instrumentMaster": {
+        "name": "마르케타",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:11.941Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NGNE",
+      "name": "뉴로진",
+      "rvol": 2.184,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:13.319Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 25.29,
+        "ema10": 25.046,
+        "regularBarsUsed": 96,
+        "collectedAt": "2026-12-03T06:30:54.303Z"
+      },
+      "instrumentMaster": {
+        "name": "뉴로진",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:18.721Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "BLMN",
+      "name": "블루민 브랜즈",
+      "rvol": 2.176,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:17:43.308Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 11.19,
+        "ema10": 11.1738,
+        "regularBarsUsed": 75,
+        "collectedAt": "2026-12-03T06:30:54.641Z"
+      },
+      "instrumentMaster": {
+        "name": "블루민 브랜즈",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FCEL",
+      "name": "퓨얼셀 에너지",
+      "rvol": 2.152,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:18:53.026Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 10.98,
+        "ema10": 10.624,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:30:55.007Z"
+      },
+      "instrumentMaster": {
+        "name": "퓨얼셀 에너지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "RACD",
+      "name": "리서치 얼라이언스 IV",
+      "rvol": 2.144,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:40.106Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 10.52,
+        "ema10": 10.518,
+        "regularBarsUsed": 10,
+        "collectedAt": "2026-12-03T06:30:55.141Z"
+      },
+      "instrumentMaster": {
+        "name": "리서치 얼라이언스 IV",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:51.102Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "PEW",
+      "name": "그랩어건 디지털 홀딩스",
+      "rvol": 2.139,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:33.221Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.3999,
+        "ema10": 1.3951,
+        "regularBarsUsed": 77,
+        "collectedAt": "2026-12-03T06:30:55.497Z"
+      },
+      "instrumentMaster": {
+        "name": "그랩어건 디지털 홀딩스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:24:45.673Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NUCL",
+      "name": "EAGLE NUCLEAR ENERGY CORPORATION",
+      "rvol": 2.135,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:50:30.008Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.03,
+        "ema10": 2.8776,
+        "regularBarsUsed": 74,
+        "collectedAt": "2026-12-03T06:30:55.675Z"
+      },
+      "instrumentMaster": {
+        "name": "EAGLE NUCLEAR ENERGY CORPORATION",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:25.104Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CBRL",
+      "name": "크래커 배럴 올드 컨트리 스토어",
+      "rvol": 2.132,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:51:48.594Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 76.25,
+        "ema10": 74.9438,
+        "regularBarsUsed": 68,
+        "collectedAt": "2026-12-03T06:30:55.878Z"
+      },
+      "instrumentMaster": {
+        "name": "크래커 배럴 올드 컨트리 스토어",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "REFR",
+      "name": "리서치 프런티어스",
+      "rvol": 2.099,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:20:29.810Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.252,
+        "ema10": 0.2516,
+        "regularBarsUsed": 84,
+        "collectedAt": "2026-12-03T06:30:56.900Z"
+      },
+      "instrumentMaster": {
+        "name": "리서치 프런티어스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "OPXS",
+      "name": "옵텍스 시스템스 홀딩스",
+      "rvol": 2.09,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:15:34.122Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 8.16,
+        "ema10": 8.1471,
+        "regularBarsUsed": 101,
+        "collectedAt": "2026-12-03T06:30:57.074Z"
+      },
+      "instrumentMaster": {
+        "name": "옵텍스 시스템스 홀딩스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:22:31.364Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "UZX",
+      "name": "링키지 글로벌",
+      "rvol": 2.084,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:47.104Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "150000",
+        "close": 1.1,
+        "ema10": 1.0643,
+        "regularBarsUsed": 80,
+        "collectedAt": "2026-12-03T06:30:57.423Z"
+      },
+      "instrumentMaster": {
+        "name": "링키지 글로벌",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:30.292Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ELMT",
+      "name": "엘멧 그룹",
+      "rvol": 2.082,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:53.765Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 19.94,
+        "ema10": 19.839,
+        "regularBarsUsed": 63,
+        "collectedAt": "2026-12-03T06:30:57.618Z"
+      },
+      "instrumentMaster": {
+        "name": "엘멧 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:54.834Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "ANRO",
+      "name": "앨토 뉴로사이언스",
+      "rvol": 2.076,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:22:09.110Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 32.53,
+        "ema10": 32.1458,
+        "regularBarsUsed": 92,
+        "collectedAt": "2026-12-03T06:30:57.963Z"
+      },
+      "instrumentMaster": {
+        "name": "앨토 뉴로사이언스",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-25T05:23:55.507Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LFVN",
+      "name": "라이프밴티지",
+      "rvol": 2.075,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:19:33.717Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 4.49,
+        "ema10": 4.4623,
+        "regularBarsUsed": 98,
+        "collectedAt": "2026-12-03T06:30:58.137Z"
+      },
+      "instrumentMaster": {
+        "name": "라이프밴티지",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NEOG",
+      "name": "니오젠",
+      "rvol": 2.063,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:54:07.710Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 10.92,
+        "ema10": 10.7421,
+        "regularBarsUsed": 77,
+        "collectedAt": "2026-12-03T06:30:58.482Z"
+      },
+      "instrumentMaster": {
+        "name": "니오젠",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CIRC",
+      "name": "서클8 그룹",
+      "rvol": 2.058,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:46:56.634Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 0.487,
+        "ema10": 0.457,
+        "regularBarsUsed": 62,
+        "collectedAt": "2026-12-03T06:30:59.015Z"
+      },
+      "instrumentMaster": {
+        "name": "서클8 그룹",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:26.398Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "KARO",
+      "name": "카루",
+      "rvol": 2.057,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T01:52:39.081Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 64.16,
+        "ema10": 62.8454,
+        "regularBarsUsed": 96,
+        "collectedAt": "2026-12-03T06:30:59.176Z"
+      },
+      "instrumentMaster": {
+        "name": "카루",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:44.085Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "AIRT",
+      "name": "에어 T",
+      "rvol": 2.045,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:28:58.708Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 26.52,
+        "ema10": 26.5152,
+        "regularBarsUsed": 81,
+        "collectedAt": "2026-12-03T06:30:59.721Z"
+      },
+      "instrumentMaster": {
+        "name": "에어 T",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "HOLO",
+      "name": "마이크로클라우드 홀로그램",
+      "rvol": 2.041,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:30:19.120Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.2406,
+        "ema10": 1.0919,
+        "regularBarsUsed": 59,
+        "collectedAt": "2026-12-03T06:31:00.299Z"
+      },
+      "instrumentMaster": {
+        "name": "마이크로클라우드 홀로그램",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:21:22.529Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CALC",
+      "name": "칼시메디커",
+      "rvol": 2.04,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:15.959Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.44,
+        "ema10": 1.3547,
+        "regularBarsUsed": 72,
+        "collectedAt": "2026-12-03T06:31:00.495Z"
+      },
+      "instrumentMaster": {
+        "name": "칼시메디커",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:19.885Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "IMUX",
+      "name": "이뮤닉",
+      "rvol": 2.036,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:29:39.011Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 10.1,
+        "ema10": 9.7872,
+        "regularBarsUsed": 66,
+        "collectedAt": "2026-12-03T06:31:00.696Z"
+      },
+      "instrumentMaster": {
+        "name": "이뮤닉",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "AUBN",
+      "name": "오번 내셔널 뱅코프",
+      "rvol": 2.033,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:21:53.257Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 26.01,
+        "ema10": 25.932,
+        "regularBarsUsed": 57,
+        "collectedAt": "2026-12-03T06:31:00.854Z"
+      },
+      "instrumentMaster": {
+        "name": "오번 내셔널 뱅코프",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "CRML",
+      "name": "크리티컬 메탈스",
+      "rvol": 2.032,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:13:37.599Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 3.57,
+        "ema10": 3.4828,
+        "regularBarsUsed": 56,
+        "collectedAt": "2026-12-03T06:31:01.067Z"
+      },
+      "instrumentMaster": {
+        "name": "크리티컬 메탈스",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:20:32.979Z"
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "BMO",
+      "name": "뱅크 오브 몬트리올",
+      "rvol": 2.017,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:22:28.115Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 162.81,
+        "ema10": 160.976,
+        "regularBarsUsed": 77,
+        "collectedAt": "2026-12-03T06:31:01.444Z"
+      },
+      "instrumentMaster": {
+        "name": "뱅크 오브 몬트리올",
+        "securityType": "2",
+        "market": "NYS",
+        "masterUpdatedAt": "2026-10-24T16:30:20.917Z"
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "THH",
+      "name": "TRYHARD HLDGS LTD",
+      "rvol": 2.009,
+      "signalDate": "20261202",
+      "dailyUpdatedAt": "2026-12-03T04:14:35.113Z",
+      "sixtyMinute": {
+        "date": "20261202",
+        "time": "160000",
+        "close": 1.42,
+        "ema10": 1.3506,
+        "regularBarsUsed": 83,
+        "collectedAt": "2026-12-03T06:31:01.838Z"
+      },
+      "instrumentMaster": {
+        "name": "TRYHARD HLDGS LTD",
+        "securityType": "2",
+        "market": "NAS",
+        "masterUpdatedAt": "2026-10-25T05:23:23.432Z"
+      }
+    }
+  ]
+}
