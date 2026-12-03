@@ -55,6 +55,7 @@
 - 원격 `e4798665` 통합 상태에서 `npm run deploy:verify` 통과: 의존성 취약점 0, production build, standalone HTTP 및 desktop/mobile Chrome smoke, 309 test files passed/1 skipped, 1,834 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates. `docs:check`는 후속 운영 결과 기록까지 반영해 통과했다.
 - custom loopback lookup 변경 후 `npm run deploy:verify` 재통과: production build 및 standalone/desktop/mobile runtime smoke, 309 test files passed/1 skipped, 1,835 tests passed/3 skipped, typecheck, docs:check, verify-scope, KIS, Bearer auth, cron gates. focused route probe suite 10 tests passed.
 - `f2adc936`, `a80b9a90`, `c067fc46`을 통합한 최신 소스에서 다시 `npm run deploy:verify` 통과: 309 test files passed/1 skipped, 1,837 tests passed/3 skipped, production build, standalone/desktop/mobile runtime smoke, typecheck 및 docs/API/security/KIS/cron gates.
+- `9f5d902f` 통합 뒤 문서 변경분의 `npm run deploy:verify`도 통과했다. 취약점 0건, OCI activation preflight, production build, standalone HTTP/API 및 Chrome desktop/390px mobile smoke, 309 test files passed/1 skipped, 1,837 tests passed/3 skipped, export query Node test 1건, typecheck, docs/API/security/KIS/Bearer/cron gates를 확인했다. 같은 컴퓨터의 다른 checkout에서 Vitest가 동시에 실행되어 테스트는 407.81초가 걸렸지만 종료는 성공했다.
 
 - OCI run `47101522087` 성공: Flyway V186 및 public export 10종 warm 완료. Activation loopback route probe는 `health_request_failed`로 경고했으나, 별도 live check에서 `/api/health` HTTP 200/status=ok와 `/health-check` HTTP 200/SHA `beb71b726e1c3a38c7f174f5d6fb7611c1a2b53f`를 확인했다.
 - 후속 문서 commit `a56f8390`의 OCI run `47107235778`도 성공했다. Nginx route probe는 SHA `a56f83909af40a0bccd7c665d7ae2369389a6106` 일치로 통과했고, 중복 `_` 경고는 남았다. 운영 health는 HTTP 200/status=ok, health page는 HTTP 200과 같은 SHA를 반환했다.
@@ -65,7 +66,8 @@
 - parser는 `nginx -T` 전체 출력을 프로세스 메모리에서만 사용하고 세 허용 필드만 출력한다. 실패 메시지에는 원문 오류나 설정 값을 넣지 않는다. 전체 설정·location·upstream·인증서 값은 출력 대상이 아니다.
 
 ### 다음 개선
-- 다음 OCI activation에서 loopback HTTPS lookup이 TLS/SNI/Host 검사를 통과하는지 확인한다. 별도 남은 개선으로 canonical host/TLS blocks와 Stockman proxy/upload 적용 관계를 조사하며 영향 검토 전에는 운영 Nginx 설정을 변경하지 않는다.
+- OCI run `47124489831`이 commit `23298572da9328cc53492100ac0cd36ef05a1510`으로 성공했다. activation의 Nginx route probe에서 loopback HTTP redirect와 canonical HTTPS health/SHA가 통과했고, HTTPS hostname/SNI 및 TLS 인증서 검증도 운영에서 확인됐다. 별도 외부 live check는 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 동일 SHA였다.
+- Nginx `conflicting server name "_"` 경고는 run `47124489831`에도 남았다. sanitized inventory가 확인한 기본 vhost 및 canonical TLS/proxy/upload 영향은 계속 조사하되, 증거 없이 운영 구성을 변경하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-015
@@ -82,7 +84,7 @@
 - 남은 위험: loopback TCP 연결에서 운영 TLS SNI/인증서 및 Host 라우팅이 OCI 배포 후 통과하는지 확인해야 한다.
 
 ### 커밋·푸시·배포
-- 상태: `beb71b72`, `a56f8390`, `86a2d34d` 배포 완료. 최신 `npm run deploy:verify` 및 focused 10 tests 통과; loopback DNS 개선은 커밋·push·OCI 배포 대기.
+- 상태: `23298572` 및 선행 커밋 배포 완료. 최신 `npm run deploy:verify` 및 focused 10 tests 통과; OCI run `47124489831` route probe, 외부 health 및 SHA 일치 확인. Nginx duplicate-name 경고 조사는 진행 중.
 
 ## [2026-12-03] 단타 60분 EMA 실시간 KIS 데이터 조회
 

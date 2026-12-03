@@ -132,7 +132,7 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 발견일: 2026-12-03
 - 영역/API: OCI activation의 canonical HTTPS route probe
 - 문제와 사용자 영향: 서버가 public URL로 자체 HTTPS 요청을 보내면 외부 health는 정상이어도 인스턴스 네트워크의 hairpin 경로 때문에 probe가 실패할 수 있다.
-- 측정 근거: run `47109438404`에서 로컬 HTTP redirect는 통과했지만 `canonical_https_health_request_failed`가 발생했다. 직후 외부 `/api/health`는 200/status=ok, `/health-check`는 commit `86a2d34d64bd9efd9877012924ea323fff3a41fc`로 정상 응답했다.
+- 측정 근거: run `47109438404`에서 로컬 HTTP redirect는 통과했지만 `canonical_https_health_request_failed`가 발생했다. 후속 OCI run `47124489831`에서 수정 후 route probe가 통과했고, 외부 `/api/health`는 200/status=ok, `/health-check`는 배포 commit `23298572da9328cc53492100ac0cd36ef05a1510`을 반환했다.
 - 근본 원인: canonical hostname을 그대로 public DNS에 해석해 서버 외부 라우팅으로 재진입했다. Node.js 공식 [HTTP request options 문서](https://nodejs.org/api/http.html#httprequestoptions-callback)는 요청의 custom `lookup`을 지원한다.
 - 우선순위와 이유: 높음. readiness probe가 네트워크 hairpin 정책에 좌우되면 정상 릴리스에서도 잘못된 경고가 발생한다.
 - 수용 기준: HTTPS URL hostname과 SNI/인증서 검증 및 Host 헤더는 유지하면서 socket lookup만 `127.0.0.1`로 연결한다. 실제 OCI route probe가 health와 release SHA에 통과하고 외부 live health도 동일 SHA를 반환한다.
@@ -140,7 +140,8 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 재발 자동 감지 방법: lookup callback의 일반/all 결과 형식과 probe 요청의 canonical Host/lookup 연결을 테스트한다.
 - 배포 후 비교할 지표: route probe reason, TLS hostname/SNI 성공, probe SHA와 public health SHA.
 - 상태: IMPLEMENTED
-- 남은 위험: OCI 배포에서 TLS 인증서 hostname 검증이 loopback 연결로도 통과하는지 아직 관측하지 않았다.
+- 남은 위험: loopback route probe의 TLS/SNI/Host 검증 및 외부 health/SHA 일치는 OCI에서 확인됐다. OCI Nginx duplicate `_` 경고 및 관련 기본 vhost/TLS/proxy/upload 구성이 남은 별도 조사 항목이다.
+- 배포 검증: OCI run `47124489831` 성공 및 외부 live health/commit 일치. 결과를 문서화한 후속 변경도 `npm run deploy:verify` 전체 게이트를 통과했다.
 
 ### CI-2026-12-03-005 — US 소형주 이벤트 배치 자동 발견
 
