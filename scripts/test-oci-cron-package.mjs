@@ -34,7 +34,7 @@ try {
   const unpackDir = path.join(tempRootResolved, "unpacked");
   mkdirSync(path.join(releaseDir, "scripts"), { recursive: true });
   mkdirSync(unpackDir, { recursive: true });
-  for (const filename of ["oci-cron.sh", "cron-response-classifier.sh", "oci-fundamentals-cron.sh", "oci-rss-cron.sh"]) {
+  for (const filename of ["oci-cron.sh", "cron-response-classifier.sh", "oci-fundamentals-cron.sh", "oci-base-url-route-class.mjs", "oci-rss-cron.sh"]) {
     cpSync(path.resolve("scripts", filename), path.join(releaseDir, "scripts", filename));
   }
   const executablePaths = ["oci-cron.sh", "oci-fundamentals-cron.sh", "oci-rss-cron.sh"]
@@ -45,12 +45,14 @@ try {
   const archive = path.join(tempRootResolved, "release.tar.gz");
   runBash(["-lc", `tar -czf '${shellPath(archive)}' -C '${shellPath(releaseDir)}' .`]);
   const entries = runBash(["-lc", `tar -tzf '${shellPath(archive)}'`]);
-  for (const requiredEntry of ["./scripts/oci-cron.sh", "./scripts/cron-response-classifier.sh", "./scripts/oci-fundamentals-cron.sh", "./scripts/oci-rss-cron.sh"]) {
+  for (const requiredEntry of ["./scripts/oci-cron.sh", "./scripts/cron-response-classifier.sh", "./scripts/oci-fundamentals-cron.sh", "./scripts/oci-base-url-route-class.mjs", "./scripts/oci-rss-cron.sh"]) {
     if (!entries.split(/\r?\n/).includes(requiredEntry)) throw new Error(`OCI package is missing ${requiredEntry}`);
   }
 
   runBash(["-lc", `tar -xzf '${shellPath(archive)}' -C '${shellPath(unpackDir)}'`]);
   runBash(["-lc", "[[ -x ./scripts/oci-cron.sh && -x ./scripts/oci-fundamentals-cron.sh && -x ./scripts/oci-rss-cron.sh ]] && CRON_SCRIPT_SOURCE_ONLY=1 ./scripts/oci-cron.sh"], { cwd: unpackDir });
+  const routeClassOutput = runBash(["-lc", `node ./scripts/oci-base-url-route-class.mjs 'https://user:secret@example.com/path?token=private'`], { cwd: unpackDir });
+  if (routeClassOutput !== "external") throw new Error("Packaged route classifier must emit only the safe class and omit URL credentials and query values");
   console.log("OCI cron package smoke OK (all cron entry files, tar contents, extraction, executable modes, helper source)");
 } finally {
   if (tempRootIsContained && existsSync(tempRootResolved)) rmSync(tempRootResolved, { recursive: true, force: true });

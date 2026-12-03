@@ -24,7 +24,7 @@
 - canonical HTTPS의 body limit은 http-level 20m 상속이며 proxy read timeout은 60s다. 정기 systemd job은 기본 설정상 loopback app port로 Nginx를 우회하나 운영 EnvironmentFile override 여부는 확인하지 않았다. duplicate `_` warning은 사용자 영향이 관측되지 않아 정리 조치는 보류한다.
 
 ### 다음 개선
-- 다음으로 systemd runner의 configured URL이 loopback인지 값 자체를 노출하지 않고 route class만 기록해 운영 override를 확인한다. 외부 HTTPS를 경유하는 정기 작업으로 확인되면 long-timeout 적용 필요성과 안전한 Nginx 설정 경계를 검토한다.
+- route-class helper를 배포한 뒤 실제 `stockman-fundamentals.service` 실행 로그를 확인한다. `external`이면 long-timeout 설정 경계를 조사하고, `loopback`이면 현재 Nginx timeout 영향 없음으로 근거를 갱신한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-001
@@ -33,8 +33,44 @@
 - 재발 자동 감지: inventory tests가 허용 directive scope와 sanitization을 검사하고 OCI activation이 실제 Nginx 설정을 재수집한다.
 - 남은 위험: `/etc/stockman/stockman.env`가 기본 loopback URL을 덮는지는 미확인이다. duplicate `_` 경고는 계속되지만 canonical exact Host 요청에서 사용자 영향은 발견하지 못했다.
 
+### route override 관찰 로그의 비밀값 비노출 보강
+
+#### 목표
+- OCI fundamentals runner가 실제 선택한 base URL의 route class만 남겨 EnvironmentFile override가 Nginx 장기 timeout 경로를 타는지 다음 운영 실행에서 확인한다.
+
+#### 반영
+- `scripts/oci-base-url-route-class.mjs`를 추가해 공식 WHATWG URL 파서로 loopback IPv4/IPv6 및 localhost를 분류하고, 지원하지 않는 URL/파싱 실패는 `invalid`, 그 외는 `external`로 분류한다. URL·계정정보·query string은 반환하지 않는다.
+- `scripts/oci-fundamentals-cron.sh`는 실행 시 `routeClass` 한 필드만 기록한다. URL 선택과 curl 요청 동작은 바꾸지 않았다.
+- OCI archive workflow, activation 필수파일 검사, package smoke에 helper를 포함하고 unit test를 추가했다.
+
+#### 검증
+- `npx vitest run scripts/oci-base-url-route-class.test.mjs scripts/oci-nginx-vhost-inventory.test.mjs`: 2 files, 15 tests passed.
+- `node scripts/test-oci-cron-package.mjs`: archive에 cron runner/helper 포함, 추출/권한과 자격정보·query가 포함된 URL을 `external` 한 단어로만 출력하는 검증 통과.
+- `npm run cron:check`: 22 shared endpoints와 fundamentals/public-export-warm timer 구조 통과.
+- 최초 `npm run deploy:verify`는 새 helper가 activation 필수파일이 된 뒤 테스트 fixture 두 곳에 포함되지 않아 preflight에서 실패했다. 두 fixture archive에 helper를 추가했고 activation recovery smoke가 통과했다. 원인은 테스트용 archive manifest 누락이며 제품 경로나 운영 영향은 없다. 이후 전체 `npm run deploy:verify`가 통과했다.
+- 전체 배포 게이트: audit 취약점 0건, production build, standalone + Chrome 데스크톱/390px 모바일 smoke, Vitest 310개 파일 통과/1 skip 및 1,848 tests 통과/3 skip, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 검사 통과.
+- `npm run docs:check`: 문서 36 entry point, migration 186개(latest V186), 운영 테이블 31개와 view 2개 검사 통과.
+- 공식 근거: [Node.js WHATWG URL API](https://nodejs.org/api/url.html#the-whatwg-url-api)의 WHATWG URL 파싱과 hostname 속성을 사용한다.
+
+#### 보안 검토 및 남은 위험
+- helper 출력은 정해진 3개 문자열 중 하나이며 URL 원문을 포함하지 않는다. URL 값은 프로세스 인자로만 전달되고 로그에 쓰이지 않는다.
+- 실제 EnvironmentFile override 판정은 이 코드 배포 후 다음 fundamentals 실행 로그가 필요하다. 현재 route class는 미관측이다.
+
+#### 다음 개선
+- 배포 후 다음 `stockman-fundamentals.service` 실행 로그의 `routeClass`만 확인하고 운영 위험 항목을 갱신한다. URL·환경 파일 내용은 조회하거나 기록하지 않는다.
+
+#### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-002
+- 성과 판정: IMPROVED
+- 근거: 테스트 15건, OCI archive package smoke, cron 구조 검사가 통과했고 runner가 경로 class만 기록하도록 연결했다.
+- 재발 자동 감지: route-class 테스트가 loopback IPv4/IPv6, external, invalid 및 credential/query 비노출을 검사하고 activation preflight/package smoke가 helper 배포를 검사한다.
+- 남은 위험: 운영 EnvironmentFile의 실제 값 유형 및 다음 cron 관측 결과는 미확인이다.
+
+#### 커밋·푸시·배포
+- 상태: 미실행. 전체 `npm run deploy:verify`, `npm run docs:check`, build/test/run 검증 후 진행한다.
+
 ### 커밋·푸시·배포
-- 상태: 완료. commit `736acd2fbb667ac608a2e78878e09e8e2b9839d1`, OCI run `47143739689`; 외부 health/SHA 일치 확인.
+- 상태: 미실행. 이전 inventory 구현 commit `736acd2fbb667ac608a2e78878e09e8e2b9839d1`은 run `47143739689`에서 배포됐고 후속 문서 commit `1b73439167dff2b59cb158b666b597f781611ae7`은 run `47150141489`에서 activation 성공 및 외부 health/SHA 일치 확인. 이번 route-class helper 변경은 아래 신규 개선 작업으로 전체 검증 후 별도 배포한다.
 
 ## [2026-12-03] 단타 limit API 실측 및 KR 시총 coverage 진단
 

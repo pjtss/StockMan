@@ -68,6 +68,7 @@ jobs:
           cp scripts/oci-flyway-v168-preflight.mjs "$release_dir/scripts/oci-flyway-v168-preflight.mjs"
           cp scripts/terminate-approved-oci-snapshot-holders.mjs "$release_dir/scripts/terminate-approved-oci-snapshot-holders.mjs"
           cp scripts/oci-fundamentals-cron.sh "$release_dir/scripts/oci-fundamentals-cron.sh"
+          cp scripts/oci-base-url-route-class.mjs "$release_dir/scripts/oci-base-url-route-class.mjs"
           cp scripts/oci-rss-cron.sh "$release_dir/scripts/oci-rss-cron.sh"
           chmod +x "$release_dir/scripts/oci-cron.sh" "$release_dir/scripts/oci-fundamentals-cron.sh" "$release_dir/scripts/oci-rss-cron.sh"
           cp scripts/register-discord-commands.mjs "$release_dir/scripts/register-discord-commands.mjs"

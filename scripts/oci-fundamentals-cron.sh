@@ -2,9 +2,12 @@
 set -euo pipefail
 
 BASE_URL="${STOCKMAN_BASE_URL:-http://127.0.0.1:3000}"
+ROUTE_CLASS="$(node "$(dirname "$0")/oci-base-url-route-class.mjs" "$BASE_URL")"
 RUN_ID="${CRON_RUN_ID:-fundamentals-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
 REQUEST_ID="${RUN_ID}:instrument-fundamentals"
 START_MS="$(date +%s%3N)"
+
+printf '[Cron] instrument-fundamentals routeClass=%s\n' "$ROUTE_CLASS"
 
 if output=$(curl --fail-with-body --silent --show-error --max-time 15300 \
   -H "x-request-id: ${REQUEST_ID}" \

@@ -92,6 +92,7 @@ required_release_files=(
   server.js
   scripts/oci-cron.sh
   scripts/oci-fundamentals-cron.sh
+  scripts/oci-base-url-route-class.mjs
   scripts/oci-rss-cron.sh
   scripts/oci-flyway-v168-preflight.mjs
   scripts/terminate-approved-oci-snapshot-holders.mjs

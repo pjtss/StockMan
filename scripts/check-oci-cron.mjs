@@ -530,6 +530,12 @@ if (source.includes("/api/cron/instrument-fundamentals")) {
 if (!fundamentalsScript.includes("/api/cron/instrument-fundamentals") || !/--max-time\s+15300/.test(fundamentalsScript)) {
   throw new Error("Dedicated fundamentals runner must call its endpoint with a timeout sized for measured full refreshes");
 }
+const fundamentalsPrintfStatements = fundamentalsScript.split(/\r?\n/).filter((line) => /\bprintf\b/.test(line));
+if (!fundamentalsScript.includes("oci-base-url-route-class.mjs")
+  || !fundamentalsPrintfStatements.some((line) => /routeClass=%s/.test(line))
+  || fundamentalsPrintfStatements.some((line) => line.includes("BASE_URL"))) {
+  throw new Error("Dedicated fundamentals runner must log only the classified base URL route, never the URL itself");
+}
 if (!/TimeoutStartSec=4h30min/.test(fundamentalsService) || !fundamentalsService.includes("oci-fundamentals-cron.sh")) {
   throw new Error("Dedicated fundamentals service must allow the measured long-run duration and call its own runner");
 }
