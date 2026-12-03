@@ -3450,6 +3450,168 @@
         "x-access-classification": "public-read-candidate"
       }
     },
+    "/api/public/instrument-fundamentals-coverage": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "getPublicInstrumentFundamentalsCoverage",
+        "summary": "공식 보통주 기본정보 신선도·커버리지 집계",
+        "description": "인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 app/api/public/instrument-fundamentals-coverage/route.ts의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.",
+        "parameters": [
+          {
+            "name": "freshnessHours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720,
+              "default": 72,
+              "description": "신선 스냅샷 판단 기준 시간."
+            },
+            "description": "신선 스냅샷 판단 기준 시간."
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "KR",
+                "US"
+              ]
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "source",
+                    "market",
+                    "freshnessHours",
+                    "checkedAt",
+                    "total",
+                    "byMarket"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "source": {
+                      "const": "OPERATING_OFFICIAL_COMMON_STOCK_UNIVERSE"
+                    },
+                    "market": {
+                      "type": "string",
+                      "enum": [
+                        "KR",
+                        "US"
+                      ]
+                    },
+                    "freshnessHours": {
+                      "type": "integer"
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "total": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "byMarket": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "market",
+                          "eligibleCount",
+                          "snapshotCount",
+                          "missingCount",
+                          "freshCount",
+                          "staleCount",
+                          "invalidMarketCapCount",
+                          "invalidListedSharesCount",
+                          "oldestFetchedAt",
+                          "latestFetchedAt"
+                        ],
+                        "properties": {
+                          "market": {
+                            "type": "string"
+                          },
+                          "eligibleCount": {
+                            "type": "integer"
+                          },
+                          "snapshotCount": {
+                            "type": "integer"
+                          },
+                          "missingCount": {
+                            "type": "integer"
+                          },
+                          "freshCount": {
+                            "type": "integer"
+                          },
+                          "staleCount": {
+                            "type": "integer"
+                          },
+                          "invalidMarketCapCount": {
+                            "type": "integer"
+                          },
+                          "invalidListedSharesCount": {
+                            "type": "integer"
+                          },
+                          "oldestFetchedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "latestFetchedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력값 검증 실패(해당 endpoint에 한함)."
+          },
+          "429": {
+            "description": "요청 제한 초과(해당 endpoint에 한함)."
+          },
+          "500": {
+            "description": "서버 내부 오류."
+          },
+          "502": {
+            "description": "상위 데이터 제공자 오류(해당 endpoint에 한함)."
+          },
+          "503": {
+            "description": "서비스 또는 데이터 저장소를 사용할 수 없음."
+          }
+        },
+        "x-code-path": "app/api/public/instrument-fundamentals-coverage/route.ts",
+        "x-access-classification": "public-read-candidate"
+      }
+    },
     "/api/public/market-impact-event-occurrences": {
       "get": {
         "tags": [

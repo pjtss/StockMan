@@ -86,16 +86,16 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 
 - 발견일: 2026-12-04
 - 영역/API: `instrument-fundamentals` schedule, `/api/public/instrument-fundamentals`, systemd journal diagnostics
-- 문제와 사용자 영향: 운영 KR 활성 COMMON_STOCK 표본 10개의 fundamentals `fetchedAt`이 모두 72시간보다 오래되어, 시총/기본정보를 쓰는 화면과 분석이 stale snapshot을 사용할 수 있다.
-- 측정 근거: public GET checked `2026-12-03T18:15:12Z`; 표본 10/10 stale >72h, fetchedAt 범위 `2026-11-30T17:14:34Z`–`17:19:45Z`. 인증 journal-only 조회에서 `instrument_retry_backoff_cooldown`, `nextRetryAt=2026-12-04T12:40:13Z`가 관측됐다. 60분·10행 journal 조회는 성공했으나 6시간 및 24시간 조회는 `JOURNAL_READ_TIMEOUT`이었다.
-- 근본 원인 가설: retry ledger에 미래 재시도 시각이 남아 전체 refresh 요청이 cooldown gate에 의해 건너뛰는 현상과 stale snapshot이 함께 관측됐다. 현재 유효한 admin debug의 latest actual run 및 full-universe snapshot coverage를 대조하지 않아 인과는 미확정이다.
+- 문제와 사용자 영향: 운영 KR 활성 COMMON_STOCK fundamentals snapshot 전체가 stale이어서 시총/기본정보를 쓰는 화면과 분석이 오래된 값을 사용할 수 있다.
+- 측정 근거: 운영 공식 활성 COMMON_STOCK universe 2,336건을 공개 페이지 API로 전수 조회하고 fundamentals를 100건씩 대조한 결과 `2026-12-03T19:25:25Z` 기준 snapshot 2,336/2,336, missing 0, fresh ≤72h 0, stale >72h 2,336, invalid market cap/listed shares 각 0. fetchedAt 범위 `2026-11-30T17:10:49Z`–`17:19:45Z`. 인증 journal GET `2026-12-03T19:30:43Z`에서는 매 5분 요청이 `instrument_retry_backoff_cooldown`으로 skip됐고 `nextRetryAt=2026-12-04T12:40:13Z`가 유지됐다. 60분·10행 조회는 성공했으며 24시간·100행은 `JOURNAL_READ_TIMEOUT`이었다. 로컬 `.env.local` DB는 동일한 10종목의 fetchedAt 모두 운영 공개 API와 불일치해 운영 근거에서 제외했다.
+- 근본 원인 가설: retry ledger의 미래 재시도와 cooldown skip이 stale snapshot과 함께 관측됐다. 인과는 여전히 미확정이다. 이 저장소의 `/api/debug/instrument-fundamentals`, `/api/debug/automation-runs`, `/api/admin/instrument-fundamentals-debug`는 2026-11-17 관리자 기능 제거 후 실제로 404이며, 관련 문서가 삭제 경로를 현재 API로 잘못 안내하고 있었다.
 - 우선순위와 이유: 높음. 기본정보 신선도가 국내 시총 하한·종목 선별 및 사용자에게 표시되는 snapshot의 최신성에 영향을 준다.
-- 수용 기준: 관리자 세션의 `/api/admin/instrument-fundamentals-debug`에서 actual latest run, by-market fresh/missing counts, retry/partial details를 확인하고, 다음 재시도 뒤 freshness coverage가 갱신되는지 검증한다. 근거가 모이기 전에 backoff 정책을 완화하지 않는다.
-- 수정할 코드·문서·테스트: 운영 진단 기록과 필요한 경우 fundamentals progress/backoff 로직 및 테스트.
-- 재발 자동 감지 방법: 운영 freshness coverage와 retry deadline이 함께 감시되는지 확인하고, journal timeout 시 작은 시간 범위·행 limit으로 재시도한다.
-- 배포 후 비교할 지표: eligible/fresh/missing snapshot counts, latest actual run status/duration, retry nextRetryAt, next journal query success.
+- 수용 기준: 공개 `/api/public/instrument-fundamentals-coverage?market=KR&freshnessHours=72`에서 활성 universe 전체의 신선도·누락·시총·상장주수 집계를 확인하고, 인증된 제한 journal 조회에서 latest cron response의 skip reason/retry deadline을 확인한다. 예정된 재시도 이후 coverage를 다시 조회한다. 다음 실제 실행 결과나 다른 원인이 입증되기 전 backoff 정책을 완화하지 않는다.
+- 수정할 코드·문서·테스트: 무인증 읽기 전용 aggregate coverage GET 및 API 계약, 운영 runbook의 제거된 debug 경로 참조 수정, route input·eligibility·응답 비노출 테스트.
+- 재발 자동 감지 방법: public coverage 집계의 fresh/missing/stale 비율을 주기 관찰하고 retry deadline과 함께 기록한다. journal timeout 시 60분·10행으로 줄여 재시도한다.
+- 배포 후 비교할 지표: eligible/fresh/missing/stale snapshot counts, field-invalid counts, latestFetchedAt, cron skip reason/retry nextRetryAt, 재시도 후 fresh coverage 변화.
 - 상태: IMPROVING
-- 남은 위험: sample n=10은 universe 전체를 대표하지 않고 underlying admin diagnostics는 조회하지 않았다. cooldown이 전체 stale의 원인인지는 아직 입증되지 않았다.
+- 남은 위험: 새 coverage endpoint는 이 커밋에 구현 중이므로 배포 전이다. 실행 이력/ledger 상세 endpoint는 의도된 관리자 기능 제거로 부재하며, 다음 재시도는 `2026-12-04T12:40:13Z` 예정이므로 실제 결과 및 cooldown 인과는 미확정이다.
 
 ### CI-2026-12-03-011 — OCI health page streamed SHA 판독
 

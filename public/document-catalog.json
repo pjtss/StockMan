@@ -6271,14 +6271,16 @@
     },
     {
       "id": "operations-instrument-fundamentals-debug-api",
-      "title": "종목 기본정보·시가총액 자동화 디버깅 API",
+      "title": "종목 기본정보 신선도·커버리지 점검",
       "category": "operations",
       "format": "md",
-      "description": "종목 상장주수의 단일 출처 및 응답 필드는 상장주수 출처 정책을 따른다.",
+      "description": "종목 기본정보의 단일 출처와 필드 계약은 상장주수 출처 정책 및 기초정보 갱신을 따른다.",
       "url": "/manuals/operations/instrument-fundamentals-debug-api.md",
       "indexUrl": "/manuals/operations/README.md",
       "relatedPaths": [
-        "docs/architecture/listed-shares-source-policy.md"
+        "docs/architecture/listed-shares-source-policy.md",
+        "docs/operations/instrument-fundamentals-refresh.md",
+        "docs/operations/continuous-improvement.md"
       ],
       "sourcePath": "docs/operations/instrument-fundamentals-debug-api.md",
       "related": [
@@ -6286,6 +6288,16 @@
           "title": "종목 상장주수 출처 정책",
           "url": "/manuals/architecture/listed-shares-source-policy.md",
           "sourcePath": "docs/architecture/listed-shares-source-policy.md"
+        },
+        {
+          "title": "종목 재무·시가총액 스냅샷 갱신 운영 기준",
+          "url": "/manuals/operations/instrument-fundamentals-refresh.md",
+          "sourcePath": "docs/operations/instrument-fundamentals-refresh.md"
+        },
+        {
+          "title": "지속 개선 운영 기준",
+          "url": "/manuals/operations/continuous-improvement.md",
+          "sourcePath": "docs/operations/continuous-improvement.md"
         }
       ]
     },
@@ -6297,9 +6309,17 @@
       "description": "기능 활성화·예약시각 확인",
       "url": "/manuals/operations/instrument-fundamentals-refresh.md",
       "indexUrl": "/manuals/operations/README.md",
-      "relatedPaths": [],
+      "relatedPaths": [
+        "docs/operations/instrument-fundamentals-debug-api.md"
+      ],
       "sourcePath": "docs/operations/instrument-fundamentals-refresh.md",
-      "related": []
+      "related": [
+        {
+          "title": "종목 기본정보 신선도·커버리지 점검",
+          "url": "/manuals/operations/instrument-fundamentals-debug-api.md",
+          "sourcePath": "docs/operations/instrument-fundamentals-debug-api.md"
+        }
+      ]
     },
     {
       "id": "operations-kr-common-industry-turnover-20261001-20261021",
@@ -6579,9 +6599,17 @@
       "description": "조사일: 2026-10-14 (KST)",
       "url": "/manuals/operations/overseas-instrument-refresh-audit-2026-10-14.md",
       "indexUrl": "/manuals/operations/README.md",
-      "relatedPaths": [],
+      "relatedPaths": [
+        "docs/operations/instrument-fundamentals-debug-api.md"
+      ],
       "sourcePath": "docs/operations/overseas-instrument-refresh-audit-2026-10-14.md",
-      "related": []
+      "related": [
+        {
+          "title": "종목 기본정보 신선도·커버리지 점검",
+          "url": "/manuals/operations/instrument-fundamentals-debug-api.md",
+          "sourcePath": "docs/operations/instrument-fundamentals-debug-api.md"
+        }
+      ]
     },
     {
       "id": "operations-public-daily-export-compact-v2-performance",
@@ -6703,7 +6731,7 @@
           "sourcePath": "docs/operations/instrument-fundamentals-refresh.md"
         },
         {
-          "title": "종목 기본정보·시가총액 자동화 디버깅 API",
+          "title": "종목 기본정보 신선도·커버리지 점검",
           "url": "/manuals/operations/instrument-fundamentals-debug-api.md",
           "sourcePath": "docs/operations/instrument-fundamentals-debug-api.md"
         },

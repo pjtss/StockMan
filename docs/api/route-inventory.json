@@ -596,6 +596,14 @@
       "source": "app/api/public/instrument-fundamentals/route.ts"
     },
     {
+      "path": "/api/public/instrument-fundamentals-coverage",
+      "methods": [
+        "GET"
+      ],
+      "access": "public-read-candidate",
+      "source": "app/api/public/instrument-fundamentals-coverage/route.ts"
+    },
+    {
       "path": "/api/public/market-impact-event-occurrences",
       "methods": [
         "GET"

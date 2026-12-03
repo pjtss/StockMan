@@ -2,6 +2,8 @@
 
 조사일: 2026-10-14 (KST)
 
+> 역사적 조사 기록이다. 아래에서 호출 예시로 든 `/api/debug/automation-runs` 및 `/api/admin/instrument-fundamentals-debug`는 2026-11-17 관리자·디버그 기능 정리에서 제거되어 현재 사용할 수 없다. 당시의 응답과 수치는 당시 관측 결과로만 읽는다. 현재 freshness 점검 경로는 [종목 기본정보 신선도·커버리지 API](/manuals/operations/instrument-fundamentals-debug-api.md)이며, 예약 skip 사유는 해당 runbook의 제한 journal 조회를 따른다.
+
 ## 판정 요약
 
 - 코드상 해외 종목의 기본정보 스냅샷/이력, 종목 마스터, 일·주·월봉은 서로 다른 경로로 갱신된다.
@@ -65,19 +67,11 @@ node --input-type=module -e 'import { loadLocalEnv } from "./scripts/local-env.m
 
 미국 캔들 작업은 URL의 `module=instrument-fundamentals`를 `module=us-daily-cache`로 바꾸어 조회한다. 브라우저 주소창 직접 호출은 `x-cron-secret` 헤더를 보낼 수 없으므로 401이 정상이며, 위처럼 헤더를 붙여야 한다.
 
-## 재개 시 합격 판정에 필요한 실제 데이터
+## 현재 재확인 방법
 
-로컬 PostgreSQL을 시작할 수 있거나 운영 API가 응답하면 다음 두 read-only 조회로 검증한다.
+과거 admin/debug API 대신 [기본정보 coverage endpoint](/manuals/operations/instrument-fundamentals-debug-api.md)의 `market=US&freshnessHours=72` 집계를 확인한다. 거래소별 eligible/snapshot/missing/fresh/stale 수와 `listed_shares` 유효성을 대조하고, 해당 문서의 인증된 제한 journal GET으로 예약 skip·재시도 상태를 확인한다. 현재 배포에는 actual-run/item-ledger를 조회하는 공개 또는 관리자 API가 없다. 내부 실행 이력에 대한 직접 비교가 필요하면 운영 DB의 read-only 접속 권한을 통해 `automation_runs`, `instrument_fundamental_refresh_jobs/items`, `instrument_fundamental_history`를 대조하되, 로컬 DB 결과가 운영 API와 일치하는지 먼저 검증한다.
 
-1. `GET /api/admin/instrument-fundamentals-debug?limit=20&staleAfterHours=72`
-   - `execution.latestRun`: 마지막 실제 실행 상태, 종료시각, elapsed, 종목별 실패 샘플
-   - `execution.intervalStatus` / `overdueSeconds`: 24시간 실행 간격 초과 여부
-   - `snapshotCoverage.byMarket`: NAS/NYS/AMS 활성 보통주 수, 스냅샷 수, 24·72시간 내 최신화 수, 누락·무효값 수, 최근 갱신시각
-2. `GET /api/debug/automation-runs?module=instrument-fundamentals&limit=50&includeSummary=true`
-   - 각 실행의 `status`, `startedAt`, `finishedAt`, `summary.markets`별 대상·수집·저장·실패 카운터를 최근 최소 7일치 확인
-   - 성공 판정은 단순 HTTP 200이 아니라, 최근 실제 실행의 저장 수와 활성 유니버스 수 대조 및 미갱신·실패 종목 0건 여부로 한다.
-
-추가로 DB 이력에서 시장별 최근 7일 `instrument_fundamental_history`의 일자별 고유 종목 수와 최신 `fetched_at`, 스냅샷과 최신 이력의 값 일치 여부를 비교한다. 캔들은 `automation_runs`의 `us-daily-cache`와 `us_instrument_universe_candles`의 timeframe별 최신 `candle_date` 및 `fetched_at`을 별도 검증한다. 이 검증 전에는 전체 해외 종목 정보가 잘 갱신된다고 결론 내리지 않는다.
+미국 일·주·월봉은 이 문서의 historical debug API 대신 현재 공개 `/api/public/daily-candles`와 종목별 `metadata.latestCandleDate`/`dataUpdatedAt`을 사용한다. 공개 universe와 해당 일봉 데이터를 전수 비교하기 전 전체 해외 봉 데이터가 최신이라고 판정하지 않는다.
 
 상장주수 최신값의 실제 누락률은 아래와 같은 read-only 집계로 별도 확인한다.
 

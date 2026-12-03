@@ -52,9 +52,11 @@
 
 Vitest의 `lib/instrument-fundamentals.test.ts`, `lib/instrument-fundamental-progress.test.ts`, `lib/kis-kr-price-detail.test.ts`, `lib/kis-us-price-detail.test.ts`, `lib/automation-run.test.ts`, `app/api/cron/instrument-fundamentals/route.test.ts`가 누락 수치, fail-closed 상품 필터, stale/업무오류 응답, 숫자 alias fallback, 잘못된 성공 응답의 캐시 덮어쓰기 방지, 시총 누락, 트랜잭션 배치, DB 재시도, 종목별 재시도 backoff 및 cron cooldown을 검증한다. 변경 시 전체 배포 게이트도 실행한다.
 
-운영에서 관리자 실행 이력의 상태와 요약을 확인한다. `PARTIAL`/`FAILED`이면 `failureCodeCountsByMarket`로 시장별 근본 원인 분포를 먼저 확인하고, `failureCodeCounts`로 전체 분포를 교차 검증한다. 이어 `unattemptedCount`, `databaseFailure`, 최대 100건의 실패 샘플을 확인한다. 성공 건수는 시도 수가 아니라 커밋된 snapshot 배치 행 수로 해석한다.
+전체 유니버스의 최신 snapshot 범위와 필드 누락은 [기초정보 신선도·커버리지 API](./instrument-fundamentals-debug-api.md)로 확인한다. 이 endpoint는 운영 공식 보통주 수, snapshot 누락, fresh/stale 건수, 시총·상장주수 무효 건수를 반환하지만 종목별 상세나 자동화 실행 이력은 반환하지 않는다.
 
-최근 작업의 종목별 durable ledger는 read-only `GET /api/debug/instrument-fundamentals` (요청자 인증 없음)에서 확인한다. 응답은 최근 작업 1건의 대상/성공/실패/대기 및 재시도 가능·연기 건수, 시장·오류코드별 실패 집계, 재시도 예정시각, 실패 종목 최대 25개(종목코드·오류코드·횟수·시각)를 제공한다. `responseDiagnostics`는 실패 원장과 `us_price_detail_cache`를 대조하여 실패 전체(최대 500건)에 대해 `last_attempt_at` 존재 여부 및 캐시 시각 근접도, HTTP 및 KIS 업무 코드, 선택된 output 구조, 현재 가격 alias 상태와 대체 alias의 양수 존재 여부를 집계한다. 실제 시도 시각이 없는 기존 레거시 실패는 `attemptTimeMissingCount`/`cacheTimingUnknownCount`로 분리하고 `updated_at`을 대용하지 않는다. 종목 표본에는 각 output 후보의 허용된 가격·시총 필드 상태를 제공한다. 원시 KIS 응답, 숫자값, 자유형 메시지나 자격증명은 반환하지 않는다. 500건 초과 시 `truncated=true`이며 집계는 조회한 표본에 한정된다. `last_attempt_at`이 확인된 항목에서만 캐시가 실패 시각과 10분 이내인지 판단한다. 이 endpoint는 provider 호출이나 DB 쓰기를 하지 않는다. 자동화 실행 이력에 저장된 전체 오류 집계와 ledger 집계는 대상 job이 같을 때 대조한다.
+과거 관리자 화면의 실행 요약과 종목별 durable ledger API는 2026-11-17 관리자 기능 정리 커밋 `ab23efff`에서 제거됐다. 그 뒤 `/api/debug/instrument-fundamentals`, `/api/debug/automation-runs`, `/api/admin/instrument-fundamentals-debug`를 현재 운영 경로로 사용하면 안 된다. 예약 POST를 실행하지 않고 skip·재시도 시각을 알아야 할 때는 위 runbook의 제한된 60분/10행 `stockman-fundamentals.service` journal GET을 cron secret과 함께 조회한다. `instrument_retry_backoff_cooldown` 및 `nextRetryAt`은 예약 요청의 상태일 뿐 전체 stale의 근본 원인 증거가 아니다.
+
+실패·부분 실행의 `failureCodeCountsByMarket`, `unattemptedCount`, `databaseFailure`, 종목별 실패 상세는 해당 실행을 기록하는 내부 DB 이력에 접근할 수 있을 때만 검토한다. `SUCCESS` 상태만으로 각 종목의 시총·상장주수가 유효하다고 판단하지 않고, coverage API의 필드별 건수로 확인한다.
 
 2026-10-20 운영에서 실패 원장 조회 시 146건 모두 retry가 연기된 상태였고, `updated_at`은 최근 재개 시각으로 바뀌어 있었다. 이는 재개 처리의 종목명 동기화가 내용이 동일해도 `updated_at`을 덮어쓰던 코드와 일치한다. V156부터 실제 시도 시각을 `last_attempt_at`에 별도 저장한다. 기존 실패 행은 원래 시도 시각을 복구할 증거가 없어 `last_attempt_at=NULL`로 남기며, API가 그 캐시를 실패 응답과 근접한 것으로 오판하지 않게 한다. 정확한 원인 확인은 다음 실제 예약 재시도 이후 수행하며, 진단을 위해 전체 갱신을 수동 실행하지 않는다.
 

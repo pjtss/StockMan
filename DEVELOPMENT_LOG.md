@@ -1,3 +1,43 @@
+## [2026-12-04] KR fundamentals 전체 신선도 집계 및 오래된 진단 문서 정정
+
+### 목표
+- 운영 KR fundamentals stale coverage를 공식 보통주 전체 기준으로 측정하고, 제거된 admin/debug API 안내를 현재 코드와 일치시킨다. retry/backoff 정책은 실제 원인을 입증하기 전에 변경하지 않는다.
+
+### 근거와 영향
+- 운영 `/api/public/daily-candles?market=KR&universe=true`로 공식 활성 COMMON_STOCK universe 2,336건을 페이지 조회한 뒤 공개 fundamentals API로 100건씩 대조했다. `2026-12-03T19:25:25Z` 기준 snapshot 2,336/2,336, missing 0, fresh ≤72h 0, stale >72h 2,336, invalid 시총/상장주수 0이다. fetchedAt 범위는 `2026-11-30T17:10:49Z`–`17:19:45Z`다.
+- 인증된 `stockman-fundamentals.service` journal의 60분·10행 관측에서 5분 주기 cron 요청은 `instrument_retry_backoff_cooldown`으로 skip됐고 `nextRetryAt=2026-12-04T12:40:13.026Z`가 유지됐다. 24시간·100행은 `JOURNAL_READ_TIMEOUT`이지만 작은 범위 재시도는 성공했다.
+- 코드/운영에서 `/api/debug/instrument-fundamentals`, `/api/debug/automation-runs`, `/api/admin/instrument-fundamentals-debug`는 관리자 제거 커밋 `ab23efff` 이후 부재하며 production GET은 모두 404다. 로컬 `.env.local` 연결 DB는 운영 공개 API의 10종목 fetchedAt과 전부 달라 운영 DB 근거에서 제외했다.
+
+### 반영
+- 새 공개 읽기 전용 `/api/public/instrument-fundamentals-coverage`는 공식 활성 보통주 전체를 거래소별 집계해 snapshot/fresh/stale/missing 및 유효하지 않은 시총·상장주수 수를 반환한다. freshness 입력은 1~720시간으로 제한하고, no-store, 종목코드·이름 및 내부 실행정보 비노출, 빈 universe/DB 오류 fail-closed를 적용한다.
+- API OpenAPI/route inventory 입력을 추가하고, runbook·갱신 절차·역사적 해외 갱신 audit에서 제거된 경로를 현재 진단 도구처럼 안내하지 않도록 수정했다.
+- 도구 환경 점검 중 로컬 test Discord webhook 설정값이 출력에 노출된 사실을 기록한다. 값은 반복 출력하거나 문서에 저장하지 않았고, 운영 중단 영향을 고려해 임의 폐기하지 않았다. 안전 조치로 해당 test webhook 재발급 및 `.env.local` 교체가 필요하다.
+
+### 검증
+- `npx vitest run app/api/public/instrument-fundamentals-coverage/route.test.ts`: 1개 파일, 10개 테스트 통과.
+- `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI activation preflight, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke, Vitest 313개 중 312 passed/1 skipped 및 1,863 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트.
+- `npm run docs:check`: API surface 114 routes/64 public GET, catalog 473 documents/8 categories, 문서 36 entry points 및 migration/운영 schema 검사 통과. `git diff --check` 통과.
+- 공식 근거: Next.js [Route Handler 공식 문서](https://nextjs.org/docs/app/api-reference/file-conventions/route), PostgreSQL [aggregate FILTER 문법](https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES).
+- 보안 검토 완료. commit/push/OCI 배포/운영 coverage endpoint 확인은 후속이다.
+
+### 보안 검토 및 남은 위험
+- 새 route는 주식시장 aggregate만 무인증 공개하며 code/name, 내부 automation job, 오류 전문, 비밀정보를 반환하지 않는다. `audit:api-surface` 공개 GET 인증검사가 통과했다. 쿼리 실패 응답은 고정 코드이며 서버 로그에도 상세 오류를 남기지 않는다.
+- 전체 stale과 retry cooldown은 함께 관측됐지만 인과관계는 미확정이다. 다음 예정 retry 결과, 내부 item ledger 및 provider 실패 원인은 현재 배포에서 조회할 수 없다.
+- 로컬 test webhook 노출은 프로젝트 변경/서비스 배포와 별도의 credential 복구 조치가 남아 있다.
+
+### 다음 개선
+- 전체 `npm run deploy:verify` 후 커밋·배포하고, 운영 coverage endpoint와 health를 확인한다. 예정 retry 이후 coverage를 다시 측정해 freshness 변화를 비교한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-004
+- 성과 판정: PARTIAL
+- 근거: 운영 coverage 전수 측정으로 표본 10건을 넘어서 전체 KR stale 규모 2,336건을 확인했다. stale/skip 인과는 입증되지 않았다.
+- 재발 자동 감지: 공개 coverage route test/API inventory; 인증된 60분·10행 service journal로 retry reason/deadline 확인.
+- 남은 위험: actual run/item ledger 조회 route는 부재. 예정 retry는 `2026-12-04T12:40:13.026Z`.
+
+### 커밋·푸시·배포
+- 상태: 미실행(전체 검증과 보안 검토는 통과, commit/push/배포 전). 검증된 변경을 커밋하고 `oci`로 push해 OCI Deploy와 운영 coverage endpoint를 확인한다.
+
 ## [2026-12-04] 내부 진단 API 비인가 접근 차단 및 KR fundamentals 관찰
 
 ### 목표

@@ -88,6 +88,10 @@ function queryParameters(source, path) {
       market: { type: "string", enum: ["KR", "US", "KOSPI", "KOSDAQ", "NAS", "NASDAQ", "NYS", "NYSE", "AMS", "AMEX"] },
       codes: { type: "string", description: "쉼표 구분 1~100개 종목 코드." },
     },
+    "/api/public/instrument-fundamentals-coverage": {
+      market: { type: "string", enum: ["KR", "US"], required: true },
+      freshnessHours: { type: "integer", minimum: 1, maximum: 720, default: 72, description: "신선 스냅샷 판단 기준 시간." },
+    },
     "/api/public/us-stock-metadata": {
       ticker: { type: "string", pattern: "^[A-Z][A-Z0-9.-]{0,14}$", required: true, description: "활성 미국 보통주 canonical ticker. 대소문자는 무시하며 점/하이픈은 변환하지 않습니다." },
     },
@@ -228,6 +232,7 @@ function responseSchema(path) {
       { type: "object", required: ["ok", "source", "market", "timeframe", "items"], properties: { ok: { const: true }, source: { const: "OPERATING_DB_CACHE" }, market: { type: "string" }, timeframe: { type: "string", enum: ["D", "W", "M"] }, items: { type: "array", items: { type: "object", properties: { market: { type: "string" }, code: { type: "string" }, name: { type: "string" }, candles: { type: "array", items: dailyCandle }, metadata: { type: "object", properties: { latestCandleDate: { type: ["string", "null"], format: "date" }, dataUpdatedAt: { type: ["string", "null"], format: "date-time" }, returnedCount: { type: "integer" } } } } } } } }
     ] },
     "/api/public/instrument-fundamentals": { type: "object", properties: { ok: { const: true }, source: { const: "OPERATING_DB_FUNDAMENTAL_SNAPSHOT" }, market: { type: "string" }, items: { type: "array", items: { type: "object", properties: { market: { type: "string" }, code: { type: "string" }, name: { type: ["string", "null"] }, price: {}, changeRate: {}, open: {}, high: {}, low: {}, volume: {}, tradingValue: {}, marketCap: {}, listedShares: {}, currency: { type: "string" }, source: { type: "string" }, observedAt: {}, fetchedAt: {} } } } } },
+    "/api/public/instrument-fundamentals-coverage": { type: "object", required: ["ok", "source", "market", "freshnessHours", "checkedAt", "total", "byMarket"], properties: { ok: { const: true }, source: { const: "OPERATING_OFFICIAL_COMMON_STOCK_UNIVERSE" }, market: { type: "string", enum: ["KR", "US"] }, freshnessHours: { type: "integer" }, checkedAt: { type: "string", format: "date-time" }, total: { type: "object", additionalProperties: { type: "integer" } }, byMarket: { type: "array", items: { type: "object", required: ["market", "eligibleCount", "snapshotCount", "missingCount", "freshCount", "staleCount", "invalidMarketCapCount", "invalidListedSharesCount", "oldestFetchedAt", "latestFetchedAt"], properties: { market: { type: "string" }, eligibleCount: { type: "integer" }, snapshotCount: { type: "integer" }, missingCount: { type: "integer" }, freshCount: { type: "integer" }, staleCount: { type: "integer" }, invalidMarketCapCount: { type: "integer" }, invalidListedSharesCount: { type: "integer" }, oldestFetchedAt: { type: ["string", "null"], format: "date-time" }, latestFetchedAt: { type: ["string", "null"], format: "date-time" } } } } } },
     "/api/public/us-stock-metadata": {
       type: "object", required: ["ok", "schemaVersion", "asOf", "ticker", "identity", "company", "financials", "marketSnapshot", "dataQuality"],
       properties: {
@@ -345,6 +350,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/daily-export/kr": "국내 활성 보통주 티커·시가총액·최근 20일봉 gzip 다운로드",
     "/api/public/daily-export/us": "미국 활성 보통주 티커·시가총액·최근 20일봉 gzip 다운로드",
     "/api/public/instrument-fundamentals": "종목 기본정보 스냅샷 조회",
+    "/api/public/instrument-fundamentals-coverage": "공식 보통주 기본정보 신선도·커버리지 집계",
     "/api/public/us-stock-metadata": "미국 보통주 티커 기본정보 조회",
     "/api/public/market-impact-events": "공시 기반 일별 주가 영향 이벤트 조회",
     "/api/public/market-impact-event-occurrences": "공시 이벤트의 개별 일정 발생일 조회",
