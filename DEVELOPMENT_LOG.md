@@ -150,7 +150,7 @@
 - 남은 위험: 장중 최신 KR 관측 coverage가 없는 상태다. 운영 응답에서 결과가 0개인 것은 조건 충족이 아니라 관측 coverage 부족 또는 조건 미충족일 수 있다.
 
 ### 커밋·푸시·배포
-- 초기 구현 commit `6f0d2bf5ddb36e26c6e10b900df702c1031a21f5`는 60분 RVOL을 잘못 계산해 배포됐다. 사용자 정정 후 일봉 RVOL 및 60분 EMA10으로 수정했다. 수정 commit, OCI run 및 운영 확인은 배포 후 기록한다.
+- 초기 구현 commit `6f0d2bf5ddb36e26c6e10b900df702c1031a21f5`는 60분 RVOL을 잘못 계산해 배포됐다. 사용자 정정 후 일봉 RVOL 및 60분 EMA10으로 수정했다. 수정 배포 commit `f2adc936c7d4ed5f562387fc248a593ea854ad21`, OCI run `47113576544` (#1746) 성공. 운영 `/api/health` 200/status=ok, `/health-check`에서 적용 SHA 일치, KR API는 새 일봉 RVOL·60분 EMA10 기준을 명시하며 HTTP 200을 반환했다. 장 마감 후 KR coverage 0/candidate 0이다. US 운영 API는 전체 500 ticker를 처리하다 HTTP 504를 반환해 US 결과 응답 검증이 남았으며, 다음 정규장에 재확인한다.
 
 ## [2026-12-03] OCI health page streamed SHA probe 보정
 
