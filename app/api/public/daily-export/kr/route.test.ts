@@ -70,8 +70,13 @@ function defaultRequest() {
   return new Request("http://localhost/api/public/daily-export/test");
 }
 
-function waitForBackgroundStream() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 100));
+async function waitForBackgroundStream(condition: () => boolean = () => true) {
+  const deadline = performance.now() + 30_000;
+  while (performance.now() < deadline) {
+    if (condition()) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("Timed out waiting for the public daily export background stream");
 }
 
 describe("public gzip daily export", () => {
@@ -515,7 +520,7 @@ describe("public gzip daily export", () => {
     expect(stale.headers.get("x-accel-buffering")).toBe("no");
     expect(staleBytes).toEqual(initialBytes);
 
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => queryMock.mock.calls.length === 1 && getCachedPublicDailyExport("KR", "compact-v2")?.state === "HIT");
     expect(queryMock).toHaveBeenCalledTimes(1); // response expired; eligible universe remains warm for ten minutes.
     expect(getRecentPublicDailyExportTimings("KR")[0]?.universeCacheStatus).toBe("HIT");
     expect(getCachedPublicDailyExport("KR", "compact-v2")?.state).toBe("HIT");
@@ -549,11 +554,11 @@ describe("public gzip daily export", () => {
     expect(firstStale.headers.get("x-public-daily-export-cache")).toBe("STALE");
     expect(secondStale.headers.get("x-public-daily-export-cache")).toBe("STALE");
     await Promise.all([firstStale.arrayBuffer(), secondStale.arrayBuffer()]);
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => queryMock.mock.calls.length === 1);
     expect(queryMock).toHaveBeenCalledTimes(1); // one shared background batch query; the universe is still warm.
     const backgroundArrayBufferSpy = vi.spyOn(Response.prototype, "arrayBuffer");
     resolveBatch?.({ rows: [batch] });
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => getCachedPublicDailyExport("KR", "full")?.state === "HIT");
     expect(backgroundArrayBufferSpy).not.toHaveBeenCalled();
     backgroundArrayBufferSpy.mockRestore();
     expect(getCachedPublicDailyExport("KR", "full")?.state).toBe("HIT");
@@ -588,14 +593,14 @@ describe("public gzip daily export", () => {
     expect(staleFull.headers.get("x-public-daily-export-cache")).toBe("STALE");
     expect(staleCompact.headers.get("x-public-daily-export-cache")).toBe("STALE");
     await Promise.all([staleFull.arrayBuffer(), staleCompact.arrayBuffer()]);
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => queryMock.mock.calls.length === 1);
     expect(queryMock).toHaveBeenCalledTimes(1);
 
     resolveFirst?.({ rows: [makeBatch([batch])] });
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => queryMock.mock.calls.length === 2);
     expect(queryMock).toHaveBeenCalledTimes(2);
     resolveSecond?.({ rows: [makeBatch([batch])] });
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => getCachedPublicDailyExport("KR", "full")?.state === "HIT" && getCachedPublicDailyExport("KR", "compact")?.state === "HIT");
     expect(getCachedPublicDailyExport("KR", "full")?.state).toBe("HIT");
     expect(getCachedPublicDailyExport("KR", "compact")?.state).toBe("HIT");
     dateNowSpy.mockRestore();
@@ -840,7 +845,7 @@ describe("public gzip daily export", () => {
     expect(second.headers.get("x-public-daily-export-cache")).toBe("MISS");
 
     const bodies = Promise.all([first.arrayBuffer(), second.arrayBuffer()]);
-    await waitForBackgroundStream();
+    await waitForBackgroundStream(() => queryMock.mock.calls.length === 2);
     expect(queryMock).toHaveBeenCalledTimes(2); // one universe load and one shared candle/fundamental batch.
     const requestedKeys = JSON.parse((queryMock.mock.calls[1]?.[0] as { values: [string] }).values[0]);
     expect(requestedKeys).toEqual([eligible].map(({ market, code, name }) => ({ market, code, name })));
