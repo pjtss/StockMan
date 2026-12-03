@@ -13,7 +13,9 @@
 - 그 다음 `npm run deploy:verify`에서 production build, 54개 static page, standalone startup, `/charts` 및 11개 JS chunk, desktop/mobile Chrome smoke와 지정된 public/cron route smoke가 통과했다. 전체 suite에서 공개 export 테스트 2건이 간헐 실패해 실행이 중단됐다. 대상 2개 테스트 단독 재실행은 통과했고, 직후 전체 `npm test` 재실행도 통과했다. 전체 deploy verify 재실행은 미완료다.
 ### 다음 개선
 - 최신 원격 `oci` (`db8aca3f`)를 fast-forward로 포함했다. 원격은 동일한 동적 이벤트 배치 검증기와 테스트를 먼저 반영했으며 파일 해시는 일치한다. `validate-us-smallcap-event-data.mjs`는 원격의 URL 기반 디렉터리 탐색과 로컬 절대경로 정규화를 함께 유지하도록 수동 병합했다. 개발 로그의 두 2026-12-03 항목을 모두 보존했고 개선 과제 ID를 고유하게 조정했다.
-- `npm run deploy:verify`와 authenticated worker-lock 확인을 통과한 뒤 커밋·푸시·OCI workflow 및 운영 version/health를 순서대로 검증한다.
+- 첫 OCI workflow run `47022741967`은 Linux 전체 테스트에서 `verify-measure-failure.test.mjs` 두 건이 실패해 패키징 전에 중단됐다. Windows 경로를 `path.resolve("C:/workspace", ...)`로 흉내 낸 fixture가 Linux에서 `/home/.../C:/workspace/...`로 바뀌는 테스트 전용 플랫폼 의존성이 원인이었다.
+- 테스트 fixture의 resolver를 Windows 경로 의미를 보존하는 명시적 변환으로 바꾸고 대상 9개 테스트를 통과시켰다. 수정 후 전체 `npm run deploy:verify` 통과: dependency audit 0, OCI activation preflight, docs/API/verify-scope/KIS/Bearer/cron 게이트, production build, standalone·Chrome desktop/390px mobile/API smoke, 306개 테스트 파일(305 passed·1 skipped; 1,814 passed·3 skipped), 후속 node:test 1개, typecheck.
+- 빌드가 자동으로 바꾼 `tsconfig.json`은 저장소 HEAD 버전으로 복원했다. 로컬 빌드·테스트·실행 검증이 모두 통과한 다음 수정 커밋을 만들고 OCI workflow를 재실행한다.
 - 보안 검토: 전체 192개 변경 파일에서 API key/private key/token의 알려진 패턴을 마스킹 결과 경로만 출력하는 검사로 확인했고 일치 0건. dependency audit은 취약점 0, Bearer/API/KIS 경계 감사도 통과했다. `.kis-token-temp`와 scratch 산출물은 후보에 포함되지 않았다.
 - 배포 직전 authenticated status GET은 HTTP 200. KR refresh/worker lock 미보유·RUNNING 없음. US refresh/worker lock 미보유이나 run `469439`(2026-12-03T01:39:14Z), `469396`(2026-12-03T01:00:25Z)이 반복 조회에서 계속 RUNNING·finishedAt 없음으로 남았다. lock은 없으므로 현재 체크리스트의 activation lock hold는 감지되지 않았지만, 오래된 run 상태는 운영 관찰 위험으로 남기고 해당 worker를 수동 실행하지 않는다.
 ### 개선 과제
@@ -21,7 +23,7 @@
 - 성과 판정: PARTIAL
 - 근거: 최신 원격 통합 후보의 전체 필수 검증과 정적 보안 검토가 통과했다. 배포 준비 lock은 해제 상태지만 두 US RUNNING 이력은 stale 여부가 미확정이다. 커밋·푸시·OCI workflow, 운영 version/health 확인은 미완료다.
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미실행. 운영 lock 해제를 확인했고, 두 기존 US run 기록은 관찰 위험으로 보존한 채 커밋·푸시·배포를 이어간다.
+- 수정 커밋·푸시·재배포: 진행 중. 최초 workflow 실패 원인은 재현·수정·전체 게이트 통과로 해소했다. 기존 US run 2건은 상태만 조회했으며 여전히 RUNNING 기록으로 남고 lock은 해제 상태다.
 
 ## [2026-12-03] 이벤트 배치 검증 목록 자동 발견
 ### 목표

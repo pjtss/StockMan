@@ -50,7 +50,7 @@ describe("verify measurement failed stage output", () => {
       writeFile: (...args) => calls.push(["write", ...args]),
       rename: (...args) => calls.push(["rename", ...args]),
       remove: (...args) => calls.push(["remove", ...args]),
-      resolvePath: (value) => resolve("C:/workspace", value),
+      resolvePath: (value) => `C:\\workspace\\${value.replaceAll("/", "\\")}`,
       dirnamePath: dirname,
     });
     expect(result).toEqual({ saved: true });
@@ -60,7 +60,7 @@ describe("verify measurement failed stage output", () => {
     expect(calls[1][1]).toMatch(/^C:\\workspace\\reports\\run\.json\.[0-9a-f-]+\.tmp$/i);
     expect(calls[1][2]).toBe('{\n  "ok": true\n}\n');
     expect(calls[1][3]).toEqual({ encoding: "utf8", flag: "wx" });
-    expect(calls[2]).toEqual(["rename", calls[1][1], resolve("C:/workspace/reports/run.json")]);
+    expect(calls[2]).toEqual(["rename", calls[1][1], "C:\\workspace\\reports\\run.json"]);
     expect(createEmittedMeasurement({ ok: true }, result)).toEqual({ ok: true });
   });
 
@@ -83,7 +83,7 @@ describe("verify measurement failed stage output", () => {
       writeFile: () => {},
       rename: () => { throw Object.assign(new Error("private target path"), { code: "EPERM" }); },
       remove: (value) => { removedPath = value; },
-      resolvePath: (value) => resolve("C:/workspace", value),
+      resolvePath: (value) => `C:\\workspace\\${value.replaceAll("/", "\\")}`,
       dirnamePath: dirname,
     });
     expect(result).toEqual({ saved: false, errorCode: "EPERM" });
