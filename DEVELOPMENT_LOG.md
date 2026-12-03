@@ -116,25 +116,25 @@
 ## [2026-12-03] KR·US 60분 RVOL/EMA10 급등주 API
 
 ### 목표
-- 공식 활성 COMMON_STOCK 중 최근 60분봉 RVOL 2 이상이고 종가가 EMA10 이상인 국내·미국 종목을 RVOL 내림차순으로 공개 API에서 제공한다.
+- 공식 활성 COMMON_STOCK 중 최신 일봉 RVOL 2 이상이고 최신 완성 60분봉 종가가 60분 EMA10 이상인 국내·미국 종목을 일봉 RVOL 내림차순으로 공개 API에서 제공한다.
 
 ### 반영
-- `GET /api/scan/intraday-rvol-ema10?market=ALL|KR|US`를 추가했다. 분봉 캐시를 날짜·시간 단위 60분봉으로 집계하고, 직전 10개 시간봉 평균 대비 최신 시간봉 거래량을 RVOL로 계산한다.
-- EMA10은 프로젝트의 이동평균 정책에 따라 지수이동평균을 사용한다. 11개 미만 시간봉, RVOL < 2, 최신 종가 < EMA10은 결과에서 제외한다.
+- `GET /api/scan/intraday-rvol-ema10?market=ALL|KR|US`를 추가했다. 일봉 RVOL은 기존 `evaluateDayTradeSignal` 정의와 동일하게 최신 일봉 거래량을 그 전 20개 일봉 평균으로 나눈다. 60분 조건은 별도로 최신 완성 60분봉 종가가 60분 EMA10 이상인지 평가한다.
+- EMA10은 프로젝트의 이동평균 정책에 따라 지수이동평균을 사용한다. 21개 미만 일봉, 일봉 RVOL < 2, 10개 미만 완성 시간봉, 최신 60분 종가 < EMA10은 결과에서 제외한다.
 - 공식 활성 보통주 마스터를 기준으로 하고, 국내는 시총 300억 원 초과 및 KRW 스냅샷 조건을 유지한다. 적격 데이터가 없으면 fail-closed로 빈 결과를 반환한다.
 - OpenAPI 및 route inventory를 갱신했다.
 
 ### 설계 근거와 영향
 - 운영 브랜치 확인 결과 `us_minute_candles`는 기록 경로가 없는 테이블이어서 이를 읽는 초기 설계를 폐기했다. 기존 워커가 기록하는 `intraday_turnover_observations`와 거래소 현지 개장 시각에 맞춰 완결 봉만 만드는 `aggregateSixtyMinuteBars`를 사용한다.
 - 완결 시간봉은 관측 45분 이상 및 첫·마지막 분 존재 조건을 충족해야 한다. 최근 30일 동안 워커가 관측한 종목만 조회 가능하며, 누락·미완결 바는 조건 충족으로 오인하지 않는다.
-- 신규 시간봉 집계는 KR 개장 시각만 가정해 US 09:30 개장을 잘못 묶을 수 있었다. 이를 발견해 공유 market-aware aggregator로 교체했고, `route.test.ts`가 시간봉 정렬·거래량 합계·RVOL history/zero/missing-volume fail-closed를 고정한다.
+- 신규 시간봉 집계는 KR 개장 시각만 가정해 US 09:30 개장을 잘못 묶을 수 있었다. 이를 발견해 공유 market-aware aggregator로 교체했다. RVOL 기준이 잘못 시간봉에 적용된 것을 사용자 지적에 따라 수정해, `route.test.ts`가 시간봉 정렬·거래량 합계, 직전 20개 일봉 RVOL 및 10개 완성 시간봉 EMA10 판정을 각각 검증한다.
 
 ### 검증
-- `npx vitest run app/api/scan/intraday-rvol-ema10/route.test.ts lib/daytrade-60m-confirmation.test.ts`: 9 tests passed.
+- `npx vitest run app/api/scan/intraday-rvol-ema10/route.test.ts lib/daytrade-60m-confirmation.test.ts`: 10 tests passed.
 - `npm run typecheck`: 통과.
-- `npm run deploy:verify` 전체 검증 통과: 문서/API/auth/KIS/cron 게이트, production build, standalone runtime smoke, 307 test files passed/1 skipped, 1,825 tests passed/3 skipped, typecheck.
+- `npm run deploy:verify` 전체 검증 통과: 문서/API/auth/KIS/cron 게이트, production build, standalone runtime smoke, 307 test files passed/1 skipped, 1,826 tests passed/3 skipped, typecheck.
 - 보안 영향 검수 및 `git diff --check` 통과; 공개 GET에 사용자 인증·비밀정보가 추가되지 않았고 SQL 선택값은 고정 allowlist이다.
-- 운영 적용 버전 및 API/health 결과는 배포 후 추가한다.
+- 수정 배포와 운영 API/health 결과는 아래 배포 기록에 추가한다.
 
 ### 보안 검토
 - 공개 GET은 읽기 전용 DB 조회이며 사용자 인증·시크릿·내부 관리 정보를 반환하지 않는다. market 입력은 고정 allowlist로 제한하고, SQL 테이블명은 KR/US 상수 분기에서만 선택한다.
@@ -145,12 +145,12 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-012
 - 성과 판정: PARTIAL
-- 근거: Deploy OCI run `47078733005` 성공, 운영 `/api/health` 200/status=ok, `/health-check` commit SHA가 배포 commit과 일치했다. 신규 API는 무인증 200으로 응답했으나 장 마감 후 조회 당시 KR coverage 0, US coverage 500, qualifying result 0이었고 기존 워커는 WARMING_UP/tracked 0이었다.
-- 재발 자동 감지: 시간봉 집계, 11개 이력 최소치, RVOL 계산, EMA10 및 정확히 기준값인 종가 판정을 회귀 테스트로 확인한다.
-- 남은 위험: 장중 최신 KR 관측 coverage가 없는 상태다. 현재 운영 응답에서 결과가 0개인 것은 조건 충족이 아니라 관측 coverage 부족 또는 조건 미충족일 수 있다.
+- 근거: 최초 Deploy OCI run `47078733005` 성공, 운영 `/api/health` 200/status=ok, `/health-check` commit SHA가 배포 commit과 일치했다. 신규 API는 무인증 200으로 응답했으나 장 마감 후 조회 당시 KR coverage 0, US coverage 500, qualifying result 0이었고 기존 워커는 WARMING_UP/tracked 0이었다.
+- 재발 자동 감지: 일봉 직전 20개 평균 기준 RVOL, 10개 완성 시간봉 EMA10, 기준값과 같은 종가 포함 여부를 회귀 테스트로 확인한다.
+- 남은 위험: 장중 최신 KR 관측 coverage가 없는 상태다. 운영 응답에서 결과가 0개인 것은 조건 충족이 아니라 관측 coverage 부족 또는 조건 미충족일 수 있다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포 완료: commit `6f0d2bf5ddb36e26c6e10b900df702c1031a21f5`를 `oci`에 push했다. Deploy OCI run `47078733005` 성공, 운영 health와 배포 SHA를 확인했다. 장 마감 후 신규 API 응답은 HTTP 200/0건이었으며, 다음 정규장 coverage 확인은 후속 관찰이다.
+- 초기 구현 commit `6f0d2bf5ddb36e26c6e10b900df702c1031a21f5`는 60분 RVOL을 잘못 계산해 배포됐다. 사용자 정정 후 일봉 RVOL 및 60분 EMA10으로 수정했다. 수정 commit, OCI run 및 운영 확인은 배포 후 기록한다.
 
 ## [2026-12-03] OCI health page streamed SHA probe 보정
 

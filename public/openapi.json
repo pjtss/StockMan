@@ -5084,7 +5084,7 @@
           "scan"
         ],
         "operationId": "getScanIntradayRvolEma10",
-        "summary": "국내·미국 활성 보통주 중 완성 60분봉 RVOL 2 이상·종가 EMA10 이상인 급등주 후보를 RVOL 내림차순으로 조회",
+        "summary": "국내·미국 활성 보통주 중 일봉 RVOL 2 이상·완성 60분봉 종가 EMA10 이상인 후보를 일봉 RVOL 내림차순으로 조회",
         "description": "인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 app/api/scan/intraday-rvol-ema10/route.ts의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.",
         "parameters": [
           {
@@ -5154,6 +5154,10 @@
                           "code",
                           "name",
                           "rvol",
+                          "rvolTimeframe",
+                          "dailyVolume",
+                          "prior20DailyAverageVolume",
+                          "dailyCandle",
                           "close",
                           "ema10",
                           "timeframe",
@@ -5173,6 +5177,35 @@
                             "type": "number",
                             "minimum": 2
                           },
+                          "rvolTimeframe": {
+                            "const": "D"
+                          },
+                          "dailyVolume": {
+                            "type": "number"
+                          },
+                          "prior20DailyAverageVolume": {
+                            "type": "number"
+                          },
+                          "dailyCandle": {
+                            "type": "object",
+                            "required": [
+                              "tradingDate",
+                              "updatedAt"
+                            ],
+                            "properties": {
+                              "tradingDate": {
+                                "type": "string",
+                                "pattern": "^\\\\d{8}$"
+                              },
+                              "updatedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          },
                           "close": {
                             "type": "number"
                           },
@@ -5182,15 +5215,9 @@
                           "timeframe": {
                             "const": "60m"
                           },
-                          "latestHourlyVolume": {
-                            "type": "number"
-                          },
-                          "prior10HourlyAverageVolume": {
-                            "type": "number"
-                          },
                           "historyBars": {
                             "type": "integer",
-                            "minimum": 11
+                            "minimum": 10
                           },
                           "candle": {
                             "type": "object",
