@@ -1,23 +1,24 @@
 import http from "node:http";
+import https from "node:https";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HEALTH_URL = "http://127.0.0.1/api/health";
-const HEALTH_PAGE_URL = "http://127.0.0.1/health-check";
 const STOCKMAN_HOST = "stockman.r-e.kr";
 const EXPECTED_COMMIT_PATTERN = /^[0-9a-f]{40}$/i;
 
 export function requestText(url, { host = STOCKMAN_HOST, timeoutMs = 8_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const request = http.get(url, {
+    const transport = new URL(url).protocol === "https:" ? https : http;
+    const request = transport.get(url, {
       headers: { host },
       timeout: timeoutMs,
     }, (response) => {
       let body = "";
       response.setEncoding("utf8");
       response.on("data", (chunk) => { body += chunk; });
-      response.on("end", () => resolve({ statusCode: response.statusCode ?? 0, body }));
+      response.on("end", () => resolve({ statusCode: response.statusCode ?? 0, headers: response.headers, body }));
     });
     request.on("timeout", () => request.destroy(new Error("request timeout")));
     request.on("error", reject);
@@ -29,9 +30,21 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
     return { ok: false, reason: "expected_commit_unavailable" };
   }
 
+  let routeResponse;
+  try {
+    routeResponse = await request(HEALTH_URL, { host: STOCKMAN_HOST });
+  } catch {
+    return { ok: false, reason: "health_request_failed" };
+  }
+  const expectedHealthLocation = `https://${STOCKMAN_HOST}/api/health`;
+  if (![301, 302, 307, 308].includes(routeResponse.statusCode)
+    || routeResponse.headers?.location !== expectedHealthLocation) {
+    return { ok: false, reason: "canonical_https_redirect_missing" };
+  }
+
   let healthResponse;
   try {
-    healthResponse = await request(HEALTH_URL, { host: STOCKMAN_HOST });
+    healthResponse = await request(expectedHealthLocation);
   } catch {
     return { ok: false, reason: "health_request_failed" };
   }
@@ -49,7 +62,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
 
   let healthPageResponse;
   try {
-    healthPageResponse = await request(HEALTH_PAGE_URL, { host: STOCKMAN_HOST });
+    healthPageResponse = await request(`https://${STOCKMAN_HOST}/health-check`);
   } catch {
     return { ok: false, reason: "health_page_request_failed" };
   }

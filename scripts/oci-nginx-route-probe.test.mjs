@@ -6,8 +6,9 @@ import { probeNginxStockmanRoute, requestText } from "./oci-nginx-route-probe.mj
 const expectedCommit = "a".repeat(40);
 const healthPage = (commit) => `<main><dt>커밋</dt><dd>${commit}</dd></main>`;
 
-function createRequest({ health = { status: "ok" }, healthStatus = 200, page = healthPage(expectedCommit), pageStatus = 200 } = {}) {
+function createRequest({ redirectStatus = 301, redirectLocation = "https://stockman.r-e.kr/api/health", health = { status: "ok" }, healthStatus = 200, page = healthPage(expectedCommit), pageStatus = 200 } = {}) {
   return vi.fn(async (url, options) => {
+    if (url === "http://127.0.0.1/api/health") return { statusCode: redirectStatus, headers: { location: redirectLocation }, body: "" };
     if (url.endsWith("/api/health")) return { statusCode: healthStatus, body: JSON.stringify(health) };
     return { statusCode: pageStatus, body: page };
   });
@@ -18,7 +19,8 @@ describe("OCI Nginx route probe", () => {
     const request = createRequest();
     await expect(probeNginxStockmanRoute({ expectedCommit, request })).resolves.toEqual({ ok: true, commit: expectedCommit });
     expect(request).toHaveBeenNthCalledWith(1, "http://127.0.0.1/api/health", { host: "stockman.r-e.kr" });
-    expect(request).toHaveBeenNthCalledWith(2, "http://127.0.0.1/health-check", { host: "stockman.r-e.kr" });
+    expect(request).toHaveBeenNthCalledWith(2, "https://stockman.r-e.kr/api/health");
+    expect(request).toHaveBeenNthCalledWith(3, "https://stockman.r-e.kr/health-check");
   });
 
   it("fails safely when the health endpoint is unavailable or degraded", async () => {
@@ -26,6 +28,13 @@ describe("OCI Nginx route probe", () => {
       .resolves.toEqual({ ok: false, reason: "health_http_status" });
     await expect(probeNginxStockmanRoute({ expectedCommit, request: createRequest({ health: { status: "degraded" } }) }))
       .resolves.toEqual({ ok: false, reason: "health_degraded" });
+  });
+
+  it("requires the HTTP vhost to redirect to the canonical HTTPS endpoint", async () => {
+    await expect(probeNginxStockmanRoute({ expectedCommit, request: createRequest({ redirectStatus: 404 }) }))
+      .resolves.toEqual({ ok: false, reason: "canonical_https_redirect_missing" });
+    await expect(probeNginxStockmanRoute({ expectedCommit, request: createRequest({ redirectLocation: "https://wrong.example/api/health" }) }))
+      .resolves.toEqual({ ok: false, reason: "canonical_https_redirect_missing" });
   });
 
   it("rejects a wrong vhost response, missing commit, or release mismatch", async () => {
@@ -62,7 +71,7 @@ describe("OCI Nginx route probe", () => {
     const address = server.address();
     try {
       const response = await requestText(`http://127.0.0.1:${address.port}/api/health`, { host: "stockman.r-e.kr" });
-      expect(response).toEqual({ statusCode: 200, body: "ok" });
+      expect(response).toMatchObject({ statusCode: 200, body: "ok" });
       expect(receivedHost).toBe("stockman.r-e.kr");
     } finally {
       server.close();

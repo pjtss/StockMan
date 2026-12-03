@@ -38,34 +38,34 @@
 
 ### 반영
 - OCI runs `47037203310` 및 `47044597082` 모두 activation의 Nginx 구문 검사는 통과했지만 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고를 남겼다. NGINX 공식 [server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 catch-all 이름이 아니며 기본 vhost는 `listen default_server`에서 선택된다고 설명한다.
-- 첫 반영 `71e05c4b`의 Deploy OCI run `47048565558`은 전체 검증·activation 성공으로 완료됐지만 loopback `Host: localhost` probe가 status 실패를 반환했다. 공개 운영 `https://stockman.r-e.kr/api/health`와 `/health-check`는 HTTP 200 및 commit `71e05c4b7becc39a890b8d7d23b23b471dab86df`를 반환했다. 앱은 정상이며 probe의 Host가 정식 vhost와 다름을 확인해 보정했다.
-- `scripts/oci-nginx-route-probe.mjs`가 Nginx loopback에서 `Host: stockman.r-e.kr`로 `/api/health` HTTP 200/status=ok 및 `/health-check`의 commit이 해당 archive의 `build-info.json` SHA와 일치하는지 확인한다. 응답 본문·내부 오류는 기록하지 않고 제한된 reason code만 출력한다.
+- 첫 반영 `71e05c4b`의 run `47048565558`은 검증·activation 성공으로 끝났지만 `Host: localhost` probe가 실패했다. 정식 Host를 적용한 commit `9c656edb557c111da2850ec8331ce832bbab1779`의 run `47053921990`도 성공했으나 probe가 HTTP status 실패를 남겼다. 공개 HTTP GET은 canonical HTTPS 주소로 `301` redirect를 반환하며 HTTPS health는 200/status=ok, `/health-check` commit은 `9c656edb557c111da2850ec8331ce832bbab1779`였다. 원인은 probe가 정상 redirect를 실패로 간주한 것이다.
+- `scripts/oci-nginx-route-probe.mjs`가 Nginx loopback에서 `Host: stockman.r-e.kr`의 canonical HTTPS redirect를 확인한 뒤 public HTTPS `/api/health`와 `/health-check`의 health 및 commit을 해당 archive `build-info.json` SHA와 비교한다. 응답 본문·내부 오류는 기록하지 않고 제한된 reason code만 출력한다.
 - activation은 Nginx reload 후 probe를 best-effort 실행한다. probe 실패 시 구체적인 경고를 남기고 이미 readiness를 통과한 release는 유지한다. OCI archive 패키징과 activation regression gate에 helper를 포함했다.
 - `deploy/oci/README.md`, `docs/ERROR_HANDLING.md`, 기존 Nginx 성능 기록에 probe 절차와 범위 한계를 반영한다.
 
 ### 검증
-- `npx vitest run scripts/oci-nginx-route-probe.test.mjs`: 6 tests passed. 정식 `Host: stockman.r-e.kr` 전달을 확인한다.
+- `npx vitest run scripts/oci-nginx-route-probe.test.mjs`: 7 tests passed. 정식 Host redirect와 wrong redirect/health/commit failure를 확인한다.
 - `node scripts/test-oci-activation-preflight.mjs`: OCI activation recovery/readiness smoke 통과.
-- Host 보정 후 `npm run deploy:verify`: 통과. build, standalone runtime 및 Chrome desktop/mobile smoke, 306 test files passed/1 skipped, 1,820 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates 포함.
+- HTTP→HTTPS redirect 및 canonical public health 반영 후 `npm run deploy:verify`: 통과. build, standalone runtime 및 Chrome desktop/mobile smoke, 306 test files passed/1 skipped, 1,821 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates 포함.
 - 첫 재검증은 log delivery status가 docs checker의 정규 표기(미실행/완료/실패/차단)를 포함하지 않아 `docs:check`에서 중단했다. 상태 문구를 `미실행`으로 수정한 뒤 전체 `npm run deploy:verify`를 다시 실행해 통과했다.
 - 직전 code deployment [OCI run 47044597082](https://github.com/pjtss/StockMan/actions/runs/47044597082)은 Verify/Package/Upload/Activate 성공, Flyway V186 up-to-date, export cache 10개 예열 완료. 같은 run에서 Nginx server-name 경고가 다시 나타나 이 probe를 추가했다.
-- `docs:check`: 보정 후 전체 검증에서 통과.
+- `docs:check`: redirect→HTTPS 설명과 latest delivery status까지 반영해 통과.
 
 ### 보안 검토
-- probe는 loopback의 두 GET만 보내며 인증 헤더·자격증명·요청 본문을 전송하지 않는다. health HTML은 메모리에서 commit 문자열만 비교하고 응답 내용이나 오류 메시지를 로그하지 않는다.
+- probe는 loopback/public HTTPS에 인증 헤더·자격증명·요청 본문 없이 세 GET을 보내며 health HTML은 메모리에서 commit 문자열만 비교한다. 응답 본문이나 오류 메시지는 로그하지 않는다.
 
 ### 다음 개선
-- 다음 OCI activation log에서 `Nginx route probe passed`와 build commit 일치를 확인한다. 정식 Host를 지정한 loopback 검사는 공용 HTTPS/load balancer의 TLS 및 외부 경로 자체를 검사하지 않는다.
+- 다음 OCI activation log에서 `Nginx route probe passed`와 build commit 일치를 확인한다. probe는 HTTP vhost redirect와 public HTTPS health를 확인하되 외부 DNS의 일반 사용자 네트워크 구간은 보장하지 않는다.
 - 반복 중인 server-name 경고의 실제 설정 파일/default server 선택을 원격에서 secret 노출 없이 식별한 뒤 구성 변경 필요성을 결정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-008
 - 성과 판정: IMPROVED
-- 근거: 설정 구문 검사와 앱 loopback readiness 사이에 있던 Nginx vhost 경로 공백을 재현 가능한 6개 단위 테스트 및 activation probe로 보완했다. 실제 OCI에서 새 경고 해소 여부는 배포 후 관찰한다.
-- 남은 위험: `server_name _` 경고 원인 구성은 수정하지 않았다. 정식 Host probe는 다음 배포 후 확인한다.
+- 근거: 설정 구문 검사와 앱 loopback readiness 사이에 있던 Nginx vhost 경로 공백을 재현 가능한 7개 단위 테스트 및 activation probe로 보완했다. 실제 OCI에서 새 probe pass는 배포 후 관찰한다.
+- 남은 위험: `server_name _` 경고 원인 구성은 수정하지 않았다. HTTPS redirect 수용 변경은 다음 배포에서 재확인해야 한다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 첫 반영 `71e05c4b` push 및 run `47048565558` 성공; Flyway V186 up-to-date, public `/api/health` HTTP 200/status=ok 및 적용 SHA를 확인했다. run의 Nginx probe가 localhost Host 불일치를 감지했다. 정식 Host 보정 commit 생성, 검증 통과. 원격 `oci` 선행 daytrade commit `3cf9928b`를 반영해 재검증했으며 push/재배포 미실행(순차 진행 예정).
+- 커밋·푸시·배포: `71e05c4b`와 정식 Host 보정 `9c656edb` 모두 push 및 run 성공. 두 번째 run은 Flyway V186 및 public HTTPS health/status=ok와 적용 commit을 확인했으나 probe가 HTTP→HTTPS redirect를 status 실패로 오판했다. redirect 보정을 원격 선행 daytrade commit `d21fd0fc` 위에 재배치해 전체 검증 통과; redirect 보정 push·재배포 미실행(순차 진행).
 
 ## [2026-12-03] 단타 60분 EMA 후보 선조회 한도
 
