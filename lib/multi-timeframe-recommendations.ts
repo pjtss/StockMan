@@ -34,6 +34,24 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   const eligibility = await queryEligibleUniverse(db, market);
   const scopes = { rows: eligibility.rows };
   const marketCaps = market === "KR" ? await loadKrMarketCapSnapshots(scopes.rows as Array<{ market: string; code: string }>) : new Map<string, number | null>();
+  const krMarketCapSnapshotCoverage = market === "KR" && mode === "scalp" ? (() => {
+    let freshAboveFloorCount = 0;
+    let freshBelowFloorCount = 0;
+    let missingOrStaleCount = 0;
+    for (const scope of scopes.rows) {
+      const cap = marketCaps.get(`${scope.market}:${scope.code}`) ?? null;
+      if (cap === null || !Number.isFinite(cap)) missingOrStaleCount += 1;
+      else if (meetsKrMarketCapFloorKrw(cap)) freshAboveFloorCount += 1;
+      else freshBelowFloorCount += 1;
+    }
+    return {
+      eligibleCommonStockCount: scopes.rows.length,
+      freshAboveFloorCount,
+      freshBelowFloorCount,
+      missingOrStaleCount,
+      maxSnapshotAgeHours: KR_MARKET_CAP_MAX_AGE_HOURS,
+    };
+  })() : null;
   const completedDailyFilter = mode === "scalp" ? `AND c.candle_date < to_char((CURRENT_TIMESTAMP AT TIME ZONE '${market === "KR" ? "Asia/Seoul" : "America/New_York"}')::date, 'YYYYMMDD')` : "";
   const candidateUniverseScopes = mode === "scalp" && market === "KR"
     ? scopes.rows.filter((scope) => meetsKrMarketCapFloorKrw(marketCaps.get(`${scope.market}:${scope.code}`) ?? null))
@@ -191,7 +209,7 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   const eligibleInstrumentCount = scopes.rows.length;
   const dataComplete = eligibleInstrumentCount > 0 && (mode !== "scalp" || candidateScopeRows.length > 0) && insufficientDataCount === 0;
   const status = !eligibleInstrumentCount ? "FAILED" : dataComplete ? "COMPLETED" : "PARTIAL";
-  const output = { ok: dataComplete, status, market, mode, instrumentCount: eligibleInstrumentCount, analyzedCount: dailyResults.length, insufficientDataCount, insufficientTimeframeDataCount, staleDailyDateCount, invalidLatestVolumeCount, insufficientSixtyMinuteDataCount, sixtyMinuteApiFailureCount, staleSixtyMinuteDataCount, rejectedSixtyMinuteCount, qualifiedCount: results.length, latestDailyDate, tickers: results.map((result: any) => result.code).join(","), results, policy, responseMeta: { generatedAt, generatedAtTimeZone: "Asia/Seoul", dataSource: mode === "scalp" ? "DB_DAILY_CACHE+KIS_LIVE_60M" : "DB_CACHE_ONLY", signalBasis: mode === "scalp" ? "latest completed daily signal plus latest completed KIS 60-minute close >= EMA(10); see timeframeMeta.sixtyMinute" : "latest completed daily candle only; next session open required", executionKey: `technical-entry-analysis:${market}:${mode}`, cacheUpdated: dataComplete } };
+  const output = { ok: dataComplete, status, market, mode, instrumentCount: eligibleInstrumentCount, analyzedCount: dailyResults.length, insufficientDataCount, insufficientTimeframeDataCount, staleDailyDateCount, invalidLatestVolumeCount, insufficientSixtyMinuteDataCount, sixtyMinuteApiFailureCount, staleSixtyMinuteDataCount, rejectedSixtyMinuteCount, qualifiedCount: results.length, latestDailyDate, tickers: results.map((result: any) => result.code).join(","), results, policy, marketCapSnapshotCoverage: krMarketCapSnapshotCoverage, responseMeta: { generatedAt, generatedAtTimeZone: "Asia/Seoul", dataSource: mode === "scalp" ? "DB_DAILY_CACHE+KIS_LIVE_60M" : "DB_CACHE_ONLY", signalBasis: mode === "scalp" ? "latest completed daily signal plus latest completed KIS 60-minute close >= EMA(10); see timeframeMeta.sixtyMinute" : "latest completed daily candle only; next session open required", executionKey: `technical-entry-analysis:${market}:${mode}`, cacheUpdated: dataComplete } };
   if (dataComplete) await writeKisCache(`technical-entry-analysis:${market}:${mode}`, output);
   return output;
 }

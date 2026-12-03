@@ -97,6 +97,13 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.policy.dailyCandidateLimit).toBe(30);
     expect(result.policy.candidateUniverseCount).toBe(1);
     expect(result.policy.candidateScopeCount).toBe(1);
+    expect(result.marketCapSnapshotCoverage).toEqual({
+      eligibleCommonStockCount: 1,
+      freshAboveFloorCount: 1,
+      freshBelowFloorCount: 0,
+      missingOrStaleCount: 0,
+      maxSnapshotAgeHours: 24,
+    });
     const candidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
     expect(candidateSql).not.toContain("intraday_turnover_observations");
     expect(candidateSql).toContain("ORDER BY volume DESC NULLS LAST");
@@ -110,6 +117,32 @@ describe("multi-timeframe day-trade flow", () => {
     expect(dailySql).not.toContain("fetched_at DESC");
     expect(result.responseMeta.dataSource).toBe("DB_DAILY_CACHE+KIS_LIVE_60M");
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledWith(expect.objectContaining({ market: "KR", code: "005930" }));
+  });
+
+  it("reports KR market-cap snapshot coverage without relaxing the candidate floor", async () => {
+    mocks.queryEligibleUniverse.mockResolvedValueOnce({ rows: [
+      { market: "KOSPI", code: "005930", name: "Above floor" },
+      { market: "KOSDAQ", code: "000001", name: "Below floor" },
+      { market: "KOSPI", code: "000002", name: "Missing or stale" },
+    ], compatibilityFallback: false });
+    mocks.loadKrMarketCapSnapshots.mockResolvedValueOnce(new Map([
+      ["KOSPI:005930", 50_000_000_000],
+      ["KOSDAQ:000001", 20_000_000_000],
+      ["KOSPI:000002", null],
+    ]));
+
+    const result = await recommendMultiTimeframe("KR", "scalp", 100);
+
+    expect(result.marketCapSnapshotCoverage).toEqual({
+      eligibleCommonStockCount: 3,
+      freshAboveFloorCount: 1,
+      freshBelowFloorCount: 1,
+      missingOrStaleCount: 1,
+      maxSnapshotAgeHours: 24,
+    });
+    expect(result.policy.dailyCandidateLimit).toBe(100);
+    expect(result.policy.candidateUniverseCount).toBe(1);
+    expect(mocks.fetchKisSixtyMinuteCandles).not.toHaveBeenCalled();
   });
 
   it("fails closed and reports live KIS minute-data failures", async () => {

@@ -351,7 +351,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/market-impact-events/guide": "공시 영향 이벤트 분석·JSON 갱신 가이드 조회",
     "/api/public/market-intelligence": "티커 통합 시장·공시 정보 조회",
     "/api/public/us-smallcap-shares": "미국 보통주 시총·발행주식 수 조회",
-    "/api/scan/daytrade": "일봉 단타 신호와 완성 60분봉 EMA(10) 조건을 충족한 후보 조회",
+    "/api/scan/daytrade": "일봉 단타 신호와 완성 60분봉 EMA(10) 조건을 충족한 후보 조회. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
     "/api/scan/intraday-rvol-ema10": "국내·미국 활성 보통주 중 일봉 RVOL 2 이상·완성 60분봉 종가 EMA10 이상인 후보를 일봉 RVOL 내림차순으로 조회",
     "/api/scan/kr-accumulation": "국내 매집 후보 조회",
     "/api/scan/kr-bollinger-rebound-ema9-rvol-avg": "국내 EMA9·RVOL 볼린저 반등 후보",

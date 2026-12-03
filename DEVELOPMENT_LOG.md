@@ -1,3 +1,36 @@
+## [2026-12-03] 단타 limit API 실측 및 KR 시총 coverage 진단
+
+### 목표
+- `GET /api/scan/daytrade`의 30/100 제한을 운영에서 확인하고, KR 후보 0건의 원인을 안전하게 진단한다.
+
+### 근본 원인과 영향
+- US 운영 limit 30/100은 각각 HTTP 200으로 요청 상한 안의 후보를 반환했으며, 1회 실측 응답은 20.8초/9.9초였다. 표본이 각각 한 번뿐이고 KIS/DB 상태가 달라 100개가 더 빠르다고 결론 내릴 수는 없다.
+- KR limit 30/100은 HTTP 200·`PARTIAL`이지만 후보 scope가 0이었다. 공개 fundamentals GET의 대형주 표본 10개에서 `fetchedAt`이 확인 시점보다 약 76.5시간 이전이어서 기존 24시간 신선도 fail-closed 기준에 걸린 것이 원인으로 확인됐다. 단타 요청은 국내 KIS를 호출하지 않았다.
+
+### 반영
+- 기존 기본 limit 30과 요청 상한 100을 유지한다. 요청한 수까지만 일봉 후보를 고르고, 일봉 조건을 통과한 후보만 KIS 60분봉을 확인한다.
+- KR scalp 응답에 공식 활성 보통주 전체의 시총 스냅샷 coverage 집계(24시간 내·시총 하한 초과, 신선·하한 이하, 누락/오래됨)를 추가했다. 진단 용도이며 300억 원 초과·24시간 신선도 기준은 완화하지 않는다.
+- 응답 설명, 설계 문서 및 공개 OpenAPI 요약을 갱신하고 coverage 분류·limit 100 회귀 테스트를 추가했다.
+
+### 검증
+- 운영 US `limit=30`: HTTP 200, 후보 scope 30, 일봉 분석/최종 통과 3/3, KIS 오류 0, 20.8초. `limit=100`: HTTP 200, scope 100, 분석/통과 8/8, KIS 오류 0, 9.9초. 8개 통과 종목(LAES, CIRC, SMMT, JBLU, NWL, PCG, NCLH, EZGO)은 각 일봉 조건과 최신 완료 60분봉 종가 ≥ EMA10을 확인했다. 60분봉 시각은 모두 2026-12-02 15:00 ET였고 부족·오래됨·거절 카운터는 0이었다. 각 응답은 단일 실측이므로 p50/p95나 limit별 성능 우열은 미확인이다.
+- 운영 KR `limit=30/100`: HTTP 200, 약 3.1초/0.8초, 후보 scope 0, `PARTIAL`, KIS 호출 0. 표본 10종목의 스냅샷은 약 76.5시간 이전이었다. 로컬 DB는 운영 API와 달라 운영 판정 근거에서 제외했다.
+- focused API/서비스 테스트 통과. 최신 OCI 통합 상태에서 `npm run deploy:verify` 통과: 310 test files 중 309 passed/1 skipped, 1,836 passed/3 skipped, typecheck, production build, standalone API/runtime, Chrome desktop/390px mobile smoke 및 docs/API/security/KIS/Bearer/cron gates.
+- 보안 검토: 기존 공개 읽기 GET 계약만 확장했고 종목별 시총·시각·자격증명·원문을 새로 노출하지 않는다. 기존 시총 제외 및 인증 경계는 유지한다. `git diff --check` 통과.
+
+### 다음 개선
+- 배포 후 KR 응답의 coverage 집계가 실제 운영에서 stale/missing 비중을 보이는지 확인한다. 신선한 적격 종목이 생기면 국내 KIS 실시간 60분봉 row 필드와 응답 지연을 직접 검증한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-016
+- 성과 판정: IMPROVED
+- 근거: US 적격 종목과 EMA10 증거를 확인했고, KR 결과 0개가 시총 스냅샷 신선도 게이트에서 시작함을 공개 API 자료로 확인했다.
+- 재발 자동 감지: `multi-timeframe-recommendations.test.ts`가 coverage의 초과·이하·누락 카운트와 100개 요청 제한을 검사한다. 배포 후 같은 API 응답을 재조회한다.
+- 남은 위험: KR fundamentals 갱신 지연의 운영 원인은 아직 조사되지 않았고 국내 KIS 60분봉의 운영 row field는 미검증이다. 응답시간 p50/p95도 표본이 부족하다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행. 전체 배포 검증은 통과했고 결과를 포함할 변경 커밋을 만든 뒤 OCI workflow와 운영 health/API를 확인한다.
+
 ## [2026-12-03] OCI Nginx 중복 vhost 원인 제한 진단
 
 ### 목표
@@ -54,6 +87,8 @@
 - 전체 suite에서 unrelated KR daily-export 테스트의 고정 100ms sleep이 느린 runner에서 background refresh 완료보다 먼저 지나 후속 테스트로 미해결 mock 작업이 넘어가는 회귀를 확인했다. 그 테스트 helper를 cache/query state polling으로 바꾸고 timeout을 30초로 제한했다.
 - 후보를 최근 intraday worker 관측 유무가 아닌 최신 완료 일봉 거래량으로 선정해 신규·미관측 종목도 KIS 판정 대상이 되도록 했다. KIS 조회 수도 요청 한도 1~100 이하이다.
 - 응답에 KIS source 및 데이터 갱신시각, KIS 오류 카운터를 넣고 설계 문서·공개 매뉴얼을 갱신했다.
+- `limit`은 기존대로 기본 30, 요청별 1~100 상한을 유지한다. 운영 호출 1회씩의 실측에서 US 30은 20.8초, 100은 9.9초였으나 표본이 작고 외부 KIS/캐시 상태가 달라 처리량 우열로 단정하지 않는다. 둘 다 요청 limit 이내에서 일봉 후보와 KIS 확인을 수행했다.
+- KR 운영 30/100은 후보 scope 0이었다. 공개 스냅샷 GET에서 삼성전자·SK하이닉스·NAVER 등 표본 10개가 76.5시간가량 지난 데이터였음을 확인했다. 24시간 신선도·300억 원 초과 기준은 유지하고, 단타 API에 전체 공식 보통주 대비 신선 시총 하한 초과·이하·누락/오래됨 수를 제공하는 `marketCapSnapshotCoverage`를 추가해 원인을 API에서 직접 관찰하도록 했다. 분류별 갱신시각이나 종목별 정보는 노출하지 않는다.
 
 ### 보안
 - 기존 공개 GET, 기존 KIS 토큰·인증 헤더·요청 throttle 경계를 재사용한다. 입력 종목은 활성 COMMON_STOCK 마스터와 기존 시총 필터를 통과한 후보로 한정한다. 자격증명과 원문 응답을 공개 응답이나 로그에 넣지 않는다.
@@ -61,25 +96,30 @@
 ### 검증
 - `npx vitest run lib/daytrade-kis-60m.test.ts lib/multi-timeframe-recommendations.test.ts`: 2 files, 9 tests passed. `npm run typecheck` passed.
 - `npm run docs:check`: document catalog, public API audit, operations/migration and docs contracts passed (472 docs; 112 routes/62 public GET; V186).
+- 2026-12-03 운영 API 직접 재확인: US `limit=30`은 HTTP 200, scope 30, 분석/통과 3/3, KIS 오류 0; `limit=100`은 HTTP 200, scope 100, 분석/통과 8/8, KIS 오류 0이었다. 8개 반환 종목은 모두 일봉 6조건과 최신 완료 60분봉 close ≥ EMA10을 개별 확인했다(LAES, CIRC, SMMT, JBLU, NWL, PCG, NCLH, EZGO). 60분봉은 모두 미국 현지 2026-12-02 15:00, KIS 오류·부족·오래됨·거절 카운터 모두 0이었다. EZGO RVOL 1102.6은 현재 규칙을 통과한 관측값으로만 기록하고 임의의 상한은 추가하지 않았다.
+- KR `limit=30/100`은 HTTP 200, 각각 약 3.1초/0.8초, 후보 scope 0 및 `PARTIAL`이었다. KIS 호출은 없었다. 공개 fundamental snapshot 표본 10개의 `fetchedAt`은 2026-11-30 17:14~17:19 UTC로 API 확인 시점보다 약 76.5시간 이전이었다. 로컬 DB 상태는 운영 API와 불일치하여 운영 근거로 사용하지 않았다.
+- KR coverage 진단 회귀 테스트를 추가했고 `npm run docs:api:generate`가 route inventory 113개, 공개 GET 63개 기준으로 문서를 다시 생성했다. 변경 범위의 전체 검증·배포 상태는 이 항목의 후속 기록에 이어 적는다.
 - 첫 전체 verifier에서는 unrelated `app/api/public/daily-export/kr/route.test.ts`가 고정 100ms sleep에 의존해 background refresh가 늦게 끝나는 두 간헐 실패가 있었다. helper를 cache/query state polling으로 교체한 뒤 해당 파일 42 tests와 KIS 변경 표적 테스트 포함 51 tests가 통과했다. 공식 KIS 예제와 대조해 국내 과거 분봉 조회 옵션·커서와 미국 `NMIN=60` timestamp 경계를 보정했다.
 - 최신 `origin/oci` 통합 뒤 `npm run deploy:verify` 통과: `npm audit --omit=dev` 취약점 0, OCI activation smoke, docs/API/KIS/auth/cron 감사, production build, standalone runtime 및 Chrome desktop/390px mobile smoke, 308 test files passed/1 skipped, 1,829 tests passed/3 skipped, typecheck. 리베이스 후 재검증 suite는 600.54초 소요.
 - `git diff --check` 통과. GitHub Actions `Deploy OCI` run `47091156352`에서 Verify/Package/Upload/Activate 성공.
 - 변경 범위 보안 검토 완료. 새 라우트·인증·DB migration은 추가하지 않았다.
 
 ### 다음 개선
-- 다음 정규장에서 KR 시총 snapshot coverage를 재확인하고, 적격 종목 발생 시 국내 KIS live 60분봉 필드·호출 지연을 검증한다. 장중 응답의 현재 봉 포함 여부가 공식 샘플과 다르면 완성봉 필터를 조정한다.
+- 개선 배포 후 KR 운영 API의 `marketCapSnapshotCoverage`를 확인해 snapshot 갱신 지연과 하한 제외를 구분한다. 적격 종목 발생 시 국내 KIS live 60분봉 필드·호출 지연을 검증한다. 장중 응답의 현재 봉 포함 여부가 공식 샘플과 다르면 완성봉 필터를 조정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-013
 - 성과 판정: IMPROVED
-- 근거: US 운영 요청이 KIS 실시간 source로 200을 반환하고 30/100 상한을 지켰으며 KIS 오류가 0건이었다. KR은 신선한 시총 스냅샷이 없어 live 후보 검증은 미완료다.
+- 근거: US 운영 요청이 KIS 실시간 source로 200을 반환하고 30/100 상한을 지켰으며 KIS 오류가 0건이었다. KR은 신선한 시총 스냅샷이 없어 live 후보 검증은 미완료다. 진단 응답으로 이를 신선·하한 초과·하한 이하·누락/오래됨 coverage로 분해한다.
 - 재발 자동 감지: `daytrade-kis-60m.test.ts`의 미국 완성봉·국내 분봉 커서 테스트와 `multi-timeframe-recommendations.test.ts`의 KIS 실패 fail-closed 테스트.
-- 남은 위험: KR 운영 시총 snapshot이 없어 KR 후보가 0개이며 KIS 호출은 생략됐다. US 30/100 요청 지연은 각각 20.8초/9.9초였다. KIS 제공 row field의 국내 운영 응답 검증은 남아 있다.
+- 남은 위험: KR 운영 시총 snapshot이 오래되어 KR 후보가 0개이며 KIS 호출은 생략됐다. US 30/100 요청 지연은 각각 한 차례 실측이며 반복 표본 p50/p95는 아직 없다. KIS 제공 row field의 국내 운영 응답 검증은 남아 있다.
 
 ### 커밋·푸시·배포
 - 운영 확인: `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 SHA `0fa94197b338d8a50b3200b1c0855f1971023b7a` 일치. US `limit=30`은 20.8초·후보 상한 30·분석 3·결과 3·KIS 오류 0, `limit=100`은 9.9초·상한 100·분석 8·결과 8·오류 0으로 둘 다 `DB_DAILY_CACHE+KIS_LIVE_60M` 응답이었다.
 - KR `limit=30/100`은 각각 HTTP 200/3.1초 및 200/0.8초였으나 신선한 시총 snapshot 부재로 `candidateScopeCount=0`, `PARTIAL`, 결과 0이었다. 시총 적격 후보가 없어 KIS는 호출되지 않았다.
 - 커밋·푸시·배포 완료: feature commit `0fa94197`을 `oci`에 push했고 Deploy OCI run `47091156352` 성공했다. 운영 측정 기록은 후속 로그 커밋으로 반영한다.
+- 후속 응답 진단 변경의 배포 상태: 미실행 (필수 검증 진행 중).
+
 ## [2026-12-03] 미국 RVOL 후보 SEC 공시 리스크 보고서
 
 ### 목표
