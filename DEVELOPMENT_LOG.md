@@ -1,7 +1,7 @@
 ## [2026-12-04] KR fundamentals 전체 신선도 집계 및 오래된 진단 문서 정정
 
 ### 목표
-- 운영 KR fundamentals stale coverage를 공식 보통주 전체 기준으로 측정하고, 제거된 admin/debug API 안내를 현재 코드와 일치시킨다. retry/backoff 정책은 실제 원인을 입증하기 전에 변경하지 않는다.
+- 운영 KR fundamentals stale coverage를 공식 보통주 전체 기준으로 측정하고, 제거된 admin/debug API 안내를 현재 코드와 일치시킨다. 실제 partial-job 재개 결과를 확인한 뒤 장기 성공 항목의 신선도 정체를 해소한다.
 
 ### 근거와 영향
 - 운영 `/api/public/daily-candles?market=KR&universe=true`로 공식 활성 COMMON_STOCK universe 2,336건을 페이지 조회한 뒤 공개 fundamentals API로 100건씩 대조했다. `2026-12-03T19:25:25Z` 기준 snapshot 2,336/2,336, missing 0, fresh ≤72h 0, stale >72h 2,336, invalid 시총/상장주수 0이다. fetchedAt 범위는 `2026-11-30T17:10:49Z`–`17:19:45Z`다.
@@ -11,33 +11,40 @@
 ### 반영
 - 새 공개 읽기 전용 `/api/public/instrument-fundamentals-coverage`는 공식 활성 보통주 전체를 거래소별 집계해 snapshot/fresh/stale/missing 및 유효하지 않은 시총·상장주수 수를 반환한다. freshness 입력은 1~720시간으로 제한하고, no-store, 종목코드·이름 및 내부 실행정보 비노출, 빈 universe/DB 오류 fail-closed를 적용한다.
 - API OpenAPI/route inventory 입력을 추가하고, runbook·갱신 절차·역사적 해외 갱신 audit에서 제거된 경로를 현재 진단 도구처럼 안내하지 않도록 수정했다.
+- 후속 root cause 수정: 장기 `PARTIAL` job에서 24시간 지난 `SUCCESS` 항목도 재조회하고, 성공 시 연속 실패 횟수를 초기화한다. 실패한 항목의 1·2·4·8·24시간 retry backoff는 유지한다. runbook, CI-004 근거 및 자동 생성 manual을 함께 갱신했다.
 - 도구 환경 점검 중 로컬 test Discord webhook 설정값이 출력에 노출된 사실을 기록한다. 값은 반복 출력하거나 문서에 저장하지 않았고, 운영 중단 영향을 고려해 임의 폐기하지 않았다. 안전 조치로 해당 test webhook 재발급 및 `.env.local` 교체가 필요하다.
 
 ### 검증
 - `npx vitest run app/api/public/instrument-fundamentals-coverage/route.test.ts`: 1개 파일, 10개 테스트 통과.
 - `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI activation preflight, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke, Vitest 313개 중 312 passed/1 skipped 및 1,863 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트.
+- 후속 수정 검증(`2026-12-03T21:42Z`): focused 3 files/27 tests passed. 최신 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI recovery preflight, production build 및 standalone/Chrome smoke, Vitest 313개 중 312 passed/1 skipped 및 1,864 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트. docs:check는 36 entry points, 186 migrations, 31 operational tables/2 views 통과.
 - `npm run docs:check`: API surface 114 routes/64 public GET, catalog 473 documents/8 categories, 문서 36 entry points 및 migration/운영 schema 검사 통과. `git diff --check` 통과.
-- 공식 근거: Next.js [Route Handler 공식 문서](https://nextjs.org/docs/app/api-reference/file-conventions/route), PostgreSQL [aggregate FILTER 문법](https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES).
+- 공식 근거: Next.js [Route Handler 공식 문서](https://nextjs.org/docs/app/api-reference/file-conventions/route), PostgreSQL [aggregate FILTER 문법](https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES), [date/time functions](https://www.postgresql.org/docs/current/functions-datetime.html), [`CASE` expressions](https://www.postgresql.org/docs/current/functions-conditional.html).
 - 보안 검토 완료. code commit `6f0ec47f19d391e6a5e803d403dd8a97baedaaf8`을 `oci`로 push했으며 OCI workflow run `47192075761`의 verify/package/upload/activate 단계가 모두 성공했다.
 - 운영 확인(`2026-12-03T20:13:20Z`): `/api/health`는 HTTP 200/status=ok, `/health-check`의 SHA는 배포 SHA와 일치했다. 새 coverage GET은 KR 2,336/2,336 snapshot, fresh 0, stale 2,336, missing 0, invalid 시총/상장주수 0을 반환했다. US는 5,011 eligible/snapshot, fresh 4,093, stale 918, missing 0, invalid fields 0이었다.
+- 재관측(`2026-12-03T20:38Z`): 운영 KR coverage는 여전히 eligible/snapshot 2,336, fresh 0, stale 2,336, missing·invalid fields 0이며 fetchedAt 범위도 동일하다. US는 5,011 중 fresh 4,093/stale 918이다. 현재 시각이 retry deadline보다 앞서 있어 해당 refresh 결과로 해석하지 않는다.
+- 제한 journal GET(`2026-12-03T20:39Z`): 60분·10행은 `JOURNAL_READ_TIMEOUT`, runbook에 따라 15분·5행은 성공했다. `stockman-fundamentals.service`가 20:36:55Z 시작해 20:37:00Z `instrument_retry_backoff_cooldown`으로 종료됐고 `nextRetryAt=2026-12-04T12:40:13.026Z`, `retryAfterSeconds=1685`였다. 이는 약 28분 뒤 범위 재검사 예정이며 item retry deadline 자체가 지난 것은 아니다.
+- 실 job 재검사(`2026-12-03T21:10Z`): service가 job 15 (7,347 종목)를 재개했지만 7,293 SUCCESS/54 FAILED deferred/PENDING 0이라 provider attempted 0건으로 `instrument_retry_backoff` 종료됐다. 코드 대조로 PARTIAL job의 SUCCESS가 재조회에서 영구 제외되는 구조를 확인했다. 성공 종목이 stale해져도 54개 미해결 실패 항목이 job 전체를 묶을 수 있으므로, 성공 후 24시간이 지난 종목을 재조회하고 성공 시 연속 실패 카운터를 초기화하도록 수정한다. 실패별 backoff 시간은 유지한다.
+- 수정 전 확인(`2026-12-03T21:17Z`): 재검사 후에도 KR coverage는 2,336/2,336 stale, missing·invalid fields 0이며 latestFetchedAt은 `2026-11-30T17:19:45.755Z` 그대로다. 이전 성공 row가 refresh 재개 때 제외되는 현상과 일치한다.
 
 ### 보안 검토 및 남은 위험
 - 새 route는 주식시장 aggregate만 무인증 공개하며 code/name, 내부 automation job, 오류 전문, 비밀정보를 반환하지 않는다. `audit:api-surface` 공개 GET 인증검사가 통과했다. 쿼리 실패 응답은 고정 코드이며 서버 로그에도 상세 오류를 남기지 않는다.
-- 전체 stale과 retry cooldown은 함께 관측됐지만 인과관계는 미확정이다. 내부 item ledger 및 provider 실패 원인은 현재 배포에서 조회할 수 없다.
+- 성공 종목을 무기한 skip하는 job 구조는 실제 `attemptedCount=0`의 원인으로 확인해 24시간 후 재조회하도록 수정했다. 개별 stale snapshot과 ledger 항목 대응 및 54건 provider 실패 원인은 아직 확인되지 않는다. 60분 journal 조회는 timeout되어 15분 범위로 축소해야 했다.
 - 로컬 test webhook 노출은 프로젝트 변경/서비스 배포와 별도의 credential 복구 조치가 남아 있다.
 
 ### 다음 개선
-- 예정 retry `2026-12-04T12:40:13.026Z` 이후 coverage를 다시 측정해 freshness 변화를 비교한다. 전수 stale이 유지되면 인증 journal의 최신 실행·provider 결과를 좁은 시간 범위로 확인해 실제 원인을 분리한다.
+- 다음 단계로 이 수정분을 커밋·배포하고 timer의 예약 job에서 provider attempted 수 및 KR/US coverage freshness를 확인한다. 54개 failed item의 예정 retry `2026-12-04T12:40:13.026Z` 후 실패 감소도 비교한다. 수동 전체 refresh POST는 호출하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-004
 - 성과 판정: PARTIAL
-- 근거: 운영 coverage 전수 측정으로 표본 10건을 넘어서 전체 KR stale 규모 2,336건을 확인했다. stale/skip 인과는 입증되지 않았다.
-- 재발 자동 감지: 공개 coverage route test/API inventory; 인증된 60분·10행 service journal로 retry reason/deadline 확인.
-- 남은 위험: KR 전체 2,336 snapshot이 stale이며 actual run/item ledger 조회 route는 부재. 예정 retry는 `2026-12-04T12:40:13.026Z`; 재시도 후 결과는 아직 미확인.
+- 근거: 운영 job 15가 success 7,293/deferred failure 54/pending 0으로 provider 호출 0건 종료된 사실과 영구 success skip 코드를 확인했다. 24시간 성공 재조회를 구현하고 progress 회귀 테스트를 추가했다. 운영 freshness 개선은 배포 후 확인한다.
+- 재발 자동 감지: coverage API·progress repository tests 및 인증 service journal에서 attempted/deferred counts 확인.
+- 남은 위험: KR 전체 2,336 snapshot은 여전히 stale이며 item별 provider 오류 분포는 모른다. 24시간 refresh fix가 로컬 전체 검증을 통과했지만 아직 배포되지 않았다. retry deadline `2026-12-04T12:40:13.026Z`도 미도래다.
 
 ### 커밋·푸시·배포
-- 상태: 완료. `6f0ec47f19d391e6a5e803d403dd8a97baedaaf8`을 push했고 OCI Deploy run `47192075761` 성공. 운영 health HTTP 200/status=ok 및 `/health-check` SHA 일치를 확인했다. coverage GET은 KR stale 2,336/2,336, US fresh 4,093/5,011을 반환해 전체 범위 기준선을 확보했다.
+- 기존 coverage API 상태: 완료. `6f0ec47f19d391e6a5e803d403dd8a97baedaaf8`을 push했고 OCI Deploy run `47192075761` 성공. 운영 health HTTP 200/status=ok 및 `/health-check` SHA 일치를 확인했다.
+- 후속 24시간 재조회 수정: 미실행(전체 검증·보안 검토 통과; 이번 수정의 commit/push/OCI 배포 전). 다음 순서대로 반영 후 `/api/health`, `/health-check` SHA 및 예약 job을 확인한다.
 
 ## [2026-12-04] 내부 진단 API 비인가 접근 차단 및 KR fundamentals 관찰
 

@@ -12,6 +12,8 @@ export type FundamentalRefreshProgress = {
   nextRetryAt: string | null;
 };
 
+const SUCCESSFUL_ITEM_REFRESH_INTERVAL_HOURS = 24;
+
 export function fundamentalRefreshScopeHash(instruments: FundamentalRefreshInstrument[]) {
   const keys = instruments.map(({ market, code }) => `${market}\u0000${code}`).sort();
   return createHash("sha256").update(keys.join("\n")).digest("hex");
@@ -75,15 +77,22 @@ export async function beginFundamentalRefresh(instruments: FundamentalRefreshIns
       `DELETE FROM instrument_fundamental_refresh_jobs
        WHERE status <> 'RUNNING' AND created_at < NOW() - INTERVAL '14 days'`,
     );
+    // A long-lived partial job must not keep completed instruments stale while a few failed items wait for backoff.
+    // Revisit successful items at least once per day; unfinished failures retain their independent retry schedule.
     const pending = await client.query<{ market: string; code: string; name: string }>(
       `SELECT market, code, name
        FROM instrument_fundamental_refresh_items
-       WHERE job_id = $1 AND (status = 'PENDING' OR (status = 'FAILED' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())))
+       WHERE job_id = $1 AND (
+         status = 'PENDING'
+         OR (status = 'FAILED' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW()))
+         OR (status = 'SUCCESS' AND (last_attempt_at IS NULL OR last_attempt_at <= NOW() - INTERVAL '${SUCCESSFUL_ITEM_REFRESH_INTERVAL_HOURS} hours'))
+       )
        ORDER BY ordinal`,
       [jobId],
     );
     const completed = await client.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM instrument_fundamental_refresh_items WHERE job_id = $1 AND status = 'SUCCESS'`,
+      `SELECT COUNT(*)::text AS count FROM instrument_fundamental_refresh_items
+       WHERE job_id = $1 AND status = 'SUCCESS' AND last_attempt_at > NOW() - INTERVAL '${SUCCESSFUL_ITEM_REFRESH_INTERVAL_HOURS} hours'`,
       [jobId],
     );
     const deferred = await client.query<{ count: string; next_retry_at: string | null }>(
@@ -115,7 +124,7 @@ export async function markFundamentalBatchInTransaction(
     const result = await tx.execute(sql`
       UPDATE instrument_fundamental_refresh_items AS item
       SET status = ${status},
-          attempt_count = item.attempt_count + 1,
+          attempt_count = CASE WHEN ${status} = 'SUCCESS' THEN 0 ELSE item.attempt_count + 1 END,
           last_attempt_at = NOW(),
           next_attempt_at = CASE
             WHEN ${status} = 'SUCCESS' THEN NULL

@@ -31,6 +31,7 @@ describe("instrument fundamental durable progress", () => {
     expect(queries[0].params).toContain("AAPL");
     expect(queries[0].sql).toMatch(/next_attempt_at/i);
     expect(queries[0].sql).toMatch(/last_attempt_at\s*=\s*NOW\(\)/i);
+    expect(queries[0].sql).toMatch(/attempt_count\s*=\s*CASE WHEN \$\d+ = 'SUCCESS' THEN 0 ELSE item\.attempt_count \+ 1 END/i);
     expect(queries[1].params).toContain("FAILED");
     expect(queries[1].params).toContain("KIS_TIMEOUT");
     expect(queries[1].params).toContain(42);
@@ -64,7 +65,7 @@ describe("instrument fundamental durable progress", () => {
       const text = String(query);
       if (text.includes("SELECT id FROM instrument_fundamental_refresh_jobs")) return { rows: [{ id: "42" }] };
       if (text.includes("SELECT market, code, name")) return { rows: [due] };
-      if (text.includes("SELECT COUNT(*)::text AS count FROM instrument_fundamental_refresh_items WHERE job_id = $1 AND status = 'SUCCESS'")) return { rows: [{ count: "6558" }] };
+      if (text.includes("SELECT COUNT(*)::text AS count FROM instrument_fundamental_refresh_items")) return { rows: [{ count: "6558" }] };
       if (text.includes("next_attempt_at > NOW()")) return { rows: [{ count: "145", next_retry_at: "2026-10-20T10:05:00Z" }] };
       return { rows: [] };
     });
@@ -79,6 +80,27 @@ describe("instrument fundamental durable progress", () => {
     const pendingQuery = clientQuery.mock.calls.find(([query]) => String(query).includes("SELECT market, code, name"));
     expect(String(pendingQuery?.[0])).toMatch(/status = 'FAILED'[\s\S]*next_attempt_at <= NOW\(\)/i);
     expect(pendingQuery?.[1]).toEqual([42]);
+  });
+
+  it("revisits successful items after 24 hours while failed items remain deferred", async () => {
+    const due = { market: "KOSPI", code: "005930", name: "Samsung" };
+    const clientQuery = vi.fn(async (query: unknown) => {
+      const text = String(query);
+      if (text.includes("SELECT id FROM instrument_fundamental_refresh_jobs")) return { rows: [{ id: "42" }] };
+      if (text.includes("SELECT market, code, name")) return { rows: [due] };
+      if (text.includes("last_attempt_at > NOW() - INTERVAL '24 hours'")) return { rows: [{ count: "0" }] };
+      if (text.includes("next_attempt_at > NOW()")) return { rows: [{ count: "54", next_retry_at: "2026-12-04T12:40:13Z" }] };
+      return { rows: [] };
+    });
+    dbState.connect.mockResolvedValueOnce({ query: clientQuery, release: vi.fn() });
+
+    const result = await beginFundamentalRefresh([due]);
+
+    expect(result.instruments).toEqual([due]);
+    expect(result.deferredRetryCount).toBe(54);
+    expect(result).toMatchObject({ skippedCompletedCount: 0, nextRetryAt: "2026-12-04T12:40:13Z" });
+    const pendingQuery = clientQuery.mock.calls.find(([query]) => String(query).includes("SELECT market, code, name"));
+    expect(String(pendingQuery?.[0])).toContain("status = 'SUCCESS' AND (last_attempt_at IS NULL OR last_attempt_at <= NOW() - INTERVAL '24 hours')");
   });
 
   it("rejects a progress update that did not affect every expected row", async () => {

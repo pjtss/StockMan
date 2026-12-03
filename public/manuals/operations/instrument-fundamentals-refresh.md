@@ -30,7 +30,8 @@
 - nullable 필드는 snapshot upsert 시 기존 값을 `COALESCE`로 보존한다. 따라서 부분 응답의 null이 직전 정상값을 지우지 않는다.
 - 대상은 DB 질의 조건과 애플리케이션 eligibility 검사 양쪽에서 검증한다. 활성 상태·`COMMON_STOCK`·시장 분류 또는 제외 플래그를 신뢰할 수 없으면 provider 호출 전 제외한다.
 - 배치 내 history와 snapshot 저장은 하나의 DB 트랜잭션이다. 각 배치는 최대 3회 재시도하며 DB 오류가 지속되면 이후 배치 처리를 중단한다.
-- `instrument_fundamental_refresh_jobs/items`는 활성 보통주 대상 집합의 SHA-256 지문과 종목별 진행 상태를 저장한다. 재개 시 동일한 대상 집합의 `SUCCESS` 종목은 건너뛰고 `PENDING`·재시도 시각이 도래한 `FAILED`만 조회한다. provider 실패 재시도 간격은 해당 종목의 실패 횟수에 따라 1·2·4·8·24시간으로 증가하며 24시간에서 상한을 둔다. `last_attempt_at`은 provider 요청 결과를 진행 원장에 반영한 시각을 별도로 저장하고, 재개 중 종목명 동기화는 값이 달라진 종목에만 적용해 실패 시각을 건드리지 않는다. 성공 시 재시도 시각과 오류 코드를 지운다. 대상 집합이 바뀌면 기존 미완료 작업을 `ABANDONED` 처리하고 새 전체 작업을 만든다.
+- `instrument_fundamental_refresh_jobs/items`는 활성 보통주 대상 집합의 SHA-256 지문과 종목별 진행 상태를 저장한다. 재개 시 `PENDING` 및 재시도 시각이 도래한 `FAILED`를 조회한다. `SUCCESS`는 최근 시도가 24시간 이내면 건너뛰지만, 그보다 오래됐거나 `last_attempt_at`이 없는 항목은 재조회해 장기 `PARTIAL` job의 실패 종목이 전체 성공 종목을 stale 상태로 묶지 않게 한다. provider 실패 재시도 간격은 연속 실패 횟수에 따라 1·2·4·8·24시간으로 증가하며 24시간에서 상한을 둔다. 성공하면 연속 실패 카운터를 초기화하고 재시도 시각과 오류 코드를 지운다. `last_attempt_at`은 provider 요청 결과를 진행 원장에 반영한 시각이며, 재개 중 종목명 동기화는 값이 달라진 종목에만 적용해 실패 시각을 건드리지 않는다. 대상 집합이 바뀌면 기존 미완료 작업을 `ABANDONED` 처리하고 새 전체 작업을 만든다.
+- 24시간 성공 재조회는 PostgreSQL 공식 [`NOW()`/날짜-시간 함수](https://www.postgresql.org/docs/current/functions-datetime.html)의 트랜잭션 기준시각과 `INTERVAL` 비교를 사용한다. 성공 시 실패 카운터를 초기화하는 조건부 갱신은 PostgreSQL 공식 [`CASE` 조건식](https://www.postgresql.org/docs/current/functions-conditional.html)을 따른다.
 - 종목이 `SUCCESS`로 표시되는 것은 해당 종목의 history/snapshot 쓰기가 같은 DB 트랜잭션에서 커밋된 경우뿐이다. DB 쓰기가 모두 실패하면 배치의 진행 표식도 롤백되므로 다음 실행이 안전하게 다시 조회한다. KIS 실패는 종목별 `FAILED`, DB 미시도는 `PENDING`으로 구분한다.
 - 상태 요약은 `progress.jobId`, `progress.resumed`, `progress.skippedCompletedCount`, 누적 성공/실패/미완료 건수를 제공한다. 자동화 실행 자체의 `attemptedCount`와 `successCount`는 이번 실행분이며, `progress.cumulativeSuccessCount`는 작업 전체 누적값이다.
 
