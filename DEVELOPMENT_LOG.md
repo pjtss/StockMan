@@ -16,20 +16,25 @@
 
 ### 검증
 - SQL 회귀 테스트에 종목별 최신 일봉 인덱스 정렬·LIMIT 단언을 추가했고 대상 테스트 5건 통과. 첫 `docs:check`에서 최신 항목의 근거 문구 누락을 발견해 추가 후 통과했다(문서 472개, API 112 route/62 public GET, migration V186).
-- 전체 `npm run deploy:verify` 통과: 306개 테스트 파일 통과·1개 생략, 1,820개 테스트 통과·3개 생략, typecheck, production build, standalone runtime 및 Chrome 데스크톱/390px 모바일 smoke 포함.
+- 전체 `npm run deploy:verify` 통과: 306개 테스트 파일 통과·1개 생략, 1,820개 테스트 통과·3개 생략, typecheck, production build, standalone runtime 및 Chrome 데스크톱/390px 모바일 smoke 포함. OCI run `47057211759`도 Verify/Package/Upload/Activate 모두 성공했다.
 - 직전 OCI run `47051707864`는 Verify/Package/Upload/Activate 성공, 운영 health 200을 확인했다. US 30/100 gateway timeout과 KR 후보 0 결과는 위 선행 개선 로그에 기록했다.
+
+### 운영 측정
+- SHA `d21fd0fc`가 `/health-check`에서 확인됐고 `/api/health`는 HTTP 200/status=ok였다.
+- 재측정 US limit 30/100은 각각 36.3초/15.7초(첫 호출), 반복 호출 7.2초/8.8초에 HTTP 200. 네 번 모두 `PARTIAL`, 결과 0개였다. 반복 결과 US 후보 scope 30/100개 중 일봉 신호를 통과해 분봉 평가까지 간 종목이 7/8개였고, 전부 60분봉 최소 데이터량 부족(`insufficientSixtyMinuteDataCount=7/8`)으로 fail-closed 됐다. 최신 일봉일은 `20261202`.
+- KR limit 30/100은 3.6초/1.4초(첫 호출), 반복 호출 0.6초/0.4초에 HTTP 200. 신선한 300억 원 초과 시총 snapshot 후보가 없어 두 요청 모두 후보 0개, `PARTIAL`이었다.
 
 ### 다음 개선
 - 재배포 후 US/KR 30·100 지연, HTTP 상태, 후보/결과 수를 측정한다. US timeout이 남으면 실제 DB explain/statement timing을 운영 안전 절차로 확인한 뒤 다음 병목만 좁혀 수정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-010
-- 성과 판정: UNMEASURED
-- 근거: 직전 배포에서 US 30/100이 60초 gateway 오류였고, 코드에서 한도 적용 전에 eligible 전체를 일봉 테이블과 조인하는 집계를 확인했다. 종목별 최신행 인덱스 방식으로 교체했으며 운영 재측정 전이다.
+- 성과 판정: PARTIAL
+- 근거: 종목별 최신 일봉 인덱스 집계 후 US 30/100에서 이전의 60초 HTML gateway 오류가 재현되지 않고 반복 시 7.2초/8.8초 HTTP 200이지만, 후보의 분봉 이력 부족으로 추천 0개다. KR은 최신 시총 snapshot 후보가 없다.
 - 재발 자동 감지: `multi-timeframe-recommendations.test.ts`에서 전체 eligible 최신일 조회가 일봉 최신행 per-code 인덱스 패턴을 사용하고 요청 한도 이전에 대량 일봉 이력을 읽지 않는지 검증한다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 로컬 검증 완료. 커밋·푸시·OCI 배포와 운영 재측정은 진행 예정이다.
+- 커밋·푸시·배포: `d21fd0fc` 커밋·`oci` 푸시 완료. OCI run `47057211759` 활성화 완료, US/KR 30·100 운영 재측정에서 HTTP 200 확인.
 
 ## [2026-12-03] OCI Nginx 기본 vhost 경유 readiness probe
 
