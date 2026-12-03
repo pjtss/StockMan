@@ -25,17 +25,17 @@
 - 공개 GET은 읽기 전용 DB 조회이며 사용자 인증·시크릿·내부 관리 정보를 반환하지 않는다. market 입력은 고정 allowlist로 제한하고, SQL 테이블명은 KR/US 상수 분기에서만 선택한다.
 
 ### 다음 개선
-- 운영 배포 후 KR/US 각 시장의 분봉 캐시 보유량과 API 응답을 확인한다. 10개 이전 시간봉이 쌓이지 않은 종목은 계속 제외되므로, 관측 결과에 따라 분봉 적재 범위를 검토한다.
+- 다음 KR·US 정규장에 API를 재조회해 워커 후보와 시장별 coverage가 증가하는지 확인한다. KR coverage가 계속 0이면 공식 마스터·24시간 시총 snapshot·관측 저장 경로 중 제외 조건을 확인한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-012
 - 성과 판정: PARTIAL
-- 근거: 전체 배포 검증이 통과했고, 운영 OCI 적용·health 확인을 남겨 PARTIAL로 기록한다.
+- 근거: Deploy OCI run `47078733005` 성공, 운영 `/api/health` 200/status=ok, `/health-check` commit SHA가 배포 commit과 일치했다. 신규 API는 무인증 200으로 응답했으나 장 마감 후 조회 당시 KR coverage 0, US coverage 500, qualifying result 0이었고 기존 워커는 WARMING_UP/tracked 0이었다.
 - 재발 자동 감지: 시간봉 집계, 11개 이력 최소치, RVOL 계산, EMA10 및 정확히 기준값인 종가 판정을 회귀 테스트로 확인한다.
-- 남은 위험: 기존 US 분봉 테이블의 실제 적재 현황과 운영 시장별 API 결과는 배포 후 관찰이 필요하다.
+- 남은 위험: 장중 최신 KR 관측 coverage가 없는 상태다. 현재 운영 응답에서 결과가 0개인 것은 조건 충족이 아니라 관측 coverage 부족 또는 조건 미충족일 수 있다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미실행. 배포 검증 통과 후 순차 진행한다.
+- 커밋·푸시·배포 완료: commit `6f0d2bf5ddb36e26c6e10b900df702c1031a21f5`를 `oci`에 push했다. Deploy OCI run `47078733005` 성공, 운영 health와 배포 SHA를 확인했다. 장 마감 후 신규 API 응답은 HTTP 200/0건이었으며, 다음 정규장 coverage 확인은 후속 관찰이다.
 
 ## [2026-12-03] OCI health page streamed SHA probe 보정
 
