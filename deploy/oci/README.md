@@ -126,7 +126,7 @@ sudo systemctl reload nginx
 
 `nginx-stockman.conf`에는 종목 마스터 파일 업로드를 위해 `client_max_body_size 20m`이 설정되어 있습니다. 기존 운영 서버에 이미 설정 파일이 설치되어 있다면 파일을 다시 복사한 뒤 `nginx -t`와 `systemctl reload nginx`를 실행해야 합니다. OCI activation은 loopback Nginx에 `Host: stockman.r-e.kr`를 지정해 정식 HTTPS 주소로의 HTTP redirect를 확인하고, 공개 HTTPS `/api/health`와 `/health-check`의 상태 및 release commit을 확인합니다. 실패는 운영 로그에 reason code 경고로 남으며 이미 readiness를 통과한 release는 유지됩니다. 이 검사는 TLS 종료 경로까지 포함합니다.
 
-`conflicting server name "_" ... ignored` 경고가 나오면 `server_name _`가 catch-all이라고 가정하지 마십시오. NGINX의 기본 vhost는 `listen default_server`로 결정됩니다([공식 문서](https://nginx.org/en/docs/http/server_names.html)). 원격 설정의 기본 서버와 중복 이름 출처를 확인한 뒤 변경하십시오. 기존 기본 site는 선택된 vhost를 식별하기 전 자동 비활성화하지 않습니다.
+`conflicting server name "_" ... ignored` 경고가 나오면 `server_name _`가 catch-all이라고 가정하지 마십시오. NGINX의 기본 vhost는 `listen default_server`로 결정됩니다([공식 문서](https://nginx.org/en/docs/http/server_names.html)). OCI activation은 `nginx -T` 결과에서 설정 파일명, `listen`, `server_name`만 추려 제한적으로 기록합니다. 전체 설정, location, upstream, 인증서 설정은 로그에 출력하지 않으며 진단 실패도 배포를 막지 않습니다. 해당 목록에서 중복 이름과 기본 서버 출처를 확인한 뒤 수정하십시오. 기존 기본 site는 선택된 vhost를 식별하기 전 자동 비활성화하지 않습니다.
 
 HTTPS는 OCI 인스턴스 앞에 도메인과 인증서를 연결한 뒤 Certbot 또는 OCI Load Balancer에서 처리합니다.
 

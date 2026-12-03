@@ -41,6 +41,7 @@ try {
     "oci-rss-cron.sh",
     "oci-flyway-v168-preflight.mjs",
     "terminate-approved-oci-snapshot-holders.mjs",
+    "oci-nginx-vhost-inventory.mjs",
   ]) {
     cpSync(path.resolve("scripts", filename), path.join(stagedRelease, "scripts", filename));
   }
@@ -150,6 +151,7 @@ try {
     "oci-rss-cron.sh",
     "oci-flyway-v168-preflight.mjs",
     "terminate-approved-oci-snapshot-holders.mjs",
+    "oci-nginx-vhost-inventory.mjs",
   ]) {
     cpSync(path.resolve("scripts", filename), path.join(migrationlessRelease, "scripts", filename));
   }
@@ -221,6 +223,11 @@ try {
     || !deploymentWorkflowSource.includes('cp scripts/oci-nginx-route-probe.mjs "$release_dir/scripts/oci-nginx-route-probe.mjs"')
     || !deploymentWorkflowSource.includes("./scripts/oci-nginx-route-probe.mjs")) {
     throw new Error("OCI activation must best-effort probe the Nginx localhost vhost with the active release commit");
+  }
+  if (!activationSource.includes('"$DEPLOY_PATH/scripts/oci-nginx-vhost-inventory.mjs"')
+    || !deploymentWorkflowSource.includes('cp scripts/oci-nginx-vhost-inventory.mjs "$release_dir/scripts/oci-nginx-vhost-inventory.mjs"')
+    || !deploymentWorkflowSource.includes("./scripts/oci-nginx-vhost-inventory.mjs")) {
+    throw new Error("OCI activation must package and best-effort collect the sanitized Nginx vhost inventory");
   }
   if (!deploymentWorkflowSource.includes('cp scripts/warm-public-daily-export-cache.mjs "$release_dir/scripts/warm-public-daily-export-cache.mjs"')) {
     throw new Error("OCI standalone package must include the deployment cache-warm helper invoked by stockman-activate");

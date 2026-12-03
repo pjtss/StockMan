@@ -95,6 +95,7 @@ required_release_files=(
   scripts/oci-rss-cron.sh
   scripts/oci-flyway-v168-preflight.mjs
   scripts/terminate-approved-oci-snapshot-holders.mjs
+  scripts/oci-nginx-vhost-inventory.mjs
   deploy/oci/stockman.service
   deploy/oci/stockman-cron.service
   deploy/oci/stockman-cron.timer
@@ -347,6 +348,10 @@ if command -v nginx >/dev/null 2>&1 && [ -f "$DEPLOY_PATH/deploy/oci/nginx-stock
   stage="nginx-reload"
   install -m 0644 "$DEPLOY_PATH/deploy/oci/nginx-stockman.conf" /etc/nginx/conf.d/stockman.conf
   nginx -t
+  if ! timeout --signal=TERM --kill-after=2s 10s node \
+    "$DEPLOY_PATH/scripts/oci-nginx-vhost-inventory.mjs"; then
+    echo "WARNING: Nginx vhost inventory failed; release remains active" >&2
+  fi
   systemctl reload nginx
   if ! timeout --signal=TERM --kill-after=5s 30s runuser -u stockman -- node \
     "$DEPLOY_PATH/scripts/oci-nginx-route-probe.mjs" "$DEPLOY_PATH"; then

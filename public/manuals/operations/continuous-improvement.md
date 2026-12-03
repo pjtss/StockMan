@@ -80,22 +80,37 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 재발 자동 감지 방법: 8개 unit/integration tests가 streamed SHA, mismatch, missing label, wrong redirect 및 degraded health를 확인하고 activation preflight가 helper 배포를 검증한다.
 - 배포 후 비교할 지표: `Nginx route probe passed` commit, health status, Flyway version.
 - 상태: OBSERVING
-- 남은 위험: OCI run `47064711889`에서 redirect, HTTPS health 및 streamed SHA probe 통과를 확인했다. 반복된 Nginx server-name warning의 실제 구성 원인은 조사 대상이다.
+- 남은 위험: OCI runs `47064711889`, `47068194751`에서 redirect, HTTPS health 및 streamed SHA probe 통과를 확인했다. 두 번째 run에서도 Nginx server-name warning이 재발해 후속 진단을 추가 중이다.
 
 ### CI-2026-12-03-008 — OCI Nginx 기본 vhost 선택 검증
 
 - 발견일: 2026-12-03
 - 영역/API: OCI activation의 Nginx reverse proxy와 `/api/health`
 - 문제와 사용자 영향: activation마다 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고가 반복된다. 설정 문법 검사는 통과하지만 실제 요청이 Stockman proxy server block으로 들어가는지는 확인되지 않는다.
-- 측정 근거: OCI Deploy runs `47037203310` 및 `47044597082`에서 warning 재발과 `nginx -t` 성공을 확인했다. `deploy/oci/nginx-stockman.conf`는 `listen 80; server_name _;`를 사용한다.
+- 측정 근거: OCI Deploy runs `47037203310`, `47044597082`, `47068194751`에서 warning 재발과 `nginx -t` 성공을 확인했다. 최신 `47068194751` route probe는 배포 SHA와 일치했지만 경고는 남았다. `deploy/oci/nginx-stockman.conf`는 `listen 80; server_name _;`를 사용한다.
 - 근본 원인 가설: `_`를 catch-all로 간주해도 되는지와 기존 `/etc/nginx`의 `default_server`/중복 이름 설정을 운영 배포 전후에 검증하지 않았다. 공식 [NGINX server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 특별한 이름이 아니며 기본 서버는 `listen default_server`로 결정된다고 설명한다.
 - 우선순위와 이유: 높음. 잘못된 vhost 선택이면 외부 사용자에게 app 대신 기본 Nginx site가 응답할 수 있으나 기존 workflow는 loopback app readiness만 증명한다.
-- 수용 기준: 전체 Nginx 설정이나 secret을 출력하지 않고, Nginx loopback의 정식 Host HTTP→HTTPS redirect와 canonical HTTPS health 200/status=ok, 응답 commit과 배포 commit 일치를 기록한다.
-- 수정할 코드·문서·테스트: `scripts/oci-nginx-route-probe.mjs`, Vitest, `deploy/oci/stockman-activate`, OCI archive workflow, `deploy/oci/README.md`, 오류 처리 및 변경 기록.
+- 수용 기준: 전체 Nginx 설정이나 secret을 출력하지 않고, 설정 파일별 `listen`/`server_name`만 기록해 duplicate-name 출처를 식별한다. Nginx loopback의 정식 Host HTTP→HTTPS redirect와 canonical HTTPS health 200/status=ok, 응답 commit과 배포 commit 일치도 확인한다.
+- 수정할 코드·문서·테스트: `scripts/oci-nginx-vhost-inventory.mjs` 및 Vitest, `deploy/oci/stockman-activate`, OCI archive workflow, `deploy/oci/README.md`, 오류 처리 및 변경 기록.
 - 재발 자동 감지 방법: 8개 unit/integration tests가 canonical redirect, streamed health-page commit, health failure, commit mismatch를 확인하며 activation preflight가 helper packaging 및 비차단 경고 동작을 검사한다.
 - 배포 후 비교할 지표: server-name 경고 발생 여부, Nginx route probe 결과/reason, health 응답 commit SHA.
+- 상태: IMPROVING
+- 남은 위험: run `47068194751`에서 route probe가 배포 SHA와 일치했으나 기존 중복 server-name 경고가 재발했다. sanitized inventory를 다음 OCI activation에서 관찰해 중복 블록의 설정 파일을 확인한 후에만 운영 Nginx 구성을 수정한다.
+
+### CI-2026-12-03-015 — OCI Nginx 설정 원문 비노출 vhost inventory
+
+- 발견일: 2026-12-03
+- 영역/API: OCI activation Nginx config validation and route readiness
+- 문제와 사용자 영향: duplicate `server_name "_"` warning의 출처를 모르는 상태라 어느 server block이 요청을 수신하는지 설정 파일 기준으로 판별할 수 없다.
+- 측정 근거: OCI run `47068194751`에서 warning, nginx syntax success, deployment SHA-matched route probe를 모두 확인했으나 원인 설정 파일은 로그에 나오지 않았다.
+- 근본 원인 가설: distro/default site 또는 수동 설치된 별도 config에 중복된 server name이 있을 가능성이 있다. 공식 NGINX 설명에 맞춰 `listen default_server`와 정확한 이름을 구분해야 한다.
+- 우선순위와 이유: 높음. 근거 없이 기본 vhost를 비활성화하거나 listener를 바꾸면 서비스 경로를 바꿀 수 있다.
+- 수용 기준: `nginx -T` 설정 원문·location·upstream·인증서를 출력하지 않으면서 파일명·listen·server_name inventory를 기록하고, 진단 오류가 배포를 막지 않는다.
+- 수정할 코드·문서·테스트: `scripts/oci-nginx-vhost-inventory.mjs`, Vitest, OCI archive 및 activation preflight, 배포 문서.
+- 재발 자동 감지 방법: unit tests가 중복 vhost fixture 추출, 민감한 directive 비출력, 실패 시 reason-only 결과를 검사한다.
+- 배포 후 비교할 지표: inventory의 duplicate-name 출처와 `default_server`, 기존 server-name 경고, route probe commit SHA.
 - 상태: IMPLEMENTED
-- 남은 위험: 세 차례 배포에서 probe의 Host, redirect, stream SHA 추출 가정을 순차 보정했다. 다음 OCI 배포에서 redirect와 HTTPS probe pass를 확인해야 한다. 기존 Nginx 중복 설정은 수정하지 않았다.
+- 남은 위험: 운영 inventory를 수집하기 전까지 실제 duplicate block과 필요한 config 수정은 미확인이다.
 
 ### CI-2026-12-03-005 — US 소형주 이벤트 배치 자동 발견
 
