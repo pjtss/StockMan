@@ -87,7 +87,7 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 발견일: 2026-12-03
 - 영역/API: OCI activation의 Nginx reverse proxy와 `/api/health`
 - 문제와 사용자 영향: activation마다 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고가 반복된다. 설정 문법 검사는 통과하지만 실제 요청이 Stockman proxy server block으로 들어가는지는 확인되지 않는다.
-- 측정 근거: OCI Deploy runs `47037203310`, `47044597082`, `47068194751`, `47101522087`, `47133244624`, `47137623360`에서 warning 재발과 `nginx -t` 성공을 확인했다. inventory는 `sites-enabled/default`의 `default_server`와 중복 `_` 및 canonical HTTP/HTTPS 이름을 식별했다. `deploy/oci/nginx-stockman.conf`는 `listen 80; server_name _;`를 사용한다. 해당 파일의 20m body limit과 4h25m timeout이 canonical HTTPS route에 상속되는지는 미확인이다.
+- 측정 근거: OCI Deploy runs `47037203310`, `47044597082`, `47068194751`, `47101522087`, `47133244624`, `47137623360`, `47143739689`에서 warning 재발과 `nginx -t` 성공을 확인했다. run `47143739689`의 inventory는 http-level 20m body limit이 canonical TLS에 상속되고, TLS nested proxy timeout은 60s이며 별도 Stockman `_` location의 timeout은 4h25m임을 보였다.
 - 근본 원인 가설: `_`를 catch-all로 간주해도 되는지와 기존 `/etc/nginx`의 `default_server`/중복 이름 설정을 운영 배포 전후에 검증하지 않았다. 공식 [NGINX server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 특별한 이름이 아니며 기본 서버는 `listen default_server`로 결정된다고 설명한다.
 - 우선순위와 이유: 높음. 잘못된 vhost 선택이면 외부 사용자에게 app 대신 기본 Nginx site가 응답할 수 있으나 기존 workflow는 loopback app readiness만 증명한다.
 - 수용 기준: 전체 Nginx 설정이나 secret을 출력하지 않고, 설정 파일별 `listen`/`server_name`, HTTP/server/nested scope의 allowlisted request-limit/timeout 값과 proxy 존재 여부를 기록해 duplicate-name 및 적용 범위를 식별한다. Nginx loopback의 정식 Host HTTP→HTTPS redirect와 canonical HTTPS health 200/status=ok, 응답 commit과 배포 commit 일치도 확인한다.
@@ -95,7 +95,7 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 재발 자동 감지 방법: route probe 및 vhost inventory unit/integration tests가 canonical redirect, streamed health-page commit, request-limit scope, sanitizer, health failure, commit mismatch를 확인하며 activation preflight가 helper packaging 및 비차단 경고 동작을 검사한다.
 - 배포 후 비교할 지표: server-name 경고 발생 여부, Nginx route probe 결과/reason, health 응답 commit SHA.
 - 상태: IMPROVING
-- 남은 위험: canonical route probe와 외부 health/SHA는 통과하지만 duplicate server-name warning은 남는다. `sites-enabled/default`가 canonical TLS server를 보유하고 Stockman custom server의 20m/long-timeout 설정이 별도 `_` HTTP block에 있어 실제 적용 범위가 확인되어야 한다. HTTPS health POST의 1.1 MB 405는 1 MB 제한 초과 차단을 배제했지만 전체 20 MB 또는 long timeout을 증명하지 않는다. 진단 inventory에 출력될 scope 값을 확인하기 전 운영 설정은 바꾸지 않는다.
+- 남은 위험: canonical route probe와 외부 health/SHA는 통과하지만 duplicate server-name warning은 남는다. http-level 20m limit은 TLS에 상속된다. TLS proxy timeout은 60s이고 4h25m은 별도 `_` block에 있지만 systemd runner 기본 URL은 loopback 앱이다. 실제 EnvironmentFile override는 값 노출 없이 route class만 확인해야 한다. 사용자 영향이 확인되기 전 Nginx 설정은 바꾸지 않는다.
 
 ### CI-2026-12-03-015 — OCI Nginx 설정 원문 비노출 vhost inventory
 
