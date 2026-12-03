@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { UNIVERSE_FILTER } from "./us-obv-divergence-scan";
 import { evaluateUsObvDivergence, type ObvCandle } from "@/lib/us-obv-divergence";
+
+describe("US OBV divergence instrument policy", () => {
+  it("uses complete active common-stock product flags", () => {
+    for (const flag of ["enabled", "daily_active", "instrument_type", "is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) {
+      expect(UNIVERSE_FILTER).toContain(`u.${flag}`);
+    }
+  });
+});
 
 function weekdayBars(count = 120): ObvCandle[] {
   const bars: ObvCandle[] = [];

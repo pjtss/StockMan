@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 const evaluate = (rows, key, fraction) => {
   const selected = [...rows].sort((a, b) => b[key] - a[key]).slice(0, Math.max(1, Math.floor(rows.length * fraction)));
@@ -11,8 +12,7 @@ const evaluate = (rows, key, fraction) => {
   const q = await db.query(`SELECT u.code,c.open,c.high,c.low,c.close,c.volume
     FROM us_common_stock_universe u JOIN us_instrument_universe_candles c
     ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0
-    WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK'
-      AND COALESCE(u.is_etf,false)=false AND u.market='NYS' ORDER BY u.code,c.candle_date`);
+    WHERE ${commonStockEligibilitySql("US", "u")} AND u.market='NYS' ORDER BY u.code,c.candle_date`);
   const groups = new Map(); for (const r of q.rows) { if (!groups.has(r.code)) groups.set(r.code, []); groups.get(r.code).push(r); }
   const rows = [];
   for (const original of groups.values()) {

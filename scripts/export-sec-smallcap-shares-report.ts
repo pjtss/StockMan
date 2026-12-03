@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
+import { commonStockEligibilitySql } from "../lib/instrument-eligibility";
 import { loadSecReviewOverrides } from "../lib/sec-smallcap-review-overrides";
 import { loadLocalEnv } from "./local-env.mjs";
 
@@ -74,11 +75,7 @@ async function main() {
           ON s.market = u.market AND s.ticker = UPPER(u.code)
         LEFT JOIN sec_smallcap_share_review r
           ON r.market = u.market AND r.ticker = UPPER(u.code)
-       WHERE u.enabled = TRUE AND u.daily_active = TRUE
-         AND u.instrument_type = 'COMMON_STOCK'
-         AND COALESCE(u.is_etf, FALSE) = FALSE AND COALESCE(u.is_warrant, FALSE) = FALSE
-         AND COALESCE(u.is_derivative, FALSE) = FALSE AND COALESCE(u.is_dr, FALSE) = FALSE
-         AND COALESCE(u.is_leveraged, FALSE) = FALSE AND COALESCE(u.is_inverse, FALSE) = FALSE
+       WHERE ${commonStockEligibilitySql("US", "u")}
          AND u.market IN ('NAS','NASDAQ','NYS','NYSE','AMS','AMEX')
          AND f.currency = 'USD' AND f.market_cap > 0 AND f.market_cap <= 100000000
     `);

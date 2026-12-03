@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const KR_MARKET_CAP_MAX_AGE_HOURS = 24;
 
@@ -28,15 +29,16 @@ export async function loadKrMarketCapSnapshots(items: Array<string | { market: s
   const exactScopes = [...new Map(requested.filter((item) => item.market).map((item) => [`${item.market}:${item.code}`, item])).values()];
   const result = await getPool().query<{ market: string; code: string; market_cap: number | string | null; currency: string | null; fetched_at: Date | string | null }>(
     `WITH requested AS (
-       SELECT market, code FROM unnest($1::text[], $2::text[]) AS exact_scope(market, code)
+       SELECT exact_scope.market, exact_scope.code
+         FROM unnest($1::text[], $2::text[]) AS exact_scope(market, code)
+        WHERE EXISTS (
+          SELECT 1 FROM kr_common_stock_universe u
+           WHERE u.market = exact_scope.market AND u.code = exact_scope.code
+             AND ${commonStockEligibilitySql("KR", "u", { requireDailyActive: false })}
+        )
        UNION
        SELECT u.market, u.code FROM kr_common_stock_universe u
-        WHERE u.enabled = true AND u.instrument_type = 'COMMON_STOCK'
-          AND COALESCE(u.is_etp, false) = false AND COALESCE(u.is_warrant, false) = false
-          AND COALESCE(u.is_preferred, false) = false AND COALESCE(u.is_suspended, false) = false
-          AND COALESCE(u.trading_halt_code, '') NOT IN ('Y', '1')
-          AND COALESCE(u.liquidation_code, '') NOT IN ('Y', '1')
-          AND COALESCE(u.managed_issue_code, '') <> 'Y'
+        WHERE ${commonStockEligibilitySql("KR", "u", { requireDailyActive: false })}
           AND u.market IN ('KOSPI', 'KOSDAQ') AND u.code = ANY($3::text[])
      )
      SELECT requested.market, requested.code, f.market_cap, f.currency, f.fetched_at

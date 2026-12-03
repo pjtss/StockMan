@@ -13,7 +13,7 @@ export default defineConfig({
     setupFiles: './vitest.setup.ts',
     testTimeout: 30000,
     maxWorkers: 4,
-    exclude: ['node_modules/**', 'node_modules.install-partial/**', 'dist/**', 'scratch/**', '.worktrees/**', '.deploy-worktree/**'],
+    exclude: ['node_modules/**', 'node_modules.install-partial/**', 'dist/**', 'scratch/**', '.worktrees/**', '.deploy-worktree/**', '**/*.test.cjs'],
   },
   resolve: {
     alias: {

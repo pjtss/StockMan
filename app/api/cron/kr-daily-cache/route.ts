@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     await recordSkippedAutomationRun("kr-daily-cache", reason, { schedule, intervalSeconds, elapsedSeconds: Math.round(elapsedSeconds), latestRunStatus: latestRun?.status });
     return NextResponse.json({ ok: true, skipped: true, reason, schedule, intervalSeconds, elapsedSeconds: Math.round(elapsedSeconds), latestRunStatus: latestRun?.status });
   }
-  const result = await withAutomationRun("kr-daily-cache", runKrDailyCacheNow);
+  const result = await withAutomationRun("kr-daily-cache", (reportProgress) => runKrDailyCacheNow({ onProgress: reportProgress }));
   return NextResponse.json({ ok: true, intervalSeconds, recoveredOrphanRun, ...result });
   } catch (error) { console.error("[API /cron/kr-daily-cache] Error:", error instanceof Error ? error.message.slice(0, 1000) : "unknown error"); await notifyDailyCacheRefreshIssue("KR", "cron-handler", "KR_DAILY_CACHE_FAILED").catch(() => undefined); return NextResponse.json({ ok: false, stage: "kr-daily-cache-cron", error: "KR_DAILY_CACHE_FAILED" }, { status: 502 }); }
   finally { await lease?.release(); }

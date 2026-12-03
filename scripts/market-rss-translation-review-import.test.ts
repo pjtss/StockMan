@@ -246,6 +246,24 @@ describe("market RSS translation review CSV importer", () => {
       .toThrow(/충돌합니다/);
   });
 
+  it("rejects malformed or duplicate IDs in the existing fixture before merging", () => {
+    const duplicateId = "0123456789abcdefabcd";
+    const existing = {
+      schemaVersion: 1,
+      cases: [
+        { id: duplicateId, originalTitle: "first reviewed case" },
+        { id: duplicateId, originalTitle: "second reviewed case" },
+      ],
+    };
+    expect(() => buildTranslationReviewFixture(csv([]), existing as TranslationReviewFixture))
+      .toThrow(/기존 fixture에 중복 case ID/);
+
+    expect(() => buildTranslationReviewFixture(csv([]), {
+      schemaVersion: 1,
+      cases: [{ id: "not-a-stable-id" }],
+    } as unknown as TranslationReviewFixture)).toThrow(/20자리 소문자 16진수/);
+  });
+
   it("deduplicates identical rows within one CSV and rejects contradictory review verdicts", () => {
     const duplicate = buildTranslationReviewFixture(csv([row("정확"), row("정확")]));
     expect(duplicate).toMatchObject({ importedCount: 1, duplicateCount: 1 });
@@ -453,6 +471,24 @@ describe("market RSS translation review CSV importer", () => {
 
     await expect(importTranslationReviewCsvFile({ inputPath: files.inputPath, fixturePath: files.fixturePath, apply: true }))
       .rejects.toThrow(/수정 번역/);
+    expect(await readFile(files.fixturePath, "utf8")).toBe(before);
+    expect(await readdir(files.directory)).toEqual(["fixture.json", "review.csv"]);
+  });
+
+  it("does not apply or rewrite an existing fixture with duplicate case IDs", async () => {
+    const duplicateId = "0123456789abcdefabcd";
+    const duplicateFixture = {
+      schemaVersion: 1,
+      cases: [
+        { id: duplicateId, originalTitle: "first reviewed case" },
+        { id: duplicateId, originalTitle: "second reviewed case" },
+      ],
+    };
+    const files = await makeTemporaryFiles(csv([]), duplicateFixture);
+    const before = await readFile(files.fixturePath, "utf8");
+
+    await expect(importTranslationReviewCsvFile({ inputPath: files.inputPath, fixturePath: files.fixturePath, apply: true }))
+      .rejects.toThrow(/기존 fixture에 중복 case ID/);
     expect(await readFile(files.fixturePath, "utf8")).toBe(before);
     expect(await readdir(files.directory)).toEqual(["fixture.json", "review.csv"]);
   });

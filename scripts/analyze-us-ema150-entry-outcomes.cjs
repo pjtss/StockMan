@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 (async () => {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
@@ -8,7 +9,7 @@ const { Client } = require('pg');
     FROM us_common_stock_universe u
     JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code
       AND c.timeframe='D' AND c.volume>0
-    WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK'
+    WHERE ${commonStockEligibilitySql("US", "u")}
     ORDER BY u.market,u.code,c.candle_date
   `);
   const groups = new Map();

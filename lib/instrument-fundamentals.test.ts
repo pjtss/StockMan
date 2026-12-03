@@ -136,6 +136,8 @@ describe("instrument-fundamentals refresh", () => {
     expect(isEligibleFundamentalInstrument({ ...common, isWarrant: true })).toBe(false);
     expect(isEligibleFundamentalInstrument({ ...common, market: "OTC" })).toBe(false);
     expect(isEligibleFundamentalInstrument({ market: "KOSPI", enabled: true, instrumentType: "COMMON_STOCK", isSuspended: true })).toBe(false);
+    expect(isEligibleFundamentalInstrument({ market: "KOSPI", enabled: true, instrumentType: "COMMON_STOCK", managedIssueCode: "Y" } as any)).toBe(false);
+    expect(isEligibleFundamentalInstrument({ market: "KOSPI", enabled: true, instrumentType: "COMMON_STOCK", tradingHaltCode: "Y" })).toBe(false);
   });
 
   it("revalidates active common-stock eligibility before making provider calls", async () => {

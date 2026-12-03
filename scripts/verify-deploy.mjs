@@ -84,7 +84,7 @@ async function verifyFastGates() {
 
 async function verifyQuality() {
   console.log("[deploy-verify] full quality gates");
-  await run(npm, ["test", "--", "--run"]);
+  await run(npm, ["test"]);
   // Keep verification's incremental TypeScript state out of the shared
   // workspace file. Concurrent local tools can otherwise lock or replace
   // tsconfig.tsbuildinfo and make a read-only typecheck fail with TS5033.

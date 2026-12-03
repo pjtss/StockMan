@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const require = createRequire(import.meta.url);
 const pg = require("../.next/standalone/node_modules/pg");
@@ -88,10 +89,7 @@ try {
   const { rows: universe } = await pool.query(`
     SELECT market, code, name
       FROM us_common_stock_universe
-     WHERE enabled = true
-       AND daily_active = true
-       AND instrument_type = 'COMMON_STOCK'
-       AND COALESCE(is_etf, false) = false
+     WHERE ${commonStockEligibilitySql("US")}
      ORDER BY market, code
   `);
 

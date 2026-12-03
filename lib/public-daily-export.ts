@@ -502,7 +502,7 @@ export async function getPublicDailyExport(
       tickerCount: eligible.rows.length,
       universeCacheStatus: eligible.status,
       batchCount: 0,
-      universeQueryMs: performance.now() - universeQueryStartedAt,
+      universeQueryMs: eligible.status === "HIT" ? 0 : performance.now() - universeQueryStartedAt,
       batchQueryCount: 0,
       batchQueryCoalescedCount: 0,
       batchWaveCount: 0,

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { chooseTopRisingRows, chooseTopRisingResponses, isCompleteUsTopRisingMarket, parseKisSourceRank, parseOptionalKisNumber, retainOfficialCommonStocks, selectIntradayFocusKeys } from "./us-top-rising-universe";
+import { buildStoredUsEligibilityPredicate, chooseTopRisingRows, chooseTopRisingResponses, isCompleteUsTopRisingMarket, parseKisSourceRank, parseOptionalKisNumber, retainOfficialCommonStocks, selectIntradayFocusKeys } from "./us-top-rising-universe";
 
 describe("US TOP rising response selection", () => {
+  it("uses the full active common-stock SQL predicate for stored daily cache scopes", () => {
+    const sql = buildStoredUsEligibilityPredicate();
+    for (const flag of ["enabled", "daily_active", "instrument_type", "is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) {
+      expect(sql).toContain(flag);
+    }
+  });
   it("preserves missing numeric values as null and honors a provider rank when present", () => {
     expect(parseOptionalKisNumber(undefined)).toBeNull();
     expect(parseOptionalKisNumber("  ")).toBeNull();

@@ -1,5 +1,6 @@
 import pg from "pg";
 import { loadLocalEnv } from "./local-env.mjs";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 loadLocalEnv({ required: true });
 const connectionString = process.env.LOCAL_DATABASE_URL || process.env.DATABASE_URL;
@@ -90,7 +91,7 @@ try {
         FROM ${universe} u
         LEFT JOIN ${summary} latest ON latest.market = u.market AND latest.code = u.code AND NOT ${invalidPredicate("latest")}
         LEFT JOIN market_latest ON market_latest.market = u.market
-       WHERE u.enabled = true AND u.instrument_type = 'COMMON_STOCK'
+       WHERE ${commonStockEligibilitySql(market, "u")}
        GROUP BY u.market, market_latest.latest_date ORDER BY u.market`);
     results.push({ market, rows: byMarket.rows, invalidSummary: invalidSummary.rows, invalidSummarySample: invalidSummarySample.rows, duplicateKeys: duplicateKeys.rows, invalidSample: invalidSample.rows, coverage: coverage.rows });
   }

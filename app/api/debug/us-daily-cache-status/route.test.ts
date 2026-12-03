@@ -36,6 +36,8 @@ describe("GET /api/debug/us-daily-cache-status", () => {
     expect(JSON.stringify(body)).not.toContain("private");
     expect(JSON.stringify(body)).not.toContain("do not expose raw error");
     expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(String(mocks.query.mock.calls[0][0])).toContain("is_dr");
+    expect(String(mocks.query.mock.calls[0][0])).toContain("is_inverse");
   });
 
   it("returns a non-sensitive unavailable response when diagnostics cannot be loaded", async () => {

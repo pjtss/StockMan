@@ -2,6 +2,7 @@ import { Client } from "pg";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: false });
@@ -32,7 +33,7 @@ const csv = (rows, fields) => [fields.join(","), ...rows.map((row) => fields.map
 try {
   await client.connect();
   const [{ rows: source }, { rows: coverage }] = await Promise.all([
-    client.query(`SELECT c.market,c.code,u.name,u.industry_large_code AS industry_code,c.candle_date,c.fetched_at,c.close,c.volume FROM kr_common_stock_universe u JOIN kr_instrument_universe_candles c ON c.market=u.market AND c.code=u.code WHERE u.enabled=true AND u.instrument_type='COMMON_STOCK' AND c.timeframe='D' AND c.candle_date BETWEEN $1 AND $2 AND c.close>0 AND c.volume>0 ORDER BY c.candle_date,u.market,u.code`, [startDate, endDate]),
+    client.query(`SELECT c.market,c.code,u.name,u.industry_large_code AS industry_code,c.candle_date,c.fetched_at,c.close,c.volume FROM kr_common_stock_universe u JOIN kr_instrument_universe_candles c ON c.market=u.market AND c.code=u.code WHERE ${commonStockEligibilitySql("KR", "u", { requireDailyActive: false })} AND c.timeframe='D' AND c.candle_date BETWEEN $1 AND $2 AND c.close>0 AND c.volume>0 ORDER BY c.candle_date,u.market,u.code`, [startDate, endDate]),
     client.query(`SELECT market,COUNT(*) FILTER(WHERE enabled)::int AS enabled_common FROM kr_common_stock_universe WHERE instrument_type='COMMON_STOCK' GROUP BY market`),
   ]);
 

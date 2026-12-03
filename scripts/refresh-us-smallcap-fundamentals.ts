@@ -1,4 +1,5 @@
 import pg from "pg";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 import { loadLocalEnv } from "./local-env.mjs";
 import { assertInstrumentFundamentalRefreshScopeMatches, fingerprintInstrumentFundamentalRefreshScope } from "../lib/instrument-fundamental-refresh-scope";
 import { fetchKisUsPriceDetail, getKisUsPriceDetailOutput, getKisUsPriceDetailPrice, getKisUsPriceDetailTradingValue } from "../lib/kis-us-price-detail";
@@ -43,11 +44,7 @@ async function main() {
       SELECT u.market,u.code,u.name
       FROM us_common_stock_universe u
       LEFT JOIN instrument_fundamental_snapshots f USING (market,code)
-      WHERE u.enabled=true AND u.instrument_type='COMMON_STOCK'
-        AND u.daily_active=true
-        AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false
-        AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_dr,false)=false
-        AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false
+      WHERE ${commonStockEligibilitySql("US", "u")}
         AND (f.market_cap IS NULL OR (f.currency='USD' AND f.market_cap>0 AND f.market_cap<=$1))
         AND (cardinality($2::text[])>0 OR f.fetched_at IS NULL OR f.fetched_at < NOW()-INTERVAL '1 day')
         AND (cardinality($2::text[])=0 OR u.code=ANY($2::text[]))

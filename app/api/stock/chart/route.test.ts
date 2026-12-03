@@ -38,6 +38,13 @@ beforeEach(() => {
 });
 
 describe("chart fundamentals response", () => {
+  it("uses complete common-stock classification flags when resolving Korean chart eligibility", async () => {
+    await GET(new Request("http://localhost/api/stock/chart?code=005930&market=KR&timeframe=D"));
+    const query = String(poolQuery.mock.calls[0][0]);
+    expect(query).toContain("is_etp");
+    expect(query).toContain("is_warrant");
+    expect(query).toContain("is_preferred");
+  });
   it("includes currency, averages, RVOL, and separate timestamps", async () => {
     const response = await GET(new Request("http://localhost/api/stock/chart?code=005930&market=KR&timeframe=D"));
     const json = await response.json();

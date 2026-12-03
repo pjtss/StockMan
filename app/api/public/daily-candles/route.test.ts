@@ -34,8 +34,13 @@ describe("GET /api/public/daily-candles market aliases", () => {
     expect(query).toContain("latest.open");
     expect(query).toContain(`market IN ('${firstExchange}', '${secondExchange}'`);
     if (market === "US") {
+      expect(query).toContain("u.is_dr");
+      expect(query).toContain("u.is_inverse");
       expect(query).toContain("COALESCE(u.english_name, '') !~*");
       expect(query).toContain("COALESCE(u.name, '') !~*");
+    } else {
+      expect(query).toContain("u.is_preferred");
+      expect(query).toContain("u.managed_issue_code");
     }
     expect(query).toContain("COALESCE(c.trading_value, c.close * c.volume) AS trading_value");
     expect(body.instrument).toEqual({ market: firstExchange, code, name: "Example Corp" });
@@ -58,7 +63,9 @@ describe("GET /api/public/daily-candles market aliases", () => {
     expect(body.metadata.returnedCount).toBe(1);
     expect(body.instrument).toEqual({ market: "NAS", code: "AAPL", name: "Apple Inc." });
     expect(body.metadata.dataUpdatedAt).toBe("2026-10-14T01:00:00.000Z");
-    expect(queryMock.mock.calls[0][0]).toContain("u.instrument_type='COMMON_STOCK'");
+    expect(queryMock.mock.calls[0][0]).toContain("u.instrument_type = 'COMMON_STOCK'");
+    expect(queryMock.mock.calls[0][0]).toContain("u.is_dr");
+    expect(queryMock.mock.calls[0][0]).toContain("u.is_inverse");
     expect(queryMock.mock.calls[0][0]).toContain("COALESCE(u.english_name, '') !~*");
     expect(queryMock.mock.calls[0][0]).toContain("COALESCE(u.name, '') !~*");
   });
@@ -118,9 +125,9 @@ describe("GET /api/public/daily-candles market aliases", () => {
       ],
       page: { offset: 0, pageSize: 2, total: 5, nextOffset: 2 },
     });
-    expect(query).toContain("u.enabled=true");
-    expect(query).toContain("u.instrument_type='COMMON_STOCK'");
-    expect(query).toContain("u.is_etf=false");
+    expect(query).toContain("u.enabled = true");
+    expect(query).toContain("u.instrument_type = 'COMMON_STOCK'");
+    expect(query).toContain("COALESCE(u.is_etf, false) = false");
     expect(query).toContain("COALESCE(u.english_name, '') !~*");
     expect(query).toContain("COALESCE(u.name, '') !~*");
     expect(values).toEqual(["NAS", 2, 0]);

@@ -1,0 +1,4425 @@
+{
+  "generatedAt": "2026-12-02T01:57:47.813Z",
+  "market": "US",
+  "signalDate": "20261201",
+  "source": {
+    "api": "GET /api/public/daily-candles?market=US&codes=...&timeframe=D&limit=20",
+    "sourceType": "OPERATING_DB_CACHE",
+    "snapshotPath": "data/daily-exports/production-daily-us-cached-candles-20261202.json.gz",
+    "snapshotSha256": "0d4bb68dfcf20f4032b117d7ca94ff37a6c44fee86b26e585e2c2d08785e7b38",
+    "snapshotGzipBytes": 3001793,
+    "snapshotRawBytes": 15678220,
+    "retrievedAt": "2026-12-02T01:54:14.7388215Z",
+    "officialUniverseApi": "GET /api/public/daily-candles?market=US&universe=true&pageSize=100",
+    "officialActiveCommonStockUniverseCount": 5011,
+    "batchRequestCount": 51,
+    "requestedUniverseCount": 5011,
+    "returnedWithCandles": 4925,
+    "latestDateCounts": {
+      "20261201": 4820,
+      "stale": {
+        "20260819": 19,
+        "20260821": 1,
+        "20260828": 10,
+        "20260914": 1,
+        "20260929": 3,
+        "20261001": 3,
+        "20261005": 2,
+        "20261006": 2,
+        "20261007": 3,
+        "20261008": 3,
+        "20261009": 1,
+        "20261012": 3,
+        "20261013": 4,
+        "20261014": 2,
+        "20261016": 2,
+        "20261019": 1,
+        "20261020": 2,
+        "20261021": 1,
+        "20261022": 2,
+        "20261026": 4,
+        "20261027": 2,
+        "20261030": 3,
+        "20261102": 6,
+        "20261103": 1,
+        "20261104": 1,
+        "20261105": 1,
+        "20261106": 3,
+        "20261109": 5,
+        "20261110": 4,
+        "20261112": 2,
+        "20261113": 2,
+        "20261116": 3,
+        "20261117": 3
+      }
+    },
+    "missingCandleRecordCount": 86,
+    "missingCandleCodes": [
+      "AUXX",
+      "CECO",
+      "DCM",
+      "DDS",
+      "EDVA",
+      "ET",
+      "HLSQ",
+      "HOST",
+      "IBOC",
+      "NSTR",
+      "OBK",
+      "PAAI",
+      "SUN",
+      "SUNC",
+      "TCBI",
+      "USAC",
+      "VJET",
+      "ACCV",
+      "ADBT",
+      "ADRX",
+      "AIOK",
+      "AMRO",
+      "ATTT",
+      "AXNX",
+      "BBCI",
+      "BDAI",
+      "BMMX",
+      "BRTM",
+      "BTLN",
+      "CTY",
+      "DAVI",
+      "DRK",
+      "EOCN",
+      "ESYN",
+      "ETRA",
+      "FBDT",
+      "FFR",
+      "FGC",
+      "GIXI",
+      "GOW",
+      "HUCK",
+      "IAM",
+      "IRLA",
+      "KRSA",
+      "LCU",
+      "LUMN",
+      "LYCA",
+      "NANO",
+      "NWCL",
+      "NXAT",
+      "NXDR",
+      "OIG",
+      "ONEN",
+      "OPAD",
+      "OPNW",
+      "PSQL",
+      "QNBC",
+      "RNTZ",
+      "RTSN",
+      "RZAI",
+      "SAIQ",
+      "SGRX",
+      "SRTM",
+      "SVIA",
+      "SWRD",
+      "TBCV",
+      "TRBG",
+      "TREO",
+      "TRT",
+      "TRXB",
+      "VAI",
+      "WCCB",
+      "WORX",
+      "WQEY",
+      "XIII",
+      "XLAB",
+      "YFOR",
+      "ASBH",
+      "HOS",
+      "IIPR/B",
+      "IVAI",
+      "KHC",
+      "LYNX",
+      "SKYD",
+      "VYLR",
+      "XTND"
+    ],
+    "returnedCandleCountDistribution": {
+      "20": 4925,
+      "under20": 0,
+      "over20": 0
+    },
+    "dec1FetchedAtRange": {
+      "earliest": "2026-12-02T00:31:18.905Z",
+      "latest": "2026-12-02T00:57:12.605Z"
+    }
+  },
+  "rules": {
+    "minimumValidCandles": 15,
+    "minimumTurnoverUSD": 10000000,
+    "relativeVolume": "2026-12-01 volume / median volume of previous 10 completed candles >= 1.2",
+    "minimumCloseLocation": 0.6,
+    "trend": "close > EMA5 > EMA10; EMA over all 20 available candles, first close seed",
+    "breakout": "close >= maximum high of previous five candles; extension <= 8%",
+    "dailyReturnPct": [
+      0,
+      8
+    ],
+    "minimumPriceUSD": 2,
+    "ranking": "Heuristic: RVOL capped at 4x 20pts; turnover normalized to 6x $10M floor 20pts; close location 25pts; breakout extension capped at 5% 10pts; daily return capped at 8% 12pts. Not calibrated to forward returns."
+  },
+  "scope": {
+    "latestDateUniverseCount": 4820,
+    "funnel": [
+      {
+        "stage": "latestDate",
+        "passed": 4820
+      },
+      {
+        "stage": "minimumBars",
+        "passed": 4820
+      },
+      {
+        "stage": "turnover",
+        "passed": 2027
+      },
+      {
+        "stage": "relativeVolume",
+        "passed": 184
+      },
+      {
+        "stage": "closeLocation",
+        "passed": 89
+      },
+      {
+        "stage": "emaTrend",
+        "passed": 64
+      },
+      {
+        "stage": "previousFiveHighBreakout",
+        "passed": 43
+      },
+      {
+        "stage": "dailyReturn",
+        "passed": 36
+      },
+      {
+        "stage": "minimumPrice",
+        "passed": 36
+      }
+    ],
+    "candidateCount": 36
+  },
+  "candidates": [
+    {
+      "market": "NAS",
+      "code": "ALGM",
+      "name": "알레그로 마이크로시스템스",
+      "signalDate": "20261201",
+      "price": 31.42,
+      "currency": "USD",
+      "turnover": 148141934,
+      "volume": 4723413,
+      "relativeVolume": 1.9724787480135477,
+      "closeLocation": 0.8195488721804515,
+      "previousFiveHigh": 29.765,
+      "breakoutExtensionPct": 5.5602217369393525,
+      "dailyReturnPct": 7.750342935528121,
+      "ema5": 29.33802458983182,
+      "ema10": 29.019878954739355,
+      "score": 71.9766299478712,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:32:31.128Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:51:40.003Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:51:40.003Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:51:40.003Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LSCC",
+      "name": "래티스 세미컨덕터",
+      "signalDate": "20261201",
+      "price": 121.81,
+      "currency": "USD",
+      "turnover": 328623268,
+      "volume": 2733122,
+      "relativeVolume": 1.2993294703816736,
+      "closeLocation": 0.9889975550122245,
+      "previousFiveHigh": 115.89,
+      "breakoutExtensionPct": 5.108292346190346,
+      "dailyReturnPct": 6.467966086880517,
+      "ema5": 112.03792775240481,
+      "ema10": 109.87760872582464,
+      "score": 70.92353535753476,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-25T07:18:09.31Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-12-02T00:46:32.749Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-12-02T00:46:32.748Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:46:32.748Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:46:32.748Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:46:32.748Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:46:32.749Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NVMI",
+      "name": "노바",
+      "signalDate": "20261201",
+      "price": 341.32,
+      "currency": "USD",
+      "turnover": 104023195,
+      "volume": 307349,
+      "relativeVolume": 1.4605239085239086,
+      "closeLocation": 0.9750283768444951,
+      "previousFiveHigh": 326.52,
+      "breakoutExtensionPct": 4.532647311037619,
+      "dailyReturnPct": 6.072471875194241,
+      "ema5": 319.1577127820586,
+      "ema10": 313.0944323172331,
+      "score": 69.85233139859851,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-25T07:15:57.207Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-12-02T00:44:58.911Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-12-02T00:44:58.91Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:44:58.91Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:44:58.91Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:44:58.91Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:44:58.911Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "SN",
+      "name": "샤크닌자",
+      "signalDate": "20261201",
+      "price": 240.42,
+      "currency": "USD",
+      "turnover": 2725998508,
+      "volume": 11343226,
+      "relativeVolume": 7.3298671758635505,
+      "closeLocation": 0.9492119089316953,
+      "previousFiveHigh": 238.9899,
+      "breakoutExtensionPct": 0.598393488595117,
+      "dailyReturnPct": 2.0025456088247795,
+      "ema5": 234.79048899483135,
+      "ema10": 230.52564288530655,
+      "score": 67.93090311371978,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:44:27.506Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:37:13.608Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:37:13.607Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:37:13.607Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:37:13.608Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "IPGP",
+      "name": "IPG 포토닉스",
+      "signalDate": "20261201",
+      "price": 71.06,
+      "currency": "USD",
+      "turnover": 42177939,
+      "volume": 596073,
+      "relativeVolume": 1.5442165679844873,
+      "closeLocation": 0.880952380952381,
+      "previousFiveHigh": 66.58,
+      "breakoutExtensionPct": 6.728747371583066,
+      "dailyReturnPct": 7.341389728096681,
+      "ema5": 66.11628261651731,
+      "ema10": 65.30857154053925,
+      "score": 64.81628995587698,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:35:26.028Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:53:51.529Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:53:51.478Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:53:51.529Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NTAP",
+      "name": "넷앱",
+      "signalDate": "20261201",
+      "price": 179.74,
+      "currency": "USD",
+      "turnover": 463002071,
+      "volume": 2634510,
+      "relativeVolume": 1.373013775948142,
+      "closeLocation": 0.9795275590551188,
+      "previousFiveHigh": 176.67,
+      "breakoutExtensionPct": 1.737703062206375,
+      "dailyReturnPct": 6.229314420803789,
+      "ema5": 172.4558211911021,
+      "ema10": 172.03719180316483,
+      "score": 64.17263561173712,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:36:31.244Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:55:19.73Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:55:19.729Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:55:19.73Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "REPL",
+      "name": "레플리뮨 그룹",
+      "signalDate": "20261201",
+      "price": 25.35,
+      "currency": "USD",
+      "turnover": 75213724,
+      "volume": 3009698,
+      "relativeVolume": 1.5057034867287185,
+      "closeLocation": 0.8839285714285724,
+      "previousFiveHigh": 24.47,
+      "breakoutExtensionPct": 3.5962402942378624,
+      "dailyReturnPct": 4.235197368421062,
+      "ema5": 23.44970632501405,
+      "ema10": 22.444368546815518,
+      "score": 63.17200836046523,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:37:26.317Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:56:14.704Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:56:14.702Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:56:14.704Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ARXS",
+      "name": "아크시스",
+      "signalDate": "20261201",
+      "price": 55.19,
+      "currency": "USD",
+      "turnover": 57149726,
+      "volume": 1039947,
+      "relativeVolume": 1.808315720194091,
+      "closeLocation": 0.8750913075237393,
+      "previousFiveHigh": 53.8966,
+      "breakoutExtensionPct": 2.3997803200944023,
+      "dailyReturnPct": 4.5265151515151425,
+      "ema5": 52.85504310354119,
+      "ema10": 52.172403619095945,
+      "score": 61.55810332319212,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:44:13.587Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:37:01.529Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:37:01.529Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:37:01.529Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:37:01.529Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "GTLB",
+      "name": "깃랩",
+      "signalDate": "20261201",
+      "price": 47.57,
+      "currency": "USD",
+      "turnover": 251415616,
+      "volume": 5341897,
+      "relativeVolume": 2.4445434422782375,
+      "closeLocation": 0.8831460674157313,
+      "previousFiveHigh": 47.2,
+      "breakoutExtensionPct": 0.7838983050847403,
+      "dailyReturnPct": 2.9208135006490776,
+      "ema5": 46.130366167159536,
+      "ema10": 45.926262285780375,
+      "score": 60.25038575792756,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:28:15.412Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:49:18.189Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:49:18.188Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:49:18.189Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "VCTR",
+      "name": "빅토리 캐피털 홀딩스",
+      "signalDate": "20261201",
+      "price": 125.7,
+      "currency": "USD",
+      "turnover": 98429261,
+      "volume": 743870,
+      "relativeVolume": 1.5288743647845278,
+      "closeLocation": 0.9247058823529428,
+      "previousFiveHigh": 123.135,
+      "breakoutExtensionPct": 2.0830795468388397,
+      "dailyReturnPct": 3.363210262313965,
+      "ema5": 120.69896177556063,
+      "ema10": 119.29439698475129,
+      "score": 59.97299336989484,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:38:37.608Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:32:05.516Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:32:05.515Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:32:05.515Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:32:05.516Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MRVL",
+      "name": "마벨 테크놀로지 그룹",
+      "signalDate": "20261201",
+      "price": 153.67,
+      "currency": "USD",
+      "turnover": 5501823480,
+      "volume": 36056079,
+      "relativeVolume": 1.2674660996359541,
+      "closeLocation": 0.7836224054591976,
+      "previousFiveHigh": 149.98,
+      "breakoutExtensionPct": 2.4603280437391684,
+      "dailyReturnPct": 6.030497481542807,
+      "ema5": 144.34142799722537,
+      "ema10": 143.75272641666083,
+      "score": 59.89429294445226,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:36:14.614Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:55:06.315Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:55:06.308Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:55:06.315Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NDSN",
+      "name": "노드슨",
+      "signalDate": "20261201",
+      "price": 334.99,
+      "currency": "USD",
+      "turnover": 110824093,
+      "volume": 332351,
+      "relativeVolume": 1.4139888106532792,
+      "closeLocation": 0.9440665154950864,
+      "previousFiveHigh": 328.46,
+      "breakoutExtensionPct": 1.9880655178712958,
+      "dailyReturnPct": 3.0801895501261667,
+      "ema5": 326.6124827763821,
+      "ema10": 324.14490180842836,
+      "score": 59.2680223015754,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:57:21.905Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:57:21.904Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:43:05.016Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:43:05.015Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:43:05.015Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:43:05.016Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SBGI",
+      "name": "싱클레어",
+      "signalDate": "20261201",
+      "price": 16.91,
+      "currency": "USD",
+      "turnover": 13603494,
+      "volume": 823717,
+      "relativeVolume": 1.6546815049918644,
+      "closeLocation": 0.9400000000000001,
+      "previousFiveHigh": 15.8488,
+      "breakoutExtensionPct": 6.6957750744535804,
+      "dailyReturnPct": 7.2289156626506035,
+      "ema5": 15.739978504948235,
+      "ema10": 15.205371147683485,
+      "score": 57.15127901893523,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:42:08.811Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:42:08.81Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:42:08.81Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:42:08.811Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "JCI",
+      "name": "존슨 콘트롤즈 인터내셔널",
+      "signalDate": "20261201",
+      "price": 143.21,
+      "currency": "USD",
+      "turnover": 1005938045,
+      "volume": 7046187,
+      "relativeVolume": 1.6227506551802797,
+      "closeLocation": 0.883435582822087,
+      "previousFiveHigh": 141.13,
+      "breakoutExtensionPct": 1.4738184652448139,
+      "dailyReturnPct": 2.4611862345281565,
+      "ema5": 139.5482139492714,
+      "ema10": 138.77352878936796,
+      "score": 56.839059128735435,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:54:26.711Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:54:26.71Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:41:45.618Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:41:45.617Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:41:45.617Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:41:45.618Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ACLS",
+      "name": "액셀리스 테크놀로지스",
+      "signalDate": "20261201",
+      "price": 110.29,
+      "currency": "USD",
+      "turnover": 105235273,
+      "volume": 953351,
+      "relativeVolume": 2.6755472608890885,
+      "closeLocation": 0.6424361493123788,
+      "previousFiveHigh": 109.305,
+      "breakoutExtensionPct": 0.9011481633959928,
+      "dailyReturnPct": 3.3742618802137025,
+      "ema5": 104.64002212145095,
+      "ema10": 102.47447414431622,
+      "score": 56.30232918436746,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:54:43.84Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:54:43.839Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:41:56.91Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:41:56.909Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:41:56.909Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:41:56.91Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MWH",
+      "name": "솔브 에너지",
+      "signalDate": "20261201",
+      "price": 28.19,
+      "currency": "USD",
+      "turnover": 110907585,
+      "volume": 4040544,
+      "relativeVolume": 1.9318844238404516,
+      "closeLocation": 0.9162995594713667,
+      "previousFiveHigh": 28.18,
+      "breakoutExtensionPct": 0.03548616039745767,
+      "dailyReturnPct": 2.1376811594202794,
+      "ema5": 27.3129842150312,
+      "ema10": 27.03034541837359,
+      "score": 55.84440516591175,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:30:22.018Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:50:09.306Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:50:09.306Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:50:09.306Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "VRSN",
+      "name": "베리사인",
+      "signalDate": "20261201",
+      "price": 327.87,
+      "currency": "USD",
+      "turnover": 400154606,
+      "volume": 1225463,
+      "relativeVolume": 1.2595599167257236,
+      "closeLocation": 0.9987389659520819,
+      "previousFiveHigh": 324.665,
+      "breakoutExtensionPct": 0.9871713920502678,
+      "dailyReturnPct": 1.4260966404751718,
+      "ema5": 321.76837786771887,
+      "ema10": 317.8074512833129,
+      "score": 55.37976147724395,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:38:02.306Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:31:35.933Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:31:35.918Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:31:35.918Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:31:35.933Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ACMR",
+      "name": "ACM 리서치",
+      "signalDate": "20261201",
+      "price": 47.23,
+      "currency": "USD",
+      "turnover": 80264414,
+      "volume": 1715924,
+      "relativeVolume": 1.2456432315420127,
+      "closeLocation": 0.9476439790575909,
+      "previousFiveHigh": 47.23,
+      "breakoutExtensionPct": 0,
+      "dailyReturnPct": 3.529153879877245,
+      "ema5": 44.75369529289403,
+      "ema10": 44.403359899774586,
+      "score": 55.2130464539657,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:28:16.412Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:49:18.59Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:49:18.589Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:49:18.59Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "BEP",
+      "name": "브룩필드 리뉴어블 파트너스",
+      "signalDate": "20261201",
+      "price": 33.73,
+      "currency": "USD",
+      "turnover": 50920222,
+      "volume": 1539443,
+      "relativeVolume": 1.4946353275163862,
+      "closeLocation": 0.8897178073305211,
+      "previousFiveHigh": 33,
+      "breakoutExtensionPct": 2.2121212121211986,
+      "dailyReturnPct": 2.6163675083662907,
+      "ema5": 32.11109667682892,
+      "ema10": 31.32054562800311,
+      "score": 55.03832284097012,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:39:32.017Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:32:37.509Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:32:37.508Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:32:37.508Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:32:37.509Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "MDB",
+      "name": "몽고DB",
+      "signalDate": "20261201",
+      "price": 336,
+      "currency": "USD",
+      "turnover": 598859757,
+      "volume": 1787163,
+      "relativeVolume": 1.5240424117583602,
+      "closeLocation": 0.8871340523882912,
+      "previousFiveHigh": 333.72,
+      "breakoutExtensionPct": 0.6832074793239773,
+      "dailyReturnPct": 2.4733904663149175,
+      "ema5": 323.7208236891674,
+      "ema10": 319.227087279633,
+      "score": 54.87506402661941,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:36:02.645Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:54:45.518Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:54:45.517Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:54:45.518Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "XNCR",
+      "name": "젠코",
+      "signalDate": "20261201",
+      "price": 41.16,
+      "currency": "USD",
+      "turnover": 81359378,
+      "volume": 1978678,
+      "relativeVolume": 1.506493288961066,
+      "closeLocation": 0.7014925373134319,
+      "previousFiveHigh": 40.09,
+      "breakoutExtensionPct": 2.66899476178597,
+      "dailyReturnPct": 2.951475737868936,
+      "ema5": 39.2155023898422,
+      "ema10": 37.90020459586189,
+      "score": 54.83498300801647,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:38:23.409Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:31:52.715Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:31:52.711Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:31:52.711Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:31:52.715Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ALMR",
+      "name": "알라마 바이오사이언스",
+      "signalDate": "20261201",
+      "price": 30.47,
+      "currency": "USD",
+      "turnover": 24646931,
+      "volume": 823978,
+      "relativeVolume": 1.7768524288970498,
+      "closeLocation": 0.8142857142857143,
+      "previousFiveHigh": 29.73,
+      "breakoutExtensionPct": 2.4890682811974374,
+      "dailyReturnPct": 7.553829862336747,
+      "ema5": 29.188713576933896,
+      "ema10": 29.187495077410986,
+      "score": 53.765930024194766,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:32:39.22Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:57:07.841Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:57:07.84Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:57:07.841Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LLYVK",
+      "name": "리버티 라이브 C",
+      "signalDate": "20261201",
+      "price": 112.26,
+      "currency": "USD",
+      "turnover": 71520266,
+      "volume": 637141,
+      "relativeVolume": 1.644960743967015,
+      "closeLocation": 0.6929824561403529,
+      "previousFiveHigh": 110.19,
+      "breakoutExtensionPct": 1.8785733732643584,
+      "dailyReturnPct": 2.4924678170364256,
+      "ema5": 109.51811028118686,
+      "ema10": 108.28947815039743,
+      "score": 53.045213595427256,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:50:27.106Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:50:27.104Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:40:24.748Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:40:24.747Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:40:24.747Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:40:24.748Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "PGEN",
+      "name": "프레시젠",
+      "signalDate": "20261201",
+      "price": 4.99,
+      "currency": "USD",
+      "turnover": 44120395,
+      "volume": 8823933,
+      "relativeVolume": 1.9248004591286,
+      "closeLocation": 0.6195652173913047,
+      "previousFiveHigh": 4.9,
+      "breakoutExtensionPct": 1.8367346938775508,
+      "dailyReturnPct": 5.608465608465618,
+      "ema5": 4.751873211331372,
+      "ema10": 4.645654864058138,
+      "score": 51.906098864212474,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:37:02.708Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:55:41.039Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:55:41.036Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:55:41.039Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "TECH",
+      "name": "바이오 테크네",
+      "signalDate": "20261201",
+      "price": 72.99,
+      "currency": "USD",
+      "turnover": 358860591,
+      "volume": 4919583,
+      "relativeVolume": 1.4084522889289701,
+      "closeLocation": 0.9411764705882057,
+      "previousFiveHigh": 72.935,
+      "breakoutExtensionPct": 0.07540961129772761,
+      "dailyReturnPct": 0.15093304061470914,
+      "ema5": 72.86137612960476,
+      "ema10": 72.80558513057876,
+      "score": 50.948891992867516,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:40:02.812Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:56:45.712Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:56:45.708Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:56:45.712Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "IRDM",
+      "name": "이리디움 커뮤니케이션스",
+      "signalDate": "20261201",
+      "price": 45.93,
+      "currency": "USD",
+      "turnover": 53422728,
+      "volume": 1163296,
+      "relativeVolume": 1.9789077949638298,
+      "closeLocation": 0.6497695852534542,
+      "previousFiveHigh": 45.18,
+      "breakoutExtensionPct": 1.6600265604249653,
+      "dailyReturnPct": 2.1347565043362327,
+      "ema5": 44.621755304350984,
+      "ema10": 44.3108698314345,
+      "score": 50.46854248350979,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:35:26.419Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:53:52.117Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:53:51.812Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:53:52.117Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "TAC",
+      "name": "트랜스알타",
+      "signalDate": "20261201",
+      "price": 13.66,
+      "currency": "USD",
+      "turnover": 24629774,
+      "volume": 1806326,
+      "relativeVolume": 1.247658730912488,
+      "closeLocation": 0.9800000000000004,
+      "previousFiveHigh": 13.2757,
+      "breakoutExtensionPct": 2.8947626113877245,
+      "dailyReturnPct": 3.321256495397429,
+      "ema5": 13.187448742224028,
+      "ema10": 13.040001195174376,
+      "score": 49.71962828710072,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:37:21.677Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:37:21.676Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:37:21.676Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:37:21.677Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "FOSL",
+      "name": "파슬 그룹",
+      "signalDate": "20261201",
+      "price": 9.66,
+      "currency": "USD",
+      "turnover": 15687548,
+      "volume": 1654558,
+      "relativeVolume": 1.527644361717254,
+      "closeLocation": 0.8695652173913044,
+      "previousFiveHigh": 9.31,
+      "breakoutExtensionPct": 3.759398496240607,
+      "dailyReturnPct": 4.432432432432432,
+      "ema5": 8.914908000542017,
+      "ema10": 8.537792382876624,
+      "score": 48.77398055116541,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:54:12.304Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:54:12.113Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:41:39.641Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:41:39.639Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:41:39.639Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:41:39.641Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "OBX",
+      "name": "옵시디언 테라퓨틱스",
+      "signalDate": "20261201",
+      "price": 17.06,
+      "currency": "USD",
+      "turnover": 14076153,
+      "volume": 820263,
+      "relativeVolume": 1.524591489373566,
+      "closeLocation": 0.6804511278195483,
+      "previousFiveHigh": 16.34,
+      "breakoutExtensionPct": 4.4063647490820035,
+      "dailyReturnPct": 5.634674922600613,
+      "ema5": 15.35652765833284,
+      "ema10": 14.339576578265499,
+      "score": 46.59102852442146,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:30:43.026Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:57:00.409Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:57:00.408Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:57:00.409Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "STOK",
+      "name": "스토케 테라퓨틱스",
+      "signalDate": "20261201",
+      "price": 37.81,
+      "currency": "USD",
+      "turnover": 45104666,
+      "volume": 1198240,
+      "relativeVolume": 1.646273270591468,
+      "closeLocation": 0.744034707158353,
+      "previousFiveHigh": 37.53,
+      "breakoutExtensionPct": 0.7460698108180175,
+      "dailyReturnPct": 1.886284020479656,
+      "ema5": 35.55709860493036,
+      "ema10": 33.00029125639905,
+      "score": 46.18868835093835,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:37:57.011Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:31:32.402Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:31:32.325Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:31:32.325Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:31:32.402Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ATEC",
+      "name": "알파텍 홀딩스",
+      "signalDate": "20261201",
+      "price": 7.44,
+      "currency": "USD",
+      "turnover": 28182363,
+      "volume": 3805374,
+      "relativeVolume": 1.4897155138328315,
+      "closeLocation": 0.9230769230769247,
+      "previousFiveHigh": 7.38,
+      "breakoutExtensionPct": 0.8130081300813163,
+      "dailyReturnPct": 1.9178082191780854,
+      "ema5": 7.274699143131793,
+      "ema10": 7.1978048720070555,
+      "score": 44.422350235017035,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:40:14.813Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:32:59.92Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:32:59.917Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:32:59.917Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:32:59.92Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "LMB",
+      "name": "림바흐 홀딩스",
+      "signalDate": "20261201",
+      "price": 57.74,
+      "currency": "USD",
+      "turnover": 10349594,
+      "volume": 180556,
+      "relativeVolume": 1.5271976790411665,
+      "closeLocation": 0.8520573277854836,
+      "previousFiveHigh": 57,
+      "breakoutExtensionPct": 1.2982456140350873,
+      "dailyReturnPct": 4.696282864913881,
+      "ema5": 55.855552199770216,
+      "ema10": 55.44436034912169,
+      "score": 42.028201781950585,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:35:52.609Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:54:30.011Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:54:30.009Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:54:30.011Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "NWPX",
+      "name": "NWPX 인프라스트럭처",
+      "signalDate": "20261201",
+      "price": 91.31,
+      "currency": "USD",
+      "turnover": 11290994,
+      "volume": 124116,
+      "relativeVolume": 1.4706645575244832,
+      "closeLocation": 0.8945102260495166,
+      "previousFiveHigh": 90.58,
+      "breakoutExtensionPct": 0.8059174210642617,
+      "dailyReturnPct": 3.8262550457672573,
+      "ema5": 89.0116759276336,
+      "ema10": 88.73080246234315,
+      "score": 40.830960516306405,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:36:35.51Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:55:24.214Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:55:24.207Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:55:24.214Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NYS",
+      "code": "CTS",
+      "name": "CTS",
+      "signalDate": "20261201",
+      "price": 60.92,
+      "currency": "USD",
+      "turnover": 12375202,
+      "volume": 203390,
+      "relativeVolume": 1.3400404535541808,
+      "closeLocation": 0.799127392111972,
+      "previousFiveHigh": 60.1899,
+      "breakoutExtensionPct": 1.2129942066692267,
+      "dailyReturnPct": 3.201761816025761,
+      "ema5": 59.06953105857377,
+      "ema10": 58.80649342142526,
+      "score": 38.03208554128064,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-25T07:16:44.917Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-25T07:16:44.916Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-12-02T00:45:33.613Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:45:33.613Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:45:33.613Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:45:33.613Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:45:33.613Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "ARDX",
+      "name": "아델릭스",
+      "signalDate": "20261201",
+      "price": 3.24,
+      "currency": "USD",
+      "turnover": 20507344,
+      "volume": 6207598,
+      "relativeVolume": 1.3582454480897506,
+      "closeLocation": 0.8636363636363664,
+      "previousFiveHigh": 3.23,
+      "breakoutExtensionPct": 0.3095975232198178,
+      "dailyReturnPct": 0.9345794392523477,
+      "ema5": 3.16764143190854,
+      "ema10": 3.13256662980566,
+      "score": 37.238981870009404,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T00:51:12.118Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T00:51:07.928Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-12-02T00:40:27.741Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:40:27.739Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:40:27.739Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:40:27.741Z",
+          "returnedCount": 20
+        }
+      }
+    },
+    {
+      "market": "NAS",
+      "code": "SWIM",
+      "name": "라탐 그룹",
+      "signalDate": "20261201",
+      "price": 8.68,
+      "currency": "USD",
+      "turnover": 12278242,
+      "volume": 1412112,
+      "relativeVolume": 1.61970190443255,
+      "closeLocation": 0.7252747252747254,
+      "previousFiveHigh": 8.655,
+      "breakoutExtensionPct": 0.2888503755055005,
+      "dailyReturnPct": 1.2835472578763163,
+      "ema5": 8.467025749809189,
+      "ema10": 8.327105597325255,
+      "score": 32.82614662518969,
+      "gates": {
+        "minimumBars": true,
+        "turnover": true,
+        "relativeVolume": true,
+        "closeLocation": true,
+        "emaTrend": true,
+        "previousFiveHighBreakout": true,
+        "dailyReturn": true,
+        "minimumPrice": true
+      },
+      "timeframeMeta": {
+        "daily": {
+          "usedCandles": [
+            {
+              "tradingDate": "20261103",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261104",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261105",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261106",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261109",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261110",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261111",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261112",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261113",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261116",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261117",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261118",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261119",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261120",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261123",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261124",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261125",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261127",
+              "fetchedAt": "2026-11-30T11:27:50.222Z"
+            },
+            {
+              "tradingDate": "20261130",
+              "fetchedAt": "2026-12-02T00:49:04.816Z"
+            },
+            {
+              "tradingDate": "20261201",
+              "fetchedAt": "2026-12-02T00:49:04.815Z"
+            }
+          ],
+          "latestCandleDate": "20261201",
+          "dataUpdatedAt": "2026-12-02T00:49:04.816Z",
+          "returnedCount": 20
+        }
+      }
+    }
+  ]
+}

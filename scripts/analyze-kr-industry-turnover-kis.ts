@@ -4,6 +4,7 @@ import pg from "pg";
 import { readLocalEnvFile } from "./local-env.mjs";
 import { isValidCompactCalendarDateRange } from "../lib/calendar-date-quality.mjs";
 import { getAccessToken } from "../lib/kis-token.ts";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 async function main() {
 const root = process.cwd();
@@ -26,7 +27,7 @@ await client.query("SET default_transaction_read_only = on");
 const { rows: universe } = await client.query(`
   SELECT market, code, name, standard_code, industry_large_code
   FROM kr_common_stock_universe
-  WHERE enabled = TRUE AND instrument_type = 'COMMON_STOCK'
+  WHERE ${commonStockEligibilitySql("KR", undefined, { requireDailyActive: false })}
   ORDER BY market, code
 `);
 await client.end();

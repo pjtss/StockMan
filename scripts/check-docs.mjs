@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createHash, createHmac } from "node:crypto";
 import { findMissingForwardOperationalColumns, findMissingForwardOperationalIndexes, findMissingForwardOperationalTables, findMissingOperationalColumnTables, findMissingOperationalRelations, parseOperationalSchemaTables, parseOperationalSchemaViews } from "./operational-schema-migration-audit.mjs";
 import { decisionLedgerRecordHash, jcsStringify as decisionLedgerJcsStringify, parseJsonRejectingDuplicateKeys, renderDecisionEvidenceLedger, validateDecisionLedger } from "./disclosure-decision-ledger.mjs";
+import { containsLiteralPowerShellNewline, findLatestDatedEntry } from "./development-log-contract.mjs";
 
 const root = process.cwd();
 function collectSourceFiles(directory) {
@@ -41,6 +42,7 @@ const required = [
   "docs/official/README.md",
   "docs/architecture/code-structure.md",
   "docs/architecture/documentation-and-srp.md",
+  "docs/architecture/document-architecture-assessment.md",
   "docs/architecture/project-architecture.md",
   "docs/architecture/feature-inventory.md",
   "docs/architecture/external-request-boundaries.md",
@@ -94,12 +96,14 @@ if (contractFailures.length) {
 }
 
 const developmentLog = readFileSync(join(root, "DEVELOPMENT_LOG.md"), "utf8");
-const datedHeadings = [...developmentLog.matchAll(/^## \[[^\r\n]+\]/gm)];
-// The log is newest-first. Inspect only the first dated entry and bound it at
-// the next dated entry so historical notes cannot satisfy today's checklist.
-const latestEntryStart = datedHeadings[0]?.index ?? -1;
-const latestEntryEnd = developmentLog.indexOf("\n## [", latestEntryStart + 1) >= 0 ? developmentLog.indexOf("\n## [", latestEntryStart + 1) : developmentLog.length;
-const latestEntry = latestEntryStart >= 0 ? developmentLog.slice(latestEntryStart, latestEntryEnd) : "";
+if (containsLiteralPowerShellNewline(developmentLog)) {
+  console.error("DEVELOPMENT_LOG.md: literal PowerShell newline escape found; use actual Markdown line breaks.");
+  process.exit(1);
+}
+// Accept both established dated heading forms and select by date so a newer
+// legacy heading cannot be skipped in favor of an older fully populated entry.
+const latestDatedEntry = findLatestDatedEntry(developmentLog);
+const latestEntry = latestDatedEntry?.content ?? "";
 const latestEntryContract = [
   "### 목표",
   "### 반영",

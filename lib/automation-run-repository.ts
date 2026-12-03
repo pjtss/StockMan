@@ -9,6 +9,7 @@ import { notifyAutomationCompletion } from "@/lib/automation-completion-discord"
 // universe. Keep stale recovery above the cron request ceiling so an active
 // worker is never falsely finalized while it is still processing.
 const STALE_RUN_AFTER_SECONDS = 2 * 60 * 60;
+export const DAILY_CACHE_STALE_RUN_AFTER_SECONDS = STALE_RUN_AFTER_SECONDS;
 // Fundamentals refresh is an isolated, measured long-running systemd job. Other
 // automation starts must not mark its live run abandoned at the generic 2-hour
 // threshold while the dedicated service is still waiting for its HTTP result.
@@ -20,7 +21,7 @@ export function buildStaleRunReconciliationQuery() {
     text: `UPDATE automation_runs
           SET status = 'FAILED',
               finished_at = COALESCE(finished_at, NOW()),
-              summary = jsonb_build_object(
+              summary = COALESCE(summary, '{}'::jsonb) || jsonb_build_object(
                 'diagnostics', jsonb_build_object(
                   'errorCode', 'AUTOMATION_RUN_STALE',
                   'message', 'The worker stopped before finalizing the run'
@@ -35,6 +36,17 @@ export function buildStaleRunReconciliationQuery() {
         RETURNING module_key, market, timeframe, started_at`,
     values: [STALE_RUN_AFTER_SECONDS, FUNDAMENTALS_STALE_RUN_AFTER_SECONDS],
   };
+}
+
+/** Persist bounded worker progress without replacing the run's existing summary. */
+export async function updateAutomationRunProgress(id: number | undefined, progress: Record<string, unknown>) {
+  if (!id) return;
+  await getPool().query(
+    `UPDATE automation_runs
+        SET summary = COALESCE(summary, '{}'::jsonb) || jsonb_build_object('progress', $2::jsonb)
+      WHERE id = $1 AND status = 'RUNNING'`,
+    [id, JSON.stringify({ ...progress, heartbeatAt: new Date().toISOString() })],
+  );
 }
 
 export type AutomationRunDimensions = {

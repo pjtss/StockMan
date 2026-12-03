@@ -1,5 +1,6 @@
 import "./load-local-env.mjs";
 import { Client } from "pg";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const market = process.env.MARKET === "US" ? "US" : "KR";
 const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
@@ -20,7 +21,7 @@ const signal = (rows, index, minCloseLocation, maxEmaDistance) => {
 const outcome = (rows, index) => { const entryRow = rows[index + 1]; if (!entryRow || entryRow.open <= 0) return null; const entry = entryRow.open; const end = Math.min(rows.length - 1, index + 1); const up = rows[index + 1].high >= entry * 1.01, down = rows[index + 1].low <= entry * 0.995; if (up && down) return -0.005 - fee; if (up) return 0.01 - fee; if (down) return -0.005 - fee; return rows[end].close / entry - 1 - fee; };
 const client = new Client({ connectionString: process.env.DATABASE_URL }); await client.connect();
 try {
-  const eligibility = market === "KR" ? "u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_suspended,false)=false" : "u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false";
+  const eligibility = commonStockEligibilitySql(market, "u");
   const result = await client.query(`SELECT c.market,c.code,c.candle_date date,c.open,c.high,c.low,c.close,c.volume FROM ${candlesTable} c JOIN ${universeTable} u ON u.market=c.market AND u.code=c.code WHERE c.timeframe='D' AND c.candle_date >= to_char(CURRENT_DATE - $1::int,'YYYYMMDD') AND c.close>0 AND c.volume>0 AND ${eligibility} ORDER BY c.market,c.code,c.candle_date`, [days]);
   const groups = new Map(); for (const row of result.rows) { const key = `${row.market}:${row.code}`; const list = groups.get(key) ?? []; list.push({ open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close), volume: Number(row.volume) }); groups.set(key, list); }
   const configs = [{ closeLocation: 0, emaDistance: 1 }, { closeLocation: 0.5, emaDistance: 0.03 }, { closeLocation: 0.6, emaDistance: 0.03 }, { closeLocation: 0.75, emaDistance: 0.03 }, { closeLocation: 0.6, emaDistance: 0.05 }];

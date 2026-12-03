@@ -1,3 +1,28 @@
+## [2026-12-03] 배포 후보 테스트 및 문서 게이트 재검증
+### 목표
+- 원격 `oci` 기준 미커밋 변경 후보의 전체 회귀 결과를 확인하고 배포 검증을 이어간다.
+### 반영
+- 후보에 빠져 있던 기존 로컬 `lib/us-daily-price-cache-warm.ts` 구현과 해당 테스트, 공개 일봉 export 구현·라우트 테스트를 반영했다. 기능 충돌 파일은 아직 선택하지 않았다.
+- 기존 로그에서 명령 앞에 잘못 붙은 `` `r` `` 35곳을 정상 Markdown 코드 표기로 복구했다.
+### 검증
+- 관련 Vitest 2개 파일·7개 테스트 통과.
+- 전체 `npm test` 최종 재실행 통과: 306개 파일 중 305개 통과·1개 skip, 1,814개 통과·3개 skip, 후속 node:test 1개 통과. 직전 통합 실행에서 공개 export 테스트 2건이 간헐 실패했으나 두 테스트 단독 실행 및 전체 재실행에서는 재현되지 않았다.
+- `npm run deploy:verify`: dependency audit 취약점 0, OCI activation recovery preflight 통과. `docs:check`가 과거 개발 로그의 잘못된 명령 코드 표기 때문에 literal PowerShell newline 검증에서 실패해 중단됐다. 빌드·standalone smoke에는 도달하지 않았다.
+- 로그의 명령 표기 35곳을 복구하고 개선 과제 ID 계약을 맞춘 뒤 `npm run docs:check` 통과(9개 이벤트 배치, API surface 112 routes/62 public GET, 문서 카탈로그 472건, migration V186).
+- 두 번째 `npm run deploy:verify`에서는 dependency audit·activation preflight·docs/API·verify-scope·KIS boundary·cron 검사가 통과하고 Next.js compile 112초 후 타입검사에서 `kr-daily-cache`가 `runKrDailyCacheNow`에 진행 콜백을 옵션 대신 직접 전달하는 형식 오류가 확인됐다. route 호출부를 callback adapter로 수정했다. 빌드와 runtime smoke 재검증은 아직 미완료다.
+- 그 다음 `npm run deploy:verify`에서 production build, 54개 static page, standalone startup, `/charts` 및 11개 JS chunk, desktop/mobile Chrome smoke와 지정된 public/cron route smoke가 통과했다. 전체 suite에서 공개 export 테스트 2건이 간헐 실패해 실행이 중단됐다. 대상 2개 테스트 단독 재실행은 통과했고, 직후 전체 `npm test` 재실행도 통과했다. 전체 deploy verify 재실행은 미완료다.
+### 다음 개선
+- 최신 원격 `oci` (`db8aca3f`)를 fast-forward로 포함했다. 원격은 동일한 동적 이벤트 배치 검증기와 테스트를 먼저 반영했으며 파일 해시는 일치한다. `validate-us-smallcap-event-data.mjs`는 원격의 URL 기반 디렉터리 탐색과 로컬 절대경로 정규화를 함께 유지하도록 수동 병합했다. 개발 로그의 두 2026-12-03 항목을 모두 보존했고 개선 과제 ID를 고유하게 조정했다.
+- `npm run deploy:verify`와 authenticated worker-lock 확인을 통과한 뒤 커밋·푸시·OCI workflow 및 운영 version/health를 순서대로 검증한다.
+- 보안 검토: 전체 192개 변경 파일에서 API key/private key/token의 알려진 패턴을 마스킹 결과 경로만 출력하는 검사로 확인했고 일치 0건. dependency audit은 취약점 0, Bearer/API/KIS 경계 감사도 통과했다. `.kis-token-temp`와 scratch 산출물은 후보에 포함되지 않았다.
+- 배포 직전 authenticated status GET은 HTTP 200. KR refresh/worker lock 미보유·RUNNING 없음. US refresh/worker lock 미보유이나 run `469439`(2026-12-03T01:39:14Z), `469396`(2026-12-03T01:00:25Z)이 반복 조회에서 계속 RUNNING·finishedAt 없음으로 남았다. lock은 없으므로 현재 체크리스트의 activation lock hold는 감지되지 않았지만, 오래된 run 상태는 운영 관찰 위험으로 남기고 해당 worker를 수동 실행하지 않는다.
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-006
+- 성과 판정: PARTIAL
+- 근거: 최신 원격 통합 후보의 전체 필수 검증과 정적 보안 검토가 통과했다. 배포 준비 lock은 해제 상태지만 두 US RUNNING 이력은 stale 여부가 미확정이다. 커밋·푸시·OCI workflow, 운영 version/health 확인은 미완료다.
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. 운영 lock 해제를 확인했고, 두 기존 US run 기록은 관찰 위험으로 보존한 채 커밋·푸시·배포를 이어간다.
+
 ## [2026-12-03] 이벤트 배치 검증 목록 자동 발견
 ### 목표
 - 저장된 모든 US small-cap event review/ledger 배치를 `docs:check`에서 빠짐없이 검증한다.
@@ -7259,12 +7284,12 @@ pm run docs:check` 통과: 필수 문서 15개, Flyway 133개 확인.
 
 ### 검증
 
-- `r`node --check scripts/audit-verify-scope-change.mjs` 통과.
-- `r`npm.cmd run audit:verify-scope` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/audit-verify-scope-change.mjs` 통과.
+- `npm.cmd run audit:verify-scope` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
-- `r`npm.cmd run verify` 통과: 152개 테스트 파일·502개 테스트, 타입체크, 문서 검사, 검증 범위 감사, KIS 경계 감사, cron 검사, Next.js 프로덕션 빌드 성공.
+- `npm.cmd run verify` 통과: 152개 테스트 파일·502개 테스트, 타입체크, 문서 검사, 검증 범위 감사, KIS 경계 감사, cron 검사, Next.js 프로덕션 빌드 성공.
 
 근거: 표준 `verify` 명령 정의에 감사 단계가 포함되고, 개별 감사·문서·diff 검증이 모두 종료 코드 0으로 완료됐다.
 
@@ -7323,9 +7348,9 @@ pm.cmd run verify`를 실행해 새 검증 단계가 기존 테스트·빌드 �
 
 ### 검증
 
-- `r`node --check scripts/audit-verify-scope-change.mjs` 통과.
-- `r`npm.cmd run audit:verify-scope` 통과: 새 manifest 승인 메타데이터 확인.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/audit-verify-scope-change.mjs` 통과.
+- `npm.cmd run audit:verify-scope` 통과: 새 manifest 승인 메타데이터 확인.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7355,8 +7380,8 @@ pm.cmd run verify`를 실행해 새 검증 단계가 기존 테스트·빌드 �
 
 ### 검증
 
-- `r`npx vitest run scripts/audit-verify-scope-change.test.mjs --run` 통과: 3개 테스트.
-- `r`npm.cmd run docs:check` 통과.
+- `npx vitest run scripts/audit-verify-scope-change.test.mjs --run` 통과: 3개 테스트.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7414,8 +7439,8 @@ pm.cmd run verify` 통과.
 
 ### 검증
 
-- `r`npm.cmd run audit:verify-scope` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `npm.cmd run audit:verify-scope` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7474,8 +7499,8 @@ pm.cmd run measure:verify -- --out reports/verify-measured-2026-09-13.json`을 �
 
 ### 검증
 
-- `r`npm.cmd run audit:verify-scope` 통과: manifest 변경 승인 메타데이터 확인.
-- `r`npm.cmd run docs:check` 통과.
+- `npm.cmd run audit:verify-scope` 통과: manifest 변경 승인 메타데이터 확인.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7537,9 +7562,9 @@ pm.cmd run compare:verify -- reports/verify-baseline-2026-09-13.json reports/ver
 
 ### 검증
 
-- `r`node --check scripts/measure-verify.mjs` 통과.
-- `r`node --check scripts/compare-verify.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/measure-verify.mjs` 통과.
+- `node --check scripts/compare-verify.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7597,8 +7622,8 @@ pm.cmd run measure:verify -- --out reports/verify-measured-2026-09-13-metadata.j
 
 ### 검증
 
-- `r`npx vitest run scripts/compare-verify.test.mjs scripts/audit-verify-scope-change.test.mjs --run` 통과: 2개 파일·5개 테스트.
-- `r`npm.cmd run docs:check` 통과.
+- `npx vitest run scripts/compare-verify.test.mjs scripts/audit-verify-scope-change.test.mjs --run` 통과: 2개 파일·5개 테스트.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7628,8 +7653,8 @@ Windows 검증 실행에서 shell 보안 경고를 제거하고, 측정 파이�
 ### 검증
 
 - Windows `cmd.exe /d /s /c npm.cmd run audit:verify-scope` 실행 성공.
-- `r`node --check scripts/measure-verify.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/measure-verify.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7686,9 +7711,9 @@ pm.cmd run measure:verify -- --out reports/verify-measured-2026-09-13-shell-fix.
 
 ### 검증
 
-- `r`npx vitest run scripts/compare-verify.test.mjs scripts/audit-verify-scope-change.test.mjs --run` 통과: 2개 파일·5개 테스트.
-- `r`node --check scripts/measure-verify.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `npx vitest run scripts/compare-verify.test.mjs scripts/audit-verify-scope-change.test.mjs --run` 통과: 2개 파일·5개 테스트.
+- `node --check scripts/measure-verify.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7717,8 +7742,8 @@ pm.cmd run measure:verify -- --out reports/verify-measured-2026-09-13-shell-fix.
 
 ### 검증
 
-- `r`node --check scripts/verify-deploy.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/verify-deploy.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 - `git check-ignore reports/verify-measured-2026-09-13-shell-fix.json` 통과.
@@ -7780,8 +7805,8 @@ pm.cmd run deploy:verify` 통과.
 
 ### 검증
 
-- `r`node --check scripts/verify-deploy.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/verify-deploy.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7872,8 +7897,8 @@ pm.cmd run deploy:verify` 실행 중 quality gate 통과 확인.
 
 ### 검증
 
-- `r`node --check scripts/verify-deploy.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/verify-deploy.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 
@@ -7935,8 +7960,8 @@ pm.cmd run deploy:verify`를 실행했다.
 
 ### 검증
 
-- `r`node --check scripts/verify-deploy.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/verify-deploy.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 - `.next-*/` ignore 규칙이 `.next-deploy-verify`에 적용됨을 확인.
@@ -7968,8 +7993,8 @@ pm.cmd run deploy:verify`를 다시 실행해 전용 산출물 경계에서 buil
 
 ### 검증
 
-- `r`node --check scripts/verify-deploy.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/verify-deploy.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 - 기존 배포 검증에서 발견된 `EADDRINUSE` false positive 원인을 코드 경로로 재현·해결했다.
@@ -8031,8 +8056,8 @@ pm.cmd run deploy:verify`에서 quality gate·build 통과.
 
 ### 검증
 
-- `r`node --check scripts/verify-deploy.mjs` 통과.
-- `r`npm.cmd run docs:check` 통과.
+- `node --check scripts/verify-deploy.mjs` 통과.
+- `npm.cmd run docs:check` 통과.
 - git diff --check 통과.
 - 1차 `npm.cmd run deploy:verify`는 build·runtime·전체 테스트(302개 파일 중 302 passed/1 skipped, 1,526 tests passed/3 skipped) 통과 후 `docs:check`에서 최신 개선 문구의 부정 표현을 구체적 다음 작업으로 오인해 실패했다. 문서 계약에 맞게 개선 과제를 명시한 뒤 다시 검증한다.
 

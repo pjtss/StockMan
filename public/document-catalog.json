@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 467,
+  "documentCount": 472,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -356,6 +356,18 @@
           "sourcePath": "docs/architecture/unified-disclosure-rss-ingestion-design.md"
         }
       ]
+    },
+    {
+      "id": "architecture-document-architecture-assessment",
+      "title": "프로젝트 문서 아키텍처 평가",
+      "category": "architecture",
+      "format": "md",
+      "description": "2026-12-01 체크아웃에서 문서의 정본 위치, 분류 인덱스, 검색·발행 산출물, 자동 검증, 변경 기록의 연결을 점검했다. 애플리케이션 코드와 데이터 모델의 도메인 아키텍처 평가는 범위에 포함하지 않는다. 개인 조사 산출물과 작업 중인 변경은 이동·삭제하지 않았다.",
+      "url": "/manuals/architecture/document-architecture-assessment.md",
+      "indexUrl": "/manuals/architecture/README.md",
+      "relatedPaths": [],
+      "sourcePath": "docs/architecture/document-architecture-assessment.md",
+      "related": []
     },
     {
       "id": "architecture-documentation-and-srp",
@@ -1157,9 +1169,17 @@
       "description": "단타 후보는 자동 매매나 수익 보장이 아니라, 실제 저장 데이터에서 다음 거래일 단기 움직임을 검증할 수 있는 후보로 정의한다. “수익 최대화”는 한 번의 백테스트에서 가장 높은 수익률을 고르는 뜻이 아니라, 거래비용·슬리피지·기간 분할을 포함해 재현성이 확인된 조건을 선택하는 뜻으로 관리한다.",
       "url": "/manuals/DAYTRADE_DETECTION_DESIGN.md",
       "indexUrl": "/manuals/design/README.md",
-      "relatedPaths": [],
+      "relatedPaths": [
+        "docs/operations/daytrade-screen-20261201.md"
+      ],
       "sourcePath": "docs/DAYTRADE_DETECTION_DESIGN.md",
-      "related": []
+      "related": [
+        {
+          "title": "새 조건 단타 후보 스크리닝 — 2026-12-01",
+          "url": "/manuals/operations/daytrade-screen-20261201.md",
+          "sourcePath": "docs/operations/daytrade-screen-20261201.md"
+        }
+      ]
     },
     {
       "id": "debugging-architecture",
@@ -6066,6 +6086,58 @@
       "related": []
     },
     {
+      "id": "operations-daytrade-screen-20261201",
+      "title": "새 조건 단타 후보 스크리닝 — 2026-12-01",
+      "category": "operations",
+      "format": "md",
+      "description": "압축 일봉으로 조건을 새로 구성한 1회성 기술 후보 추출이다. 기존 운영 신호와 코드는 수정하지 않았고, 이 조건을 수익성 검증 또는 매수 신호로 승격하지 않았다. 운영 export의 활성 COMMONSTOCK universe를 사용했다. 국내 시총 300억 원 이하를 제외했다.",
+      "url": "/manuals/operations/daytrade-screen-20261201.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [],
+      "sourcePath": "docs/operations/daytrade-screen-20261201.md",
+      "related": []
+    },
+    {
+      "id": "operations-daytrade-screen-20261202",
+      "title": "국내 단타 거래량 후보 스크리닝 — 2026-12-02",
+      "category": "operations",
+      "format": "md",
+      "description": "운영 압축 일봉 JSON의 최신 완료봉을 사용한 1회성 기술 스크리닝이다. 자동매매·수익 보장을 뜻하지 않으며, 프로젝트 정식 단타 신호를 대체하지 않는다. 가격·거래량은 2026-12-01 완료봉 기준이고 2026-12-02 장중 가격·호가를 확인하지 않았다.",
+      "url": "/manuals/operations/daytrade-screen-20261202.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [
+        "docs/DAYTRADE_DETECTION_DESIGN.md"
+      ],
+      "sourcePath": "docs/operations/daytrade-screen-20261202.md",
+      "related": [
+        {
+          "title": "단타 종목 탐지 로직과 지속 검증",
+          "url": "/manuals/DAYTRADE_DETECTION_DESIGN.md",
+          "sourcePath": "docs/DAYTRADE_DETECTION_DESIGN.md"
+        }
+      ]
+    },
+    {
+      "id": "operations-daytrade-screen-us-20261202",
+      "title": "미국 단타 후보 스크리닝 — 2026-12-01 거래일",
+      "category": "operations",
+      "format": "md",
+      "description": "2026-12-02에 운영 공개 API에서 미국 일봉 최신 캐시를 조회해 2026-12-01 완료봉 기준으로 재스크리닝했다. 현행 활성 보통주 universe API는 5,011종목을 반환했다. 공개 gzip 전체 export는 12/1 봉을 포함하지 않아 사용하지 않고, 공개 일봉 API에서 종목코드 100개씩 총 51회 GET해 전체 캔들 스냅샷을 저장했다.",
+      "url": "/manuals/operations/daytrade-screen-us-20261202.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [
+        "docs/DAYTRADE_DETECTION_DESIGN.md"
+      ],
+      "sourcePath": "docs/operations/daytrade-screen-us-20261202.md",
+      "related": [
+        {
+          "title": "단타 종목 탐지 로직과 지속 검증",
+          "url": "/manuals/DAYTRADE_DETECTION_DESIGN.md",
+          "sourcePath": "docs/DAYTRADE_DETECTION_DESIGN.md"
+        }
+      ]
+    },
+    {
       "id": "operations-deployment-checklist",
       "title": "배포 전 체크리스트",
       "category": "operations",
@@ -6816,6 +6888,18 @@
           "sourcePath": "docs/sec-edgar-official-reference.md"
         }
       ]
+    },
+    {
+      "id": "operations-sec-risk-review-rvol-ge5-60m-20261202",
+      "title": "미국 RVOL ≥5·60분 EMA10 상회 종목 공시 리스크 검토",
+      "category": "operations",
+      "format": "md",
+      "description": "아래는 당시 48개 후보의 상대 비교이며 수익 가능성이나 매매 권고가 아니다. 현재 프리마켓 순위는 이 문서의 앞 절에 별도로 갱신되어 있다. 12월 1일 일봉 거래대금(실제 체결 유동성), RVOL, 최신 60분 종가의 EMA10 이격과 직전 봉 대비 변화, 분봉 표본 수, 그리고 위 공시 리스크를 반영했다. 거래대금과 추세 지속 여건을 우선하고, RVOL 극단값, 거래대금 50만 달러 미만, 최신 봉 급락, 20개 미만의 분봉 표본, 저가주 특성, 공시상 희석·상장유지·계속기업 위험은 순위를 낮췄다. 순위는 정밀한 확률이나 수익률 점수가 아니라 후보 간 상대 정렬이다.",
+      "url": "/manuals/operations/sec-risk-review-rvol-ge5-60m-20261202.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [],
+      "sourcePath": "docs/operations/sec-risk-review-rvol-ge5-60m-20261202.md",
+      "related": []
     },
     {
       "id": "operations-sec-ticker-company-analysis-dossier-standard",

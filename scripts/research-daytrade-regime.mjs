@@ -1,5 +1,6 @@
 import "./load-local-env.mjs";
 import { Client } from "pg";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const market = process.env.MARKET === "US" ? "US" : "KR";
 const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
@@ -7,7 +8,7 @@ const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_
 const days = Math.max(180, Number(process.env.DAYTRADE_LOOKBACK_DAYS ?? 360));
 const fee = Number(process.env.DAYTRADE_FEE_BPS ?? 20) / 10000;
 const ema = (values, period) => { const k = 2 / (period + 1); let value = values[0]; for (const next of values.slice(1)) value = next * k + value * (1 - k); return value; };
-const eligibility = market === "KR" ? "u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_suspended,false)=false" : "u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false";
+const eligibility = commonStockEligibilitySql(market, "u");
 const client = new Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {

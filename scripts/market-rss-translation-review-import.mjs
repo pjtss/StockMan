@@ -93,6 +93,14 @@ function normalizeTitleForComparison(value) {
 export function buildTranslationReviewFixture(input, existing = { schemaVersion: 1, cases: [] }) {
   if (existing?.schemaVersion !== 1 || !Array.isArray(existing.cases)) throw new Error("기존 fixture schemaVersion/cases 형식이 올바르지 않습니다.");
   const parsedRows = parseTranslationReviewCsv(input);
+  const existingIds = new Set();
+  for (const [index, entry] of existing.cases.entries()) {
+    if (!entry || typeof entry.id !== "string" || !/^[a-f0-9]{20}$/.test(entry.id)) {
+      throw new Error(`기존 fixture cases[${index}].id가 20자리 소문자 16진수 형식이 아닙니다.`);
+    }
+    if (existingIds.has(entry.id)) throw new Error(`기존 fixture에 중복 case ID가 있습니다: ${entry.id}`);
+    existingIds.add(entry.id);
+  }
   const casesById = new Map(existing.cases.map((entry) => [entry.id, entry]));
   let heldCount = 0;
   let duplicateCount = 0;

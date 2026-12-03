@@ -1,8 +1,9 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 const ema = (v, p) => { if (v.length < p) return null; let x=v.slice(0,p).reduce((a,b)=>a+b,0)/p; for(let i=p;i<v.length;i++) x=v[i]*(2/(p+1))+x*(1-2/(p+1)); return x; };
 (async()=>{
   const db=new Client({connectionString:process.env.DATABASE_URL}); await db.connect();
-  const {rows}=await db.query(`SELECT u.market,u.code,c.candle_date,c.open,c.high,c.low,c.close,c.volume FROM kr_common_stock_universe u JOIN kr_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' ORDER BY u.market,u.code,c.candle_date`);
+  const {rows}=await db.query(`SELECT u.market,u.code,c.candle_date,c.open,c.high,c.low,c.close,c.volume FROM kr_common_stock_universe u JOIN kr_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE ${commonStockEligibilitySql("KR", "u")} ORDER BY u.market,u.code,c.candle_date`);
   const groups=new Map(); for(const r of rows){const k=`${r.market}:${r.code}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
   const defs=[['RVOL 1.2~2 + range압축',r=>r>=1.2&&r<2],['RVOL 1.2~2 + range유지',r=>r>=1.2&&r<2],['RVOL 1~2 + range압축',r=>r>=1&&r<2],['RVOL 0.7~1.5 + range압축',r=>r>=.7&&r<1.5]];
   const out=defs.map(([name])=>({name,signals:0,hit05:0,decided:0,wins:0,losses:0}));

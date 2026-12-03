@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 const ema = (values, period) => {
   if (values.length < period) return null;
@@ -27,8 +28,7 @@ const csv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
       ORDER BY f.observed_at DESC NULLS LAST, f.fetched_at DESC NULLS LAST
       LIMIT 1
     ) f ON true
-    WHERE u.enabled = true AND u.daily_active = true
-      AND u.instrument_type = 'COMMON_STOCK' AND COALESCE(u.is_etf, false) = false
+    WHERE ${commonStockEligibilitySql("US", "u")}
     ORDER BY u.market, u.code, c.candle_date DESC
   `);
   await db.end();

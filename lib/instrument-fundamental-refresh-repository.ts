@@ -1,5 +1,10 @@
 import { isInstrumentFundamentalRefreshComplete, type InstrumentFundamentalRefreshCounts } from "./instrument-fundamental-refresh-integrity";
 import { instrumentFundamentalKisTurnoverSql } from "./instrument-fundamental-kis-turnover-sql";
+import { commonStockEligibilitySql } from "./instrument-eligibility";
+
+const KR_FUNDAMENTAL_REFRESH_ELIGIBILITY = commonStockEligibilitySql("KR", undefined, { requireDailyActive: false });
+const US_FUNDAMENTAL_REFRESH_ELIGIBILITY = commonStockEligibilitySql("US", undefined, { requireDailyActive: false });
+const US_FUNDAMENTAL_REFRESH_ELIGIBILITY_U = commonStockEligibilitySql("US", "u", { requireDailyActive: false });
 
 export type RefreshQueryExecutor = {
   query: (text: string, values?: unknown[]) => Promise<{ rows: any[] }>;
@@ -12,10 +17,10 @@ export type InvalidRefreshRow = { market: string; code: string; reason: string }
 export async function loadInstrumentFundamentalUniverse(db: RefreshQueryExecutor) {
   const result = await db.query(`
     SELECT market,code,name,'kr_common_stock_universe'::text AS source
-    FROM kr_common_stock_universe WHERE enabled=true
+    FROM kr_common_stock_universe WHERE ${KR_FUNDAMENTAL_REFRESH_ELIGIBILITY}
     UNION ALL
     SELECT market,code,name,'us_common_stock_universe'::text AS source
-    FROM us_common_stock_universe WHERE enabled=true
+    FROM us_common_stock_universe WHERE ${US_FUNDAMENTAL_REFRESH_ELIGIBILITY}
     ORDER BY market,code,source
   `);
   return result.rows as RefreshUniverseRow[];
@@ -24,9 +29,9 @@ export async function loadInstrumentFundamentalUniverse(db: RefreshQueryExecutor
 export async function loadMissingInstrumentFundamentals(db: RefreshQueryExecutor, since: Date) {
   const result = await db.query(`
     WITH active AS (
-      SELECT market,code FROM kr_common_stock_universe WHERE enabled=true
+      SELECT market,code FROM kr_common_stock_universe WHERE ${KR_FUNDAMENTAL_REFRESH_ELIGIBILITY}
       UNION ALL
-      SELECT market,code FROM us_common_stock_universe WHERE enabled=true
+      SELECT market,code FROM us_common_stock_universe WHERE ${US_FUNDAMENTAL_REFRESH_ELIGIBILITY}
     ), refreshed AS (
       SELECT DISTINCT market,code FROM instrument_fundamental_history WHERE fetched_at >= $1::timestamptz
     )
@@ -42,9 +47,9 @@ export async function loadInvalidInstrumentFundamentals(db: RefreshQueryExecutor
   const turnoverSql = instrumentFundamentalKisTurnoverSql("h.raw_payload");
   const result = await db.query(`
     WITH active AS (
-      SELECT market,code FROM kr_common_stock_universe WHERE enabled=true
+      SELECT market,code FROM kr_common_stock_universe WHERE ${KR_FUNDAMENTAL_REFRESH_ELIGIBILITY}
       UNION ALL
-      SELECT market,code FROM us_common_stock_universe WHERE enabled=true
+      SELECT market,code FROM us_common_stock_universe WHERE ${US_FUNDAMENTAL_REFRESH_ELIGIBILITY}
     ), latest AS (
       SELECT DISTINCT ON (h.market,h.code) h.*
       FROM instrument_fundamental_history h
@@ -73,9 +78,9 @@ export async function verifyInstrumentFundamentalRefresh(db: RefreshQueryExecuto
   const turnoverSql = instrumentFundamentalKisTurnoverSql("raw_payload");
   const verification = await db.query(`
     WITH active AS (
-      SELECT market,code FROM kr_common_stock_universe WHERE enabled=true
+      SELECT market,code FROM kr_common_stock_universe WHERE ${KR_FUNDAMENTAL_REFRESH_ELIGIBILITY}
       UNION ALL
-      SELECT market,code FROM us_common_stock_universe WHERE enabled=true
+      SELECT market,code FROM us_common_stock_universe WHERE ${US_FUNDAMENTAL_REFRESH_ELIGIBILITY}
     ), refreshed AS (
       SELECT DISTINCT market,code FROM instrument_fundamental_history WHERE fetched_at >= $1::timestamptz
     ), saved AS (
@@ -144,7 +149,7 @@ export async function verifyInstrumentFundamentalRefresh(db: RefreshQueryExecuto
       FROM us_common_stock_universe u
       LEFT JOIN refreshed r USING (market,code)
       LEFT JOIN us_price_detail_cache c USING (market,code)
-      WHERE u.enabled=true AND r.code IS NULL
+      WHERE ${US_FUNDAMENTAL_REFRESH_ELIGIBILITY_U} AND r.code IS NULL
       ORDER BY u.market,u.code LIMIT 10
     `, [timestamp]),
     db.query(`
@@ -163,9 +168,9 @@ export async function verifyInstrumentFundamentalRefresh(db: RefreshQueryExecuto
     `, [timestamp]),
     db.query(`
       WITH active AS (
-        SELECT market,code FROM kr_common_stock_universe WHERE enabled=true
+        SELECT market,code FROM kr_common_stock_universe WHERE ${KR_FUNDAMENTAL_REFRESH_ELIGIBILITY}
         UNION ALL
-        SELECT market,code FROM us_common_stock_universe WHERE enabled=true
+        SELECT market,code FROM us_common_stock_universe WHERE ${US_FUNDAMENTAL_REFRESH_ELIGIBILITY}
       )
       SELECT latest.market,latest.code,latest.name,latest.price,latest.market_cap,
         s.market_cap AS snapshot_market_cap,

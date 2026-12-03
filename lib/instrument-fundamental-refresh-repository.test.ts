@@ -17,8 +17,10 @@ describe("instrument fundamental refresh repository", () => {
     const db = mockDb([rows]);
     await expect(loadInstrumentFundamentalUniverse(db)).resolves.toEqual(rows);
     expect(db.query).toHaveBeenCalledOnce();
-    expect(db.query.mock.calls[0][0]).toContain("FROM kr_common_stock_universe WHERE enabled=true");
-    expect(db.query.mock.calls[0][0]).toContain("FROM us_common_stock_universe WHERE enabled=true");
+    expect(db.query.mock.calls[0][0]).toContain("FROM kr_common_stock_universe WHERE enabled = true AND instrument_type = 'COMMON_STOCK'");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_etp, false) = false AND COALESCE(is_warrant, false) = false AND COALESCE(is_preferred, false) = false");
+    expect(db.query.mock.calls[0][0]).toContain("FROM us_common_stock_universe WHERE enabled = true AND instrument_type = 'COMMON_STOCK'");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_etf, false) = false AND COALESCE(is_warrant, false) = false AND COALESCE(is_derivative, false) = false");
   });
 
   it("parameterizes missing-scope cutoff", async () => {
@@ -27,6 +29,8 @@ describe("instrument fundamental refresh repository", () => {
     const db = mockDb([rows]);
     await expect(loadMissingInstrumentFundamentals(db, since)).resolves.toEqual(rows);
     expect(db.query.mock.calls[0][0]).toContain("fetched_at >= $1::timestamptz");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_preferred, false) = false");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_inverse, false) = false");
     expect(db.query.mock.calls[0][1]).toEqual([since.toISOString()]);
   });
 
@@ -36,6 +40,8 @@ describe("instrument fundamental refresh repository", () => {
     const db = mockDb([rows]);
     await expect(loadInvalidInstrumentFundamentals(db, since)).resolves.toEqual(rows);
     expect(db.query.mock.calls[0][0]).toContain("'overseas_turnover_source_mismatch'");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_preferred, false) = false");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_inverse, false) = false");
     expect(db.query.mock.calls[0][1]).toEqual([since.toISOString()]);
   });
 
@@ -70,6 +76,9 @@ describe("instrument fundamental refresh repository", () => {
       invalidMarketCapSamples: capSample,
     });
     expect(db.query).toHaveBeenCalledTimes(4);
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_preferred, false) = false");
+    expect(db.query.mock.calls[0][0]).toContain("COALESCE(is_inverse, false) = false");
+    expect(db.query.mock.calls[1][0]).toContain("COALESCE(u.is_etf, false) = false AND COALESCE(u.is_warrant, false) = false");
     for (const [, values] of db.query.mock.calls) expect(values).toEqual([since.toISOString()]);
   });
 });

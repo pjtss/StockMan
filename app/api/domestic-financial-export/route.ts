@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +26,7 @@ export async function GET(request: Request) {
       LEFT JOIN LATERAL (SELECT jsonb_build_object('date', c.candle_date, 'open', c.open, 'high', c.high, 'low', c.low, 'close', c.close, 'volume', c.volume, 'updatedAt', c.fetched_at, 'rawPayload', c.raw_payload) AS data FROM kr_instrument_universe_candles c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D' AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) d ON true
       LEFT JOIN LATERAL (SELECT jsonb_build_object('date', c.candle_date, 'open', c.open, 'high', c.high, 'low', c.low, 'close', c.close, 'volume', c.volume, 'updatedAt', c.fetched_at, 'rawPayload', c.raw_payload) AS data FROM kr_instrument_universe_candles c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'W' AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) w ON true
       LEFT JOIN LATERAL (SELECT jsonb_build_object('date', c.candle_date, 'open', c.open, 'high', c.high, 'low', c.low, 'close', c.close, 'volume', c.volume, 'updatedAt', c.fetched_at, 'rawPayload', c.raw_payload) AS data FROM kr_instrument_universe_candles c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'M' AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) m ON true
-      WHERE u.enabled = TRUE
-        AND u.instrument_type = 'COMMON_STOCK'
-        AND u.is_etp = FALSE
-        AND u.is_warrant = FALSE
-        AND u.is_preferred = FALSE
+      WHERE ${sql.raw(commonStockEligibilitySql("KR", "u", { requireDailyActive: false }))}
         AND f.currency = 'KRW'
         AND f.market_cap > 30000000000
         AND f.fetched_at >= NOW() - INTERVAL '24 hours'

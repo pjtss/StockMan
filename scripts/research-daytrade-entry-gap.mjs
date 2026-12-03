@@ -1,5 +1,6 @@
 import "./load-local-env.mjs";
 import { Client } from "pg";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const fee = Number(process.env.DAYTRADE_FEE_BPS ?? 20) / 10000;
 const days = Math.max(120, Number(process.env.DAYTRADE_LOOKBACK_DAYS ?? 360));
@@ -27,7 +28,7 @@ const outcome = (rows, i, gap, target, stop) => {
 const client = new Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
-  const query = `SELECT c.market,c.code,c.candle_date AS date,c.open,c.high,c.low,c.close,c.volume FROM kr_common_stock_universe u JOIN kr_instrument_universe_candles c ON c.market=u.market AND c.code=u.code WHERE c.timeframe='D' AND c.candle_date >= to_char(CURRENT_DATE - $1::int,'YYYYMMDD') AND c.close>0 AND c.volume>0 AND u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_suspended,false)=false AND COALESCE(u.trading_halt_code,'') NOT IN ('Y','1') AND COALESCE(u.liquidation_code,'') NOT IN ('Y','1') AND COALESCE(u.managed_issue_code,'') <> 'Y' ORDER BY c.market,c.code,c.candle_date`;
+  const query = `SELECT c.market,c.code,c.candle_date AS date,c.open,c.high,c.low,c.close,c.volume FROM kr_common_stock_universe u JOIN kr_instrument_universe_candles c ON c.market=u.market AND c.code=u.code WHERE c.timeframe='D' AND c.candle_date >= to_char(CURRENT_DATE - $1::int,'YYYYMMDD') AND c.close>0 AND c.volume>0 AND ${commonStockEligibilitySql("KR", "u")} ORDER BY c.market,c.code,c.candle_date`;
   const grouped = new Map();
   for (const row of (await client.query(query, [days])).rows) { const key = `${row.market}:${row.code}`, list = grouped.get(key) ?? []; list.push({ date: String(row.date), open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close), volume: Number(row.volume) }); grouped.set(key, list); }
   const gaps = [{ name: "any", min: -Infinity, max: Infinity }, { name: "no-gap-down", min: 0, max: Infinity }, { name: "within-0.5pct", min: -0.005, max: 0.005 }, { name: "down-0.5pct-to-flat", min: -0.005, max: 0 }, { name: "up-0-to-0.5pct", min: 0, max: 0.005 }];

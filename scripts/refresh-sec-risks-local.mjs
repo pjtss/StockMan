@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 const require = createRequire(import.meta.url);
 const pg = require("../.next/standalone/node_modules/pg");
 
@@ -30,7 +31,7 @@ function validateRisk(risk) {
 }
 async function write(name, value) { await fs.mkdir(outputDir, { recursive: true }); await fs.writeFile(path.join(outputDir, name), JSON.stringify(value, null, 2), "utf8"); }
 try {
-  const target = await pool.query(`SELECT u.market,u.code AS ticker,u.name AS company_name,f.market_cap,f.observed_at AS market_cap_observed_at FROM us_common_stock_universe u LEFT JOIN LATERAL (SELECT market_cap,observed_at FROM instrument_fundamental_snapshots WHERE market=u.market AND code=u.code ORDER BY observed_at DESC NULLS LAST,fetched_at DESC NULLS LAST LIMIT 1) f ON true WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND f.market_cap IS NOT NULL AND f.market_cap <= $1 ORDER BY u.market,u.code`, [maxMarketCapUsd]);
+  const target = await pool.query(`SELECT u.market,u.code AS ticker,u.name AS company_name,f.market_cap,f.observed_at AS market_cap_observed_at FROM us_common_stock_universe u LEFT JOIN LATERAL (SELECT market_cap,observed_at FROM instrument_fundamental_snapshots WHERE market=u.market AND code=u.code ORDER BY observed_at DESC NULLS LAST,fetched_at DESC NULLS LAST LIMIT 1) f ON true WHERE ${commonStockEligibilitySql("US", "u")} AND f.market_cap IS NOT NULL AND f.market_cap <= $1 ORDER BY u.market,u.code`, [maxMarketCapUsd]);
   const snapshot = target.rows.map((r) => ({ market: r.market, ticker: r.ticker, companyName: r.company_name, marketCapUsd: Number(r.market_cap), marketCapObservedAt: r.market_cap_observed_at }));
   await write("universe.json", { runId, createdAt: new Date().toISOString(), count: snapshot.length, items: snapshot });
   const result = { runId, mode, maxMarketCapUsd, universeCount: snapshot.length, inputCount: 0, accepted: [], rejected: [], applied: [] };

@@ -8,6 +8,7 @@ import { chartCandleMemoryKey, getChartCandleMemory, setChartCandleMemory } from
 import { sql } from "drizzle-orm";
 import { buildChartDataFromCandles, type ChartData, type ChartFundamentals, type OHLCVCandle } from "@/lib/kis-chart";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 import { KR_MARKET_CAP_MAX_AGE_HOURS } from "@/lib/kr-market-cap";
 
 export const dynamic = "force-dynamic";
@@ -167,10 +168,7 @@ async function resolveUsCommonStockExchange(codeWithPrefix: string, requestedExc
   const code = codeWithPrefix.replace(/^US:/i, "").trim().toUpperCase();
   const result = await getPool().query<{ market: string }>(
     `SELECT market FROM us_common_stock_universe
-      WHERE code = $1 AND enabled = true AND instrument_type = 'COMMON_STOCK'
-        AND COALESCE(is_etf, false) = false AND COALESCE(is_warrant, false) = false
-        AND COALESCE(is_derivative, false) = false AND COALESCE(is_dr, false) = false
-        AND COALESCE(is_leveraged, false) = false AND COALESCE(is_inverse, false) = false
+      WHERE code = $1 AND ${commonStockEligibilitySql("US", undefined, { requireDailyActive: false })}
         AND market IN ('NAS', 'NYS', 'AMS') AND ($2::text IS NULL OR market = $2)
       ORDER BY market LIMIT 2`,
     [code, requestedExchange],
@@ -184,11 +182,7 @@ async function resolveKrCommonStockExchange(codeWithPrefix: string, requestedExc
   const code = codeWithPrefix.trim().toUpperCase();
   const result = await getPool().query<{ market: string }>(
     `SELECT market FROM kr_common_stock_universe
-      WHERE code = $1 AND enabled = true AND instrument_type = 'COMMON_STOCK'
-        AND COALESCE(is_suspended, false) = false
-        AND COALESCE(trading_halt_code, '') NOT IN ('Y', '1')
-        AND COALESCE(liquidation_code, '') NOT IN ('Y', '1')
-        AND COALESCE(managed_issue_code, '') <> 'Y'
+      WHERE code = $1 AND ${commonStockEligibilitySql("KR", undefined, { requireDailyActive: false })}
         AND market IN ('KOSPI', 'KOSDAQ') AND ($2::text IS NULL OR market = $2)
       ORDER BY market LIMIT 2`,
     [code, requestedExchange],

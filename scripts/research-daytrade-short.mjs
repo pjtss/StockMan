@@ -1,5 +1,6 @@
 import "./load-local-env.mjs";
 import { Client } from "pg";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const market = process.env.MARKET === "US" ? "US" : "KR";
 const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
@@ -9,7 +10,7 @@ const fee = Number(process.env.DAYTRADE_FEE_BPS ?? 20) / 10000;
 const ema = (a, p) => { const k = 2 / (p + 1); let x = a[0]; for (const v of a.slice(1)) x = v * k + x * (1 - k); return x; };
 const client = new Client({ connectionString: process.env.DATABASE_URL }); await client.connect();
 try {
-  const eligibility = market === "KR" ? "u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_suspended,false)=false" : "u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false";
+  const eligibility = commonStockEligibilitySql(market, "u");
   const q = await client.query(`SELECT c.market,c.code,c.candle_date date,c.open,c.high,c.low,c.close,c.volume FROM ${candlesTable} c JOIN ${universeTable} u ON u.market=c.market AND u.code=c.code WHERE c.timeframe='D' AND c.candle_date >= to_char(CURRENT_DATE - $1::int,'YYYYMMDD') AND c.close>0 AND c.volume>0 AND ${eligibility} ORDER BY c.market,c.code,c.candle_date`, [days]);
   const groups = new Map(); for (const row of q.rows) { const key = `${row.market}:${row.code}`; const list = groups.get(key) ?? []; list.push({ date: String(row.date), open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close), volume: Number(row.volume) }); groups.set(key, list); }
   const results = [];

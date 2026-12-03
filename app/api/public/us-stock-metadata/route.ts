@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { summarizeSecCompanyFacts } from "@/lib/us-company-facts-summary";
 import { hasDepositaryReceiptDescriptor } from "@/lib/us-depositary-receipt-classification";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +97,8 @@ export async function GET(request: Request) {
            SELECT substring(u.source_file FROM '^SEC_EDGAR_SIC:([0-9]{10})$') AS cik
          ) sic_source ON TRUE
          LEFT JOIN sec_xbrl_snapshots x ON x.cik = COALESCE(sec.cik, sic_source.cik)
-        WHERE UPPER(u.code) = $1 AND u.market = ANY($2::text[])
+        WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+          AND UPPER(u.code) = $1 AND u.market = ANY($2::text[])
         ORDER BY u.market`,
       [ticker, US_MARKETS],
     );

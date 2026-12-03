@@ -12,7 +12,7 @@ import { withAutomationLock } from "@/lib/automation-lock";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 
 type JobStatus = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
-type KrDailyCacheOptions = { timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean };
+type KrDailyCacheOptions = { timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean; onProgress?: (progress: Record<string, unknown>) => void };
 type Job = {
   jobId: string;
   status: JobStatus;
@@ -186,6 +186,7 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
         job.processedCount += 1;
         const elapsedMs = Date.now() - progressStartedAt;
         job.progress = { elapsedMs, etaMs: job.processedCount ? Math.round(elapsedMs / job.processedCount * (job.instrumentCount - job.processedCount)) : null, lastCode: item.code };
+        options.onProgress?.({ processedCount: job.processedCount, totalCount: job.instrumentCount, successCount: job.successCount, failureCount: job.failureCount, ...job.progress });
         if (job.processedCount === 1 || job.processedCount % 100 === 0) console.info(`[KR_DAILY_REFRESH] processed=${job.processedCount}/${job.instrumentCount} success=${job.successCount} failures=${job.failureCount} elapsedMs=${elapsedMs} etaMs=${job.progress.etaMs ?? "-"} last=${item.market}:${item.code}`);
       }
       }

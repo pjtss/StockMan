@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 import {
   evaluateUsObvDivergence,
   normalizeCandleDate,
@@ -20,16 +21,7 @@ const EVALUATED_NO_SIGNAL = new Set([
   "VOLUME_ACTIVITY_COLLAPSED", "ZERO_AVERAGE_VOLUME", "ZERO_VOLUME_OR_SUSPENDED",
   "POSSIBLE_SPLIT_OR_UNADJUSTED_CORPORATE_ACTION",
 ]);
-const UNIVERSE_FILTER = `u.enabled = true
-  AND u.daily_active = true
-  AND u.instrument_type = 'COMMON_STOCK'
-  AND COALESCE(u.is_etf, false) = false
-  AND COALESCE(u.is_warrant, false) = false
-  AND COALESCE(u.is_derivative, false) = false
-  AND COALESCE(u.is_dr, false) = false
-  AND COALESCE(u.is_leveraged, false) = false
-  AND COALESCE(u.is_inverse, false) = false
-  AND u.market IN ('NAS', 'NYS', 'AMS')`;
+export const UNIVERSE_FILTER = `${commonStockEligibilitySql("US", "u")} AND u.market IN ('NAS', 'NYS', 'AMS')`;
 const CANONICAL_CANDLE_DATE = `CASE WHEN c.candle_date ~ '^\\d{8}$'
   THEN to_date(c.candle_date, 'YYYYMMDD')
   ELSE c.candle_date::date END`;

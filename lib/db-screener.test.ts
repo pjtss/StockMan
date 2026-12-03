@@ -16,8 +16,11 @@ describe("instrument daily latest CTEs", () => {
   });
   it("uses valid OHLCV rows including zero-volume days from summary cache", () => {
     const sql = buildInstrumentDailyLatestCtes({ asOf: false, universeTable: "us_common_stock_universe", candleTable: "us_instrument_universe_candles", latestSummaryTable: "us_latest_daily_candles" });
-    expect(sql).toContain("FROM us_latest_daily_candles l WHERE CASE WHEN l.candle_date ~ '^[0-9]{8}$' THEN");
+    expect(sql).toContain("FROM us_latest_daily_candles l JOIN us_common_stock_universe u");
+    expect(sql).toContain("WHERE CASE WHEN l.candle_date ~ '^[0-9]{8}$' THEN");
     expect(sql).toContain("l.high >= GREATEST(l.open, l.low, l.close)");
+    expect(sql).toContain("COALESCE(u.is_dr, false) = false");
+    expect(sql).toContain("JOIN us_common_stock_universe u ON u.market=l.market AND u.code=l.code");
     expect(sql).not.toMatch(/l\.volume\s*>\s*0/);
   });
 
@@ -25,6 +28,8 @@ describe("instrument daily latest CTEs", () => {
     const sql = buildInstrumentDailyLatestCtes({ asOf: true, universeTable: "kr_common_stock_universe", candleTable: "kr_instrument_universe_candles", latestSummaryTable: "kr_latest_daily_candles" });
     expect(sql).toContain("FROM kr_instrument_universe_candles c WHERE c.market=u.market");
     expect(sql).toContain("c.low <= LEAST(c.open, c.high, c.close)");
+    expect(sql).toContain("u.is_preferred");
+    expect(sql).toContain("u.managed_issue_code");
     expect(sql).not.toMatch(/c\.volume\s*>\s*0/);
     expect(() => buildInstrumentDailyLatestCtes({ asOf: false, universeTable: "users;--", candleTable: "x", latestSummaryTable: "x" })).toThrow("INVALID_DAILY_LATEST_TABLE");
   });

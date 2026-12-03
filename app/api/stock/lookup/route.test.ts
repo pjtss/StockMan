@@ -23,6 +23,9 @@ describe("GET /api/stock/lookup", () => {
     expect(response.status).toBe(200);
     expect(body.names).toEqual({ "KOSPI:005930": "삼성전자", "KOSDAQ:005930": "다른 회사" });
     expect(String(poolQuery.mock.calls[0][0])).toContain("u.instrument_type = 'COMMON_STOCK'");
+    expect(String(poolQuery.mock.calls[0][0])).toContain("u.is_preferred");
+    expect(String(poolQuery.mock.calls[0][0])).toContain("u.is_etp");
+    expect(String(poolQuery.mock.calls[0][0])).toContain("u.is_warrant");
     expect(String(poolQuery.mock.calls[0][0])).toContain("kr_common_stock_universe");
   });
 
@@ -39,6 +42,7 @@ describe("GET /api/stock/lookup", () => {
 
     expect(response.status).toBe(200);
     expect(poolQuery).toHaveBeenCalledWith(expect.stringContaining("u.market = $2"), [["005930"], "KOSPI"]);
+    expect(String(poolQuery.mock.calls[0][0])).toContain("u.is_preferred");
     expect(body.names).toEqual({ "KOSPI:005930": "삼성전자", "KR:005930": "삼성전자", "005930": "삼성전자" });
   });
 
@@ -52,6 +56,7 @@ describe("GET /api/stock/lookup", () => {
     const body = await response.json();
 
     expect(body.names).toMatchObject({ "NAS:ABC": "Example Inc.", "NAS:ABC.N": "Example Inc.", "NYS:ABC.NY": "Example Inc.", "US:ABC": "Example Inc.", "US:ABC.N": "Example Inc.", ABC: "Example Inc." });
+    expect(String(poolQuery.mock.calls[0][0])).toContain("u.is_dr");
   });
 
   it("rejects an exchange that does not belong to the requested market", async () => {

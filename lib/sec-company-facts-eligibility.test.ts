@@ -14,7 +14,7 @@ describe("SEC Company Facts active common-stock gate", () => {
       { cik: "0000320193", ticker: "FUND", name: "Apple Index ETF", exchange: "NASDAQ" },
     ]);
     expect(eligible.map((row) => row.ticker)).toEqual(["AAPL"]);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("daily_active = TRUE"), [ ["AAPL"] ]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("daily_active = true"), [["AAPL"]]);
   });
 
   it("fails closed when the KIS master has no active common-stock match", async () => {
@@ -28,6 +28,6 @@ describe("SEC Company Facts active common-stock gate", () => {
     await expect(filterEnabledSecCommonStocks([
       { cik: "0000320193", ticker: "AAPL", name: "Apple Inc.", exchange: "NASDAQ" },
     ])).resolves.toMatchObject([{ cik: "0000320193", ticker: "AAPL", market: "NAS", universeCode: "AAPL" }]);
-    expect(query.mock.calls[0][0]).not.toContain("daily_active = TRUE");
+    expect(query.mock.calls[0][0]).not.toContain("daily_active");
   });
 });

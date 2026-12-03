@@ -3,6 +3,7 @@ import { ACCUMULATION_POLICY } from "./accumulation-screener-core";
 import { cacheDateCutoff, type AccumulationRegion } from "./accumulation-session";
 import type { AccumulationInstrument } from "./accumulation-scan";
 import { validDailyCandleSql } from "./candle-sql-quality";
+import { commonStockEligibilitySql } from "./instrument-eligibility";
 
 export type AccumulationDbRow = {
   market: string; code: string; name: string; market_cap: number | string | null;
@@ -14,9 +15,9 @@ export type AccumulationDbRow = {
 };
 const tables = {
   KR: { universe: "kr_common_stock_universe", candles: "kr_instrument_universe_candles",
-    markets: ["KOSPI", "KOSDAQ"], filter: "AND NOT u.is_etp AND NOT u.is_warrant AND NOT u.is_preferred AND NOT u.is_suspended AND f.currency = 'KRW' AND f.market_cap > 30000000000 AND f.fetched_at >= (to_date($2, 'YYYYMMDD') + INTERVAL '1 day' - INTERVAL '24 hours') AND f.fetched_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day')" },
+    markets: ["KOSPI", "KOSDAQ"], filter: "AND f.currency = 'KRW' AND f.market_cap > 30000000000 AND f.fetched_at >= (to_date($2, 'YYYYMMDD') + INTERVAL '1 day' - INTERVAL '24 hours') AND f.fetched_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day')" },
   US: { universe: "us_common_stock_universe", candles: "us_instrument_universe_candles",
-    markets: ["NAS", "NYS", "AMS"], filter: "AND NOT u.is_etf AND NOT u.is_leveraged AND NOT u.is_inverse AND NOT u.is_warrant AND NOT u.is_derivative" },
+    markets: ["NAS", "NYS", "AMS"], filter: "" },
 } as const;
 function timestamp(value: Date | string | null): string | null {
   if (value === null) return null;
@@ -58,7 +59,7 @@ export async function loadAccumulationInstruments(region: AccumulationRegion, as
     + "LEFT JOIN LATERAL (SELECT market_cap,listed_shares,observed_at,fetched_at FROM instrument_fundamental_snapshots f "
     + "WHERE f.market=u.market AND f.code=u.code AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
     + "ORDER BY f.observed_at DESC NULLS LAST,f.fetched_at DESC NULLS LAST LIMIT 1) f ON true "
-    + "WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND u.market=ANY($1::text[]) "
+    + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
     + config.filter + "), ranked_candles AS (SELECT c.market,c.code,c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume, "
     + "ROW_NUMBER() OVER (PARTITION BY c.market,c.code ORDER BY c.candle_date DESC) AS row_number FROM " + config.candles + " c "
     + "JOIN eligible e ON e.market=c.market AND e.code=c.code "

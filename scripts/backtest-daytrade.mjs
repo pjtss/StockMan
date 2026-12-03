@@ -1,5 +1,6 @@
 import "./load-local-env.mjs";
 import { Client } from "pg";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const market = process.env.MARKET === "US" ? "US" : "KR";
 const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
@@ -39,7 +40,7 @@ function outcome(rows, index, target, stop, hold) {
 const client = new Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
-  const eligibility = market === "KR" ? "u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' AND COALESCE(u.is_suspended,false)=false AND COALESCE(u.trading_halt_code,'') NOT IN ('Y','1') AND COALESCE(u.liquidation_code,'') NOT IN ('Y','1') AND COALESCE(u.managed_issue_code,'') <> 'Y'" : "u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_dr,false)=false AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false";
+  const eligibility = commonStockEligibilitySql(market, "u");
   const marketCapJoin = minTurnoverRatio > 0 ? "LEFT JOIN LATERAL (SELECT h.market_cap FROM instrument_fundamental_history h WHERE h.market=c.market AND h.code=c.code AND h.observed_at < (to_date(c.candle_date,'YYYYMMDD') + INTERVAL '1 day') ORDER BY h.observed_at DESC, h.fetched_at DESC LIMIT 1) f ON true" : "";
   const marketTimeZone = market === "KR" ? "Asia/Seoul" : "America/New_York";
   const query = `SELECT c.market,c.code,c.candle_date AS date,c.open,c.high,c.low,c.close,c.volume,(c.close*c.volume) AS trading_value,${minTurnoverRatio > 0 ? "f.market_cap" : "NULL::double precision AS market_cap"} FROM ${candlesTable} c JOIN ${universeTable} u ON u.market=c.market AND u.code=c.code ${marketCapJoin} WHERE c.timeframe='D' AND c.candle_date < to_char((CURRENT_TIMESTAMP AT TIME ZONE '${marketTimeZone}')::date,'YYYYMMDD') AND c.candle_date >= to_char(CURRENT_DATE - $1::int,'YYYYMMDD') AND c.close > 0 AND c.volume > 0 AND ${eligibility} ORDER BY c.market,c.code,c.candle_date`;

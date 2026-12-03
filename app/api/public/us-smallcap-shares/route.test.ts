@@ -43,8 +43,10 @@ describe("GET /api/public/us-smallcap-shares", () => {
       secCompanyFacts: { cik: "0001234567", url: "https://www.sec.gov/Archives/edgar/data/1234567/companyfacts.json" },
     });
     expect(String(state.query.mock.calls[0][0])).toContain("u.instrument_type = 'COMMON_STOCK'");
-    expect(String(state.query.mock.calls[0][0])).toContain("u.daily_active = TRUE");
-    expect(String(state.query.mock.calls[0][0])).toContain("COALESCE(u.is_dr, FALSE) = FALSE");
+    expect(String(state.query.mock.calls[0][0])).toContain("u.is_dr");
+    expect(String(state.query.mock.calls[0][0])).toContain("u.is_inverse");
+    expect(String(state.query.mock.calls[0][0])).toContain("u.daily_active = true");
+    expect(String(state.query.mock.calls[0][0])).toContain("COALESCE(u.is_dr, false) = false");
     expect(String(state.query.mock.calls[0][0])).toContain("COALESCE(u.name, '') !~*");
     expect(String(state.query.mock.calls[0][0])).toContain("COALESCE(u.english_name, '') !~*");
     expect(String(state.query.mock.calls[0][0])).toContain("AMERICAN DEPOSITARY");

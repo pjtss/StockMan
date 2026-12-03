@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, inArray, sql } from "drizzle-orm";
 import { getDb, getPool } from "@/lib/db";
 import { usCommonStockUniverse } from "@/lib/schema";
 import { classifyUsInstrumentProduct, isEligibleUsCommonStock } from "@/lib/us-instrument-product";
@@ -8,6 +8,7 @@ import { syncDailyActivityStatus } from "@/lib/daily-activity-status";
 import { scoreIntradayCandidate } from "@/lib/intraday-candidate-priority";
 import { intradayMemoryState } from "@/lib/intraday-memory-state";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const US_EXCHANGES = ["NAS", "AMS", "NYS"] as const;
 export const US_INTRADAY_FOCUS_POOL_SIZE = 30;
@@ -107,6 +108,10 @@ export function retainOfficialCommonStocks<T extends UsTopRisingScope>(scopes: T
   return scopes.filter((scope) => officialKeys.has(`${scope.market}:${scope.code}`));
 }
 
+export function buildStoredUsEligibilityPredicate(alias = "u") {
+  return commonStockEligibilitySql("US", alias);
+}
+
 export async function applyCommonMarketCapFilter<T extends UsTopRisingScope>(scopes: T[], settings: UsTurnoverFilterSettings = DEFAULT_SETTINGS): Promise<T[]> {
   const enabled = settings.globalMinMarketCap > 0 || settings.globalMaxMarketCap > 0;
   if (!enabled || scopes.length === 0) return scopes;
@@ -180,17 +185,11 @@ async function loadOfficialEligibility(scopes: UsTopRisingScope[]) {
   const query = `SELECT u.market, u.code FROM us_common_stock_universe u
        JOIN unnest($1::text[], $2::text[]) AS requested(market, code)
          ON u.market = requested.market AND u.code = requested.code
-       WHERE u.enabled = TRUE AND u.daily_active = TRUE
-         AND u.instrument_type = 'COMMON_STOCK'
-         AND u.is_etf = FALSE AND u.is_warrant = FALSE AND u.is_derivative = FALSE
-         AND u.is_dr = FALSE AND u.is_leveraged = FALSE AND u.is_inverse = FALSE`;
+       WHERE ${commonStockEligibilitySql("US", "u")}`;
   const compatibilityQuery = `SELECT u.market, u.code FROM us_common_stock_universe u
        JOIN unnest($1::text[], $2::text[]) AS requested(market, code)
          ON u.market = requested.market AND u.code = requested.code
-       WHERE u.enabled = TRUE
-         AND u.instrument_type = 'COMMON_STOCK'
-         AND u.is_etf = FALSE AND u.is_warrant = FALSE AND u.is_derivative = FALSE
-         AND u.is_dr = FALSE AND u.is_leveraged = FALSE AND u.is_inverse = FALSE`;
+       WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}`;
   let lookupFallbackUsed = false;
   try {
     let result: { rows: Array<{ market: string; code: string }> };
@@ -234,13 +233,13 @@ export async function loadStoredUsInstrumentScopes(): Promise<StoredUsInstrument
     await syncDailyActivityStatus("US");
     const db = getDb();
     if (!db) throw new Error("US_INSTRUMENT_UNIVERSE_DATABASE_UNAVAILABLE");
-    const rows = await db.select({ market: usCommonStockUniverse.market, code: usCommonStockUniverse.code, name: usCommonStockUniverse.name, englishName: usCommonStockUniverse.englishName, instrumentType: usCommonStockUniverse.instrumentType, isEtf: usCommonStockUniverse.isEtf, isLeveraged: usCommonStockUniverse.isLeveraged, isInverse: usCommonStockUniverse.isInverse, isWarrant: usCommonStockUniverse.isWarrant, isDerivative: usCommonStockUniverse.isDerivative, isDr: usCommonStockUniverse.isDr })
-      .from(usCommonStockUniverse).where(and(eq(usCommonStockUniverse.enabled, true), sql`daily_active = true`, inArray(usCommonStockUniverse.market, [...US_EXCHANGES])));
+    const rows = await db.select({ market: usCommonStockUniverse.market, code: usCommonStockUniverse.code, name: usCommonStockUniverse.name, englishName: usCommonStockUniverse.englishName })
+      .from(usCommonStockUniverse).where(and(sql.raw(buildStoredUsEligibilityPredicate()), inArray(usCommonStockUniverse.market, [...US_EXCHANGES])));
     const settings = await loadUsTurnoverFilterSettings();
     // Cache membership is deliberately independent from market-cap, turnover,
     // price and volume policies. Only the official persisted product type is
     // authoritative here; live scanners may apply their own ranking filters.
-    const eligibleRows = rows.filter((row) => row.instrumentType === "COMMON_STOCK" && !row.isEtf && !row.isWarrant && !row.isDerivative && !row.isDr && !row.isLeveraged && !row.isInverse && !EXCLUDED_US_OFFICIAL_NAME.test(`${row.name ?? ""} ${row.englishName ?? ""}`));
+    const eligibleRows = rows.filter((row) => !EXCLUDED_US_OFFICIAL_NAME.test(`${row.name ?? ""} ${row.englishName ?? ""}`));
     // The persisted KIS master contains product metadata but not a numeric
     // market-cap value. Applying a numeric cap filter here would therefore
     // treat every row as unknown and silently reduce the cache universe to 0.

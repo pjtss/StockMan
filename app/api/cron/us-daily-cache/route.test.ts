@@ -86,7 +86,7 @@ describe("POST /api/cron/us-daily-cache", () => {
     await mocks.afterCallback?.();
     const task = mocks.automationRun.mock.calls[0][1] as () => Promise<unknown>;
     await task();
-    expect(mocks.warm).toHaveBeenCalledWith(undefined);
+    expect(mocks.warm).toHaveBeenCalledWith({ onProgress: undefined });
   });
 
   it("reports a clear outside-schedule skip when source dates match the cache", async () => {

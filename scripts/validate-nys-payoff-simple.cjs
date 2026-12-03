@@ -1,8 +1,9 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 const ema = (v, p) => { if (v.length < p) return null; let x = v.slice(0, p).reduce((a, b) => a + b, 0) / p; for (let i = p; i < v.length; i += 1) x = v[i] * (2 / (p + 1)) + x * (1 - 2 / (p + 1)); return x; };
 (async () => {
   const db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect();
-  const { rows } = await db.query(`SELECT u.code,c.open,c.high,c.low,c.close,c.volume FROM us_common_stock_universe u JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND u.market='NYS' ORDER BY u.code,c.candle_date`);
+  const { rows } = await db.query(`SELECT u.code,c.open,c.high,c.low,c.close,c.volume FROM us_common_stock_universe u JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE ${commonStockEligibilitySql("US", "u")} AND u.market='NYS' ORDER BY u.code,c.candle_date`);
   const groups = new Map(); for (const r of rows) { if (!groups.has(r.code)) groups.set(r.code, []); groups.get(r.code).push(r); }
   const combos = []; for (const target of [0.003, 0.005, 0.0075, 0.01]) for (const stop of [0.005, 0.0075, 0.01, 0.015]) combos.push({ target, stop, n: 0, d: 0, w: 0, r: 0 });
   for (const original of groups.values()) {

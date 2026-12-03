@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 (async () => {
   const { validDailyCandleSql } = await import('./daily-candle-quality-sql.mjs');
@@ -10,7 +11,7 @@ const { Client } = require('pg');
       SELECT u.market,u.code,u.name,l.candle_date,l.close
         FROM us_common_stock_universe u
         JOIN us_latest_daily_candles l ON l.market=u.market AND l.code=u.code
-       WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK'
+       WHERE ${commonStockEligibilitySql("US", "u")}
          AND ${valid} AND l.close<0.10
        ORDER BY u.market,l.close,u.code`);
     const latestByMarket = await client.query(`

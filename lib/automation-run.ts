@@ -1,4 +1,4 @@
-import { finishAutomationRun, recordSkippedAutomationRun, startAutomationRun, type AutomationRunDimensions } from "@/lib/automation-run-repository";
+import { finishAutomationRun, recordSkippedAutomationRun, startAutomationRun, updateAutomationRunProgress, type AutomationRunDimensions } from "@/lib/automation-run-repository";
 import type { FeatureModuleKey } from "@/lib/feature-modules";
 import { describeError } from "@/lib/error-diagnostics";
 import { readRequestTrace } from "@/lib/request-trace";
@@ -40,7 +40,7 @@ export function compactAutomationSummary(value: unknown, depth = 0, key = ""): u
   return String(value);
 }
 
-export async function withAutomationRun<T>(moduleKey: FeatureModuleKey, task: () => Promise<T>, dimensions: AutomationRunDimensions = {}) {
+export async function withAutomationRun<T>(moduleKey: FeatureModuleKey, task: (reportProgress?: (progress: Record<string, unknown>) => void) => Promise<T>, dimensions: AutomationRunDimensions = {}) {
   // History is observability; it must never prevent an existing automation
   // from running when a test or degraded environment has no database.
   let runId: number | undefined;
@@ -51,8 +51,20 @@ export async function withAutomationRun<T>(moduleKey: FeatureModuleKey, task: ()
     try { await finishAutomationRun(runId, status, summary, errorMessage); }
     catch (error) { console.warn(`[Automation] unable to finalize run history for ${moduleKey}:`, error instanceof Error ? error.message : error); }
   };
+  let lastProgressAt = 0;
+  let progressWrite: Promise<void> = Promise.resolve();
+  const reportProgress = (progress: Record<string, unknown>) => {
+    const now = Date.now();
+    if (!runId || (lastProgressAt && now - lastProgressAt < 30_000)) return;
+    if (progress.stage !== "starting") lastProgressAt = now;
+    progressWrite = progressWrite.then(() => updateAutomationRunProgress(runId, progress)).catch((error) => {
+      console.warn(`[Automation] progress history unavailable for ${moduleKey}:`, error instanceof Error ? error.message : error);
+    });
+  };
+  reportProgress({ stage: "starting" });
   try {
-    const result = await task();
+    const result = await task(reportProgress);
+    await progressWrite;
     const summary: Record<string, unknown> = compactAutomationSummary(result && typeof result === "object" ? { ...(result as Record<string, unknown>) } : { result }) as Record<string, unknown>;
     summary.observability = { ...(summary.observability && typeof summary.observability === "object" ? summary.observability as Record<string, unknown> : {}), ...(trace || {}), durationMs: Date.now() - startedAt };
     // A worker can finish its loop while individual instruments failed. Persist
@@ -73,6 +85,7 @@ export async function withAutomationRun<T>(moduleKey: FeatureModuleKey, task: ()
     await finishSafely(runStatus, summary);
     return result;
   } catch (error) {
+    await progressWrite;
     const diagnostics = describeError(error);
     const summary: Record<string, unknown> = { diagnostics, observability: { ...(trace || {}), durationMs: Date.now() - startedAt } };
     try {

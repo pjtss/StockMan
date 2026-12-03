@@ -1,19 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ finished: [] as Array<{ status: string; summary: Record<string, unknown> }> }));
+const state = vi.hoisted(() => ({ finished: [] as Array<{ status: string; summary: Record<string, unknown> }>, progress: [] as Array<{ id: number | undefined; value: Record<string, unknown> }> }));
 
 vi.mock("@/lib/automation-run-repository", () => ({
   finishAutomationRun: async (_id: number, status: string, summary: Record<string, unknown>) => { state.finished.push({ status, summary }); },
   startAutomationRun: async () => 1,
+  updateAutomationRunProgress: async (id: number | undefined, value: Record<string, unknown>) => { state.progress.push({ id, value: { ...value, heartbeatAt: new Date().toISOString() } }); },
 }));
 vi.mock("@/lib/request-trace", () => ({ readRequestTrace: async () => null }));
 vi.mock("@/lib/automation-completion-discord", () => ({ notifyAutomationCompletion: async () => ({ sent: false, skipped: true }) }));
 
 import { compactAutomationSummary, withAutomationRun } from "./automation-run";
 
-beforeEach(() => { state.finished = []; });
+beforeEach(() => { state.finished = []; state.progress = []; });
 
 describe("automation run result status", () => {
+  it("persists bounded progress for an active run", async () => {
+    await withAutomationRun("kr-daily-cache", async (reportProgress) => {
+      reportProgress?.({ stage: "processing_instruments", processedCount: 100, totalCount: 200 });
+      return { ok: true, instrumentCount: 200, successCount: 100, failureCount: 0 };
+    });
+    expect(state.progress).toHaveLength(2);
+    expect(state.progress.at(-1)).toMatchObject({ id: 1, value: { stage: "processing_instruments", processedCount: 100, totalCount: 200 } });
+    expect(state.progress.at(-1)?.value.heartbeatAt).toEqual(expect.any(String));
+  });
   it("persists partial provider failures as PARTIAL rather than SUCCESS", async () => {
     await withAutomationRun("instrument-fundamentals", async () => ({ ok: false, instrumentCount: 10, successCount: 9, failureCount: 1 }));
     expect(state.finished.at(-1)?.status).toBe("PARTIAL");

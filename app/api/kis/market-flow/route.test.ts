@@ -53,6 +53,8 @@ describe("GET /api/kis/market-flow minute chart eligibility", () => {
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ ok: false, error: "KIS_MINUTE_DATA_EMPTY_OR_INVALID", flowStatus: "UNAVAILABLE", rows: [] });
     expect(mocks.poolQuery).toHaveBeenCalledWith(expect.stringContaining("instrument_type = 'COMMON_STOCK'"), ["NAS", "AAPL"]);
+    expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_dr");
+    expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_inverse");
     expect(mocks.writeKisSignalSnapshot).toHaveBeenCalledWith(expect.objectContaining({ status: "UNAVAILABLE", payload: [] }));
   });
 
@@ -91,6 +93,9 @@ describe("GET /api/kis/market-flow minute chart eligibility", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.poolQuery).toHaveBeenCalledWith(expect.stringContaining("instrument_type = 'COMMON_STOCK'"), ["005930", "KOSDAQ"]);
+    expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_etp");
+    expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_warrant");
+    expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_preferred");
     expect(mocks.fetchTimeItemChartPrice).toHaveBeenCalledWith("test-token", "005930", "153000", "Y");
   });
 

@@ -3,8 +3,9 @@
 StockMan is a stock-market monitoring and disclosure application. Its external API documentation is generated from the current Next.js Route Handler surface.
 
 - Read the detailed API manual: /api-reference.md
-- Read the machine-readable document catalog: /document-catalog.json
-- Search functional manuals: /api/public/document-catalog?q=keyword&category=operations&limit=10
+- Search functional manuals first: /api/public/document-catalog?q=keyword&category=operations&limit=10
+- Use each search result's indexUrl to browse its owning documentation index.
+- Read the full machine-readable document catalog for broad discovery: /document-catalog.json
 - Look up Swagger-style API functions, inputs, and response schemas: /api/public/api-manual?q=keyword&category=screeners&limit=10
 - Read the documentation index: /manuals/README.md
 - Read the machine-readable OpenAPI 3.1.1 specification: /openapi.json

@@ -1,4 +1,5 @@
 import pg from "pg";
+import { commonStockProductFilter } from "./instrument-eligibility.mjs";
 import { resolve } from "node:path";
 import { loadLocalEnv } from "../scripts/local-env.mjs";
 import { fillMissingDailyCandleItems } from "../lib/daily-candle-fallback.mjs";
@@ -491,19 +492,13 @@ async function persistParts(kind, parts) {
 }
 
 async function syncMarket(kind, universeTable) {
-  const commonStockProductFilter = kind === "US"
-    ? `AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false
-       AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false`
-    : `AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false AND u.is_suspended=false
-       AND COALESCE(u.trading_halt_code,'') NOT IN ('Y','1')
-       AND COALESCE(u.liquidation_code,'') NOT IN ('Y','1')
-       AND COALESCE(u.managed_issue_code,'') <> 'Y'`;
+  const productFilter = `AND ${commonStockProductFilter(kind, "u")}`;
   const dailyActiveFilter = kind === "US" && includeInactiveDaily ? "" : "AND u.daily_active=true";
   const universeResult = onlyMissingDate && kind === "US"
     ? await pool.query(`SELECT u.market,u.code FROM ${universeTable} u
        LEFT JOIN us_latest_daily_candles latest ON latest.market=u.market AND latest.code=u.code AND ${validDailyCandleSql("latest")}
        WHERE u.enabled=true ${dailyActiveFilter} AND u.instrument_type='COMMON_STOCK'
-         ${commonStockProductFilter}
+         ${productFilter}
          ${onlyUnrefreshed ? "AND (latest.fetched_at IS NULL OR latest.fetched_at < $2)" : ""}
          AND NOT EXISTS (SELECT 1 FROM us_instrument_universe_candles c
            WHERE c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.candle_date=$1 AND ${validDailyCandleSql("c")})
@@ -514,11 +509,11 @@ async function syncMarket(kind, universeTable) {
     ? `SELECT u.market,u.code FROM ${universeTable} u
        LEFT JOIN us_latest_daily_candles latest ON latest.market=u.market AND latest.code=u.code AND ${validDailyCandleSql("latest")}
        WHERE u.enabled=true ${dailyActiveFilter} AND u.instrument_type='COMMON_STOCK'
-         ${commonStockProductFilter}
+         ${productFilter}
          AND (latest.fetched_at IS NULL OR latest.fetched_at < $1)
        ORDER BY u.market,u.code`
     : `SELECT u.market,u.code FROM ${universeTable} u WHERE u.enabled=true ${dailyActiveFilter} AND u.instrument_type='COMMON_STOCK'
-       ${commonStockProductFilter} ORDER BY u.market,u.code`,
+       ${productFilter} ORDER BY u.market,u.code`,
     onlyUnrefreshed && kind === "US" ? [new Date(Date.now() - 30 * 60 * 1000)] : []);
   let universeRows = universeResult.rows;
   let marketCapFilter = null;
@@ -529,8 +524,7 @@ async function syncMarket(kind, universeTable) {
         FROM instrument_fundamental_snapshots f
         JOIN ${universeTable} u ON u.market=f.market AND u.code=f.code
        WHERE u.enabled=true ${dailyActiveFilter} AND u.instrument_type='COMMON_STOCK'
-         AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false
-         AND u.is_leveraged=false AND u.is_inverse=false
+         AND ${commonStockProductFilter("US", "u")}
          AND f.currency='USD' AND f.market_cap > 0 AND f.fetched_at >= NOW() - INTERVAL '24 hours'
          AND f.market_cap ${usMarketCapUnderInclusive ? '<=' : '<'} $1
     `, [usMarketCapUnder]);

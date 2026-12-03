@@ -1,4 +1,5 @@
 import pg from "pg";
+import { commonStockProductFilter } from "./instrument-eligibility.mjs";
 import { refreshDailyCandleSummaries } from "./daily-candle-summary-sync.mjs";
 import { isValidCompactCalendarDate } from "../lib/calendar-date-quality.mjs";
 
@@ -199,12 +200,7 @@ async function withLocalTransaction(client, work) {
 }
 
 async function syncMarket(kind, universeTable) {
-  const productFilter = kind === "US"
-    ? `AND is_etf=false AND is_warrant=false AND is_derivative=false AND is_dr=false AND is_leveraged=false AND is_inverse=false`
-    : `AND is_etp=false AND is_warrant=false AND is_preferred=false AND is_suspended=false
-       AND COALESCE(trading_halt_code,'') NOT IN ('Y','1')
-       AND COALESCE(liquidation_code,'') NOT IN ('Y','1')
-       AND COALESCE(managed_issue_code,'') <> 'Y'`;
+  const productFilter = `AND ${commonStockProductFilter(kind)}`;
   let universeRows = [];
   let received = 0;
   let saved = 0;

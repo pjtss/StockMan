@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
                 WHERE market = u.market AND code IN (u.code, u.realtime_symbol)
                 ORDER BY fetched_at DESC LIMIT 1
              ) f ON true
-            WHERE u.instrument_type = 'COMMON_STOCK'
+            WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
               AND COALESCE(u.is_etf, false) = false AND COALESCE(u.is_warrant, false) = false
               AND COALESCE(u.is_derivative, false) = false AND COALESCE(u.is_dr, false) = false
               AND COALESCE(u.is_leveraged, false) = false AND COALESCE(u.is_inverse, false) = false
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
                 WHERE market = u.market AND code = u.code
                 ORDER BY fetched_at DESC LIMIT 1
              ) f ON true
-            WHERE u.instrument_type = 'COMMON_STOCK' AND u.code = ANY($1)
+            WHERE ${commonStockEligibilitySql("KR", "u", { requireDailyActive: false })} AND u.code = ANY($1)
               AND ($2::text IS NULL OR u.market = $2)
             ORDER BY u.market, u.code`,
       [codes, requestedExchange],

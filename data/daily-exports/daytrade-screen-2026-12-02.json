@@ -1,0 +1,397 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-02T00:37:55.240Z",
+  "source": {
+    "file": "data/daily-exports/production-daily-kr-20261202.json",
+    "endpoint": "GET /api/public/daily-export/kr",
+    "retrievedAt": "2026-12-02T00:25:42.924Z",
+    "universeSource": "OPERATING_PUBLIC_API",
+    "candleFormat": "compact tuple-v1: [date,open,high,low,close,volume,tradingValue,fetchedAt]"
+  },
+  "screen": {
+    "name": "2026-12-01 exploratory domestic daytrade screen",
+    "signalDate": "20261201",
+    "marketUsed": "KOSDAQ",
+    "scopeReason": "Only KOSDAQ items have the export latest date 2026-12-01; KOSPI export latest date is 2026-11-30 and was excluded.",
+    "thresholds": {
+      "minimumBars": 15,
+      "tradingValueKrwMinimum": 3000000000,
+      "rvolDefinition": "latest volume / median of preceding 10 completed daily volumes",
+      "rvolMinimum": 1.2,
+      "closePositionMinimum": 0.6,
+      "trend": "close > EMA5 > EMA10; EMA seeded by first close",
+      "breakout": "close / maximum high of preceding 5 completed bars - 1, 0% to 8%",
+      "dailyChange": "0% to 8% from preceding completed close",
+      "marketCapKrwExclusiveMinimum": 30000000000
+    },
+    "qualificationCount": 0,
+    "volumeAndTurnoverPassCount": 14,
+    "marketCapAndVolumePassCount": 14,
+    "latestDateUniverseCount": 236,
+    "officialSignalStatus": "INSUFFICIENT_HISTORY",
+    "officialSignalReason": "The documented operational daytrade signal requires at least 35 daily candles; this compressed export supplies at most 20."
+  },
+  "coverage": {
+    "exportTickerCount": 2336,
+    "marketCounts": {
+      "KOSDAQ": {
+        "exportedTickers": 1587,
+        "latestDate": "20261201",
+        "tickersAtLatestDate": 236
+      },
+      "KOSPI": {
+        "exportedTickers": 749,
+        "latestDate": "20261130",
+        "tickersAtLatestDate": 527
+      }
+    },
+    "latestCapFetchedAt": "2026-11-30T17:19:45.755Z",
+    "fundamentalAgeAtRetrievalHours": 31.1
+  },
+  "qualifiedCandidates": [],
+  "nearMisses": [
+    {
+      "market": "KOSDAQ",
+      "code": "024850",
+      "name": "HLB이노베이션",
+      "signalDate": "20261201",
+      "close": 19220,
+      "volume": 449594,
+      "tradingValueKrw": 8630851090,
+      "rvol": 3.9739,
+      "prior10MedianVolume": 113137,
+      "closePosition": 0.7191,
+      "ema5": 17360.3394,
+      "ema10": 16224.5446,
+      "breakoutPct": 6.7185,
+      "dailyChangePct": 8.5876,
+      "marketCapSnapshotKrw": 616700000000,
+      "marketCapFetchedAt": "2026-11-30T17:13:47.769Z",
+      "candleFetchedAt": "2026-12-01T06:44:51.238Z",
+      "checks": {
+        "marketCapAboveFloor": true,
+        "tradingValueAtLeast30e8": true,
+        "rvolAtLeast1_2": true,
+        "closePositionAtLeast60": true,
+        "closeAboveEma5AboveEma10": true,
+        "breakoutFromPreviousFiveWithin0To8": true,
+        "dailyChangeWithin0To8": false
+      },
+      "failedChecks": [
+        "dailyChangeWithin0To8"
+      ],
+      "passedCount": 6,
+      "candlesUsed": [
+        {
+          "date": "20261104",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261105",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261106",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261109",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261110",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261111",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261112",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261113",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261116",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261117",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261118",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261119",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261120",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261123",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261124",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261125",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261126",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261127",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261130",
+          "fetchedAt": "2026-12-01T06:44:51.240Z"
+        },
+        {
+          "date": "20261201",
+          "fetchedAt": "2026-12-01T06:44:51.238Z"
+        }
+      ]
+    },
+    {
+      "market": "KOSDAQ",
+      "code": "024840",
+      "name": "KBI메탈",
+      "signalDate": "20261201",
+      "close": 3920,
+      "volume": 4526667,
+      "tradingValueKrw": 18299089174,
+      "rvol": 4.002,
+      "prior10MedianVolume": 1131100,
+      "closePosition": 0.2421,
+      "ema5": 3715.3556,
+      "ema10": 3706.3405,
+      "breakoutPct": 2.7523,
+      "dailyChangePct": 3.5667,
+      "marketCapSnapshotKrw": 166800000000,
+      "marketCapFetchedAt": "2026-11-30T17:18:01.215Z",
+      "candleFetchedAt": "2026-12-01T06:44:50.803Z",
+      "checks": {
+        "marketCapAboveFloor": true,
+        "tradingValueAtLeast30e8": true,
+        "rvolAtLeast1_2": true,
+        "closePositionAtLeast60": false,
+        "closeAboveEma5AboveEma10": true,
+        "breakoutFromPreviousFiveWithin0To8": true,
+        "dailyChangeWithin0To8": true
+      },
+      "failedChecks": [
+        "closePositionAtLeast60"
+      ],
+      "passedCount": 6,
+      "candlesUsed": [
+        {
+          "date": "20261104",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261105",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261106",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261109",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261110",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261111",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261112",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261113",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261116",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261117",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261118",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261119",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261120",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261123",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261124",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261125",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261126",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261127",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261130",
+          "fetchedAt": "2026-12-01T06:44:50.808Z"
+        },
+        {
+          "date": "20261201",
+          "fetchedAt": "2026-12-01T06:44:50.803Z"
+        }
+      ]
+    },
+    {
+      "market": "KOSDAQ",
+      "code": "030520",
+      "name": "한컴",
+      "signalDate": "20261201",
+      "close": 16700,
+      "volume": 1908670,
+      "tradingValueKrw": 30241823270,
+      "rvol": 14.4926,
+      "prior10MedianVolume": 131700,
+      "closePosition": 0.8859,
+      "ema5": 14595.0101,
+      "ema10": 14133.5606,
+      "breakoutPct": 19.2857,
+      "dailyChangePct": 19.2857,
+      "marketCapSnapshotKrw": 339500000000,
+      "marketCapFetchedAt": "2026-11-30T17:16:20.698Z",
+      "candleFetchedAt": "2026-12-01T06:44:54.838Z",
+      "checks": {
+        "marketCapAboveFloor": true,
+        "tradingValueAtLeast30e8": true,
+        "rvolAtLeast1_2": true,
+        "closePositionAtLeast60": true,
+        "closeAboveEma5AboveEma10": true,
+        "breakoutFromPreviousFiveWithin0To8": false,
+        "dailyChangeWithin0To8": false
+      },
+      "failedChecks": [
+        "breakoutFromPreviousFiveWithin0To8",
+        "dailyChangeWithin0To8"
+      ],
+      "passedCount": 5,
+      "candlesUsed": [
+        {
+          "date": "20261104",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261105",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261106",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261109",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261110",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261111",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261112",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261113",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261116",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261117",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261118",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261119",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261120",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261123",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261124",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261125",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261126",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261127",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261130",
+          "fetchedAt": "2026-12-01T06:44:54.841Z"
+        },
+        {
+          "date": "20261201",
+          "fetchedAt": "2026-12-01T06:44:54.838Z"
+        }
+      ]
+    }
+  ]
+}

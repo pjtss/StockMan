@@ -1,5 +1,6 @@
 import { getPool } from "@/lib/db";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export type DailyActivityPool = { query: (text: string, values?: unknown[]) => Promise<{ rowCount?: number | null }> };
 
@@ -35,9 +36,7 @@ async function syncDailyActivityStatusUncached(market?: "KR" | "US", poolOverrid
     ["us_common_stock_universe", "us_latest_daily_candles", ["NAS", "AMS", "NYS"]],
   ] as const).filter(([universe]) => !market || (market === "KR" ? universe.startsWith("kr_") : universe.startsWith("us_")));
   await Promise.all(jobs.map(async ([universe, candles, markets]) => {
-    const eligible = universe.startsWith("kr_")
-      ? "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_suspended,false)=false AND COALESCE(u.trading_halt_code,'') NOT IN ('Y','1') AND COALESCE(u.liquidation_code,'') NOT IN ('Y','1') AND COALESCE(u.managed_issue_code,'')<>'Y'"
-      : "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_dr,false)=false AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false";
+    const eligible = commonStockEligibilitySql(universe.startsWith("kr_") ? "KR" : "US", "u", { requireDailyActive: false }).replaceAll(" = ", "=").replaceAll(", ", ",");
     const r = await pool.query(`WITH eligible_universe AS (SELECT u.market,u.code FROM ${universe} u WHERE ${eligible} AND u.market=ANY($1)), valid_candles AS (SELECT c.market,c.code,c.candle_date FROM ${candles} c JOIN eligible_universe e ON e.market=c.market AND e.code=c.code WHERE ${validDailyCandleSql("c")} AND c.market=ANY($1)), market_latest AS (SELECT market,MAX(candle_date) AS candle_date FROM valid_candles GROUP BY market), desired_status AS (SELECT u.market,u.code,EXISTS (SELECT 1 FROM valid_candles c WHERE c.market=u.market AND c.code=u.code AND c.candle_date >= to_char(to_date(ml.candle_date,'YYYYMMDD') - interval '7 days','YYYYMMDD')) AS daily_active FROM ${universe} u JOIN market_latest ml ON ml.market=u.market WHERE ${eligible} AND u.market=ANY($1)) UPDATE ${universe} u SET daily_active=d.daily_active,updated_at=NOW() FROM desired_status d WHERE u.market=d.market AND u.code=d.code AND u.daily_active IS DISTINCT FROM d.daily_active RETURNING u.daily_active`, [markets]);
     result[universe] = r.rowCount ?? 0;
   }));

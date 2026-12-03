@@ -31,6 +31,8 @@ describe("KR KIS market-cap floor", () => {
     const [statement, values] = query.mock.calls[0];
     expect(statement).toContain("FROM kr_common_stock_universe u");
     expect(statement).toContain("f.market = requested.market AND f.code = requested.code");
+    expect(statement).toContain("u.instrument_type = 'COMMON_STOCK'");
+    expect(statement).toContain("COALESCE(u.is_preferred, false) = false");
     expect(values[2]).toEqual(["A", "B", "C", "D", "E", "F"]);
   });
 
@@ -53,6 +55,7 @@ describe("KR KIS market-cap floor", () => {
     expect(caps.get("KOSDAQ:123456")).toBe(50_000_000_000);
     const [statement, values] = query.mock.calls.at(-1);
     expect(statement).toContain("unnest($1::text[], $2::text[])");
+    expect(statement).toContain("u.instrument_type = 'COMMON_STOCK'");
     expect(values).toEqual([["KOSDAQ"], ["123456"], []]);
   });
 });

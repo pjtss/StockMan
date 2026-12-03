@@ -1,8 +1,9 @@
-import { and, eq, inArray, lte, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, lte, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { instrumentFundamentalSnapshots, usCommonStockUniverse } from "./schema";
 import { resolveSecTickerCandidates } from "./sec-company-ticker";
 import type { SecTickerWatchTarget } from "./sec-ticker-watch";
+import { commonStockEligibilitySql } from "./instrument-eligibility";
 
 export const SEC_SMALLCAP_MAX_USD = 100_000_000;
 const ALLOWED_MARKETS = ["NASDAQ", "NAS", "NYSE", "NYS", "AMEX", "AMS"] as const;
@@ -15,7 +16,7 @@ export async function loadSecSmallcapTickerTargets(): Promise<SecTickerWatchTarg
   const rows = await getDb().select({ ticker: usCommonStockUniverse.code, name: usCommonStockUniverse.name, market: usCommonStockUniverse.market, marketCap: instrumentFundamentalSnapshots.marketCap })
     .from(usCommonStockUniverse)
     .innerJoin(instrumentFundamentalSnapshots, and(eq(instrumentFundamentalSnapshots.market, usCommonStockUniverse.market), eq(instrumentFundamentalSnapshots.code, usCommonStockUniverse.code)))
-    .where(and(eq(usCommonStockUniverse.enabled, true), inArray(usCommonStockUniverse.market, [...ALLOWED_MARKETS]), eq(instrumentFundamentalSnapshots.currency, "USD"), isNotNull(instrumentFundamentalSnapshots.marketCap), lte(instrumentFundamentalSnapshots.marketCap, SEC_SMALLCAP_MAX_USD)));
+    .where(and(sql.raw(commonStockEligibilitySql("US", undefined, { requireDailyActive: false })), inArray(usCommonStockUniverse.market, [...ALLOWED_MARKETS]), eq(instrumentFundamentalSnapshots.currency, "USD"), isNotNull(instrumentFundamentalSnapshots.marketCap), lte(instrumentFundamentalSnapshots.marketCap, SEC_SMALLCAP_MAX_USD)));
 
   const targets: SecTickerWatchTarget[] = [];
   for (const row of rows) {

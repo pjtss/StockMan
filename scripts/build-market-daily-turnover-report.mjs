@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import pg from "pg";
 import { readLocalEnvFile } from "./local-env.mjs";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 Object.assign(process.env, readLocalEnvFile(resolve(process.cwd(), ".env.local")));
 const { Client } = pg;
@@ -13,7 +14,7 @@ const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: fal
 await client.connect();
 try {
   await client.query("SET default_transaction_read_only = on");
-  const usUniverse = await client.query("SELECT market,code FROM us_common_stock_universe WHERE enabled=true AND daily_active=true AND instrument_type='COMMON_STOCK' ORDER BY market,code");
+  const usUniverse = await client.query(`SELECT market,code FROM us_common_stock_universe WHERE ${commonStockEligibilitySql("US")} ORDER BY market,code`);
   const usCached = await client.query(`SELECT market,code,candle_date,trading_value,fetched_at FROM us_instrument_universe_candles WHERE timeframe='D' AND candle_date=(SELECT max(candle_date) FROM us_instrument_universe_candles WHERE timeframe='D') ORDER BY market,code`);
   const { getAccessToken } = await import("../lib/kis-token.ts");
   const token = await getAccessToken();

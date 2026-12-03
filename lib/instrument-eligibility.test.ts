@@ -7,10 +7,13 @@ import { commonStockEligibilitySql, filterActiveKrCommonStockRows, isEligibleKrC
 
 describe("instrument eligibility", () => {
   beforeEach(() => vi.clearAllMocks());
-  it("rejects official domestic suspended and liquidation flags", () => {
+  it("rejects official domestic suspended, liquidation, and managed flags", () => {
     expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK", tradingHaltCode: "Y" })).toBe(false);
     expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK", liquidationCode: "1" })).toBe(false);
     expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK", managedIssueCode: "Y" })).toBe(false);
+    expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK", isEtp: true })).toBe(false);
+    expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK", isWarrant: true })).toBe(false);
+    expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK", isPreferred: true })).toBe(false);
     expect(isEligibleKrCommonStock({ instrumentType: "COMMON_STOCK" })).toBe(true);
   });
   it("rejects overseas products using persisted official classification flags", () => {
@@ -20,7 +23,21 @@ describe("instrument eligibility", () => {
   });
   it("keeps SQL predicates aligned with the runtime policy", () => {
     expect(commonStockEligibilitySql("KR")).toContain("trading_halt_code");
+    expect(commonStockEligibilitySql("KR")).toContain("is_preferred");
+    expect(commonStockEligibilitySql("KR")).toContain("is_etp");
     expect(commonStockEligibilitySql("US")).toContain("is_etf");
+    expect(commonStockEligibilitySql("KR", "u")).toContain("u.is_preferred");
+    expect(commonStockEligibilitySql("KR", "u")).toContain("u.managed_issue_code");
+    expect(commonStockEligibilitySql("US", "u")).toContain("u.is_inverse");
+    expect(commonStockEligibilitySql("KR", "u", { requireDailyActive: false })).not.toContain("u.daily_active");
+    const eventEligibility = commonStockEligibilitySql("US", "u", { requireDailyActive: false });
+    expect(eventEligibility).toContain("u.is_etf");
+    expect(eventEligibility).toContain("u.is_warrant");
+    expect(eventEligibility).toContain("u.is_derivative");
+    expect(eventEligibility).toContain("u.is_dr");
+    expect(eventEligibility).toContain("u.is_leveraged");
+    expect(eventEligibility).toContain("u.is_inverse");
+    expect(eventEligibility).not.toContain("u.daily_active");
   });
   it("filters provider rows to codes found in the active official KR common-stock query", async () => {
     mocks.execute.mockResolvedValue({ rows: [{ code: "005930" }] });
@@ -28,8 +45,9 @@ describe("instrument eligibility", () => {
     expect(rows).toEqual([{ code: "005930" }]);
     expect(String(mocks.execute.mock.calls[0][0].queryChunks?.map((chunk: any) => chunk.value?.join("") ?? "").join("") ?? mocks.execute.mock.calls[0][0])).toContain("instrument_type = 'COMMON_STOCK'");
   });
-  it("fails closed when official master and compatibility lookups are unavailable", async () => {
-    mocks.execute.mockRejectedValue(new Error("database unavailable"));
-    await expect(filterActiveKrCommonStockRows([{ code: "005930" }])).rejects.toThrow("Universe schema/query unavailable (KR)");
+  it("fails closed without retrying a weaker eligibility query when classification schema is unavailable", async () => {
+    mocks.execute.mockRejectedValue(new Error("column is_etf does not exist"));
+    await expect(filterActiveKrCommonStockRows([{ code: "005930" }])).rejects.toThrow("full official eligibility query failed");
+    expect(mocks.execute).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { QueryResult } from "pg";
 import { getPool } from "./db";
 import { classifyRssTimestamp } from "./disclosure-timestamp-precision";
+import { commonStockEligibilitySql } from "./instrument-eligibility";
 
 
 export const STOCKMAN_EVENT_ANALYSIS_VERSION = "stockman-event-analysis.v1";
@@ -119,7 +120,7 @@ async function resolveActiveCommonTicker(tickers: string[], cik: string): Promis
   const pool = getPool();
   const result = await pool.query<{ code: string }>(
     `SELECT u.code FROM us_common_stock_universe u
-     WHERE u.enabled = TRUE AND u.instrument_type = 'COMMON_STOCK' AND UPPER(u.code) = ANY($1::text[])
+     WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND UPPER(u.code) = ANY($1::text[])
        AND UPPER(u.market) = ANY($2::text[])
        AND EXISTS (SELECT 1 FROM sec_companies c WHERE c.cik = $3 AND UPPER(u.code) = ANY(SELECT UPPER(unnest(c.tickers))))
      ORDER BY u.code LIMIT 1`,
@@ -235,7 +236,7 @@ export async function materializeStockmanSecEvents(limit = 500, accessionFilter?
        AND (NOT EXISTS (SELECT 1 FROM stockman_event_documents x WHERE x.source='SEC_EDGAR' AND x.external_id=s.accession)
        OR GREATEST(s.updated_at,COALESCE(d.fetched_at,s.updated_at),COALESCE(q.analyzed_at,s.updated_at)) > COALESCE((SELECT x.source_updated_at FROM stockman_event_documents x WHERE x.source='SEC_EDGAR' AND x.external_id=s.accession),'-infinity'::timestamptz))
        AND s.acceptance_datetime ~ '^([0-9]{14}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z)$'
-       AND EXISTS (SELECT 1 FROM us_common_stock_universe u WHERE u.enabled=TRUE AND u.instrument_type='COMMON_STOCK' AND UPPER(u.market)=ANY($2::text[]) AND UPPER(u.code)=ANY(SELECT UPPER(unnest(c.tickers))))
+       AND EXISTS (SELECT 1 FROM us_common_stock_universe u WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND UPPER(u.market)=ANY($2::text[]) AND UPPER(u.code)=ANY(SELECT UPPER(unnest(c.tickers))))
      ORDER BY s.acceptance_datetime DESC NULLS LAST,s.accession LIMIT $1`,
       [Math.min(2000, Math.max(1, limit)), EXCHANGE_MARKETS, ...(accessionValues ? [accessionValues] : [])],
     );
@@ -294,7 +295,7 @@ export async function materializeStockmanRssEvents(limit = 500, sourceFilter?: s
      LEFT JOIN LATERAL (SELECT x.* FROM market_rss_llm_analyses x WHERE x.source=a.source AND x.external_id=a.external_id ORDER BY x.analyzed_at DESC,x.id DESC LIMIT 1) analysis ON TRUE
      WHERE ($2::text IS NULL OR a.source=$2) AND ($3::text IS NULL OR a.external_id=$3)
        AND a.detected_ticker IS NOT NULL
-       AND EXISTS (SELECT 1 FROM us_common_stock_universe u WHERE u.enabled=TRUE AND u.instrument_type='COMMON_STOCK' AND UPPER(u.code)=UPPER(a.detected_ticker) AND UPPER(u.market)=ANY($1::text[]))
+       AND EXISTS (SELECT 1 FROM us_common_stock_universe u WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND UPPER(u.code)=UPPER(a.detected_ticker) AND UPPER(u.market)=ANY($1::text[]))
        AND (prior.id IS NULL OR GREATEST(a.updated_at,COALESCE(analysis.analyzed_at,a.updated_at)) > COALESCE(prior.source_updated_at,'-infinity'::timestamptz))
      ORDER BY a.updated_at DESC,a.id DESC LIMIT $4`, [EXCHANGE_MARKETS, sourceFilter ?? null, externalIdFilter ?? null, Math.min(2000, Math.max(1, limit))]);
   let stored = 0;

@@ -1,8 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { dirname, resolve } from "node:path";
 import os from "node:os";
+import { createChildStageError, createEmittedMeasurement, createFailedStageResult, persistMeasurement } from "./verify-measure-failure.mjs";
 
+function main() {
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const stages = [
   ["test", ["test", "--", "--run"]],
@@ -19,12 +22,24 @@ const outputIndex = process.argv.indexOf("--out");
 const outputPath = outputIndex >= 0 ? process.argv[outputIndex + 1] : null;
 if (outputIndex >= 0 && !outputPath) {
   console.error("measure:verify requires a file path after --out");
-  process.exit(2);
+  process.exitCode = 2;
+  return;
 }
 function emit(result) {
-  const serialized = JSON.stringify(result, null, 2);
-  if (outputPath) writeFileSync(outputPath, `${serialized}\n`, "utf8");
-  console.log(serialized);
+  let persistence = { saved: true };
+  if (outputPath) {
+    persistence = persistMeasurement(outputPath, result, {
+      mkdir: mkdirSync,
+      writeFile: writeFileSync,
+      rename: renameSync,
+      remove: unlinkSync,
+      resolvePath: resolve,
+      dirnamePath: dirname,
+    });
+  }
+  const emittedResult = createEmittedMeasurement(result, persistence);
+  console.log(JSON.stringify(emittedResult, null, 2));
+  return persistence.saved ? null : persistence;
 }
 function gitValue(args, fallback) {
   try { return execFileSync("git", args, { encoding: "utf8" }).trim() || fallback; } catch { return fallback; }
@@ -43,15 +58,17 @@ for (const [name, args] of stages) {
     const result = spawnSync(command, commandArgs, { stdio: "inherit", env: process.env, shell: false });
     if (result.error) throw result.error;
     if (result.status !== 0) {
-      const error = new Error(`stage exited with status ${result.status}`);
-      error.status = result.status ?? 1;
-      throw error;
+      throw createChildStageError(result);
     }
     results.push({ name, status: "passed", durationMs: Date.now() - stageStartedAt });
   } catch (error) {
-    results.push({ name, status: "failed", durationMs: Date.now() - stageStartedAt });
-    emit({ ok: false, environment, metadata, totalDurationMs: Date.now() - startedAt, stages: results });
-    process.exit(typeof error?.status === "number" ? error.status : 1);
+    results.push(createFailedStageResult(name, Date.now() - stageStartedAt, error));
+    const outputFailure = emit({ ok: false, environment, metadata, totalDurationMs: Date.now() - startedAt, stages: results });
+    process.exitCode = outputFailure ? 1 : typeof error?.status === "number" ? error.status : 1;
+    return;
   }
 }
-emit({ ok: true, environment, metadata, totalDurationMs: Date.now() - startedAt, stages: results });
+if (emit({ ok: true, environment, metadata, totalDurationMs: Date.now() - startedAt, stages: results })) process.exitCode = 1;
+}
+
+main();

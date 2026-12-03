@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import pg from "pg";
 import { loadLocalEnv } from "./local-env.mjs";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 const { Pool } = pg;
 const baseUrl = process.env.PUBLIC_BASE_URL || "https://stockman.r-e.kr";
@@ -45,10 +46,7 @@ try {
       FROM us_common_stock_universe u
       JOIN LATERAL (SELECT market_cap,currency,observed_at,fetched_at FROM instrument_fundamental_snapshots f
         WHERE f.market=u.market AND f.code=u.code ORDER BY observed_at DESC NULLS LAST,fetched_at DESC NULLS LAST LIMIT 1) f ON true
-     WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK'
-       AND COALESCE(u.is_etf,false)=false AND COALESCE(u.is_warrant,false)=false
-       AND COALESCE(u.is_derivative,false)=false AND COALESCE(u.is_dr,false)=false
-       AND COALESCE(u.is_leveraged,false)=false AND COALESCE(u.is_inverse,false)=false
+     WHERE ${commonStockEligibilitySql("US", "u")}
        AND f.currency='USD' AND f.market_cap>0 AND f.market_cap<=$1
        AND NOT (COALESCE(u.name,'')||' '||COALESCE(u.english_name,'') ~* '(ADR|ADS|depositary|depository)')
      ORDER BY f.market_cap,u.market,u.code LIMIT 350`, [maxMarketCap]);

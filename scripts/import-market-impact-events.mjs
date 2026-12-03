@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { loadLocalEnv } from "./local-env.mjs";
 import { findDuplicateMarketImpactEventIdentities } from "./market-impact-event-identity.mjs";
+import { commonStockEligibilitySql } from "./instrument-eligibility.mjs";
 
 loadLocalEnv();
 
@@ -61,7 +62,8 @@ try {
     const table = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
     const result = await client.query(
       `SELECT UPPER(code) AS ticker FROM ${table}
-       WHERE enabled = TRUE AND instrument_type = 'COMMON_STOCK' AND UPPER(code) = ANY($1::text[])`,
+       WHERE ${commonStockEligibilitySql(market, undefined, { requireDailyActive: false })}
+         AND UPPER(code) = ANY($1::text[])`,
       [[...tickers]],
     );
     const verified = new Set(result.rows.map((row) => row.ticker));

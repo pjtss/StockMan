@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { compareUsDailyMarketFreshness, isUsPostCloseWeekday } from "@/lib/us-daily-cache-freshness";
+import { describe, expect, it, vi } from "vitest";
+import { getPool } from "@/lib/db";
+
+const { poolQuery, probeFetch } = vi.hoisted(() => ({ poolQuery: vi.fn(), probeFetch: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getPool: () => ({ query: poolQuery }) }));
+vi.mock("@/lib/kis-us-daily-price", () => ({ fetchUsDailyPrice: probeFetch }));
+import { compareUsDailyMarketFreshness, detectUsDailyCacheLag, isUsPostCloseWeekday } from "@/lib/us-daily-cache-freshness";
 
 describe("US daily cache freshness probes", () => {
   it("opens a catch-up probe only after a weekday New York close", () => {
@@ -17,6 +22,23 @@ describe("US daily cache freshness probes", () => {
     expect(result.map(({ market, stale }) => [market, stale])).toEqual([
       ["NAS", true], ["NYS", false], ["AMS", true],
     ]);
+  });
+
+  it("probes and measures coverage for the same active product-filtered common-stock universe", async () => {
+    poolQuery.mockResolvedValue({ rows: [] });
+    probeFetch.mockResolvedValue({ ok: true, candles: [{ date: "20261201" }] });
+    poolQuery.mockImplementation(async (query: string) => ({ rows: [] }));
+    try {
+      await detectUsDailyCacheLag();
+    } catch {
+      // Empty anchor rows fail closed after all SQL predicates have been issued.
+    }
+    const candidateSql = String(poolQuery.mock.calls[0]?.[0] ?? "");
+    expect(candidateSql).toContain("is_dr");
+    expect(candidateSql).toContain("is_inverse");
+    const coverageSql = poolQuery.mock.calls.map((call) => String(call[0])).find((query) => query.includes("FROM us_common_stock_universe u")) ?? "";
+    expect(coverageSql).toContain("is_dr");
+    expect(coverageSql).toContain("is_inverse");
   });
 
   it("detects missing per-instrument candles even when market MAX is current", () => {

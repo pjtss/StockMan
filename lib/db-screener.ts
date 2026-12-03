@@ -1,4 +1,5 @@
 import { getPool } from "./db";
+import { commonStockEligibilitySql } from "./instrument-eligibility";
 import type { ScreenerRequest, ScreenerResult } from "./screener-types";
 import {
   evaluateScreenerFilters,
@@ -30,11 +31,13 @@ export function buildInstrumentDailyLatestCtes({ asOf, universeTable, candleTabl
     || universeTable.slice(0, 2) !== latestSummaryTable.slice(0, 2)) {
     throw new Error("INVALID_DAILY_LATEST_TABLE");
   }
+  const market = universeTable.startsWith("kr_") ? "KR" : "US";
+  const eligibility = commonStockEligibilitySql(market, "u");
   const valid = (alias: string) => `CASE WHEN ${alias}.candle_date ~ '^[0-9]{8}$' THEN ${alias}.open > 0 AND ${alias}.high > 0 AND ${alias}.low > 0 AND ${alias}.close > 0 AND ${alias}.volume >= 0 AND ${alias}.high >= GREATEST(${alias}.open, ${alias}.low, ${alias}.close) AND ${alias}.low <= LEAST(${alias}.open, ${alias}.high, ${alias}.close) ELSE FALSE END`;
   if (asOf) {
-    return `instrument_daily_latest AS (SELECT u.market,u.code,latest.candle_date FROM ${universeTable} u JOIN LATERAL (SELECT c.candle_date FROM ${candleTable} c WHERE c.market=u.market AND c.code=u.code AND c.timeframe='D' AND ${valid("c")} AND c.candle_date <= $2 ORDER BY c.candle_date DESC LIMIT 1) latest ON true WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND u.market=ANY($1)), market_latest AS (SELECT market, MAX(candle_date) AS candle_date FROM instrument_daily_latest GROUP BY market)`;
+    return `instrument_daily_latest AS (SELECT u.market,u.code,latest.candle_date FROM ${universeTable} u JOIN LATERAL (SELECT c.candle_date FROM ${candleTable} c WHERE c.market=u.market AND c.code=u.code AND c.timeframe='D' AND ${valid("c")} AND c.candle_date <= $2 ORDER BY c.candle_date DESC LIMIT 1) latest ON true WHERE ${eligibility} AND u.market=ANY($1)), market_latest AS (SELECT market, MAX(candle_date) AS candle_date FROM instrument_daily_latest GROUP BY market)`;
   }
-  return `market_latest AS (SELECT l.market, MAX(l.candle_date) AS candle_date FROM ${latestSummaryTable} l WHERE ${valid("l")} AND l.market=ANY($1) GROUP BY l.market), instrument_daily_latest AS (SELECT l.market,l.code,l.candle_date FROM ${latestSummaryTable} l WHERE ${valid("l")} AND l.market=ANY($1))`;
+  return `market_latest AS (SELECT l.market, MAX(l.candle_date) AS candle_date FROM ${latestSummaryTable} l JOIN ${universeTable} u ON u.market=l.market AND u.code=l.code AND ${eligibility} WHERE ${valid("l")} AND l.market=ANY($1) GROUP BY l.market), instrument_daily_latest AS (SELECT l.market,l.code,l.candle_date FROM ${latestSummaryTable} l JOIN ${universeTable} u ON u.market=l.market AND u.code=l.code AND ${eligibility} WHERE ${valid("l")} AND l.market=ANY($1))`;
 }
 
 function screenerRequestKey(value: unknown): string {
@@ -171,6 +174,7 @@ async function runDbScreenerUncached(
     ? "us_latest_daily_candles"
     : "kr_latest_daily_candles";
   const latestCtes = buildInstrumentDailyLatestCtes({ asOf: Boolean(asOf), universeTable, candleTable, latestSummaryTable });
+  const eligibility = commonStockEligibilitySql(isUs ? "US" : "KR", "u");
   const candleLookups = requestedTimeframes
     .map(
       (requestedTimeframe, index) => `SELECT c${index}.candle_date,c${index}.fetched_at,c${index}.close,c${index}.high,c${index}.low,c${index}.volume,c${index}.timeframe
@@ -185,8 +189,8 @@ async function runDbScreenerUncached(
     .join(" UNION ALL ");
   const params = [markets, asOfKey, asOf, requiredMinMarketCap, maxMarketCap];
   const sql = canRankMarketCapInSql
-    ? `WITH ${latestCtes}, candidate_universe AS (SELECT market,code,name,enabled,market_cap,listed_shares,currency FROM (SELECT u.market,u.code,u.name,u.enabled,f.market_cap,f.listed_shares,f.currency,RANK() OVER (PARTITION BY u.market ORDER BY f.market_cap DESC NULLS LAST) AS market_cap_rank FROM ${universeTable} u LEFT JOIN LATERAL (SELECT market_cap,listed_shares,currency FROM instrument_fundamental_snapshots f WHERE f.market=u.market AND f.code=u.code ${marketCapFreshnessPredicate} AND ($3::date IS NULL OR f.observed_at < ($3::date + INTERVAL '1 day')) ORDER BY f.observed_at DESC NULLS LAST, f.fetched_at DESC NULLS LAST LIMIT 1) f ON true JOIN market_latest ml ON ml.market=u.market JOIN instrument_daily_latest dl ON dl.market=u.market AND dl.code=u.code AND dl.candle_date=ml.candle_date WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND u.market=ANY($1) AND ($4::numeric IS NULL OR f.market_cap >= $4) AND ($5::numeric IS NULL OR f.market_cap <= $5)) ranked WHERE market_cap_rank <= $6) SELECT u.market,u.code,u.name,u.enabled,u.market_cap,u.listed_shares,u.currency,c.candle_date,c.fetched_at,c.close,c.high,c.low,c.volume,c.timeframe FROM candidate_universe u JOIN LATERAL (${candleLookups}) c ON true`
-    : `WITH ${latestCtes} SELECT u.market,u.code,u.name,u.enabled,f.market_cap,f.listed_shares,f.currency,c.candle_date,c.fetched_at,c.close,c.high,c.low,c.volume,c.timeframe FROM ${universeTable} u LEFT JOIN LATERAL (SELECT market_cap,listed_shares,currency FROM instrument_fundamental_snapshots f WHERE f.market=u.market AND f.code=u.code ${marketCapFreshnessPredicate} AND ($3::date IS NULL OR f.observed_at < ($3::date + INTERVAL '1 day')) ORDER BY f.observed_at DESC NULLS LAST, f.fetched_at DESC NULLS LAST LIMIT 1) f ON true JOIN market_latest ml ON ml.market=u.market JOIN instrument_daily_latest dl ON dl.market=u.market AND dl.code=u.code AND dl.candle_date=ml.candle_date JOIN LATERAL (${candleLookups}) c ON true WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND u.market=ANY($1) AND ($4::numeric IS NULL OR f.market_cap >= $4) AND ($5::numeric IS NULL OR f.market_cap <= $5)`;
+    ? `WITH ${latestCtes}, candidate_universe AS (SELECT market,code,name,enabled,market_cap,listed_shares,currency FROM (SELECT u.market,u.code,u.name,u.enabled,f.market_cap,f.listed_shares,f.currency,RANK() OVER (PARTITION BY u.market ORDER BY f.market_cap DESC NULLS LAST) AS market_cap_rank FROM ${universeTable} u LEFT JOIN LATERAL (SELECT market_cap,listed_shares,currency FROM instrument_fundamental_snapshots f WHERE f.market=u.market AND f.code=u.code ${marketCapFreshnessPredicate} AND ($3::date IS NULL OR f.observed_at < ($3::date + INTERVAL '1 day')) ORDER BY f.observed_at DESC NULLS LAST, f.fetched_at DESC NULLS LAST LIMIT 1) f ON true JOIN market_latest ml ON ml.market=u.market JOIN instrument_daily_latest dl ON dl.market=u.market AND dl.code=u.code AND dl.candle_date=ml.candle_date WHERE ${eligibility} AND u.market=ANY($1) AND ($4::numeric IS NULL OR f.market_cap >= $4) AND ($5::numeric IS NULL OR f.market_cap <= $5)) ranked WHERE market_cap_rank <= $6) SELECT u.market,u.code,u.name,u.enabled,u.market_cap,u.listed_shares,u.currency,c.candle_date,c.fetched_at,c.close,c.high,c.low,c.volume,c.timeframe FROM candidate_universe u JOIN LATERAL (${candleLookups}) c ON true`
+    : `WITH ${latestCtes} SELECT u.market,u.code,u.name,u.enabled,f.market_cap,f.listed_shares,f.currency,c.candle_date,c.fetched_at,c.close,c.high,c.low,c.volume,c.timeframe FROM ${universeTable} u LEFT JOIN LATERAL (SELECT market_cap,listed_shares,currency FROM instrument_fundamental_snapshots f WHERE f.market=u.market AND f.code=u.code ${marketCapFreshnessPredicate} AND ($3::date IS NULL OR f.observed_at < ($3::date + INTERVAL '1 day')) ORDER BY f.observed_at DESC NULLS LAST, f.fetched_at DESC NULLS LAST LIMIT 1) f ON true JOIN market_latest ml ON ml.market=u.market JOIN instrument_daily_latest dl ON dl.market=u.market AND dl.code=u.code AND dl.candle_date=ml.candle_date JOIN LATERAL (${candleLookups}) c ON true WHERE ${eligibility} AND u.market=ANY($1) AND ($4::numeric IS NULL OR f.market_cap >= $4) AND ($5::numeric IS NULL OR f.market_cap <= $5)`;
   const rows = (
     await pool.query(sql, canRankMarketCapInSql ? [...params, request.limit ?? 100] : params)
   ).rows;

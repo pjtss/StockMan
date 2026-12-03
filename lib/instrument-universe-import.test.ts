@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { classifyKr, classifyUs, INSTRUMENT_MASTER_MISSING_GRACE_RUNS, KR_MASTER_OFFSETS, nextMissingMasterState, parseDomestic, parseOverseas, US_MASTER_FIELDS } from "@/lib/instrument-universe-import";
+import { classifyKr, classifyUs, INSTRUMENT_MASTER_MISSING_GRACE_RUNS, isKrCommonMasterRow, KR_MASTER_OFFSETS, nextMissingMasterState, parseDomestic, parseOverseas, US_MASTER_FIELDS } from "@/lib/instrument-universe-import";
 import { buildKisUsIndustryRows } from "@/lib/us-industry-code-sync";
+import { isEligibleKrCommonStock } from "@/lib/instrument-eligibility";
 
 const masterDir = path.join(process.cwd(), "docs", "references", "kis-instrument-masters", "2026-08-18");
 const usMasterDir = process.env.KIS_US_MASTER_FIXTURE_DIR || masterDir;
@@ -50,6 +51,17 @@ describe("KIS instrument master parsers", () => {
     }
     const spac = rows.find((row) => /스팩|SPAC/i.test(row.name));
     expect(spac && classifyKr(spac).instrumentType).toBe("EXCLUDED_PRODUCT");
+  });
+
+  it("keeps a managed ordinary stock in the common product partition while marking the official status", async () => {
+    const ordinary = parseDomestic(await readFile(path.join(masterDir, "kospi_code.mst")), "KOSPI", "kospi_code.mst").find((row) => row.code === "005930");
+    expect(ordinary).toBeDefined();
+    const managed = { ...ordinary, managedIssueCode: "Y" };
+    const classification = classifyKr(managed);
+    expect(classification.instrumentType).toBe("COMMON_STOCK");
+    expect(isKrCommonMasterRow(classification)).toBe(true);
+    expect(classification.isSuspended).toBe(false);
+    expect(isEligibleKrCommonStock({ ...managed, ...classification })).toBe(false);
   });
   it("parses overseas tab masters and preserves market mapping", async () => {
     const buffer = await readFile(path.join(usMasterDir, "NASMST.COD"));

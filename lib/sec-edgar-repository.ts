@@ -9,6 +9,7 @@ import { analyzeSecInsider } from "./sec-insider-analysis";
 import { archiveSecFilingDocument, archiveSecSourceSnapshot } from "./source-payload-archive";
 import { collectMissingSecFilingDocuments } from "./sec-filing-collection";
 import { validateSecCodexAnalysis, type SecCodexAnalysisResult } from "./sec-codex-analysis-contract";
+import { commonStockEligibilitySql } from "./instrument-eligibility";
 export { syncSecCompanyFacts } from "./sec-company-facts-sync";
 
 export function secFilingUrl(cik: string, accession: string, primaryDocument: string) {
@@ -99,7 +100,7 @@ export async function loadPendingSecRssIssuerCiks(limit = 10) {
         AND substring(a.external_id from 'accession-number=([0-9]{10}-[0-9]{2}-[0-9]{6})') IS NOT NULL
         AND substring(a.link from '/Archives/edgar/data/([0-9]+)/') IS NOT NULL
         AND EXISTS (SELECT 1 FROM us_common_stock_universe u
-          WHERE u.enabled=TRUE AND u.instrument_type='COMMON_STOCK'
+          WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
             AND UPPER(u.code)=UPPER(company_ticker.ticker)
             AND UPPER(u.market)=ANY(ARRAY['NASDAQ','NAS','NYSE','NYS','AMEX','AMS']::text[]))
         AND NOT EXISTS (SELECT 1 FROM sec_submissions s
@@ -124,7 +125,7 @@ export async function loadPendingSecRssIssuerCandidates(limit = 5, accessionsPer
         AND substring(a.external_id from 'accession-number=([0-9]{10}-[0-9]{2}-[0-9]{6})') IS NOT NULL
         AND substring(a.link from '/Archives/edgar/data/([0-9]+)/') IS NOT NULL
         AND EXISTS (SELECT 1 FROM us_common_stock_universe u
-          WHERE u.enabled=TRUE AND u.instrument_type='COMMON_STOCK'
+          WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
             AND UPPER(u.code)=UPPER(company_ticker.ticker)
             AND UPPER(u.market)=ANY(ARRAY['NASDAQ','NAS','NYSE','NYS','AMEX','AMS']::text[]))
         AND NOT EXISTS (SELECT 1 FROM sec_submissions s

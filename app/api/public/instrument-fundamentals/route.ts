@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
-const KR_COMMON_STOCK_ELIGIBILITY = "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etp=false AND u.is_warrant=false AND u.is_preferred=false";
-const US_COMMON_STOCK_ELIGIBILITY = "u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false";
+const KR_COMMON_STOCK_ELIGIBILITY = commonStockEligibilitySql("KR", "u", { requireDailyActive: false });
+const US_COMMON_STOCK_ELIGIBILITY = commonStockEligibilitySql("US", "u", { requireDailyActive: false });
 const MARKET_CONFIGS: Record<string, { markets: string[]; universeTable: string; stockEligibility: string }> = {
   KR: { markets: ["KOSPI", "KOSDAQ"], universeTable: "kr_common_stock_universe", stockEligibility: KR_COMMON_STOCK_ELIGIBILITY },
   KOSPI: { markets: ["KOSPI"], universeTable: "kr_common_stock_universe", stockEligibility: KR_COMMON_STOCK_ELIGIBILITY },

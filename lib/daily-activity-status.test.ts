@@ -21,6 +21,9 @@ describe("syncDailyActivityStatus", () => {
     expect(text).toContain("JOIN eligible_universe e ON e.market=c.market AND e.code=c.code");
     expect(text).toContain("u.enabled=true AND u.instrument_type='COMMON_STOCK'");
     expect(text).toContain("COALESCE(u.trading_halt_code,'') NOT IN ('Y','1')");
+    expect(text).toContain("COALESCE(u.is_preferred,false)=false");
+    expect(text).toContain("COALESCE(u.is_etp,false)=false");
+    expect(text).not.toContain("u.daily_active=true");
     expect(text).toContain("c.high >= GREATEST(c.open, c.low, c.close)");
     expect(text).toContain("UPDATE kr_common_stock_universe");
   });
@@ -32,6 +35,7 @@ describe("syncDailyActivityStatus", () => {
     expect(text).toContain("COALESCE(u.is_etf,false)=false");
     expect(text).toContain("COALESCE(u.is_warrant,false)=false");
     expect(text).toContain("COALESCE(u.is_leveraged,false)=false");
+    expect(text).not.toContain("u.daily_active=true");
   });
 
   it("propagates database failures without caching a false success", async () => {

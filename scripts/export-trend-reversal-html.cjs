@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 const outputDir = path.join(process.env.USERPROFILE || process.env.HOME || '.', 'Downloads');
 
@@ -76,7 +77,7 @@ function page(title, market, rows, asOf) {
   fs.mkdirSync(outputDir, { recursive: true });
   for (const config of configs) {
     const fundamentalJoin = config.key === 'KR' ? "JOIN LATERAL (SELECT market_cap FROM instrument_fundamental_snapshots f WHERE f.market=u.market AND f.code=u.code ORDER BY f.observed_at DESC NULLS LAST, f.fetched_at DESC NULLS LAST LIMIT 1) f ON f.market_cap > 30000000000" : '';
-    const q = await client.query(`SELECT u.market,u.code,u.name,c.candle_date AS date,c.open,c.high,c.low,c.close,c.volume FROM ${config.universe} u ${fundamentalJoin} JOIN ${config.table} c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND c.volume>0 ORDER BY u.market,u.code,c.candle_date`);
+    const q = await client.query(`SELECT u.market,u.code,u.name,c.candle_date AS date,c.open,c.high,c.low,c.close,c.volume FROM ${config.universe} u ${fundamentalJoin} JOIN ${config.table} c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' WHERE ${commonStockEligibilitySql(config.key, "u")} AND c.volume>0 ORDER BY u.market,u.code,c.candle_date`);
     const groups = new Map(); for (const row of q.rows) { const key = `${row.market}:${row.code}`; if (!groups.has(key)) groups.set(key, { market: row.market, code: row.code, name: row.name, candles: [] }); groups.get(key).candles.push(row); }
     const rows = []; for (const item of groups.values()) { if (item.candles.length < 35) continue; const result = calculate(item.candles); if (result.qualifies) rows.push({ ...item, ...result }); }
     rows.sort((a, b) => b.score - a.score || b.rvol - a.rvol); const asOf = rows[0]?.date ?? q.rows.at(-1)?.date ?? 'N/A';

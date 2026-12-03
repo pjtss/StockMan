@@ -1,7 +1,8 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 (async () => {
   const db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect();
-  const q = await db.query(`SELECT u.market,u.code,c.candle_date,c.high,c.close FROM us_common_stock_universe u JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false ORDER BY u.market,u.code,c.candle_date`);
+  const q = await db.query(`SELECT u.market,u.code,c.candle_date,c.high,c.close FROM us_common_stock_universe u JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE ${commonStockEligibilitySql("US", "u")} ORDER BY u.market,u.code,c.candle_date`);
   const groups = new Map(); for (const r of q.rows) { const k = `${r.market}:${r.code}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
   const bins = new Map(); for (let k = 1; k <= 30; k += 1) bins.set(k, { minScore: k, events: 0, rebound: 0 });
   let instruments = 0, maxBars = 0;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { consumeSecCompanyFactsPublicLimit } from "@/lib/sec-company-facts-public-rate-limit";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -196,11 +197,7 @@ export async function GET(request: Request) {
            ON s.market = u.market AND s.ticker = UPPER(u.code)
          LEFT JOIN sec_smallcap_share_review r
            ON r.market = u.market AND r.ticker = UPPER(u.code)
-        WHERE u.enabled = TRUE AND u.daily_active = TRUE
-          AND u.instrument_type = 'COMMON_STOCK'
-          AND COALESCE(u.is_etf, FALSE) = FALSE AND COALESCE(u.is_warrant, FALSE) = FALSE
-          AND COALESCE(u.is_derivative, FALSE) = FALSE AND COALESCE(u.is_dr, FALSE) = FALSE
-          AND COALESCE(u.is_leveraged, FALSE) = FALSE AND COALESCE(u.is_inverse, FALSE) = FALSE
+        WHERE ${commonStockEligibilitySql("US", "u")}
           AND COALESCE(u.name, '') !~* '(^|[^[:alnum:]])(ADR|ADS)([^[:alnum:]]|$)|AMERICAN DEPOSITARY|DEPOSITARY (RECEIPT|SHARES)'
           AND COALESCE(u.english_name, '') !~* '(^|[^[:alnum:]])(ADR|ADS)([^[:alnum:]]|$)|AMERICAN DEPOSITARY|DEPOSITARY (RECEIPT|SHARES)'
           AND u.market IN ('NAS','NASDAQ','NYS','NYSE','AMS','AMEX')

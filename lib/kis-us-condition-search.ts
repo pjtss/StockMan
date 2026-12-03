@@ -3,6 +3,7 @@ import { getAccessToken, refreshAccessToken } from "@/lib/kis";
 import { buildKisAuthorization, isKisTokenExpiredResponse } from "@/lib/kis-authorization";
 import { loadKisApiConfig } from "@/lib/kis-api-config";
 import { withKisRequestThrottle } from "@/lib/kis-request-throttle";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const KIS_US_CONDITION_MARKETS = ["NAS", "NYS", "AMS"] as const;
 export type KisUsConditionMarket = (typeof KIS_US_CONDITION_MARKETS)[number];
@@ -205,15 +206,7 @@ export async function filterKisUsConditionRows(market: KisUsConditionMarket, row
     FROM us_common_stock_universe
     WHERE market = $1
       AND code = ANY($2::text[])
-      AND enabled = true
-      AND daily_active = true
-      AND instrument_type = 'COMMON_STOCK'
-      AND COALESCE(is_etf, false) = false
-      AND COALESCE(is_warrant, false) = false
-      AND COALESCE(is_derivative, false) = false
-      AND COALESCE(is_dr, false) = false
-      AND COALESCE(is_leveraged, false) = false
-      AND COALESCE(is_inverse, false) = false
+      AND ${commonStockEligibilitySql("US", undefined, { requireDailyActive: true })}
   `, [market, codes]);
   const eligibleCodes = new Set(result.rows.map((row) => String(row.code).trim().toUpperCase()));
   const eligibleRows = keyed.filter(({ code }) => eligibleCodes.has(code)).map(({ row }) => row);

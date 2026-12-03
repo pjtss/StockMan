@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   after(async () => {
     try {
       const warmOptions = trigger === "configured_schedule" ? undefined : { timeframes: ["D"] as const };
-      const result = await withAutomationRun("us-daily-cache", () => warmUsDailyPriceCache(warmOptions), { triggerType: trigger === "configured_schedule" ? "AUTOMATION" : "POST_CLOSE_CATCHUP", market: "US", timeframe: "D", jobType: "daily-cache" });
+      const result = await withAutomationRun("us-daily-cache", (reportProgress) => warmUsDailyPriceCache({ ...warmOptions, onProgress: reportProgress as ((progress: import("@/lib/us-daily-price-cache-warm").WarmProgress) => void) | undefined }), { triggerType: trigger === "configured_schedule" ? "AUTOMATION" : "POST_CLOSE_CATCHUP", market: "US", timeframe: "D", jobType: "daily-cache" });
       const status = result.failureCount > 0 ? result.successCount > 0 ? "PARTIAL" : "FAILED" : result.ok ? "SUCCESS" : "FAILED";
       console.info(`[API /cron/us-daily-cache] deferred refresh completed trigger=${trigger} status=${status} instruments=${result.instrumentCount} saved=${result.savedCandleCount} failures=${result.failureCount}`);
     } catch (error) {

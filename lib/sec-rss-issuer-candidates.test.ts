@@ -15,7 +15,7 @@ describe("pending SEC RSS issuer candidates", () => {
     expect(sql).toContain("a.source='SEC_EDGAR'");
     expect(sql).toContain("JOIN sec_companies c ON c.cik=lpad(");
     expect(sql).toContain("unnest(c.tickers)");
-    expect(sql).toContain("u.instrument_type='COMMON_STOCK'");
+    expect(sql).toMatch(/u\.instrument_type\s*=\s*'COMMON_STOCK'/);
     expect(sql).toContain("NOT EXISTS (SELECT 1 FROM sec_submissions");
     expect(sql).toContain("accession-number=");
     expect(sql).not.toContain("a.detected_ticker IS NOT NULL");
@@ -36,6 +36,6 @@ describe("pending SEC RSS issuer candidates", () => {
     expect(sql).toContain("WHERE accession_rank <= $2");
     expect(sql).toContain("a.published_at >= NOW() - INTERVAL '90 days'");
     expect(sql).toContain("GROUP BY cik ORDER BY cik LIMIT $1");
-    expect(sql).toContain("u.instrument_type='COMMON_STOCK'");
+    expect(sql).toMatch(/u\.instrument_type\s*=\s*'COMMON_STOCK'/);
   });
 });

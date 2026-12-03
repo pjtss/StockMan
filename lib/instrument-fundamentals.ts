@@ -9,6 +9,7 @@ import { createInstrumentFundamentalFailureAggregator } from "@/lib/instrument-f
 import { calculateKisUsMarketCap } from "@/lib/kis-us-market-cap";
 import { safeErrorMetadata, safeProviderCode } from "@/lib/error-diagnostics";
 import { beginFundamentalRefresh, finishFundamentalRefresh, markFundamentalBatchInTransaction } from "@/lib/instrument-fundamental-progress";
+import { isEligibleKrCommonStock, isEligibleUsCommonStock } from "@/lib/instrument-eligibility";
 
 const FETCH_CONCURRENCY = 8;
 const WRITE_BATCH_SIZE = 200;
@@ -76,10 +77,9 @@ export function classifyFundamentalProviderFailure(input: { status: number; resp
   return null;
 }
 
-export function isEligibleFundamentalInstrument(item: { market: string; enabled?: boolean; instrumentType?: string; isEtp?: boolean; isWarrant?: boolean; isPreferred?: boolean; isSuspended?: boolean; isDerivative?: boolean; isDr?: boolean; isLeveraged?: boolean; isInverse?: boolean; }) {
-  if (item.enabled !== true || item.instrumentType !== "COMMON_STOCK") return false;
-  if (["KOSPI", "KOSDAQ", "KRX"].includes(item.market)) return !item.isEtp && !item.isWarrant && !item.isPreferred && !item.isSuspended;
-  if (["NAS", "NYS", "AMS"].includes(item.market)) return !item.isEtp && !item.isWarrant && !item.isDerivative && !item.isDr && !item.isLeveraged && !item.isInverse;
+export function isEligibleFundamentalInstrument(item: { market: string; enabled?: boolean; instrumentType?: string; isEtp?: boolean; isWarrant?: boolean; isPreferred?: boolean; isSuspended?: boolean; tradingHaltCode?: string; liquidationCode?: string; isDerivative?: boolean; isDr?: boolean; isLeveraged?: boolean; isInverse?: boolean; }) {
+  if (["KOSPI", "KOSDAQ", "KRX"].includes(item.market)) return isEligibleKrCommonStock(item);
+  if (["NAS", "NYS", "AMS"].includes(item.market)) return isEligibleUsCommonStock({ ...item, isEtf: item.isEtp });
   return false;
 }
 
@@ -160,7 +160,7 @@ async function executeInstrumentFundamentalsRefresh(options: RefreshOptions = {}
     const startedAt = new Date();
   const startedClock = performance.now();
   const [kr, us] = await Promise.all([
-    db.select({ market: krCommonStockUniverse.market, code: krCommonStockUniverse.code, name: krCommonStockUniverse.name, enabled: krCommonStockUniverse.enabled, instrumentType: krCommonStockUniverse.instrumentType, isEtp: krCommonStockUniverse.isEtp, isWarrant: krCommonStockUniverse.isWarrant, isPreferred: krCommonStockUniverse.isPreferred, isSuspended: krCommonStockUniverse.isSuspended })
+    db.select({ market: krCommonStockUniverse.market, code: krCommonStockUniverse.code, name: krCommonStockUniverse.name, enabled: krCommonStockUniverse.enabled, instrumentType: krCommonStockUniverse.instrumentType, isEtp: krCommonStockUniverse.isEtp, isWarrant: krCommonStockUniverse.isWarrant, isPreferred: krCommonStockUniverse.isPreferred, isSuspended: krCommonStockUniverse.isSuspended, tradingHaltCode: krCommonStockUniverse.tradingHaltCode, liquidationCode: krCommonStockUniverse.liquidationCode, managedIssueCode: krCommonStockUniverse.managedIssueCode })
       .from(krCommonStockUniverse).where(and(eq(krCommonStockUniverse.enabled, true), eq(krCommonStockUniverse.instrumentType, "COMMON_STOCK"), eq(krCommonStockUniverse.isEtp, false), eq(krCommonStockUniverse.isWarrant, false), eq(krCommonStockUniverse.isPreferred, false), eq(krCommonStockUniverse.isSuspended, false))),
     db.select({ market: usCommonStockUniverse.market, code: usCommonStockUniverse.code, name: usCommonStockUniverse.name, enabled: usCommonStockUniverse.enabled, instrumentType: usCommonStockUniverse.instrumentType, isEtp: usCommonStockUniverse.isEtf, isWarrant: usCommonStockUniverse.isWarrant, isDerivative: usCommonStockUniverse.isDerivative, isDr: usCommonStockUniverse.isDr, isLeveraged: usCommonStockUniverse.isLeveraged, isInverse: usCommonStockUniverse.isInverse })
       .from(usCommonStockUniverse).where(and(eq(usCommonStockUniverse.enabled, true), eq(usCommonStockUniverse.instrumentType, "COMMON_STOCK"), eq(usCommonStockUniverse.isEtf, false), eq(usCommonStockUniverse.isWarrant, false), eq(usCommonStockUniverse.isDerivative, false), eq(usCommonStockUniverse.isDr, false), eq(usCommonStockUniverse.isLeveraged, false), eq(usCommonStockUniverse.isInverse, false))),

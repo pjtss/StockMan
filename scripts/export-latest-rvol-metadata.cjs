@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 const csv = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
 (async () => {
   const db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect();
@@ -7,7 +8,7 @@ const csv = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
     SELECT c.market,c.code,c.candle_date,c.close,c.volume,
       AVG(c.volume) OVER (PARTITION BY c.market,c.code ORDER BY c.candle_date ROWS BETWEEN 20 PRECEDING AND 1 PRECEDING) AS avg20
     FROM us_instrument_universe_candles c JOIN us_common_stock_universe u ON u.market=c.market AND u.code=c.code
-    WHERE c.timeframe='D' AND u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false
+    WHERE c.timeframe='D' AND ${commonStockEligibilitySql("US", "u")}
   ), latest_fundamentals AS (
     SELECT DISTINCT ON (market,code) market,code,name,market_cap,currency,source,observed_at
     FROM instrument_fundamental_snapshots ORDER BY market,code,observed_at DESC NULLS LAST,fetched_at DESC

@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 const ema = (values, period) => {
   if (values.length < period) return null;
@@ -22,8 +23,7 @@ const evaluate = (signals, key, fraction) => {
   const q = await db.query(`SELECT u.market,u.code,c.open,c.high,c.low,c.close,c.volume
     FROM us_common_stock_universe u JOIN us_instrument_universe_candles c
     ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0
-    WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK'
-      AND COALESCE(u.is_etf,false)=false AND u.market='NYS'
+    WHERE ${commonStockEligibilitySql("US", "u")} AND u.market='NYS'
     ORDER BY u.code,c.candle_date`);
   const groups = new Map();
   for (const row of q.rows) { const k = row.code; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(row); }

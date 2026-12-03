@@ -51,6 +51,6 @@ export async function POST(request: Request) {
       }
     }
   }
-  const result = await withAutomationRun("instrument-fundamentals", refreshInstrumentFundamentals);
+  const result = await withAutomationRun("instrument-fundamentals", () => refreshInstrumentFundamentals());
   return NextResponse.json(result);
 }

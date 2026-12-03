@@ -8,6 +8,11 @@ import { loadDueCandleCacheRetries, markCandleCacheRetrySuccess } from "@/lib/ca
 import { refreshDailyBollingerCaches, refreshDailyGoldenCrossCache } from "@/lib/daily-cache-followup";
 import { withAutomationLock } from "@/lib/automation-lock";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
+
+export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = false) {
+  return commonStockEligibilitySql("US", alias, { requireDailyActive });
+}
 
 let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
 
@@ -40,14 +45,7 @@ async function executeWarm(options: WarmOptions = {}) {
       FROM us_common_stock_universe u
       LEFT JOIN us_latest_daily_candles latest ON latest.market = u.market AND latest.code = u.code AND ${validDailyCandleSql("latest")}
       LEFT JOIN (SELECT s.market, MAX(s.candle_date) AS candle_date FROM us_latest_daily_candles s WHERE ${validDailyCandleSql("s")} GROUP BY s.market) market_latest ON market_latest.market = u.market
-      WHERE u.enabled = true
-        AND u.instrument_type = 'COMMON_STOCK'
-        AND COALESCE(u.is_etf, false) = false
-        AND COALESCE(u.is_warrant, false) = false
-        AND COALESCE(u.is_derivative, false) = false
-        AND COALESCE(u.is_dr, false) = false
-        AND COALESCE(u.is_leveraged, false) = false
-        AND COALESCE(u.is_inverse, false) = false
+      WHERE ${buildUsWarmEligibilitySql("u")}
         AND (latest.fetched_at IS NULL
           OR latest.fetched_at <= NOW() - (${freshness[timeframe]} * INTERVAL '1 millisecond')
           OR latest.candle_date < market_latest.candle_date)` : `SELECT u.market, u.code
@@ -59,14 +57,7 @@ async function executeWarm(options: WarmOptions = {}) {
         ORDER BY c.candle_date DESC, c.fetched_at DESC
         LIMIT 1
       ) latest ON true
-      WHERE u.enabled = true
-        AND u.instrument_type = 'COMMON_STOCK'
-        AND COALESCE(u.is_etf, false) = false
-        AND COALESCE(u.is_warrant, false) = false
-        AND COALESCE(u.is_derivative, false) = false
-        AND COALESCE(u.is_dr, false) = false
-        AND COALESCE(u.is_leveraged, false) = false
-        AND COALESCE(u.is_inverse, false) = false
+      WHERE ${buildUsWarmEligibilitySql("u")}
         AND (latest.fetched_at IS NULL
           OR latest.fetched_at <= NOW() - (${freshness[timeframe]} * INTERVAL '1 millisecond'))`));
     const keys = new Set<string>();
@@ -84,14 +75,7 @@ async function executeWarm(options: WarmOptions = {}) {
   const underfilledDaily = new Set<string>();
   const underfilled = timeframes.includes("D") ? await getDb().execute(sql`SELECT u.market, u.code
     FROM us_common_stock_universe u
-    WHERE u.enabled = true
-      AND u.instrument_type = 'COMMON_STOCK'
-      AND COALESCE(u.is_etf, false) = false
-      AND COALESCE(u.is_warrant, false) = false
-      AND COALESCE(u.is_derivative, false) = false
-      AND COALESCE(u.is_dr, false) = false
-      AND COALESCE(u.is_leveraged, false) = false
-      AND COALESCE(u.is_inverse, false) = false
+    WHERE ${sql.raw(buildUsWarmEligibilitySql("u"))}
       AND (
         NOT EXISTS (
           SELECT 1

@@ -4,6 +4,7 @@ import { fetchDailyTradeVolume, fetchDomesticDailyPrice, fetchTimeItemChartPrice
 import { fetchKisUsTradeTrend, fetchKisUsAskingPrice, fetchKisUsPriceDetail, fetchKisUsMinuteChart, fetchKisUsPeriodPrice, fetchKisUsSearchInfo } from "@/lib/kis-us-trade-trend";
 import { fetchKrPriceDetail } from "@/lib/kis-kr-price-detail";
 import { writeKisSignalSnapshot } from "@/lib/kis-signal-snapshot";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 import { isValidCompactCalendarDate } from "@/lib/calendar-date-quality.mjs";
 import { getPool } from "@/lib/db";
 
@@ -110,11 +111,7 @@ async function handleGet(request: Request) {
       try {
         const universe = await getPool().query<{ code: string }>(
           `SELECT code FROM us_common_stock_universe
-            WHERE market = $1 AND code = $2 AND enabled = true AND daily_active = true
-              AND instrument_type = 'COMMON_STOCK'
-              AND COALESCE(is_etf, false) = false AND COALESCE(is_warrant, false) = false
-              AND COALESCE(is_derivative, false) = false AND COALESCE(is_dr, false) = false
-              AND COALESCE(is_leveraged, false) = false AND COALESCE(is_inverse, false) = false
+          WHERE market = $1 AND code = $2 AND ${commonStockEligibilitySql("US", undefined)}
             LIMIT 1`,
           [exchange ?? "NAS", code],
         );
@@ -200,11 +197,7 @@ async function handleGet(request: Request) {
     try {
       const universe = await getPool().query<{ market: string }>(
         `SELECT market FROM kr_common_stock_universe
-          WHERE code = $1 AND enabled = true AND instrument_type = 'COMMON_STOCK'
-            AND COALESCE(is_suspended, false) = false
-            AND COALESCE(trading_halt_code, '') NOT IN ('Y', '1')
-            AND COALESCE(liquidation_code, '') NOT IN ('Y', '1')
-            AND COALESCE(managed_issue_code, '') <> 'Y'
+          WHERE code = $1 AND ${commonStockEligibilitySql("KR", undefined, { requireDailyActive: false })}
             AND market IN ('KOSPI', 'KOSDAQ') AND ($2::text IS NULL OR market = $2)
           ORDER BY market LIMIT 2`,
         [rawCode, requestedExchange],

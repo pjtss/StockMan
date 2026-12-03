@@ -68,6 +68,8 @@ describe("GET /api/public/us-stock-metadata", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(state.sql).toContain("u.instrument_type = 'COMMON_STOCK'");
+    expect(state.sql).toContain("COALESCE(u.is_dr, false) = false");
     expect(state.sql).toContain("substring(u.source_file FROM '^SEC_EDGAR_SIC:([0-9]{10})$')");
     expect(state.sql).toContain("x.cik = COALESCE(sec.cik, sic_source.cik)");
     expect(body.company).toMatchObject({ cik: "0001891856", secName: "GEN Restaurant Group, Inc.", sic: "5812", source: "SEC_EDGAR_SIC_SOURCE" });
@@ -90,5 +92,17 @@ describe("GET /api/public/us-stock-metadata", () => {
     state.rows[0].name = "ASML 홀딩(ADR)";
     const localizedResponse = await GET(new Request("https://stockman.example/api/public/us-stock-metadata?ticker=ASML"));
     expect(localizedResponse.status).toBe(422);
+  });
+
+  it("only returns an active common stock under the complete official product criteria", async () => {
+    const response = await GET(new Request("https://stockman.example/api/public/us-stock-metadata?ticker=GENK"));
+    expect(response.status).toBe(200);
+    expect(state.sql).toContain("u.enabled = true");
+    expect(state.sql).toContain("COALESCE(u.is_etf, false) = false");
+    expect(state.sql).toContain("COALESCE(u.is_warrant, false) = false");
+    expect(state.sql).toContain("COALESCE(u.is_derivative, false) = false");
+    expect(state.sql).toContain("COALESCE(u.is_leveraged, false) = false");
+    expect(state.sql).toContain("COALESCE(u.is_inverse, false) = false");
+    expect(state.sql).not.toContain("daily_active");
   });
 });

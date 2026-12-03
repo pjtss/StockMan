@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 
 const ema = (values, period) => {
   if (values.length < period) return null;
@@ -22,7 +23,7 @@ const ema = (values, period) => {
     ) f ON f.market_cap > 30000000000
     JOIN kr_instrument_universe_candles c
       ON c.market = u.market AND c.code = u.code AND c.timeframe = 'D' AND c.volume > 0
-    WHERE u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK'
+    WHERE ${commonStockEligibilitySql("KR", "u")}
     ORDER BY u.market, u.code, c.candle_date
   `);
   const groups = new Map();

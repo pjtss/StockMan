@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const { commonStockEligibilitySql } = require('./instrument-eligibility.cjs');
 const score = (a, i) => {
   const close = a.map(x => +x.close), e = Array(366).fill(null); let total = 0;
   for (let j = 0; j <= i; j++) for (let p = 2; p <= Math.min(365, j + 1); p++) {
@@ -10,7 +11,7 @@ const score = (a, i) => {
 const calc = xs => { const d = xs.filter(x => x.result !== null), w = d.filter(x => x.result).length; return {signals: xs.length, decided: d.length, wins: w, winRate: w / d.length, avgReturn: d.reduce((s, x) => s + x.ret, 0) / d.length}; };
 (async () => {
   const db = new Client({connectionString: process.env.DATABASE_URL}); await db.connect();
-  const q = await db.query(`SELECT u.code,c.candle_date,c.open,c.high,c.low,c.close,c.volume FROM us_common_stock_universe u JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND COALESCE(u.is_etf,false)=false AND u.market='NYS' ORDER BY u.code,c.candle_date`);
+  const q = await db.query(`SELECT u.code,c.candle_date,c.open,c.high,c.low,c.close,c.volume FROM us_common_stock_universe u JOIN us_instrument_universe_candles c ON c.market=u.market AND c.code=u.code AND c.timeframe='D' AND c.volume>0 WHERE ${commonStockEligibilitySql("US", "u")} AND u.market='NYS' ORDER BY u.code,c.candle_date`);
   const g = new Map(); for (const r of q.rows) { if (!g.has(r.code)) g.set(r.code, []); g.get(r.code).push(r); }
   const all = [], train = [], test = [];
   for (const raw of g.values()) { const a = raw.slice(-301); if (a.length < 60) continue; const cut = Math.floor(a.length * .6);
