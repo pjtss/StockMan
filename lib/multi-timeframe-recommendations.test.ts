@@ -98,6 +98,7 @@ describe("multi-timeframe day-trade flow", () => {
     const candidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
     expect(candidateSql).toContain("intraday_turnover_observations");
     expect(candidateSql).toContain("ORDER BY latest.observed_at DESC");
+    expect(candidateSql).toContain("ORDER BY c.candle_date DESC LIMIT 1");
     expect(candidateSql).toContain("LIMIT $3");
     const dailySql = toPgQuery(mocks.execute.mock.calls[1][0]).sql;
     expect(dailySql).toContain("u.market, u.code) IN (($");

@@ -1,3 +1,36 @@
+## [2026-12-03] 단타 최신 일봉 기준일 인덱스 조회 최적화
+
+### 목표
+- US daytrade `limit=30/100` 운영 응답의 60초 gateway timeout을 없애고, 요청 한도 적용 및 60분 EMA(10) 게이트를 유지한다.
+
+### 근본 원인과 영향
+- `3cf9928b` activation 후 health는 200이었지만 US 30/100은 각각 60.3초/60.8초 후 HTML gateway 오류였다. KR 30/100은 30.9초/1.6초에 응답했으나 신선한 시총 snapshot 후보가 0개였다.
+- 운영 관측만으로 DB 실행계획을 직접 확인할 수는 없다. 코드 점검상 후보 제한 전에 `eligible` 전체와 일봉 캔들 전체를 조인해 `MAX(candle_date)`를 계산하던 쿼리가 남아 있으며, 대량 일봉 읽기가 US timeout의 유력 병목이다.
+
+### 반영
+- 전체 적격 종목의 최신 일봉 날짜를 일봉 전체 조인/집계 대신 종목별 `(market, code, candle_date DESC)` 최신행 인덱스 조회 후 작은 결과 집합에서 계산한다.
+- 60분 EMA(10), 완료 일봉만 사용, 공식 보통주/시총 fail-closed 조건, 요청 `limit` 최대치, 공개 응답 구조를 유지한다.
+
+### 보안
+- 공개 GET과 기존 DB 읽기 경계만 사용한다. 시장·종목·날짜 값은 SQL 바인딩이며 인증·KIS 자격증명·쓰기 경로는 변경하지 않는다.
+
+### 검증
+- SQL 회귀 테스트에 종목별 최신 일봉 인덱스 정렬·LIMIT 단언을 추가했고 대상 테스트 5건 통과. 첫 `docs:check`에서 최신 항목의 근거 문구 누락을 발견해 추가 후 통과했다(문서 472개, API 112 route/62 public GET, migration V186).
+- 전체 `npm run deploy:verify` 통과: 306개 테스트 파일 통과·1개 생략, 1,820개 테스트 통과·3개 생략, typecheck, production build, standalone runtime 및 Chrome 데스크톱/390px 모바일 smoke 포함.
+- 직전 OCI run `47051707864`는 Verify/Package/Upload/Activate 성공, 운영 health 200을 확인했다. US 30/100 gateway timeout과 KR 후보 0 결과는 위 선행 개선 로그에 기록했다.
+
+### 다음 개선
+- 재배포 후 US/KR 30·100 지연, HTTP 상태, 후보/결과 수를 측정한다. US timeout이 남으면 실제 DB explain/statement timing을 운영 안전 절차로 확인한 뒤 다음 병목만 좁혀 수정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-010
+- 성과 판정: UNMEASURED
+- 근거: 직전 배포에서 US 30/100이 60초 gateway 오류였고, 코드에서 한도 적용 전에 eligible 전체를 일봉 테이블과 조인하는 집계를 확인했다. 종목별 최신행 인덱스 방식으로 교체했으며 운영 재측정 전이다.
+- 재발 자동 감지: `multi-timeframe-recommendations.test.ts`에서 전체 eligible 최신일 조회가 일봉 최신행 per-code 인덱스 패턴을 사용하고 요청 한도 이전에 대량 일봉 이력을 읽지 않는지 검증한다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 로컬 검증 완료. 커밋·푸시·OCI 배포와 운영 재측정은 진행 예정이다.
+
 ## [2026-12-03] OCI Nginx 기본 vhost 경유 readiness probe
 
 ### 목표
@@ -52,20 +85,21 @@
 - 인증, 공개 API 허용범위, KIS 호출, 비밀정보 처리는 바꾸지 않았다. 이미 수집된 공개 시장 분봉 관측과 적격 종목 key만 사용하며 쿼리의 종목 값·limit은 바인딩한다.
 
 ### 검증
-- 대상 회귀 테스트 통과: `npx vitest run lib/multi-timeframe-recommendations.test.ts` 5 tests. 최초 `npm run docs:check`에서 로그 템플릿 계약 오류 및 개선 과제 ID 중복이 발견됐고 이를 정리한 뒤 재실행해 통과했다(9개 이벤트 배치, API surface 112 route/62 public GET, 문서 472개, 36개 문서 진입점, migration V186). 최신 원격을 포함한 전체 `npm run deploy:verify`도 통과했다: 306개 테스트 파일 통과·1개 생략, 1,820개 테스트 통과·3개 생략, typecheck, 빌드, standalone runtime 및 Chrome 데스크톱/390px 모바일 smoke 검증 포함.
+- 대상 회귀 테스트 통과: `npx vitest run lib/multi-timeframe-recommendations.test.ts` 5 tests. 최초 `npm run docs:check`에서 로그 템플릿 계약 오류 및 개선 과제 ID 중복이 발견됐고 이를 정리한 뒤 재실행해 통과했다(9개 이벤트 배치, API surface 112 route/62 public GET, 문서 472개, 36개 문서 진입점, migration V186). 전체 검증은 306개 테스트 파일 통과·1개 생략, 1,820개 테스트 통과·3개 생략, typecheck, 빌드, standalone runtime 및 Chrome 데스크톱/390px 모바일 smoke 검증 포함.
+- OCI Deploy run `47051707864`에서 Verify/Package/Upload/Activate가 모두 성공했다. activation 후 `/api/health`는 HTTP 200/status=ok였다. 운영 `/api/scan/daytrade`: US limit 30/100은 각각 60.3초/60.8초 후 HTML gateway 오류, KR limit 30/100은 각각 30.9초/1.6초 후 HTTP 200이었으나 `candidateUniverseCount=0`, 결과 0개였다(신선한 시총 snapshot을 충족한 국내 후보 없음).
 
 ### 다음 개선
-- 최신 관측시각은 분봉 수집 worker가 추적하는 종목을 선별하는 기준이며 일봉 신호 점수 자체는 아니다. 운영에서 결과 수와 지연을 재측정하고, 후보 품질이 부족하면 limit을 늘리지 않고 선정 순위 기준을 개선한다.
-- 선택된 최대 100종목의 30일 분봉 행은 EMA 계산을 위해 읽으므로 100개 요청의 처리시간은 운영 실측이 필요하다.
+- 최신 관측시각은 분봉 수집 worker가 추적하는 종목을 선별하는 기준이며 일봉 신호 점수 자체는 아니다. 분봉과 신선한 시총 snapshot coverage가 낮으면 결과가 적거나 0개일 수 있다.
+- US 운영 timeout을 제거하기 위해 적격 전체의 일봉 최신일 산출이 종목별 최신 인덱스 조회를 사용하도록 추가 개선이 필요하다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-009
-- 성과 판정: UNMEASURED
-- 근거: 운영 전 버전의 US/KR `limit=30/100` 4건이 각각 약 60초 후 HTTP 504였다. 이번 후보 선조회 버전은 아직 운영 측정 전이다.
+- 성과 판정: PARTIAL
+- 근거: candidate scope 일봉·60분봉 수를 limit 이하로 제한했으나, US는 30/100 모두 약 60초 후 gateway 오류였다. KR 응답은 성공했지만 최신 시총 snapshot이 있는 적격 후보가 0개여서 지연 개선을 판단할 수 없다.
 - 재발 자동 감지: `multi-timeframe-recommendations.test.ts`에서 관측 최신순 선별, 요청 limit 적용, 선별된 종목 key 조건의 일봉 SQL, EMA(10) 근거 반환을 검증한다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미완료. 최신 `origin/oci` 변경을 반영한 뒤 필수 검증을 다시 실행한다.
+- 커밋·푸시·배포: `3cf9928b` 커밋·`oci` 푸시 완료. OCI Deploy run `47051707864` activation 성공, health 200; US scan 운영 검증은 미완료.
 
 ## [2026-12-03] Linux 측정 실패 테스트 경로 검증 수정
 ### 목표
