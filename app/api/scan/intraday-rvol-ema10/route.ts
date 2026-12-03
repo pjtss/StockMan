@@ -7,7 +7,8 @@ import { safeErrorMetadata } from "@/lib/error-diagnostics";
 
 export const dynamic = "force-dynamic";
 
-type ObservationRow = { market: string; code: string; name: string; date: string; local_time: string; price: number | string; volume: number | string | null; updated_at: Date | string | null; daily_date: string; daily_volume: number | string; daily_updated_at: Date | string | null };
+type ObservationRow = { market: string; code: string; name: string; date: string; local_time: string; price: number | string; volume: number | string | null; updated_at: Date | string | null };
+type DailyRow = { market: string; code: string; date: string; volume: number | string; updated_at: Date | string | null };
 
 function marketClock(timeZone: string, now: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).reduce<Record<string, string>>((result, part) => { result[part.type] = part.value; return result; }, {});
@@ -34,31 +35,39 @@ export async function GET(request: Request) {
       ), candidates AS (
         SELECT e.market,e.code,e.name,MAX(i.observed_at) AS latest_observed_at
         FROM eligible e JOIN intraday_turnover_observations i ON i.market=e.market AND i.code=e.code
-        WHERE i.observed_at >= NOW()-INTERVAL '30 days' AND i.price>0
+        WHERE i.observed_at >= NOW()-INTERVAL '7 days' AND i.price>0
         GROUP BY e.market,e.code,e.name ORDER BY latest_observed_at DESC,e.code LIMIT 500
-      )
-      , daily AS (
-        SELECT x.market,x.code,daily.candle_date::text AS daily_date,daily.volume AS daily_volume,daily.fetched_at AS daily_updated_at
-        FROM candidates x JOIN LATERAL (
-          SELECT c.candle_date,c.volume,c.fetched_at FROM ${region === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles"} c
-          WHERE c.market=x.market AND c.code=x.code AND c.timeframe='D' AND c.volume >= 0 AND c.close > 0
-          ORDER BY c.candle_date DESC LIMIT 21
-        ) daily ON true
       )
       SELECT c.market,c.code,c.name,i.session_date AS date,
         to_char(i.bucket_at AT TIME ZONE '${timeZone}','HH24MI') AS local_time,
-        i.price,i.volume,i.observed_at AS updated_at,d.daily_date,d.daily_volume,d.daily_updated_at
-      FROM candidates c JOIN daily d ON d.market=c.market AND d.code=c.code JOIN intraday_turnover_observations i ON i.market=c.market AND i.code=c.code
-      WHERE i.observed_at >= NOW()-INTERVAL '30 days' AND i.price>0
+        i.price,i.volume,i.observed_at AS updated_at
+      FROM candidates c JOIN intraday_turnover_observations i ON i.market=c.market AND i.code=c.code
+      WHERE i.observed_at >= NOW()-INTERVAL '7 days' AND i.price>0
       ORDER BY c.market,c.code,i.session_date,i.bucket_at`;
       const rows = (await getPool().query<ObservationRow>(sql)).rows;
+      const instrumentKeys = [...new Map(rows.map((row) => [`${row.market}:${row.code}`, { market: row.market, code: row.code }])).values()];
+      const dailyTable = region === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
+      const dailyRows = instrumentKeys.length === 0 ? [] : (await getPool().query<DailyRow>(
+        `WITH requested AS (SELECT * FROM unnest($1::text[],$2::text[]) AS r(market,code)), ranked AS (
+          SELECT c.market,c.code,c.candle_date::text AS date,c.volume,c.fetched_at AS updated_at,
+            ROW_NUMBER() OVER (PARTITION BY c.market,c.code ORDER BY c.candle_date DESC) AS rn
+          FROM requested r JOIN ${dailyTable} c ON c.market=r.market AND c.code=r.code
+          WHERE c.timeframe='D' AND c.volume >= 0 AND c.close > 0
+        ) SELECT market,code,date,volume,updated_at FROM ranked WHERE rn<=21 ORDER BY market,code,date`,
+        [instrumentKeys.map((item) => item.market), instrumentKeys.map((item) => item.code)],
+      )).rows;
       const grouped = new Map<string, { instrument: { market: string; code: string; name: string }; observations: IntradayPriceObservation[]; dailyCandles: Map<string, DailyVolumeCandle> }>();
       for (const row of rows) {
         const key = `${row.market}:${row.code}`;
         const item = grouped.get(key) ?? { instrument: { market: row.market, code: row.code, name: row.name }, observations: [] as IntradayPriceObservation[], dailyCandles: new Map<string, DailyVolumeCandle>() };
         item.observations.push({ date: String(row.date), localTime: String(row.local_time), price: Number(row.price), volume: row.volume == null ? null : Number(row.volume), updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null });
-        item.dailyCandles.set(String(row.daily_date).replace(/\D/g, "").slice(0, 8), { date: String(row.daily_date).replace(/\D/g, "").slice(0, 8), volume: Number(row.daily_volume), updatedAt: row.daily_updated_at ? new Date(row.daily_updated_at).toISOString() : null });
         grouped.set(key, item);
+      }
+      for (const row of dailyRows) {
+        const item = grouped.get(`${row.market}:${row.code}`);
+        if (!item) continue;
+        const date = String(row.date).replace(/\D/g, "").slice(0, 8);
+        item.dailyCandles.set(date, { date, volume: Number(row.volume), updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null });
       }
       coverage[region] = grouped.size;
       const clock = marketClock(timeZone, checkedAt);
