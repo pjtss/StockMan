@@ -5,6 +5,14 @@ import { calculateDayTradeFlowState, latestCompletedDailyDate, recommendMultiTim
 import { validDailyCandleSql } from "./candle-sql-quality";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), queryEligibleUniverse: vi.fn(), loadKrMarketCapSnapshots: vi.fn(), evaluateDayTradeSignal: vi.fn() }));
+const pgDialect = new PgDialect();
+const toPgQuery = (query: { toQuery: (config: Record<string, unknown>) => { sql: string } }) => query.toQuery({
+  casing: new CasingCache(),
+  escapeName: pgDialect.escapeName.bind(pgDialect),
+  escapeParam: pgDialect.escapeParam.bind(pgDialect),
+  escapeString: pgDialect.escapeString.bind(pgDialect),
+  prepareTyping: pgDialect.prepareTyping.bind(pgDialect),
+});
 vi.mock("@/lib/db", () => ({ getDb: () => ({ execute: mocks.execute }) }));
 vi.mock("@/lib/instrument-eligibility", () => ({ queryEligibleUniverse: mocks.queryEligibleUniverse }));
 vi.mock("@/lib/kis-cache", () => ({ writeKisCache: vi.fn() }));
@@ -50,13 +58,13 @@ describe("multi-timeframe day-trade flow", () => {
 
     expect(mocks.loadKrMarketCapSnapshots).toHaveBeenCalledWith([{ market: "KOSPI", code: "005930", name: "Samsung" }]);
     expect(mocks.execute).toHaveBeenCalledTimes(2);
-    const dailySql = mocks.execute.mock.calls[0][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
+    const dailySql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
     expect(dailySql).toContain("CROSS JOIN LATERAL");
     expect(dailySql).toContain("LIMIT 140");
     expect(dailySql).toContain("LIMIT 30");
     expect(dailySql).not.toContain("ROW_NUMBER() OVER");
     expect(dailySql).not.toContain("fetched_at DESC");
-    const fundamentalSql = mocks.execute.mock.calls[1][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
+    const fundamentalSql = toPgQuery(mocks.execute.mock.calls[1][0]).sql;
     expect(fundamentalSql).toContain("market IN ('KOSPI','KOSDAQ')");
     expect(fundamentalSql).toContain("currency = 'KRW'");
     expect(fundamentalSql).toContain("fetched_at >= NOW() - INTERVAL '24 hours'");
@@ -70,6 +78,7 @@ describe("multi-timeframe day-trade flow", () => {
       return { market: "KOSPI", code: "005930", date, localTime: `${String(Math.floor(minute / 60)).padStart(2, "0")}${String(minute % 60).padStart(2, "0")}`, price: 100 + index / 1000, updatedAt: new Date("2026-12-02T06:00:00.000Z") };
     }));
     mocks.execute.mockReset()
+      .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", latestObservedAt: new Date("2026-12-02T06:00:00.000Z"), latestDailyDate: "20261202" }] })
       .mockResolvedValueOnce({ rows: dailyCandles })
       .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", marketCap: "50000000000000", currency: "KRW", fetchedAt: new Date().toISOString() }] })
       .mockResolvedValueOnce({ rows: minuteObservations });
@@ -84,7 +93,14 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.policy.sixtyMinuteGate).toMatchObject({ minimumBars: 10, minimumObservedMinutesPerBar: 45, failClosed: true });
     expect(result.policy.dailyHistoryBars).toBe(35);
     expect(result.policy.dailyCandidateLimit).toBe(30);
-    const dailySql = mocks.execute.mock.calls[0][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
+    expect(result.policy.candidateUniverseCount).toBe(1);
+    expect(result.policy.candidateScopeCount).toBe(1);
+    const candidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
+    expect(candidateSql).toContain("intraday_turnover_observations");
+    expect(candidateSql).toContain("ORDER BY latest.observed_at DESC");
+    expect(candidateSql).toContain("LIMIT $3");
+    const dailySql = toPgQuery(mocks.execute.mock.calls[1][0]).sql;
+    expect(dailySql).toContain("u.market, u.code) IN (($");
     expect(dailySql).toContain("CROSS JOIN LATERAL");
     expect(dailySql).toContain("LIMIT 35");
     expect(dailySql).not.toContain("ROW_NUMBER() OVER");
