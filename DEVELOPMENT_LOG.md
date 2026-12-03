@@ -21,23 +21,24 @@
 - `npx vitest run lib/daytrade-kis-60m.test.ts lib/multi-timeframe-recommendations.test.ts`: 2 files, 9 tests passed. `npm run typecheck` passed.
 - `npm run docs:check`: document catalog, public API audit, operations/migration and docs contracts passed (472 docs; 112 routes/62 public GET; V186).
 - 첫 전체 verifier에서는 unrelated `app/api/public/daily-export/kr/route.test.ts`가 고정 100ms sleep에 의존해 background refresh가 늦게 끝나는 두 간헐 실패가 있었다. helper를 cache/query state polling으로 교체한 뒤 해당 파일 42 tests와 KIS 변경 표적 테스트 포함 51 tests가 통과했다. 공식 KIS 예제와 대조해 국내 과거 분봉 조회 옵션·커서와 미국 `NMIN=60` timestamp 경계를 보정했다.
-- 최신 `origin/oci`와 통합한 뒤 최종 `npm run deploy:verify` 통과: `npm audit --omit=dev` 취약점 0, OCI activation smoke, docs/API/KIS/auth/cron 감사, production build, standalone runtime 및 Chrome desktop/390px mobile smoke, 308 test files passed/1 skipped, 1,829 tests passed/3 skipped, typecheck. 전체 테스트는 815.86초 소요.
-- `git diff --check` 통과. 운영 배포 및 live KIS 응답 확인은 아래 순차 배포 단계에서 수행한다.
+- 최신 `origin/oci` 통합 뒤 `npm run deploy:verify` 통과: `npm audit --omit=dev` 취약점 0, OCI activation smoke, docs/API/KIS/auth/cron 감사, production build, standalone runtime 및 Chrome desktop/390px mobile smoke, 308 test files passed/1 skipped, 1,829 tests passed/3 skipped, typecheck. 리베이스 후 재검증 suite는 600.54초 소요.
+- `git diff --check` 통과. GitHub Actions `Deploy OCI` run `47091156352`에서 Verify/Package/Upload/Activate 성공.
 - 변경 범위 보안 검토 완료. 새 라우트·인증·DB migration은 추가하지 않았다.
 
 ### 다음 개선
-- KIS 운영 API가 반환하는 실제 US/국내 분봉 필드와 30·100개 실행시간을 배포 후 공개 scan 응답으로 검증한다. 장중 응답의 현재 봉 포함 여부가 공식 샘플과 다르면 완성봉 필터를 조정한다.
+- 다음 정규장에서 KR 시총 snapshot coverage를 재확인하고, 적격 종목 발생 시 국내 KIS live 60분봉 필드·호출 지연을 검증한다. 장중 응답의 현재 봉 포함 여부가 공식 샘플과 다르면 완성봉 필터를 조정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-013
 - 성과 판정: IMPROVED
-- 근거: worker 관측 부족으로 후보 전부가 탈락하는 구조를 요청 시 KIS 직접 조회로 교체하고, 응답 필드·커서·실패 fail-closed를 회귀 테스트한다. 실제 운영 데이터 검증은 배포 전 미실행이다.
+- 근거: US 운영 요청이 KIS 실시간 source로 200을 반환하고 30/100 상한을 지켰으며 KIS 오류가 0건이었다. KR은 신선한 시총 스냅샷이 없어 live 후보 검증은 미완료다.
 - 재발 자동 감지: `daytrade-kis-60m.test.ts`의 미국 완성봉·국내 분봉 커서 테스트와 `multi-timeframe-recommendations.test.ts`의 KIS 실패 fail-closed 테스트.
-- 남은 위험: 공식 API가 보장하는 응답 시각·해외 거래소 코드는 배포 응답으로 교차 확인해야 하며, 국내 100종목 조회의 실제 지연은 미측정이다.
+- 남은 위험: KR 운영 시총 snapshot이 없어 KR 후보가 0개이며 KIS 호출은 생략됐다. US 30/100 요청 지연은 각각 20.8초/9.9초였다. KIS 제공 row field의 국내 운영 응답 검증은 남아 있다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시 후 OCI workflow를 확인하고 health 및 공개 daytrade API에서 KIS source·분봉 최신 시각·후보 수·30/100 지연을 확인한다. KIS 제공 row field가 기대와 다르면 운영 결과 근거를 남기고 파서를 수정한다.
-- 커밋·푸시·배포: 미실행. 전체 verifier는 최신 원격 통합 후 통과했고, 직렬 커밋·푸시 및 OCI 배포를 진행한다.
+- 운영 확인: `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 SHA `0fa94197b338d8a50b3200b1c0855f1971023b7a` 일치. US `limit=30`은 20.8초·후보 상한 30·분석 3·결과 3·KIS 오류 0, `limit=100`은 9.9초·상한 100·분석 8·결과 8·오류 0으로 둘 다 `DB_DAILY_CACHE+KIS_LIVE_60M` 응답이었다.
+- KR `limit=30/100`은 각각 HTTP 200/3.1초 및 200/0.8초였으나 신선한 시총 snapshot 부재로 `candidateScopeCount=0`, `PARTIAL`, 결과 0이었다. 시총 적격 후보가 없어 KIS는 호출되지 않았다.
+- 커밋·푸시·배포 완료: feature commit `0fa94197`을 `oci`에 push했고 Deploy OCI run `47091156352` 성공했다. 운영 측정 기록은 후속 로그 커밋으로 반영한다.
 
 ## [2026-12-03] KR·US 60분 RVOL/EMA10 급등주 API
 
