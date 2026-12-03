@@ -36,15 +36,16 @@
 - 첫 `npm run docs:check`에서 Windows 절대경로를 넘겼을 때 기존 validator가 현재 review 파일을 상대경로와 비교해 자기 배치를 다른 persisted batch로 오인하는 문제가 드러났다. validator 양쪽 경로를 절대경로로 정규화해 수정한 뒤 전체 `docs:check` 통과(9개 배치, 112 API routes/62 public GET, 467 문서, 35 entry points, V186 migration 검사).
 - `npx vitest run scripts/validate-us-smallcap-event-batches.test.mjs` 통과: 4 tests.
 - Linux `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, production build, standalone TCP·Chrome desktop/mobile 및 `/charts` smoke, 300개 테스트 파일 통과/1 skip(1,760 passed/3 skipped), typecheck, `docs:check`, API surface, verify-scope, KIS boundary, OCI cron, shell syntax.
+- OCI `Deploy OCI` run [47021809513](https://github.com/pjtss/StockMan/actions/runs/47021809513)에서 검증·패키징·업로드·활성화 성공. commit `db8aca3fcd32fbd4d9ed2e9092ce9f94aac622b7` 커밋 ID가 든 archive를 활성화했으며 Flyway V186 up-to-date, 변경 없는 event import 생략, 공개 캐시 warm 10개가 완료됐다. 배포 후 `/api/health` HTTP 200/status=ok 확인.
 - 보안 검토: 실행기는 저장소 내 파일명 패턴만 검색하고 자격증명·외부 요청을 다루지 않는다.
 ### 다음 개선
 - 배치 쌍 수와 실제 validator 실행 수가 계속 일치하는지 다음 신규 배치 추가 시 운영 기록으로 확인한다.
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-005
-- 성과 판정: PARTIAL
-- 근거: 자동 실행기·문서 게이트와 validator의 절대경로 처리를 구현했고 9개 저장 배치, 전체 배포 검증 및 보안 게이트가 통과했다. 커밋·운영 배포·운영 health 확인은 남아 있다.
+- 성과 판정: IMPROVED
+- 근거: 9개 저장 배치 자동 탐색·검증, 전체 로컬/CI 배포 게이트 및 보안 검사 통과, commit db8aca3f 운영 활성화, Flyway V186 up-to-date 및 `/api/health` HTTP 200/status=ok를 확인했다.
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 검증 통과 후 커밋·푸시 예정. OCI 배포 workflow와 운영 적용 버전·health 확인은 미실행.
+- 커밋·푸시·배포: `db8aca3f` 커밋·`oci` 푸시 완료. OCI Deploy OCI run `47021809513` 및 운영 활성화 성공; `/api/health` HTTP 200/status=ok.
 
 ## [2026-12-03] 단타 API에 60분봉 EMA(10) 확인 추가
 
