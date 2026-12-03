@@ -6,8 +6,8 @@
 - **수정 위치**: 테스트 fixture를 `tmpdir()` 아래 OS별 경로로 바꾸고, resolve된 목적 경로와 UUID 임시 파일 접미사를 기준으로 검증한다. 제품 런타임은 수정하지 않았다.
 - **검증 결과**: Windows Vitest 9건, Linux Vitest 8건 통과/Windows 전용 1건 skip. 독립 `npm ci` 환경의 전체 Linux `npm run deploy:verify`도 통과(305 test files passed/1 skipped, 1,813 tests passed/4 skipped, typecheck/build/standalone desktop·mobile smoke 포함).
 - **재발 자동 감지**: 이 테스트를 Windows·Linux에서 실행하고 전체 Vitest가 포함된 `npm run deploy:verify`를 OCI workflow에서 요구한다.
-- **후속 적용 결과**: cross-platform fix commit `23faeae7`의 OCI workflow `47035104551`이 성공했고 commit-tagged archive activation, Flyway V186 up-to-date 및 `/api/health` HTTP 200/status=ok를 확인했다. 개선한 tempdir 기반 test assertion은 별도 후속 commit으로 정리 중이다.
-- **남은 위험**: 후속 test assertion 정리 commit의 CI 결과를 확인한다. production runtime 코드 변경은 없다.
+- **후속 적용 결과**: OS temp directory 기반 assertion과 이 기록을 포함한 `397edca8`의 OCI workflow `47037203310`이 성공했다. commit-tagged archive activation, 전체 테스트 1,813 passed/4 skipped, Flyway V186 up-to-date 및 `/api/health` HTTP 200/status=ok를 확인했다.
+- **남은 위험**: Linux에서는 Windows 전용 측정 실행 테스트가 의도적으로 skip되므로, Windows runner가 추가되면 해당 테스트를 CI matrix에서 실행한다. production runtime 코드 변경은 없다.
 
 ## 전체 공시 조회에서 자동화 coverage run을 반복 조회하지 않기 (2026-11-23)
 

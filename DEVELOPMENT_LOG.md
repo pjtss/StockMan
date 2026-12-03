@@ -10,16 +10,17 @@
 - Windows `npx vitest run scripts/verify-measure-failure.test.mjs`: 9 tests passed.
 - Linux 대상 `npx vitest run scripts/verify-measure-failure.test.mjs`: 8 tests passed, 1 Windows 전용 test skipped. 독립 `npm ci` 설치 환경에서 전체 `npm run deploy:verify` 통과: 305개 test 파일 passed/1 skipped, 1,813 tests passed/4 skipped, typecheck, production build, Chrome desktop/mobile 및 standalone runtime smoke, docs/API/security/KIS/cron gates.
 - 원격 cross-platform fix commit `23faeae7` OCI Deploy run [47035104551](https://github.com/pjtss/StockMan/actions/runs/47035104551) 성공: 전체 테스트·검증·패키징·업로드·activation 완료. commit 식별자 archive 적용, Flyway V186 up-to-date, 10개 공개 캐시 warm 완료 및 배포 후 `/api/health` HTTP 200/status=ok 확인.
+- OS temp directory 기반 최종 테스트·문서 commit `397edca8`은 OCI Deploy run [47037203310](https://github.com/pjtss/StockMan/actions/runs/47037203310)에서 305개 test 파일 통과/1 skip, 1,813 tests 통과/4 skip 및 전체 배포 게이트 성공. commit ID가 포함된 archive activation, Flyway V186 up-to-date, 공개 캐시 10개 warm, 배포 후 `/api/health` HTTP 200/status=ok를 확인했다.
 - 근거: [실패한 OCI workflow](https://github.com/pjtss/StockMan/actions/runs/47022741967), 공식 [Node.js path 문서](https://nodejs.org/api/path.html)는 기본 `node:path` 동작이 운영체제에 따라 다름을 명시한다.
 - 보안 검토: 테스트 전용 경로 생성·검증이며 API, 인증, 자격증명, 운영 데이터 처리는 변경하지 않았다.
 ### 다음 개선
-- Linux 회귀 테스트를 통과시키고 전체 CI deployment gate를 다시 실행해 같은 플랫폼 가정이 남아 있는지 확인한다.
+- Linux에서 해당 Windows 전용 측정 실행 테스트는 skip되므로, Windows 빌드 runner가 추가되면 이 테스트 파일을 같은 CI matrix에서 실행하도록 연결한다.
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-007
-- 성과 판정: PARTIAL
-- 근거: 원격 수정 commit `23faeae7`의 OCI 적용·health를 확인했고, OS temp directory를 사용하는 강화된 회귀 테스트도 Windows·Linux 대상 및 전체 Linux deploy:verify에서 통과했다. 이 강화된 테스트 변경을 포함한 후속 commit의 재배포는 아직 남아 있다.
+- 성과 판정: IMPROVED
+- 근거: Windows 9건·Linux 8건 회귀와 전체 CI deploy:verify가 통과했고 OS temp directory 기반 assertion을 포함한 `397edca8`이 OCI에 활성화됐다. Flyway V186과 운영 health 200/status=ok도 확인했다.
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 원격 fix commit `23faeae7`·OCI run `47035104551` 활성화 성공, health 200/status=ok. 현재 OS temp directory 기반 테스트 강화 및 오류/개선 문서 변경은 로컬 미커밋 상태이며, 재검증 후 커밋·배포한다. 이전 `53d47b54`/run `47022741967` 실패 원인은 이 항목에 기록했다.
+- 커밋·푸시·배포: `397edca8` 커밋·`oci` 푸시 완료. OCI Deploy run `47037203310` 검증·패키징·업로드·activation 성공, Flyway V186 up-to-date, 10개 cache warm 및 `/api/health` HTTP 200/status=ok.
 
 ## [2026-12-03] 배포 후보 테스트 및 문서 게이트 재검증
 ### 목표

@@ -95,6 +95,6 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 재발 자동 감지 방법: 해당 Vitest를 Windows·Linux에서 모두 실행하고 `npm run deploy:verify` 전체 suite 게이트에 포함한다.
 - 배포 후 비교할 지표: 동일 test file의 OS matrix 결과와 OCI workflow Verify deployment 단계 성공 여부.
 - 상태: OBSERVING
-- 남은 위험: 원격 cross-platform fix commit `23faeae7`의 OCI workflow·운영 health 확인은 완료됐다. OS temp directory를 쓰도록 더 현실적으로 강화한 assertion은 후속 commit 검증·배포 대기 중이다.
+- 남은 위험: tempdir assertion을 포함한 `397edca8` 배포와 운영 health 확인은 완료됐다. Linux에서는 Windows 전용 측정 실행 테스트가 skip되므로 Windows runner를 추가할 경우 CI matrix에 포함한다.
 
 작업 유형별 최소 기록 항목과 배포 적용은 [delivery-lifecycle.md](../development/delivery-lifecycle.md)를 따른다. 모든 작업은 `DEVELOPMENT_LOG.md`의 최신 날짜 항목에 `### 목표`, `### 반영`, `### 검증`, `### 다음 개선`, `### 개선 과제`와 `커밋·푸시·배포` 상태를 기록한다. 개선 과제에는 `CI-YYYY-MM-DD-NNN` 형식의 고유 ID, 허용된 성과 판정, 판정의 `근거:`를 남긴다. `### 검증`에는 실제 실행 명령 또는 측정값을, `### 다음 개선`에는 구체적인 목록을 포함한다. 배포 상태는 `미실행`, `완료`, `실패`, `차단` 중 하나로 기록하고, 완료 시 커밋 식별자를 남긴다. `npm run docs:check`가 이 계약과 값 형식, 전체 ID 중복 여부를 자동 검사하므로, 다음 개선이나 근거 있는 성과 판정 없이 기록만 누적되는 작업은 배포 전 게이트에서 차단한다.
