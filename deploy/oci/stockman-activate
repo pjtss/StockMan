@@ -348,6 +348,10 @@ if command -v nginx >/dev/null 2>&1 && [ -f "$DEPLOY_PATH/deploy/oci/nginx-stock
   install -m 0644 "$DEPLOY_PATH/deploy/oci/nginx-stockman.conf" /etc/nginx/conf.d/stockman.conf
   nginx -t
   systemctl reload nginx
+  if ! timeout --signal=TERM --kill-after=5s 30s runuser -u stockman -- node \
+    "$DEPLOY_PATH/scripts/oci-nginx-route-probe.mjs" "$DEPLOY_PATH"; then
+    echo "WARNING: Nginx localhost route did not return healthy status for the active release commit; release remains active" >&2
+  fi
 fi
 
 # Keep Discord application commands synchronized with every deployed release.

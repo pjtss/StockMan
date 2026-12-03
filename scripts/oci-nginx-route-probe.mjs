@@ -1,0 +1,92 @@
+import http from "node:http";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HEALTH_URL = "http://127.0.0.1/api/health";
+const HEALTH_PAGE_URL = "http://127.0.0.1/health-check";
+const EXPECTED_COMMIT_PATTERN = /^[0-9a-f]{40}$/i;
+
+export function requestText(url, { host = "localhost", timeoutMs = 8_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const request = http.get(url, {
+      headers: { host },
+      timeout: timeoutMs,
+    }, (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => { body += chunk; });
+      response.on("end", () => resolve({ statusCode: response.statusCode ?? 0, body }));
+    });
+    request.on("timeout", () => request.destroy(new Error("request timeout")));
+    request.on("error", reject);
+  });
+}
+
+export async function probeNginxStockmanRoute({ expectedCommit, request = requestText } = {}) {
+  if (typeof expectedCommit !== "string" || !EXPECTED_COMMIT_PATTERN.test(expectedCommit)) {
+    return { ok: false, reason: "expected_commit_unavailable" };
+  }
+
+  let healthResponse;
+  try {
+    healthResponse = await request(HEALTH_URL, { host: "localhost" });
+  } catch {
+    return { ok: false, reason: "health_request_failed" };
+  }
+  if (healthResponse.statusCode !== 200) {
+    return { ok: false, reason: "health_http_status" };
+  }
+
+  let health;
+  try {
+    health = JSON.parse(healthResponse.body);
+  } catch {
+    return { ok: false, reason: "health_invalid_json" };
+  }
+  if (health.status !== "ok") return { ok: false, reason: "health_degraded" };
+
+  let healthPageResponse;
+  try {
+    healthPageResponse = await request(HEALTH_PAGE_URL, { host: "localhost" });
+  } catch {
+    return { ok: false, reason: "health_page_request_failed" };
+  }
+  if (healthPageResponse.statusCode !== 200) {
+    return { ok: false, reason: "health_page_http_status" };
+  }
+
+  const commit = healthPageResponse.body.match(/<dt>\s*커밋\s*<\/dt>\s*<dd>\s*([0-9a-f]{40})\s*<\/dd>/i)?.[1] ?? null;
+  if (!commit) return { ok: false, reason: "health_page_commit_missing" };
+  if (commit.toLowerCase() !== expectedCommit.toLowerCase()) {
+    return { ok: false, reason: "release_commit_mismatch" };
+  }
+  return { ok: true, commit };
+}
+
+async function runProbe() {
+  const releasePath = process.argv[2];
+  if (!releasePath) {
+    console.error("Nginx route probe failed: reason=release_path_missing");
+    process.exitCode = 1;
+    return;
+  }
+
+  let expectedCommit;
+  try {
+    expectedCommit = JSON.parse(readFileSync(path.join(releasePath, "build-info.json"), "utf8")).commit;
+  } catch {
+    expectedCommit = null;
+  }
+
+  const result = await probeNginxStockmanRoute({ expectedCommit });
+  if (!result.ok) {
+    console.error(`Nginx route probe failed: reason=${result.reason}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`Nginx route probe passed: commit=${result.commit}`);
+}
+
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
+if (invokedPath === fileURLToPath(import.meta.url)) await runProbe();

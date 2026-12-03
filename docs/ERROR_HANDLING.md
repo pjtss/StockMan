@@ -1,3 +1,14 @@
+## OCI Nginx 구문 검사는 통과하지만 요청 vhost가 확인되지 않음 (2026-12-03)
+
+- **증상**: OCI activation의 `nginx -t`가 syntax OK를 반환하지만 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고가 반복된다. runs `47037203310`, `47044597082`에서 관측했다.
+- **근본 원인**: `server_name _`는 특별한 catch-all 값이 아니다. NGINX 공식 [server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 사용되지 않을 invalid name 예시일 뿐이며 기본 vhost는 `listen default_server`로 결정된다고 설명한다. `nginx -t` 성공은 실제 Host가 어느 server block에 도착하는지 입증하지 않는다.
+- **영향**: 배포 activation은 localhost app readiness를 확인했지만 Nginx를 통과한 요청이 Stockman release를 선택하는지 확인하지 못했다. 기존 public ingress가 잘못 라우팅한다고 단정할 증거는 없다.
+- **수정 위치**: `scripts/oci-nginx-route-probe.mjs`가 Nginx에 `Host: localhost` GET을 보내 `/api/health` HTTP 200/status=ok와 `/health-check`의 build commit SHA를 배포 archive의 `build-info.json`과 비교한다. activation은 Nginx reload 이후 이를 실행하고 실패 시 reason code 경고만 남긴 채 정상 release를 유지한다.
+- **검증 결과**: `scripts/oci-nginx-route-probe.test.mjs`의 health·wrong vhost·commit mismatch 및 실제 local HTTP Host 전달 6 tests 통과. `node scripts/test-oci-activation-preflight.mjs` 통과.
+- **운영 확인**: 다음 OCI run에서 `Nginx route probe passed: commit=<SHA>`와 archive build SHA 일치를 확인한다. `Host: localhost` probe는 공용 HTTPS/load balancer를 검사하지 않는다.
+- **수동 진단**: 원격 구성 조사 시 `nginx -T` 출력에서 port 80 `listen ... default_server`와 `server_name`을 확인하되 전체 설정에는 내부 값이 포함될 수 있으므로 원문 전체를 ticket/log에 복사하지 않는다. 현재 활성 server block이 확인되기 전에는 distro 기본 site를 자동 비활성화하지 않는다.
+- **남은 위험**: 기존 중복 server name 설정은 변경하지 않았으며 실제 public domain/ingress 요청 경로는 별도 확인이 필요하다.
+
 ## OCI 배포 게이트에서 Windows 경로를 고정한 테스트 실패 (2026-12-03)
 
 - **증상**: OCI workflow `47022741967`은 전체 테스트 단계에서 경로 관련 두 테스트가 실패해 패키징과 activation을 진행하지 않았다. 1,811 tests passed, 4 skipped, 2 failed였다.

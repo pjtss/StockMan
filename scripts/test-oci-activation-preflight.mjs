@@ -216,6 +216,12 @@ try {
     throw new Error(`Activation did not safely skip a missing timer while stopping active services: ${quiesceResult.stderr || quiesceResult.stdout} ${quiesceCapture}`);
   }
   const deploymentWorkflowSource = readFileSync(path.resolve(".github/workflows/deploy-oci.yml"), "utf8");
+  if (!activationSource.includes('"$DEPLOY_PATH/scripts/oci-nginx-route-probe.mjs" "$DEPLOY_PATH"')
+    || !activationSource.includes("Nginx localhost route did not return healthy status for the active release commit; release remains active")
+    || !deploymentWorkflowSource.includes('cp scripts/oci-nginx-route-probe.mjs "$release_dir/scripts/oci-nginx-route-probe.mjs"')
+    || !deploymentWorkflowSource.includes("./scripts/oci-nginx-route-probe.mjs")) {
+    throw new Error("OCI activation must best-effort probe the Nginx localhost vhost with the active release commit");
+  }
   if (!deploymentWorkflowSource.includes('cp scripts/warm-public-daily-export-cache.mjs "$release_dir/scripts/warm-public-daily-export-cache.mjs"')) {
     throw new Error("OCI standalone package must include the deployment cache-warm helper invoked by stockman-activate");
   }

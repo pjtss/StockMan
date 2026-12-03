@@ -75,6 +75,7 @@ jobs:
           cp scripts/market-impact-event-identity.mjs "$release_dir/scripts/market-impact-event-identity.mjs"
           cp scripts/local-env.mjs "$release_dir/scripts/local-env.mjs"
           cp scripts/warm-public-daily-export-cache.mjs "$release_dir/scripts/warm-public-daily-export-cache.mjs"
+          cp scripts/oci-nginx-route-probe.mjs "$release_dir/scripts/oci-nginx-route-probe.mjs"
           cp data/market-impact-events.json "$release_dir/data/market-impact-events.json"
           cp deploy/oci/nginx-stockman.conf "$release_dir/deploy/oci/nginx-stockman.conf"
           cp deploy/oci/stockman.service "$release_dir/deploy/oci/stockman.service"
@@ -101,6 +102,7 @@ jobs:
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/import-market-impact-events.mjs'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/market-impact-event-identity.mjs'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/local-env.mjs'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-nginx-route-probe.mjs'
           tar -tzf stockman-oci.tar.gz | grep -Fx './data/market-impact-events.json'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-fundamentals-cron.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-rss-cron.sh'

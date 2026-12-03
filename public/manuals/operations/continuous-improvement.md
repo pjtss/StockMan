@@ -67,6 +67,21 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 
 ## 변경 이력 자동 게이트
 
+### CI-2026-12-03-008 — OCI Nginx 기본 vhost 선택 검증
+
+- 발견일: 2026-12-03
+- 영역/API: OCI activation의 Nginx reverse proxy와 `/api/health`
+- 문제와 사용자 영향: activation마다 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고가 반복된다. 설정 문법 검사는 통과하지만 실제 요청이 Stockman proxy server block으로 들어가는지는 확인되지 않는다.
+- 측정 근거: OCI Deploy runs `47037203310` 및 `47044597082`에서 warning 재발과 `nginx -t` 성공을 확인했다. `deploy/oci/nginx-stockman.conf`는 `listen 80; server_name _;`를 사용한다.
+- 근본 원인 가설: `_`를 catch-all로 간주해도 되는지와 기존 `/etc/nginx`의 `default_server`/중복 이름 설정을 운영 배포 전후에 검증하지 않았다. 공식 [NGINX server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 특별한 이름이 아니며 기본 서버는 `listen default_server`로 결정된다고 설명한다.
+- 우선순위와 이유: 높음. 잘못된 vhost 선택이면 외부 사용자에게 app 대신 기본 Nginx site가 응답할 수 있으나 기존 workflow는 loopback app readiness만 증명한다.
+- 수용 기준: 전체 Nginx 설정이나 secret을 출력하지 않고, Nginx를 통한 `Host: localhost` health가 HTTP 200/status=ok이며 응답 commit이 배포 commit과 일치하는지 기록한다.
+- 수정할 코드·문서·테스트: `scripts/oci-nginx-route-probe.mjs`, Vitest, `deploy/oci/stockman-activate`, OCI archive workflow, `deploy/oci/README.md`, 오류 처리 및 변경 기록.
+- 재발 자동 감지 방법: unit/integration tests가 vhost routing, health failure, commit mismatch를 확인하며 activation preflight가 helper packaging 및 비차단 경고 동작을 검사한다.
+- 배포 후 비교할 지표: server-name 경고 발생 여부, Nginx route probe 결과/reason, health 응답 commit SHA.
+- 상태: IMPLEMENTED
+- 남은 위험: `Host: localhost`는 public HTTPS/load balancer 경로 전체를 증명하지 않으며 기존 Nginx 중복 설정은 아직 수정하지 않았다.
+
 ### CI-2026-12-03-005 — US 소형주 이벤트 배치 자동 발견
 
 - 발견일: 2026-12-03
