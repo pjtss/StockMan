@@ -67,6 +67,21 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 
 ## 변경 이력 자동 게이트
 
+### CI-2026-12-03-011 — OCI health page streamed SHA 판독
+
+- 발견일: 2026-12-03
+- 영역/API: OCI activation Nginx route probe 및 `/health-check`
+- 문제와 사용자 영향: activation run `47059516789`에서 HTTP redirect와 HTTPS health는 정상인데 streamed health page commit을 읽지 못해 probe가 false negative를 냈다.
+- 측정 근거: 운영 `/api/health`는 HTTP 200/status=ok였고 health page streamed payload에서 배포 commit `b9c41ad99237ed4b8005c15d0e8108f2e587ceb4`를 확인했다.
+- 근본 원인: probe는 응답을 literal `<dt>/<dd>` HTML로 가정했으나 실제 Next.js streamed response에는 해당 markup 대신 label 다음 text 안에 SHA가 실렸다.
+- 우선순위와 이유: 높음. 운영 릴리스 자체는 정상인데 readiness/version probe가 실패로 기록되어 후속 운영 검증을 혼동시킨다.
+- 수용 기준: canonical HTTP→HTTPS redirect 후 health 200/status=ok와 archive commit을 health page stream에서 판독하고 일치 여부를 로그한다.
+- 수정할 코드·문서·테스트: `scripts/oci-nginx-route-probe.mjs`, Vitest, OCI 오류 처리, 개발 로그.
+- 재발 자동 감지 방법: 8개 unit/integration tests가 streamed SHA, mismatch, missing label, wrong redirect 및 degraded health를 확인하고 activation preflight가 helper 배포를 검증한다.
+- 배포 후 비교할 지표: `Nginx route probe passed` commit, health status, Flyway version.
+- 상태: IMPLEMENTED
+- 남은 위험: parser 보정은 다음 OCI activation run에서 확인해야 한다. 반복된 Nginx server-name warning은 조사 대상이다.
+
 ### CI-2026-12-03-008 — OCI Nginx 기본 vhost 선택 검증
 
 - 발견일: 2026-12-03
@@ -77,10 +92,10 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 우선순위와 이유: 높음. 잘못된 vhost 선택이면 외부 사용자에게 app 대신 기본 Nginx site가 응답할 수 있으나 기존 workflow는 loopback app readiness만 증명한다.
 - 수용 기준: 전체 Nginx 설정이나 secret을 출력하지 않고, Nginx loopback의 정식 Host HTTP→HTTPS redirect와 canonical HTTPS health 200/status=ok, 응답 commit과 배포 commit 일치를 기록한다.
 - 수정할 코드·문서·테스트: `scripts/oci-nginx-route-probe.mjs`, Vitest, `deploy/oci/stockman-activate`, OCI archive workflow, `deploy/oci/README.md`, 오류 처리 및 변경 기록.
-- 재발 자동 감지 방법: 7개 unit/integration tests가 canonical redirect, health failure, commit mismatch를 확인하며 activation preflight가 helper packaging 및 비차단 경고 동작을 검사한다.
+- 재발 자동 감지 방법: 8개 unit/integration tests가 canonical redirect, streamed health-page commit, health failure, commit mismatch를 확인하며 activation preflight가 helper packaging 및 비차단 경고 동작을 검사한다.
 - 배포 후 비교할 지표: server-name 경고 발생 여부, Nginx route probe 결과/reason, health 응답 commit SHA.
 - 상태: IMPLEMENTED
-- 남은 위험: 두 차례 배포에서 probe 가정(Host, HTTP redirect)을 순차 보정했다. 다음 OCI 배포에서 redirect와 HTTPS probe pass를 확인해야 한다. 기존 Nginx 중복 설정은 수정하지 않았다.
+- 남은 위험: 세 차례 배포에서 probe의 Host, redirect, stream SHA 추출 가정을 순차 보정했다. 다음 OCI 배포에서 redirect와 HTTPS probe pass를 확인해야 한다. 기존 Nginx 중복 설정은 수정하지 않았다.
 
 ### CI-2026-12-03-005 — US 소형주 이벤트 배치 자동 발견
 

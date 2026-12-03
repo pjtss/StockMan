@@ -46,6 +46,12 @@ describe("OCI Nginx route probe", () => {
       .resolves.toEqual({ ok: false, reason: "release_commit_mismatch" });
   });
 
+  it("extracts the build commit from the streamed React server component payload", async () => {
+    const streamedPage = '<script>self.__next_f.push([1,"children: 커밋; value: ' + expectedCommit + '"])</script>';
+    await expect(probeNginxStockmanRoute({ expectedCommit, request: createRequest({ page: streamedPage }) }))
+      .resolves.toEqual({ ok: true, commit: expectedCommit });
+  });
+
   it("does not expose response or network error details", async () => {
     const request = vi.fn().mockRejectedValue(new Error("private host path and credentials"));
     await expect(probeNginxStockmanRoute({ expectedCommit, request }))

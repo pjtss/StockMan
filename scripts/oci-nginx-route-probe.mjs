@@ -70,7 +70,10 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
     return { ok: false, reason: "health_page_http_status" };
   }
 
-  const commit = healthPageResponse.body.match(/<dt>\s*커밋\s*<\/dt>\s*<dd>\s*([0-9a-f]{40})\s*<\/dd>/i)?.[1] ?? null;
+  const commitLabelIndex = healthPageResponse.body.indexOf("커밋");
+  const commit = commitLabelIndex >= 0
+    ? healthPageResponse.body.slice(commitLabelIndex, commitLabelIndex + 512).match(/\b([0-9a-f]{40})\b/i)?.[1] ?? null
+    : null;
   if (!commit) return { ok: false, reason: "health_page_commit_missing" };
   if (commit.toLowerCase() !== expectedCommit.toLowerCase()) {
     return { ok: false, reason: "release_commit_mismatch" };
