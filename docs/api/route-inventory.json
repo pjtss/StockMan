@@ -678,6 +678,14 @@
       "source": "app/api/scan/daytrade/route.ts"
     },
     {
+      "path": "/api/scan/intraday-rvol-ema10",
+      "methods": [
+        "GET"
+      ],
+      "access": "public-read-candidate",
+      "source": "app/api/scan/intraday-rvol-ema10/route.ts"
+    },
+    {
       "path": "/api/scan/kr-accumulation",
       "methods": [
         "GET"

@@ -1,3 +1,42 @@
+## [2026-12-03] KR·US 60분 RVOL/EMA10 급등주 API
+
+### 목표
+- 공식 활성 COMMON_STOCK 중 최근 60분봉 RVOL 2 이상이고 종가가 EMA10 이상인 국내·미국 종목을 RVOL 내림차순으로 공개 API에서 제공한다.
+
+### 반영
+- `GET /api/scan/intraday-rvol-ema10?market=ALL|KR|US`를 추가했다. 분봉 캐시를 날짜·시간 단위 60분봉으로 집계하고, 직전 10개 시간봉 평균 대비 최신 시간봉 거래량을 RVOL로 계산한다.
+- EMA10은 프로젝트의 이동평균 정책에 따라 지수이동평균을 사용한다. 11개 미만 시간봉, RVOL < 2, 최신 종가 < EMA10은 결과에서 제외한다.
+- 공식 활성 보통주 마스터를 기준으로 하고, 국내는 시총 300억 원 초과 및 KRW 스냅샷 조건을 유지한다. 적격 데이터가 없으면 fail-closed로 빈 결과를 반환한다.
+- OpenAPI 및 route inventory를 갱신했다.
+
+### 설계 근거와 영향
+- 운영 브랜치 확인 결과 `us_minute_candles`는 기록 경로가 없는 테이블이어서 이를 읽는 초기 설계를 폐기했다. 기존 워커가 기록하는 `intraday_turnover_observations`와 거래소 현지 개장 시각에 맞춰 완결 봉만 만드는 `aggregateSixtyMinuteBars`를 사용한다.
+- 완결 시간봉은 관측 45분 이상 및 첫·마지막 분 존재 조건을 충족해야 한다. 최근 30일 동안 워커가 관측한 종목만 조회 가능하며, 누락·미완결 바는 조건 충족으로 오인하지 않는다.
+- 신규 시간봉 집계는 KR 개장 시각만 가정해 US 09:30 개장을 잘못 묶을 수 있었다. 이를 발견해 공유 market-aware aggregator로 교체했고, `route.test.ts`가 시간봉 정렬·거래량 합계·RVOL history/zero/missing-volume fail-closed를 고정한다.
+
+### 검증
+- `npx vitest run app/api/scan/intraday-rvol-ema10/route.test.ts lib/daytrade-60m-confirmation.test.ts`: 9 tests passed.
+- `npm run typecheck`: 통과.
+- `npm run deploy:verify` 전체 검증 통과: 문서/API/auth/KIS/cron 게이트, production build, standalone runtime smoke, 307 test files passed/1 skipped, 1,825 tests passed/3 skipped, typecheck.
+- 보안 영향 검수 및 `git diff --check` 통과; 공개 GET에 사용자 인증·비밀정보가 추가되지 않았고 SQL 선택값은 고정 allowlist이다.
+- 운영 적용 버전 및 API/health 결과는 배포 후 추가한다.
+
+### 보안 검토
+- 공개 GET은 읽기 전용 DB 조회이며 사용자 인증·시크릿·내부 관리 정보를 반환하지 않는다. market 입력은 고정 allowlist로 제한하고, SQL 테이블명은 KR/US 상수 분기에서만 선택한다.
+
+### 다음 개선
+- 운영 배포 후 KR/US 각 시장의 분봉 캐시 보유량과 API 응답을 확인한다. 10개 이전 시간봉이 쌓이지 않은 종목은 계속 제외되므로, 관측 결과에 따라 분봉 적재 범위를 검토한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-012
+- 성과 판정: PARTIAL
+- 근거: 전체 배포 검증이 통과했고, 운영 OCI 적용·health 확인을 남겨 PARTIAL로 기록한다.
+- 재발 자동 감지: 시간봉 집계, 11개 이력 최소치, RVOL 계산, EMA10 및 정확히 기준값인 종가 판정을 회귀 테스트로 확인한다.
+- 남은 위험: 기존 US 분봉 테이블의 실제 적재 현황과 운영 시장별 API 결과는 배포 후 관찰이 필요하다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. 배포 검증 통과 후 순차 진행한다.
+
 ## [2026-12-03] OCI health page streamed SHA probe 보정
 
 ### 목표

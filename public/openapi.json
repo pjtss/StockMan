@@ -5078,6 +5078,181 @@
         "x-access-classification": "public-read-candidate"
       }
     },
+    "/api/scan/intraday-rvol-ema10": {
+      "get": {
+        "tags": [
+          "scan"
+        ],
+        "operationId": "getScanIntradayRvolEma10",
+        "summary": "국내·미국 활성 보통주 중 완성 60분봉 RVOL 2 이상·종가 EMA10 이상인 급등주 후보를 RVOL 내림차순으로 조회",
+        "description": "인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 app/api/scan/intraday-rvol-ema10/route.ts의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.",
+        "parameters": [
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "KR",
+                "US"
+              ],
+              "default": "ALL",
+              "description": "시장 필터. 생략하면 국내·미국을 함께 조회합니다."
+            },
+            "description": "시장 필터. 생략하면 국내·미국을 함께 조회합니다."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "source",
+                    "checkedAt",
+                    "criteria",
+                    "universeCoverage",
+                    "candidateCount",
+                    "results"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "criteria": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "universeCoverage": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "candidateCount": {
+                      "type": "integer"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "market",
+                          "code",
+                          "name",
+                          "rvol",
+                          "close",
+                          "ema10",
+                          "timeframe",
+                          "candle"
+                        ],
+                        "properties": {
+                          "market": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "rvol": {
+                            "type": "number",
+                            "minimum": 2
+                          },
+                          "close": {
+                            "type": "number"
+                          },
+                          "ema10": {
+                            "type": "number"
+                          },
+                          "timeframe": {
+                            "const": "60m"
+                          },
+                          "latestHourlyVolume": {
+                            "type": "number"
+                          },
+                          "prior10HourlyAverageVolume": {
+                            "type": "number"
+                          },
+                          "historyBars": {
+                            "type": "integer",
+                            "minimum": 11
+                          },
+                          "candle": {
+                            "type": "object",
+                            "required": [
+                              "tradingDate",
+                              "tradingTime",
+                              "timeZone",
+                              "updatedAt"
+                            ],
+                            "properties": {
+                              "tradingDate": {
+                                "type": "string",
+                                "pattern": "^\\d{8}$"
+                              },
+                              "tradingTime": {
+                                "type": "string",
+                                "pattern": "^\\d{4}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "enum": [
+                                  "Asia/Seoul",
+                                  "America/New_York"
+                                ]
+                              },
+                              "updatedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력값 검증 실패(해당 endpoint에 한함)."
+          },
+          "429": {
+            "description": "요청 제한 초과(해당 endpoint에 한함)."
+          },
+          "500": {
+            "description": "서버 내부 오류."
+          },
+          "502": {
+            "description": "상위 데이터 제공자 오류(해당 endpoint에 한함)."
+          },
+          "503": {
+            "description": "서비스 또는 데이터 저장소를 사용할 수 없음."
+          }
+        },
+        "x-code-path": "app/api/scan/intraday-rvol-ema10/route.ts",
+        "x-access-classification": "public-read-candidate"
+      }
+    },
     "/api/scan/kr-accumulation": {
       "get": {
         "tags": [
