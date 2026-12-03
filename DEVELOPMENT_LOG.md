@@ -18,25 +18,26 @@
 - `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI activation preflight, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke, Vitest 313개 중 312 passed/1 skipped 및 1,863 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트.
 - `npm run docs:check`: API surface 114 routes/64 public GET, catalog 473 documents/8 categories, 문서 36 entry points 및 migration/운영 schema 검사 통과. `git diff --check` 통과.
 - 공식 근거: Next.js [Route Handler 공식 문서](https://nextjs.org/docs/app/api-reference/file-conventions/route), PostgreSQL [aggregate FILTER 문법](https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES).
-- 보안 검토 완료. commit/push/OCI 배포/운영 coverage endpoint 확인은 후속이다.
+- 보안 검토 완료. code commit `6f0ec47f19d391e6a5e803d403dd8a97baedaaf8`을 `oci`로 push했으며 OCI workflow run `47192075761`의 verify/package/upload/activate 단계가 모두 성공했다.
+- 운영 확인(`2026-12-03T20:13:20Z`): `/api/health`는 HTTP 200/status=ok, `/health-check`의 SHA는 배포 SHA와 일치했다. 새 coverage GET은 KR 2,336/2,336 snapshot, fresh 0, stale 2,336, missing 0, invalid 시총/상장주수 0을 반환했다. US는 5,011 eligible/snapshot, fresh 4,093, stale 918, missing 0, invalid fields 0이었다.
 
 ### 보안 검토 및 남은 위험
 - 새 route는 주식시장 aggregate만 무인증 공개하며 code/name, 내부 automation job, 오류 전문, 비밀정보를 반환하지 않는다. `audit:api-surface` 공개 GET 인증검사가 통과했다. 쿼리 실패 응답은 고정 코드이며 서버 로그에도 상세 오류를 남기지 않는다.
-- 전체 stale과 retry cooldown은 함께 관측됐지만 인과관계는 미확정이다. 다음 예정 retry 결과, 내부 item ledger 및 provider 실패 원인은 현재 배포에서 조회할 수 없다.
+- 전체 stale과 retry cooldown은 함께 관측됐지만 인과관계는 미확정이다. 내부 item ledger 및 provider 실패 원인은 현재 배포에서 조회할 수 없다.
 - 로컬 test webhook 노출은 프로젝트 변경/서비스 배포와 별도의 credential 복구 조치가 남아 있다.
 
 ### 다음 개선
-- 전체 `npm run deploy:verify` 후 커밋·배포하고, 운영 coverage endpoint와 health를 확인한다. 예정 retry 이후 coverage를 다시 측정해 freshness 변화를 비교한다.
+- 예정 retry `2026-12-04T12:40:13.026Z` 이후 coverage를 다시 측정해 freshness 변화를 비교한다. 전수 stale이 유지되면 인증 journal의 최신 실행·provider 결과를 좁은 시간 범위로 확인해 실제 원인을 분리한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-004
 - 성과 판정: PARTIAL
 - 근거: 운영 coverage 전수 측정으로 표본 10건을 넘어서 전체 KR stale 규모 2,336건을 확인했다. stale/skip 인과는 입증되지 않았다.
 - 재발 자동 감지: 공개 coverage route test/API inventory; 인증된 60분·10행 service journal로 retry reason/deadline 확인.
-- 남은 위험: actual run/item ledger 조회 route는 부재. 예정 retry는 `2026-12-04T12:40:13.026Z`.
+- 남은 위험: KR 전체 2,336 snapshot이 stale이며 actual run/item ledger 조회 route는 부재. 예정 retry는 `2026-12-04T12:40:13.026Z`; 재시도 후 결과는 아직 미확인.
 
 ### 커밋·푸시·배포
-- 상태: 미실행(전체 검증과 보안 검토는 통과, commit/push/배포 전). 검증된 변경을 커밋하고 `oci`로 push해 OCI Deploy와 운영 coverage endpoint를 확인한다.
+- 상태: 완료. `6f0ec47f19d391e6a5e803d403dd8a97baedaaf8`을 push했고 OCI Deploy run `47192075761` 성공. 운영 health HTTP 200/status=ok 및 `/health-check` SHA 일치를 확인했다. coverage GET은 KR stale 2,336/2,336, US fresh 4,093/5,011을 반환해 전체 범위 기준선을 확보했다.
 
 ## [2026-12-04] 내부 진단 API 비인가 접근 차단 및 KR fundamentals 관찰
 
