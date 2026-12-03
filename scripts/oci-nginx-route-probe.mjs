@@ -8,12 +8,22 @@ const HEALTH_URL = "http://127.0.0.1/api/health";
 const STOCKMAN_HOST = "stockman.r-e.kr";
 const EXPECTED_COMMIT_PATTERN = /^[0-9a-f]{40}$/i;
 
-export function requestText(url, { host = STOCKMAN_HOST, timeoutMs = 8_000 } = {}) {
+export function stockmanLoopbackLookup(_hostname, options, callback) {
+  const resolve = typeof options === "function" ? options : callback;
+  if (options?.all) {
+    resolve(null, [{ address: "127.0.0.1", family: 4 }]);
+    return;
+  }
+  resolve(null, "127.0.0.1", 4);
+}
+
+export function requestText(url, { host = STOCKMAN_HOST, timeoutMs = 8_000, lookup } = {}) {
   return new Promise((resolve, reject) => {
     const transport = new URL(url).protocol === "https:" ? https : http;
     const request = transport.get(url, {
       headers: { host },
       timeout: timeoutMs,
+      ...(lookup ? { lookup, family: 4 } : {}),
     }, (response) => {
       let body = "";
       response.setEncoding("utf8");
@@ -44,7 +54,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
 
   let healthResponse;
   try {
-    healthResponse = await request(expectedHealthLocation);
+    healthResponse = await request(expectedHealthLocation, { host: STOCKMAN_HOST, lookup: stockmanLoopbackLookup });
   } catch {
     return { ok: false, reason: "canonical_https_health_request_failed" };
   }
@@ -62,7 +72,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
 
   let healthPageResponse;
   try {
-    healthPageResponse = await request(`https://${STOCKMAN_HOST}/health-check`);
+    healthPageResponse = await request(`https://${STOCKMAN_HOST}/health-check`, { host: STOCKMAN_HOST, lookup: stockmanLoopbackLookup });
   } catch {
     return { ok: false, reason: "health_page_request_failed" };
   }

@@ -42,7 +42,8 @@
 
 ### 반영
 - `scripts/oci-nginx-vhost-inventory.mjs`가 `nginx -T` 결과에서 설정 `/etc/nginx` 내부 상대경로 또는 그 외 설정의 파일명, `listen`, `server_name`만 allowlist로 추출한다. 원문 설정은 로그에 기록하지 않는다.
-- 후속 조사에서 `oci-nginx-route-probe.mjs`가 로컬 Nginx HTTP 요청과 canonical HTTPS health 요청 실패를 같은 `health_request_failed`로 합쳐 진단 단계가 불명확함을 확인했다. 사유 코드를 `nginx_http_route_request_failed`와 `canonical_https_health_request_failed`로 분리하고 각 경로 테스트를 보강했다.
+- 후속 조사에서 `oci-nginx-route-probe.mjs`가 로컬 Nginx HTTP 요청과 canonical HTTPS health 요청 실패를 같은 `health_request_failed`로 합쳐 진단 단계가 불명확함을 확인했다. 사유 코드를 `nginx_http_route_request_failed`와 `canonical_https_health_request_failed`로 분리했다. run `47109438404`에서 HTTP redirect는 통과했으나 canonical HTTPS 요청이 실패하고, 외부 live health/commit은 정상임을 확인해 hairpin DNS 의존성이 원인임을 특정했다.
+- 다음 보강은 HTTPS URL의 정식 Host/SNI와 TLS 인증서 검증을 유지하면서 [Node.js HTTP `lookup` option](https://nodejs.org/api/http.html#httprequestoptions-callback)으로 연결 대상만 IPv4 loopback `127.0.0.1`로 고정해 server-local public DNS/hairpin 경로 의존을 제거한다.
 - activation에서 10초 bounded best-effort 진단을 Nginx reload 전에 수행한다. 조회 실패는 reason-only 경고로 남기고 정상 release를 차단하지 않는다.
 - OCI archive packaging, required-file preflight, fixture와 sanitized output 회귀 테스트를 갱신했다. 운영 수정은 출처 식별 뒤 결정한다.
 
@@ -51,16 +52,19 @@
 - OCI activation preflight 통과(archive containment, recovery, TERM, diagnostics, HTTP readiness 포함).
 - 첫 전체 검증 시 이번 최신 로그에서 `성과 판정`, `근거`, 정규화된 배포 상태 필드가 빠져 `docs:check`가 실패했다. 문서 게이트 계약에 맞게 즉시 보정했다.
 - 원격 `e4798665` 통합 상태에서 `npm run deploy:verify` 통과: 의존성 취약점 0, production build, standalone HTTP 및 desktop/mobile Chrome smoke, 309 test files passed/1 skipped, 1,834 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates. `docs:check`는 후속 운영 결과 기록까지 반영해 통과했다.
+- custom loopback lookup 변경 후 `npm run deploy:verify` 재통과: production build 및 standalone/desktop/mobile runtime smoke, 309 test files passed/1 skipped, 1,835 tests passed/3 skipped, typecheck, docs:check, verify-scope, KIS, Bearer auth, cron gates. focused route probe suite 10 tests passed.
+- `f2adc936`, `a80b9a90`, `c067fc46`을 통합한 최신 소스에서 다시 `npm run deploy:verify` 통과: 309 test files passed/1 skipped, 1,837 tests passed/3 skipped, production build, standalone/desktop/mobile runtime smoke, typecheck 및 docs/API/security/KIS/cron gates.
 
 - OCI run `47101522087` 성공: Flyway V186 및 public export 10종 warm 완료. Activation loopback route probe는 `health_request_failed`로 경고했으나, 별도 live check에서 `/api/health` HTTP 200/status=ok와 `/health-check` HTTP 200/SHA `beb71b726e1c3a38c7f174f5d6fb7611c1a2b53f`를 확인했다.
 - 후속 문서 commit `a56f8390`의 OCI run `47107235778`도 성공했다. Nginx route probe는 SHA `a56f83909af40a0bccd7c665d7ae2369389a6106` 일치로 통과했고, 중복 `_` 경고는 남았다. 운영 health는 HTTP 200/status=ok, health page는 HTTP 200과 같은 SHA를 반환했다.
-- 단계별 route probe 테스트 9건 통과. 현재 경고의 발생 단계는 다음 배포의 세분화된 reason code로 확인한다.
+- 진단 변경 `86a2d34d`의 OCI run `47109438404`도 배포 성공했다. Nginx HTTP redirect 검증은 통과하고 새 reason `canonical_https_health_request_failed`가 발생했다. 직후 public `/api/health`는 200/status=ok, `/health-check`는 HTTP 200/SHA `86a2d34d64bd9efd9877012924ea323fff3a41fc`로 응답했다.
+- 단계별 route probe 테스트 9건, 뒤이은 loopback lookup 회귀 테스트 10건 통과.
 
 ### 보안 검토
 - parser는 `nginx -T` 전체 출력을 프로세스 메모리에서만 사용하고 세 허용 필드만 출력한다. 실패 메시지에는 원문 오류나 설정 값을 넣지 않는다. 전체 설정·location·upstream·인증서 값은 출력 대상이 아니다.
 
 ### 다음 개선
-- 다음 OCI activation에서 세분화된 probe reason과 canonical host/TLS blocks 및 Stockman proxy/upload 적용 관계를 대조한다. 영향 검토 전에는 운영 Nginx 설정을 변경하지 않는다.
+- 다음 OCI activation에서 loopback HTTPS lookup이 TLS/SNI/Host 검사를 통과하는지 확인한다. 별도 남은 개선으로 canonical host/TLS blocks와 Stockman proxy/upload 적용 관계를 조사하며 영향 검토 전에는 운영 Nginx 설정을 변경하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-015
@@ -69,8 +73,15 @@
 - 근거: 원문 전체를 출력하지 않는 vhost inventory parser에 중복 `_` server fixture, 허용 directive 출력 및 실패 시 reason-only 처리 검증을 추가했다. focused 12 tests와 activation preflight가 통과했다.
 - 남은 위험: 중복 `_` 경고는 계속되지만 route probe 및 외부 health/commit 일치는 통과했다. config 변경은 upload/proxy/TLS 영향 분석 후에만 검토한다.
 
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-017
+- 상태: IMPLEMENTED (전체 검증 통과, 배포 대기)
+- 성과 판정: IN_PROGRESS
+- 근거: run `47109438404`에서 로컬 HTTP redirect는 정상이나 서버가 public HTTPS 도메인으로 다시 연결하는 단계에서만 실패했다. 외부 health와 active commit은 정상이며 Node 공식 HTTP 문서는 custom `lookup` 지원을 명시한다.
+- 남은 위험: loopback TCP 연결에서 운영 TLS SNI/인증서 및 Host 라우팅이 OCI 배포 후 통과하는지 확인해야 한다.
+
 ### 커밋·푸시·배포
-- 상태: inventory 변경 `beb71b72`와 문서 갱신 `a56f8390` push 및 OCI run `47101522087`, `47107235778` 완료. 후속 단계별 진단 코드 변경은 전체 검증·배포 대기.
+- 상태: `beb71b72`, `a56f8390`, `86a2d34d` 배포 완료. 최신 `npm run deploy:verify` 및 focused 10 tests 통과; loopback DNS 개선은 커밋·push·OCI 배포 대기.
 
 ## [2026-12-03] 단타 60분 EMA 실시간 KIS 데이터 조회
 

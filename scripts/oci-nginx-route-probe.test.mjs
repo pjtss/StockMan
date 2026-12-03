@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { probeNginxStockmanRoute, requestText } from "./oci-nginx-route-probe.mjs";
+import { probeNginxStockmanRoute, requestText, stockmanLoopbackLookup } from "./oci-nginx-route-probe.mjs";
 
 const expectedCommit = "a".repeat(40);
 const healthPage = (commit) => `<main><dt>커밋</dt><dd>${commit}</dd></main>`;
@@ -19,8 +19,14 @@ describe("OCI Nginx route probe", () => {
     const request = createRequest();
     await expect(probeNginxStockmanRoute({ expectedCommit, request })).resolves.toEqual({ ok: true, commit: expectedCommit });
     expect(request).toHaveBeenNthCalledWith(1, "http://127.0.0.1/api/health", { host: "stockman.r-e.kr" });
-    expect(request).toHaveBeenNthCalledWith(2, "https://stockman.r-e.kr/api/health");
-    expect(request).toHaveBeenNthCalledWith(3, "https://stockman.r-e.kr/health-check");
+    expect(request).toHaveBeenNthCalledWith(2, "https://stockman.r-e.kr/api/health", expect.objectContaining({
+      host: "stockman.r-e.kr",
+      lookup: stockmanLoopbackLookup,
+    }));
+    expect(request).toHaveBeenNthCalledWith(3, "https://stockman.r-e.kr/health-check", expect.objectContaining({
+      host: "stockman.r-e.kr",
+      lookup: stockmanLoopbackLookup,
+    }));
   });
 
   it("fails safely when the health endpoint is unavailable or degraded", async () => {
@@ -99,5 +105,15 @@ describe("OCI Nginx route probe", () => {
       server.close();
       await once(server, "close");
     }
+  });
+
+  it("resolves canonical HTTPS requests to loopback with IPv4 lookup contracts", () => {
+    const standardLookup = vi.fn();
+    stockmanLoopbackLookup("stockman.r-e.kr", { family: 4 }, standardLookup);
+    expect(standardLookup).toHaveBeenCalledWith(null, "127.0.0.1", 4);
+
+    const allLookup = vi.fn();
+    stockmanLoopbackLookup("stockman.r-e.kr", { all: true, family: 4 }, allLookup);
+    expect(allLookup).toHaveBeenCalledWith(null, [{ address: "127.0.0.1", family: 4 }]);
   });
 });
