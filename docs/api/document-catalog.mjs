@@ -43,6 +43,7 @@ function containsCredentialLikeValue(content) {
   const tokenPatterns = [
     /(?:^|[^A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})(?![A-Za-z0-9_])/,
     /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
+    /\bAIza[0-9A-Za-z_-]{35}\b/,
     /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/,
     /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/,
     /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/,
@@ -758,6 +759,7 @@ const tokenPatternProbes = [
   ["github_pat_" + "A".repeat(24), "GitHub fine-grained token"],
   ["AKIA" + "A".repeat(16), "AWS access key ID"],
   ["ASIA" + "A".repeat(16), "AWS temporary access key ID"],
+  ["AIza" + "A".repeat(35), "Google Cloud API key"],
   ["sk_live_" + "A".repeat(20), "Stripe secret key"],
   ["xoxb-" + "A".repeat(20), "Slack bot token"],
   ["123456789:" + "A".repeat(35), "Telegram bot token"],
