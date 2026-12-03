@@ -14,17 +14,18 @@
 - `git diff --check`, `npm run docs:catalog:generate`, `npm run docs:catalog:check` 통과 (467 문서, 511 발행본).
 - 보안 검수: 새 검사는 키 문자열 패턴만을 추가하며 API 인증 경계·실제 자격증명·런타임 경로를 변경하지 않았다. 비밀정보 스캐너는 과잉 노출 없이 정확한 길이의 합성 key를 검출하고 `<SECRET_KEY>` 등 표기된 placeholder는 허용한다.
 - 최종 `npm run deploy:verify` 통과: dependency audit 취약점 0, `docs:check`·공개 API·verify-scope·KIS·Bearer·cron 감사, production build, standalone API 및 Chrome 데스크톱·390px 모바일 smoke, 테스트 300개 파일(299 통과·1 skip) 및 1,756 passed·3 skipped, typecheck.
+- 운영 배포: commit `fa2197b0`가 GitHub Actions `Deploy OCI` run `47004912826`에서 검증·패키징·업로드·활성화까지 성공했다. 운영 `/api/health`는 `status=ok`(2026-12-03 00:46:42 UTC, 808 ms). 공개 문서 작성 표준은 HTTP 200이며 Google Cloud/`AIza` 검사 문구가 포함되고, 공개 catalog는 467 문서 및 해당 기준 문서를 노출한다.
 
 ### 다음 개선
 - Google Cloud credential 형식 변경 여부를 공식 문서 기준으로 주기적으로 확인하고, 알려진 패턴이 늘면 생성 probe와 안전 placeholder probe를 함께 추가한다.
 
 ### 개선 과제
 - ID: `CI-2026-12-03-004`
-- 성과 판정: `VERIFIED`
-- 근거: 공식 문서가 설명하는 `AIza` API key 형식에 대한 detector와 self-probe가 추가되었으며, `npm run deploy:verify` 전체 검증을 통과했다. 운영 배포 후 health와 발행 매뉴얼을 확인한다.
+- 성과 판정: `OBSERVING`
+- 근거: 공식 문서 기반 `AIza` detector, 회귀 probe, 전체 배포 검증 및 CI 활성화가 성공했고 운영 health·매뉴얼·catalog 응답까지 확인했다.
 - 재발 자동 감지: `npm run docs:catalog:check`에서 합성 Google Cloud key probe가 차단되는지 자체 검사한다.
 - 남은 위험: 정적 패턴은 비표준·미래 형식 및 임의 비밀을 모두 식별하지 못한다. 공개 전에 수동 검토를 계속한다.
-- 커밋·푸시·배포: 전체 로컬 검증 완료; 커밋·푸시·배포 실행 대기.
+- 커밋·푸시·배포: 코드·문서 commit `fa2197b081b7eecc556826b15be6aea74583b2ef`; `oci` push 및 CI run `47004912826` 성공. 작업 로그에 이 운영 결과를 반영했으며 로그-only 반영 커밋은 검증 후 진행한다.
 
 ### 1차 개선 운영 배포 결과 및 성능 후속
 - **운영 반영**: commit `32f19b59`가 GitHub Actions `Deploy OCI` run `46993890743`에서 검증·패키징·업로드·활성화까지 성공했다. 운영 `/api/health`는 `status=ok`(2026-12-02 23:34:43 UTC), 공개 단타 API는 HTTP 200이며 60분 EMA(10) gate와 1~100 결과 제한이 응답에 반영됐다.
