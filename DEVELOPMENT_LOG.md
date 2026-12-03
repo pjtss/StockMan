@@ -93,6 +93,7 @@
 - `npm ci --no-audit --no-fund` 통과(206 packages). 최신 `origin/oci` 실시간 KIS scan 통합본 기준 `npm run deploy:verify` 전체 통과: production dependency audit 0 vulnerabilities, OCI activation recovery smoke, 문서/API/verify-scope/KIS/Bearer/cron 감사, Next.js production build 및 54개 정적 페이지, standalone HTTP와 Chrome 데스크톱·390px 모바일 smoke, 테스트 309개 파일 중 308 passed·1 skipped 및 1,829 passed·3 skipped, typecheck.
 - 충돌 정리 후 최신 로그 계약을 포함한 `npm run docs:check` 통과: 배치 9쌍, API 113 routes·63 public GET, 검색 문서 473건, 공개 manuals 517개, 문서·마이그레이션 검사(최신 V186).
 - `git diff --check` 통과. 빌드가 자동 변경한 `tsconfig.json`은 원래 내용으로 복원했다. 공개 보고서·원본 JSON·인덱스·카탈로그만 추가하며 인증/비밀값 및 사용자 데이터에 영향이 없다.
+- 배포 완료: 보고서 커밋 `24b4129375391785b8c68947bb4bee37fac0a03c`의 Deploy OCI run `47098164006` Verify/Package/Upload/Activate가 성공했다. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200이며 표시 SHA가 해당 커밋과 일치했다.
 
 ### 다음 개선
 - 중요 위험 ticker의 후속 8-K/6-K, 재판매 등록 잔량, 상장 재준수 및 거래 결과를 최신 공시로 계속 대조한다.
