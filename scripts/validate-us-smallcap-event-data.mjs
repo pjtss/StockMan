@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { findDuplicateMarketImpactEventIdentities } from "./market-impact-event-identity.mjs";
 
 const arg = (name, fallback) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3) || fallback;
@@ -30,7 +32,7 @@ const eventsDocument = readJson(paths.events);
 const review = readJson(paths.review);
 const ledger = readJson(paths.ledger);
 const batchReviewPattern = /^us-smallcap-event-review-(\d{8}(?:-b\d{2})?)\.json$/;
-const currentReviewPath = paths.review.replace(/\\/g, "/");
+const currentReviewPath = path.resolve(paths.review).replace(/\\/g, "/");
 const currentBatchTickers = new Set((review.universe?.issuers || []).map((issuer) => issuer.ticker));
 if (expectedBatch) {
   const reviewDirectoryPath = new URL("../data/", import.meta.url);
@@ -39,8 +41,8 @@ if (expectedBatch) {
     if (!entry.isFile()) continue;
     const match = filename.match(batchReviewPattern);
     if (!match) continue;
-    const candidatePath = `data/${filename}`;
-    if (candidatePath.replace(/\\/g, "/") === currentReviewPath) continue;
+    const candidatePath = fileURLToPath(new URL(filename, reviewDirectoryPath)).replace(/\\/g, "/");
+    if (candidatePath === currentReviewPath) continue;
     const priorReview = JSON.parse(fs.readFileSync(new URL(filename, reviewDirectoryPath), "utf8"));
     const overlap = (priorReview.universe?.issuers || [])
       .map((issuer) => issuer.ticker)

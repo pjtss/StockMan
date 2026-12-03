@@ -1,3 +1,24 @@
+## [2026-12-03] 이벤트 배치 검증 목록 자동 발견
+### 목표
+- 저장된 모든 US small-cap event review/ledger 배치를 `docs:check`에서 빠짐없이 검증한다.
+### 반영
+- 저장 데이터 디렉터리를 검색해 review/ledger 쌍을 발견하고, 잘못된 이름·짝 누락·불일치 batch ID를 거부하는 검증 실행기를 추가했다.
+- 레거시 `20261104-b03`은 batch ID 필드가 없는 기존 형식이므로 기존 검증 모드를 유지하고, validator는 순차 실행 및 첫 실패에서 중단한다.
+- `docs:check`에서 고정 배치별 npm 명령을 단일 자동 발견 명령으로 교체했다.
+### 검증
+- 첫 `npm run docs:check`에서 Windows 절대경로를 넘겼을 때 기존 validator가 현재 review 파일을 상대경로와 비교해 자기 배치를 다른 persisted batch로 오인하는 문제가 드러났다. validator 양쪽 경로를 절대경로로 정규화해 수정한 뒤 전체 `docs:check` 통과(9개 배치, 112 API routes/62 public GET, 467 문서, 35 entry points, V186 migration 검사).
+- `npx vitest run scripts/validate-us-smallcap-event-batches.test.mjs` 통과: 4 tests.
+- Linux `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, production build, standalone TCP·Chrome desktop/mobile 및 `/charts` smoke, 300개 테스트 파일 통과/1 skip(1,760 passed/3 skipped), typecheck, `docs:check`, API surface, verify-scope, KIS boundary, OCI cron, shell syntax.
+- 보안 검토: 실행기는 저장소 내 파일명 패턴만 검색하고 자격증명·외부 요청을 다루지 않는다.
+### 다음 개선
+- 배치 쌍 수와 실제 validator 실행 수가 계속 일치하는지 다음 신규 배치 추가 시 운영 기록으로 확인한다.
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-03-005
+- 성과 판정: PARTIAL
+- 근거: 자동 실행기·문서 게이트와 validator의 절대경로 처리를 구현했고 9개 저장 배치, 전체 배포 검증 및 보안 게이트가 통과했다. 커밋·운영 배포·운영 health 확인은 남아 있다.
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 검증 통과 후 커밋·푸시 예정. OCI 배포 workflow와 운영 적용 버전·health 확인은 미실행.
+
 ## [2026-12-03] 단타 API에 60분봉 EMA(10) 확인 추가
 
 ### 문서 공개 비밀정보 검사 범위 확장
