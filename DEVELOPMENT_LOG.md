@@ -21,17 +21,17 @@
 
 ### 보안 검토 및 남은 위험
 - 진단 출력은 request-limit 숫자와 proxy 존재 여부만 허용하며 upstream 주소, location 이름, TLS 경로/키 값은 노출하지 않는다.
-- canonical HTTPS의 body limit은 http-level 20m 상속이며 proxy read timeout은 60s다. 정기 systemd job은 기본 설정상 loopback app port로 Nginx를 우회하나 운영 EnvironmentFile override 여부는 확인하지 않았다. duplicate `_` warning은 사용자 영향이 관측되지 않아 정리 조치는 보류한다.
+- canonical HTTPS의 body limit은 http-level 20m 상속이며 proxy read timeout은 60s다. 인증된 journal-only 운영 GET에서 fundamentals routeClass `loopback` 실행 7건을 확인해 현재 예약 runner가 Nginx를 우회함을 확인했다. EnvironmentFile에 명시 override가 있는지 여부는 판별하지 않았다. duplicate `_` warning은 사용자 영향이 관측되지 않아 정리 조치는 보류한다.
 
 ### 다음 개선
-- route-class helper를 배포한 뒤 실제 `stockman-fundamentals.service` 실행 로그를 확인한다. `external`이면 long-timeout 설정 경계를 조사하고, `loopback`이면 현재 Nginx timeout 영향 없음으로 근거를 갱신한다.
+- `stockman-fundamentals.service`의 route class는 loopback으로 확인됐다. 후속으로 activation의 duplicate `_` warning과 canonical route probe/외부 health 결과를 같은 run별로 비교하고, 사용자 영향 근거가 생길 때만 Nginx vhost 변경을 검토한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-001
 - 성과 판정: IMPROVED
 - 근거: run `47143739689`의 sanitized inventory가 canonical TLS의 http-level 20m body limit 상속 및 60s proxy timeout, 별도 `_` server의 4h25m timeout을 구분했다. route probe와 외부 health/SHA도 통과했다.
 - 재발 자동 감지: inventory tests가 허용 directive scope와 sanitization을 검사하고 OCI activation이 실제 Nginx 설정을 재수집한다.
-- 남은 위험: `/etc/stockman/stockman.env`가 기본 loopback URL을 덮는지는 미확인이다. duplicate `_` 경고는 계속되지만 canonical exact Host 요청에서 사용자 영향은 발견하지 못했다.
+- 남은 위험: 운영 route class는 loopback이며 명시적인 EnvironmentFile override 존재 여부는 미확인이다. duplicate `_` 경고는 계속되지만 canonical exact Host 요청이나 loopback fundamentals runner에서 사용자 영향은 발견하지 못했다.
 
 ### route override 관찰 로그의 비밀값 비노출 보강
 
@@ -51,26 +51,27 @@
 - 전체 배포 게이트: audit 취약점 0건, production build, standalone + Chrome 데스크톱/390px 모바일 smoke, Vitest 310개 파일 통과/1 skip 및 1,848 tests 통과/3 skip, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 검사 통과.
 - `npm run docs:check`: 문서 36 entry point, migration 186개(latest V186), 운영 테이블 31개와 view 2개 검사 통과.
 - 공식 근거: [Node.js WHATWG URL API](https://nodejs.org/api/url.html#the-whatwg-url-api)의 WHATWG URL 파싱과 hostname 속성을 사용한다.
+- read-only 운영 확인: 인증된 `GET /api/debug/daily-cache-status?market=KR&includeServerLogs=true&logsOnly=true&logUnit=stockman-fundamentals.service&logMinutes=1440&logLimit=100`에서 HTTP 200, journal available, 100개 행을 확인했다. 응답 원문은 출력·저장하지 않고 파싱한 route class와 시각만 집계했으며 7건 모두 `loopback`이었다(UTC 2026-12-03 17:15:56–17:40:40). 자격증명은 로컬 `.env.local`에서 메모리로만 읽었다.
 
 #### 보안 검토 및 남은 위험
 - helper 출력은 정해진 3개 문자열 중 하나이며 URL 원문을 포함하지 않는다. URL 값은 프로세스 인자로만 전달되고 로그에 쓰이지 않는다.
-- 운영은 OCI run `47159035344` 성공 후 `/api/health` HTTP 200/status=ok와 `/health-check` SHA `8680c71dcef5719010bdc3786292fe59577332a0`로 확인했다. 실제 EnvironmentFile override 판정은 다음 fundamentals 실행 로그의 route class가 필요하다. GitHub job-log 다운로드는 404를 반환해 이 값은 미관측이며 추정하지 않는다.
+- 운영은 OCI run `47159035344` 이후 인증 journal-only GET에서 routeClass `loopback` 7건으로 실행 경로를 확인했다. OCI 후속 문서 run `47163434733`도 성공했고 `/api/health` HTTP 200/status=ok, `/health-check` SHA `52be1013f2e508db7be83a6e1a71ca2b76a6a8ad`로 확인했다. 명시적 EnvironmentFile override가 설정됐는지는 출력 정책상 확인하지 않았다.
 
 #### 다음 개선
-- 배포 후 다음 `stockman-fundamentals.service` 실행 로그의 `routeClass`만 확인하고 운영 위험 항목을 갱신한다. URL·환경 파일 내용은 조회하거나 기록하지 않는다.
+- Nginx duplicate-name warning, canonical route probe reason, 외부 health/SHA를 배포 run별로 대조해 사용 영향 여부를 계속 관찰한다. URL·환경 파일 내용은 출력하지 않는다.
 
 #### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-002
 - 성과 판정: IMPROVED
-- 근거: 전체 배포 게이트에서 테스트 1,848건 통과/3 skip, build, runtime smoke, typecheck, 문서/API/security/cron 검사가 통과했다. OCI run `47159035344` 성공 후 외부 health 200/status=ok 및 SHA `8680c71dcef5719010bdc3786292fe59577332a0`를 확인했다. route class 분류 테스트, package smoke와 cron 구조 검사도 통과했다.
+- 근거: 전체 배포 게이트에서 테스트 1,848건 통과/3 skip, build, runtime smoke, typecheck, 문서/API/security/cron 검사가 통과했다. OCI run `47159035344` 성공 후 인증 journal-only GET에서 routeClass `loopback` 7건을 관측했고, 후속 문서 run `47163434733` 성공 및 운영 health/SHA `52be1013f2e508db7be83a6e1a71ca2b76a6a8ad`를 확인했다.
 - 재발 자동 감지: route-class 테스트가 loopback IPv4/IPv6, external, invalid 및 credential/query 비노출을 검사하고 activation preflight/package smoke가 helper 배포를 검사한다.
-- 남은 위험: 운영 EnvironmentFile의 route class는 서비스 journal 로그에서 확인해야 하나 GitHub log download가 404를 반환해 아직 미확인이다.
+- 남은 위험: route class가 loopback이라는 사실은 확인했으나 EnvironmentFile에 같은 값을 명시해 기본값을 덮었는지는 구분하지 않았다.
 
 #### 커밋·푸시·배포
-- 상태: 완료. code commit `8680c71dcef5719010bdc3786292fe59577332a0`, push 대상 `oci`, OCI run `47159035344` 성공. 운영 `/api/health` HTTP 200/status=ok, `/health-check` SHA 일치 확인.
+- 상태: 완료. code commit `8680c71dcef5719010bdc3786292fe59577332a0`, OCI run `47159035344`; follow-up docs commit `52be1013f2e508db7be83a6e1a71ca2b76a6a8ad`, run `47163434733` 성공. 운영 health 200/status=ok와 최신 SHA 일치 확인.
 
 ### 커밋·푸시·배포
-- 상태: 완료. Nginx inventory commit `736acd2fbb667ac608a2e78878e09e8e2b9839d1`은 run `47143739689`, 문서 후속 commit `1b73439167dff2b59cb158b666b597f781611ae7`은 run `47150141489`, route-class helper commit `8680c71dcef5719010bdc3786292fe59577332a0`은 run `47159035344`에서 배포됐다. 마지막 운영 health 200/status=ok, SHA `8680c71dcef5719010bdc3786292fe59577332a0` 일치.
+- 상태: 완료. Nginx inventory commit `736acd2fbb667ac608a2e78878e09e8e2b9839d1`은 run `47143739689`, 문서 commit `1b73439167dff2b59cb158b666b597f781611ae7`은 run `47150141489`, route-class helper commit `8680c71dcef5719010bdc3786292fe59577332a0`은 run `47159035344`, 검증 문서 commit `52be1013f2e508db7be83a6e1a71ca2b76a6a8ad`는 run `47163434733`에서 배포됐다. 인증 운영 로그 7건의 routeClass `loopback`과 마지막 health 200/status=ok 및 SHA 일치를 확인했다.
 
 ## [2026-12-03] 단타 limit API 실측 및 KR 시총 coverage 진단
 

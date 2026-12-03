@@ -95,7 +95,7 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 재발 자동 감지 방법: route probe 및 vhost inventory unit/integration tests가 canonical redirect, streamed health-page commit, request-limit scope, sanitizer, health failure, commit mismatch를 확인하며 activation preflight가 helper packaging 및 비차단 경고 동작을 검사한다.
 - 배포 후 비교할 지표: server-name 경고 발생 여부, Nginx route probe 결과/reason, health 응답 commit SHA.
 - 상태: IMPROVING
-- 남은 위험: canonical route probe와 외부 health/SHA는 통과하지만 duplicate server-name warning은 남는다. http-level 20m limit은 TLS에 상속된다. TLS proxy timeout은 60s이고 4h25m은 별도 `_` block에 있다. route-class helper commit `8680c71dcef5719010bdc3786292fe59577332a0`의 OCI run `47159035344` 배포와 외부 health/SHA는 통과했지만 실제 timer 실행 로그를 받지 못해 EnvironmentFile route class는 미확인이다. 사용자 영향이 확인되기 전 Nginx 설정은 바꾸지 않는다.
+- 남은 위험: canonical route probe와 외부 health/SHA는 통과하지만 duplicate server-name warning은 남는다. http-level 20m limit은 TLS에 상속된다. TLS proxy timeout은 60s이고 4h25m은 별도 `_` block에 있다. authenticated journal-only 운영 조회에서 `stockman-fundamentals.service` routeClass `loopback`을 7회 관측해 해당 job의 Nginx 장기 timeout 우려를 해소했다. explicit EnvironmentFile override 존재 여부는 미확인이다. 사용자 영향이 확인되기 전 Nginx 설정은 바꾸지 않는다.
 
 ### CI-2026-12-03-015 — OCI Nginx 설정 원문 비노출 vhost inventory
 
