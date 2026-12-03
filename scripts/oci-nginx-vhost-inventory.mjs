@@ -61,9 +61,11 @@ function safeValue(value) {
 
 export function parseNginxVhostInventory(configText) {
   const inventory = [];
+  const httpSettings = { bodyLimits: [], proxyReadTimeouts: [] };
   let source = "unknown";
   let block = null;
   let depth = 0;
+  let httpDepth = 0;
 
   for (const rawLine of String(configText).split(/\r?\n/)) {
     const sourceMatch = rawLine.match(/^# configuration file (.+):\s*$/);
@@ -77,11 +79,36 @@ export function parseNginxVhostInventory(configText) {
 
     const line = stripComment(rawLine);
     if (block == null && /^\s*server\s*\{/.test(line)) {
-      block = { source, listen: [], serverNames: [] };
+      block = {
+        source,
+        listen: [],
+        serverNames: [],
+        bodyLimits: [],
+        proxyReadTimeouts: [],
+        hasProxyPass: false,
+        returnStatuses: [],
+      };
       depth = braceDelta(line);
+      if (httpDepth > 0) httpDepth += depth;
       continue;
     }
-    if (block == null) continue;
+    if (block == null) {
+      if (httpDepth === 0 && /^\s*http\s*\{/.test(line)) {
+        httpDepth = braceDelta(line);
+        continue;
+      }
+      if (httpDepth > 0) {
+        if (httpDepth === 1) {
+          const bodyLimit = line.match(/^\s*client_max_body_size\s+([0-9]+(?:[kKmMgG])?);/);
+          if (bodyLimit) httpSettings.bodyLimits.push(bodyLimit[1]);
+
+          const proxyReadTimeout = line.match(/^\s*proxy_read_timeout\s+((?:[0-9]+(?:ms|s|m|h|d|w|M|y))+);/);
+          if (proxyReadTimeout) httpSettings.proxyReadTimeouts.push(proxyReadTimeout[1]);
+        }
+        httpDepth += braceDelta(line);
+      }
+      continue;
+    }
 
     const directive = line.match(/^\s*(listen|server_name)\s+([^;]+);/);
     if (directive) {
@@ -90,19 +117,36 @@ export function parseNginxVhostInventory(configText) {
       else block.serverNames.push(value);
     }
 
-    depth += braceDelta(line);
+    const bodyLimit = line.match(/^\s*client_max_body_size\s+([0-9]+(?:[kKmMgG])?);/);
+    if (bodyLimit) block.bodyLimits.push({ scope: depth === 1 ? "server" : "nested", value: bodyLimit[1] });
+
+    const proxyReadTimeout = line.match(/^\s*proxy_read_timeout\s+((?:[0-9]+(?:ms|s|m|h|d|w|M|y))+);/);
+    if (proxyReadTimeout) block.proxyReadTimeouts.push({ scope: depth === 1 ? "server" : "nested", value: proxyReadTimeout[1] });
+
+    if (/^\s*proxy_pass\s+[^;]+;/.test(line)) block.hasProxyPass = true;
+
+    const returnStatus = line.match(/^\s*return\s+([0-9]{3})(?:\s|;)/);
+    if (returnStatus) block.returnStatuses.push(returnStatus[1]);
+
+    const delta = braceDelta(line);
+    depth += delta;
+    if (httpDepth > 0) httpDepth += delta;
     if (depth <= 0) {
       inventory.push({
         source: safeValue(block.source),
         listen: block.listen,
         serverNames: block.serverNames,
+        bodyLimits: block.bodyLimits,
+        proxyReadTimeouts: block.proxyReadTimeouts,
+        hasProxyPass: block.hasProxyPass,
+        returnStatuses: block.returnStatuses,
       });
       block = null;
       depth = 0;
     }
   }
 
-  return inventory;
+  return { httpSettings, servers: inventory };
 }
 
 export function printNginxVhostInventory({ run = spawnSync } = {}) {
@@ -112,15 +156,20 @@ export function printNginxVhostInventory({ run = spawnSync } = {}) {
     return false;
   }
 
-  const inventory = parseNginxVhostInventory(`${result.stdout ?? ""}\n${result.stderr ?? ""}`);
-  if (inventory.length === 0) {
+  const parsed = parseNginxVhostInventory(`${result.stdout ?? ""}\n${result.stderr ?? ""}`);
+  if (parsed.servers.length === 0) {
     console.log("Nginx vhost inventory unavailable (no server blocks found).");
     return false;
   }
 
-  console.log("Nginx vhost inventory (sanitized listen/server_name directives):");
-  for (const entry of inventory) {
-    console.log(`source=${entry.source} listen=${entry.listen.join(",") || "(none)"} server_name=${entry.serverNames.join(",") || "(none)"}`);
+  console.log("Nginx vhost inventory (sanitized routing and request-limit directives):");
+  const httpBodyLimits = parsed.httpSettings.bodyLimits.join(",") || "unspecified";
+  const httpProxyReadTimeouts = parsed.httpSettings.proxyReadTimeouts.join(",") || "unspecified";
+  console.log(`http client_max_body_size=${httpBodyLimits} proxy_read_timeout=${httpProxyReadTimeouts}`);
+  for (const entry of parsed.servers) {
+    const bodyLimits = entry.bodyLimits.map(({ scope, value }) => `${scope}:${value}`).join(",") || "unspecified";
+    const proxyReadTimeouts = entry.proxyReadTimeouts.map(({ scope, value }) => `${scope}:${value}`).join(",") || "unspecified";
+    console.log(`source=${entry.source} listen=${entry.listen.join(",") || "(none)"} server_name=${entry.serverNames.join(",") || "(none)"} client_max_body_size=${bodyLimits} proxy_read_timeout=${proxyReadTimeouts} proxy_pass=${entry.hasProxyPass ? "yes" : "no"} return_status=${entry.returnStatuses.join(",") || "none"}`);
   }
   return true;
 }

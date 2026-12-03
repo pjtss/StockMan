@@ -1,3 +1,38 @@
+## [2026-12-04] OCI Nginx canonical vhost의 request limit 진단 보강
+
+### 목표
+- 반복되는 duplicate `_` 경고의 부수 효과를 구분하고, 실제 canonical HTTPS vhost에 request-body 한도와 proxy timeout이 어떻게 적용되는지 설정 원문 노출 없이 확인한다.
+
+### 근거와 영향
+- OCI run `47137623360`의 sanitized inventory는 `/etc/nginx/conf.d/stockman.conf`가 `listen 80; server_name _;`이고 `sites-enabled/default`가 `listen 80 default_server`의 `_`, canonical `stockman.r-e.kr` HTTP/HTTPS 이름을 보유함을 보였다. Nginx route probe 및 외부 health는 정상 SHA로 통과했다.
+- `nginx-stockman.conf`의 `client_max_body_size 20m` 및 `/api/cron/instrument-fundamentals` 4시간25분 proxy timeout은 해당 별도 server block 내부에 있다. canonical HTTPS 서버에 실제로 상속/재정의되는 값은 기존 inventory에서 확인하지 못했다.
+- 안전한 read-only 경로 확인으로 `/api/health`에 1,153,434-byte POST를 보내 HTTP 405를 받았다. GET-only 경로의 정상 메서드 거절이며 요청은 Nginx 기본 1 MB 한도에서 차단되지 않았다. 이 검사는 20 MB 전체 한도나 장시간 proxy timeout을 증명하지 않는다.
+
+### 반영
+- `scripts/oci-nginx-vhost-inventory.mjs`는 허용 목록으로 `http` 및 server/nested scope의 `client_max_body_size`, `proxy_read_timeout` 값과 `proxy_pass` 존재 여부, 숫자 return status만 요약한다. proxy upstream, location URI, 인증서, 임의 설정 문자열은 출력하지 않는다.
+- 회귀 fixture에 HTTP/global, server, nested 설정과 TLS vhost 예시를 추가하고 메타데이터의 scope 및 민감 directive 비노출을 검사한다.
+
+### 검증
+- `npx vitest run scripts/oci-nginx-vhost-inventory.test.mjs`: 4 tests passed.
+- 운영 HTTPS 1.1 MB POST 진단은 HTTP 405. health endpoint에 저장/변경 요청을 하지 않았으며 본문은 응답 또는 로그로 출력하지 않았다.
+- 최신 전체 `npm run deploy:verify` 통과: 의존성 취약점 0건, OCI activation preflight, production build, standalone 및 Chrome desktop/390px mobile smoke, 309 test files passed/1 skipped, 1,837 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트.
+
+### 보안 검토 및 남은 위험
+- 진단 출력은 request-limit 숫자와 proxy 존재 여부만 허용하며 upstream 주소, location 이름, TLS 경로/키 값은 노출하지 않는다.
+- canonical HTTPS에 적용되는 상속된 실제 body limit 및 장시간 요청 timeout은 아직 확인되지 않았다. 설정 변경은 해당 출력과 운영 route evidence를 확보한 후 판단한다.
+
+### 다음 개선
+- 전체 `npm run deploy:verify`를 통과시킨 뒤 OCI로 배포하고 새 inventory에서 http/server/nested 값이 실제 canonical HTTPS server별로 구분되는지 확인한다. 값이 미설정이면 official defaults와 상위 scope를 포함해 해석하고, 설정 변경이 필요한 경우 영향 범위를 별도 근거로 검증한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-001
+- 성과 판정: UNMEASURED
+- 근거: inventory parser 회귀 테스트 4건과 안전한 1.1 MB POST 확인은 끝났으나 새 scope inventory는 아직 OCI에서 실행되지 않았다.
+- 재발 자동 감지: inventory tests가 허용 directive scope와 sanitization을 검사하고 OCI activation이 실제 Nginx 설정을 재수집한다.
+
+### 커밋·푸시·배포
+- 상태: 미실행. 전체 deploy 검증 및 focused inventory tests 완료; 커밋, push, OCI activation 및 외부 live health/SHA 확인 대기.
+
 ## [2026-12-03] 단타 limit API 실측 및 KR 시총 coverage 진단
 
 ### 목표
