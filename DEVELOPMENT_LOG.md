@@ -54,7 +54,7 @@
 
 #### 보안 검토 및 남은 위험
 - helper 출력은 정해진 3개 문자열 중 하나이며 URL 원문을 포함하지 않는다. URL 값은 프로세스 인자로만 전달되고 로그에 쓰이지 않는다.
-- 실제 EnvironmentFile override 판정은 이 코드 배포 후 다음 fundamentals 실행 로그가 필요하다. 현재 route class는 미관측이다.
+- 운영은 OCI run `47159035344` 성공 후 `/api/health` HTTP 200/status=ok와 `/health-check` SHA `8680c71dcef5719010bdc3786292fe59577332a0`로 확인했다. 실제 EnvironmentFile override 판정은 다음 fundamentals 실행 로그의 route class가 필요하다. GitHub job-log 다운로드는 404를 반환해 이 값은 미관측이며 추정하지 않는다.
 
 #### 다음 개선
 - 배포 후 다음 `stockman-fundamentals.service` 실행 로그의 `routeClass`만 확인하고 운영 위험 항목을 갱신한다. URL·환경 파일 내용은 조회하거나 기록하지 않는다.
@@ -62,15 +62,15 @@
 #### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-002
 - 성과 판정: IMPROVED
-- 근거: 테스트 15건, OCI archive package smoke, cron 구조 검사가 통과했고 runner가 경로 class만 기록하도록 연결했다.
+- 근거: 전체 배포 게이트에서 테스트 1,848건 통과/3 skip, build, runtime smoke, typecheck, 문서/API/security/cron 검사가 통과했다. OCI run `47159035344` 성공 후 외부 health 200/status=ok 및 SHA `8680c71dcef5719010bdc3786292fe59577332a0`를 확인했다. route class 분류 테스트, package smoke와 cron 구조 검사도 통과했다.
 - 재발 자동 감지: route-class 테스트가 loopback IPv4/IPv6, external, invalid 및 credential/query 비노출을 검사하고 activation preflight/package smoke가 helper 배포를 검사한다.
-- 남은 위험: 운영 EnvironmentFile의 실제 값 유형 및 다음 cron 관측 결과는 미확인이다.
+- 남은 위험: 운영 EnvironmentFile의 route class는 서비스 journal 로그에서 확인해야 하나 GitHub log download가 404를 반환해 아직 미확인이다.
 
 #### 커밋·푸시·배포
-- 상태: 미실행. 전체 `npm run deploy:verify`, `npm run docs:check`, build/test/run 검증 후 진행한다.
+- 상태: 완료. code commit `8680c71dcef5719010bdc3786292fe59577332a0`, push 대상 `oci`, OCI run `47159035344` 성공. 운영 `/api/health` HTTP 200/status=ok, `/health-check` SHA 일치 확인.
 
 ### 커밋·푸시·배포
-- 상태: 미실행. 이전 inventory 구현 commit `736acd2fbb667ac608a2e78878e09e8e2b9839d1`은 run `47143739689`에서 배포됐고 후속 문서 commit `1b73439167dff2b59cb158b666b597f781611ae7`은 run `47150141489`에서 activation 성공 및 외부 health/SHA 일치 확인. 이번 route-class helper 변경은 아래 신규 개선 작업으로 전체 검증 후 별도 배포한다.
+- 상태: 완료. Nginx inventory commit `736acd2fbb667ac608a2e78878e09e8e2b9839d1`은 run `47143739689`, 문서 후속 commit `1b73439167dff2b59cb158b666b597f781611ae7`은 run `47150141489`, route-class helper commit `8680c71dcef5719010bdc3786292fe59577332a0`은 run `47159035344`에서 배포됐다. 마지막 운영 health 200/status=ok, SHA `8680c71dcef5719010bdc3786292fe59577332a0` 일치.
 
 ## [2026-12-03] 단타 limit API 실측 및 KR 시총 coverage 진단
 
