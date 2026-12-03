@@ -82,4 +82,19 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 상태: OBSERVING
 - 남은 위험: `20261104-b03` 레거시 review/ledger에는 batch ID가 없어 해당 기존 쌍은 batch ID 전달·일치 검사를 생략한다.
 
+### CI-2026-12-03-007 — 검증 출력 경로의 OS 중립 테스트
+
+- 발견일: 2026-12-03
+- 영역/API: `scripts/verify-measure-failure.test.mjs`의 atomic output 경로 검사
+- 문제와 사용자 영향: Windows 절대 경로를 고정한 두 테스트가 Linux OCI 게이트에서 실패해 검증·패키징·운영 활성화를 차단했다.
+- 측정 근거: OCI Deploy OCI run `47022741967`에서 1,811개 테스트 통과, 4개 skip과 함께 경로 관련 두 테스트가 실패했다.
+- 근본 원인: `node:path`의 기본 `resolve` 결과는 운영체제에 따라 다르지만 테스트는 `C:\workspace` 형식만 허용했다.
+- 우선순위와 이유: 높음. 거짓 회귀 실패가 배포를 차단하고 실제 런타임 코드와 무관한 경로 차이를 제품 결함으로 오인하게 했다.
+- 수용 기준: 생성 경로를 현재 OS의 temp 디렉터리로 구성하고 Windows와 Linux에서 같은 테스트가 통과한다.
+- 수정할 코드·문서·테스트: `scripts/verify-measure-failure.test.mjs`, `DEVELOPMENT_LOG.md`, 오류 처리 기록.
+- 재발 자동 감지 방법: 해당 Vitest를 Windows·Linux에서 모두 실행하고 `npm run deploy:verify` 전체 suite 게이트에 포함한다.
+- 배포 후 비교할 지표: 동일 test file의 OS matrix 결과와 OCI workflow Verify deployment 단계 성공 여부.
+- 상태: OBSERVING
+- 남은 위험: 원격 cross-platform fix commit `23faeae7`의 OCI workflow·운영 health 확인은 완료됐다. OS temp directory를 쓰도록 더 현실적으로 강화한 assertion은 후속 commit 검증·배포 대기 중이다.
+
 작업 유형별 최소 기록 항목과 배포 적용은 [delivery-lifecycle.md](/manuals/development/delivery-lifecycle.md)를 따른다. 모든 작업은 `DEVELOPMENT_LOG.md`의 최신 날짜 항목에 `### 목표`, `### 반영`, `### 검증`, `### 다음 개선`, `### 개선 과제`와 `커밋·푸시·배포` 상태를 기록한다. 개선 과제에는 `CI-YYYY-MM-DD-NNN` 형식의 고유 ID, 허용된 성과 판정, 판정의 `근거:`를 남긴다. `### 검증`에는 실제 실행 명령 또는 측정값을, `### 다음 개선`에는 구체적인 목록을 포함한다. 배포 상태는 `미실행`, `완료`, `실패`, `차단` 중 하나로 기록하고, 완료 시 커밋 식별자를 남긴다. `npm run docs:check`가 이 계약과 값 형식, 전체 ID 중복 여부를 자동 검사하므로, 다음 개선이나 근거 있는 성과 판정 없이 기록만 누적되는 작업은 배포 전 게이트에서 차단한다.

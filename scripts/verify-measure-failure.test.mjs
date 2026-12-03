@@ -45,22 +45,25 @@ describe("verify measurement failed stage output", () => {
 
   it("creates missing output directories and writes UTF-8 JSON", () => {
     const calls = [];
+    const resolveTestPath = (value) => resolve(tmpdir(), "verify-measure-failure-test", value);
+    const outputPath = resolveTestPath("reports/run.json");
     const result = persistMeasurement("reports/run.json", { ok: true }, {
       mkdir: (...args) => calls.push(["mkdir", ...args]),
       writeFile: (...args) => calls.push(["write", ...args]),
       rename: (...args) => calls.push(["rename", ...args]),
       remove: (...args) => calls.push(["remove", ...args]),
-      resolvePath: (value) => `C:\\workspace\\${value.replaceAll("/", "\\")}`,
+      resolvePath: resolveTestPath,
       dirnamePath: dirname,
     });
     expect(result).toEqual({ saved: true });
     expect(calls[0][0]).toBe("mkdir");
     expect(calls[0][2]).toEqual({ recursive: true });
     expect(calls[1][0]).toBe("write");
-    expect(calls[1][1]).toMatch(/^C:\\workspace\\reports\\run\.json\.[0-9a-f-]+\.tmp$/i);
+    expect(calls[1][1].startsWith(`${outputPath}.`)).toBe(true);
+    expect(calls[1][1].slice(outputPath.length + 1)).toMatch(/^[0-9a-f-]+\.tmp$/i);
     expect(calls[1][2]).toBe('{\n  "ok": true\n}\n');
     expect(calls[1][3]).toEqual({ encoding: "utf8", flag: "wx" });
-    expect(calls[2]).toEqual(["rename", calls[1][1], "C:\\workspace\\reports\\run.json"]);
+    expect(calls[2]).toEqual(["rename", calls[1][1], outputPath]);
     expect(createEmittedMeasurement({ ok: true }, result)).toEqual({ ok: true });
   });
 
@@ -78,16 +81,19 @@ describe("verify measurement failed stage output", () => {
 
   it("removes its temporary file when atomic replacement fails", () => {
     let removedPath;
+    const resolveTestPath = (value) => resolve(tmpdir(), "verify-measure-failure-test", value);
+    const outputPath = resolveTestPath("reports/run.json");
     const result = persistMeasurement("reports/run.json", { ok: true }, {
       mkdir: () => {},
       writeFile: () => {},
       rename: () => { throw Object.assign(new Error("private target path"), { code: "EPERM" }); },
       remove: (value) => { removedPath = value; },
-      resolvePath: (value) => `C:\\workspace\\${value.replaceAll("/", "\\")}`,
+      resolvePath: resolveTestPath,
       dirnamePath: dirname,
     });
     expect(result).toEqual({ saved: false, errorCode: "EPERM" });
-    expect(removedPath).toMatch(/^C:\\workspace\\reports\\run\.json\.[0-9a-f-]+\.tmp$/i);
+    expect(removedPath.startsWith(`${outputPath}.`)).toBe(true);
+    expect(removedPath.slice(outputPath.length + 1)).toMatch(/^[0-9a-f-]+\.tmp$/i);
   });
 
   it("atomically replaces an existing measurement file on the current platform", () => {

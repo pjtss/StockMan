@@ -1,3 +1,14 @@
+## OCI 배포 게이트에서 Windows 경로를 고정한 테스트 실패 (2026-12-03)
+
+- **증상**: OCI workflow `47022741967`은 전체 테스트 단계에서 경로 관련 두 테스트가 실패해 패키징과 activation을 진행하지 않았다. 1,811 tests passed, 4 skipped, 2 failed였다.
+- **근본 원인**: `scripts/verify-measure-failure.test.mjs`가 `path.resolve("C:/workspace", ...)` 결과를 Windows 경로로 고정했다. Node.js 기본 `node:path` 함수는 실행 운영체제의 경로 규칙을 적용하므로 Linux CI에서 POSIX 절대경로를 반환한다.
+- **영향**: production build 및 standalone smoke는 성공했으나 전체 게이트가 차단되어 해당 commit은 운영 활성화되지 않았다. `/api/health`는 기존 운영에서 HTTP 200/status=ok였다.
+- **수정 위치**: 테스트 fixture를 `tmpdir()` 아래 OS별 경로로 바꾸고, resolve된 목적 경로와 UUID 임시 파일 접미사를 기준으로 검증한다. 제품 런타임은 수정하지 않았다.
+- **검증 결과**: Windows Vitest 9건, Linux Vitest 8건 통과/Windows 전용 1건 skip. 독립 `npm ci` 환경의 전체 Linux `npm run deploy:verify`도 통과(305 test files passed/1 skipped, 1,813 tests passed/4 skipped, typecheck/build/standalone desktop·mobile smoke 포함).
+- **재발 자동 감지**: 이 테스트를 Windows·Linux에서 실행하고 전체 Vitest가 포함된 `npm run deploy:verify`를 OCI workflow에서 요구한다.
+- **후속 적용 결과**: cross-platform fix commit `23faeae7`의 OCI workflow `47035104551`이 성공했고 commit-tagged archive activation, Flyway V186 up-to-date 및 `/api/health` HTTP 200/status=ok를 확인했다. 개선한 tempdir 기반 test assertion은 별도 후속 commit으로 정리 중이다.
+- **남은 위험**: 후속 test assertion 정리 commit의 CI 결과를 확인한다. production runtime 코드 변경은 없다.
+
 ## 전체 공시 조회에서 자동화 coverage run을 반복 조회하지 않기 (2026-11-23)
 
 - **증상**: `GET /api/disclosures?hours=1&source=all`은 0건인데 14~36초, DART 단독 7.7초, SEC 단독 3.5초였고 RSS source 단독은 56~281ms였다.
