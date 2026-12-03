@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { refreshInstrumentFundamentals } from "@/lib/instrument-fundamentals";
+import { refreshInstrumentFundamentalsUnderLock } from "@/lib/instrument-fundamentals";
 import { withAutomationRun } from "@/lib/automation-run";
+import { acquireAutomationLock } from "@/lib/automation-lock";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
-import { loadLatestExecutedAutomationRun, loadLatestInstrumentFundamentalBackoffSkip, recordSkippedAutomationRun } from "@/lib/automation-run-repository";
+import { failOrphanedInstrumentFundamentalRun, loadLatestExecutedAutomationRun, loadLatestInstrumentFundamentalBackoffSkip, recordSkippedAutomationRun } from "@/lib/automation-run-repository";
 export const runtime = "nodejs";
-const MAX_FUNDAMENTALS_RUNNING_SECONDS = 5 * 60 * 60;
 const MAX_BACKOFF_SCOPE_RECHECK_SECONDS = 60 * 60;
 export async function POST(request: Request) {
 
@@ -21,12 +21,8 @@ export async function POST(request: Request) {
   const latestStartedAt = latest?.started_at ? new Date(latest.started_at).getTime() : Number.NaN;
   if (latest && !Number.isFinite(latestStartedAt)) return NextResponse.json({ ok: false, error: "INVALID_LAST_RUN_TIMESTAMP" }, { status: 503 });
   const elapsed = latest ? Math.max(0, Math.round((Date.now() - latestStartedAt) / 1000)) : null;
-  if (latestStatus === "RUNNING" && elapsed! < MAX_FUNDAMENTALS_RUNNING_SECONDS) {
-    await recordSkippedAutomationRun("instrument-fundamentals", "already_running", { elapsedSeconds: elapsed });
-    return NextResponse.json({ ok: true, skipped: true, reason: "already_running", elapsedSeconds: elapsed });
-  }
   const retryIntervalSeconds = latestStatus === "SUCCESS" ? intervalSeconds : Math.min(intervalSeconds, 3600);
-  if (elapsed != null && elapsed < retryIntervalSeconds) {
+  if (latestStatus !== "RUNNING" && elapsed != null && elapsed < retryIntervalSeconds) {
     await recordSkippedAutomationRun("instrument-fundamentals", latestStatus === "SUCCESS" ? "outside_interval" : "retry_cooldown", { intervalSeconds: retryIntervalSeconds, elapsedSeconds: elapsed, lastStatus: latestStatus });
     return NextResponse.json({ ok: true, skipped: true, reason: latestStatus === "SUCCESS" ? "outside_interval" : "retry_cooldown", intervalSeconds: retryIntervalSeconds, elapsedSeconds: elapsed, lastStatus: latestStatus });
   }
@@ -51,6 +47,25 @@ export async function POST(request: Request) {
       }
     }
   }
-  const result = await withAutomationRun("instrument-fundamentals", () => refreshInstrumentFundamentals());
-  return NextResponse.json(result);
+  let lease;
+  try {
+    lease = await acquireAutomationLock("instrument-fundamentals-refresh");
+  } catch (error) {
+    console.error("[API /cron/instrument-fundamentals] refresh lock check failed:", error instanceof Error ? error.message.slice(0, 500) : "unknown error");
+    return NextResponse.json({ ok: false, error: "INSTRUMENT_FUNDAMENTALS_LOCK_CHECK_UNAVAILABLE" }, { status: 503 });
+  }
+  if (!lease) {
+    await recordSkippedAutomationRun("instrument-fundamentals", "already_running", { lockKey: "instrument-fundamentals-refresh" });
+    return NextResponse.json({ ok: true, skipped: true, reason: "already_running" });
+  }
+
+  try {
+    if (latestStatus === "RUNNING" && latest?.id != null) {
+      await failOrphanedInstrumentFundamentalRun(latest.id);
+    }
+    const result = await withAutomationRun("instrument-fundamentals", () => refreshInstrumentFundamentalsUnderLock());
+    return NextResponse.json(result);
+  } finally {
+    await lease.release();
+  }
 }

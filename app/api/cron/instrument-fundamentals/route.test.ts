@@ -7,6 +7,8 @@ const state: any = vi.hoisted(() => ({
   runResult: { ok: true },
   runCalls: 0,
   skipped: [] as string[],
+  lockBusy: false,
+  orphanedIds: [] as Array<number | string>,
 }));
 
 vi.mock("@/lib/feature-module-settings", () => ({ loadFeatureModuleSettings: async () => ({ enabled: true, intervalSeconds: 86400 }) }));
@@ -15,8 +17,10 @@ vi.mock("@/lib/automation-run-repository", () => ({
   loadLatestExecutedAutomationRun: async () => state.latest,
   loadLatestInstrumentFundamentalBackoffSkip: async () => { state.backoffLookupCalls++; return state.backoffSkip; },
   recordSkippedAutomationRun: async (_key: string, reason: string) => { state.skipped.push(reason); },
+  failOrphanedInstrumentFundamentalRun: async (id: number | string) => { state.orphanedIds.push(id); return true; },
 }));
-vi.mock("@/lib/instrument-fundamentals", () => ({ refreshInstrumentFundamentals: async () => state.runResult }));
+vi.mock("@/lib/automation-lock", () => ({ acquireAutomationLock: async () => state.lockBusy ? null : ({ release: async () => undefined }) }));
+vi.mock("@/lib/instrument-fundamentals", () => ({ refreshInstrumentFundamentalsUnderLock: async () => state.runResult }));
 vi.mock("@/lib/automation-run", () => ({ withAutomationRun: async (_key: string, task: () => Promise<unknown>) => { state.runCalls++; return task(); } }));
 
 import { POST } from "./route";
@@ -30,6 +34,8 @@ beforeEach(() => {
   state.runResult = { ok: true };
   state.runCalls = 0;
   state.skipped = [];
+  state.lockBusy = false;
+  state.orphanedIds = [];
 });
 
 describe("instrument fundamentals cron retry policy", () => {
@@ -86,7 +92,8 @@ describe("instrument fundamentals cron retry policy", () => {
   });
 
   it("does not start a second refresh while the previous execution is running", async () => {
-    state.latest = { status: "RUNNING", started_at: new Date(Date.now() - 60_000).toISOString() };
+    state.latest = { id: 12, status: "RUNNING", started_at: new Date(Date.now() - 60_000).toISOString() };
+    state.lockBusy = true;
 
     const response = await post();
 
@@ -95,12 +102,24 @@ describe("instrument fundamentals cron retry policy", () => {
   });
 
   it("continues protecting a long-running refresh beyond two hours", async () => {
-    state.latest = { status: "RUNNING", started_at: new Date(Date.now() - 4 * 60 * 60_000).toISOString() };
+    state.latest = { id: 13, status: "RUNNING", started_at: new Date(Date.now() - 4 * 60 * 60_000).toISOString() };
+    state.lockBusy = true;
 
     const response = await post();
 
     expect(await response.json()).toMatchObject({ skipped: true, reason: "already_running" });
     expect(state.runCalls).toBe(0);
+  });
+
+  it("reconciles and resumes a RUNNING row when its advisory lock is free", async () => {
+    state.latest = { id: 14, status: "RUNNING", started_at: new Date(Date.now() - 20 * 60_000).toISOString() };
+
+    const response = await post();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(state.orphanedIds).toEqual([14]);
+    expect(state.runCalls).toBe(1);
   });
 
   it("fails closed when the prior-run status lookup cannot be trusted", async () => {

@@ -87,15 +87,29 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 발견일: 2026-12-04
 - 영역/API: `instrument-fundamentals` schedule, `/api/public/instrument-fundamentals`, systemd journal diagnostics
 - 문제와 사용자 영향: 운영 KR 활성 COMMON_STOCK fundamentals snapshot 전체가 stale이어서 시총/기본정보를 쓰는 화면과 분석이 오래된 값을 사용할 수 있다.
-- 측정 근거: 운영 공식 활성 COMMON_STOCK universe 2,336건을 공개 coverage API로 전수 조회한 결과 `2026-12-03T20:38:41Z` 기준 snapshot 2,336/2,336, missing 0, fresh ≤72h 0, stale >72h 2,336, invalid market cap/listed shares 각 0. fetchedAt 범위는 `2026-11-30T17:10:49Z`–`17:19:45Z`로 이전 전수 측정과 동일하다. US는 snapshot 5,011/5,011, fresh 4,093, stale 918이다. 인증 journal GET `20:39Z`에서 60분·10행은 `JOURNAL_READ_TIMEOUT`이었고 15분·5행 축소 조회는 성공했다. 21:10Z의 실제 scope 재검사 호출은 job 15를 재개해 eligible 7,347건 중 cumulative SUCCESS 7,293, FAILED/deferred 54, PENDING 0을 보고했다. 그 결과 provider attempted 0건, `nextRetryAt=2026-12-04T12:40:13.026Z`였다. 코드에서 장기 PARTIAL job의 SUCCESS를 재시도 선택에서 영구 제외함을 확인했다. 로컬 DB는 운영 원천으로 사용하지 않았다.
+- 측정 근거: 운영 공식 활성 COMMON_STOCK universe 2,336건은 `2026-12-03T22:38:33Z` 기준 snapshot 2,336/2,336, fresh ≤72h 2,336, stale 0, missing/invalid 0으로 바뀌었고 fetchedAt은 `22:16:43Z`–`22:27:10Z`다. 이 변화는 배포된 24시간 재조회 fix와 시간상 맞지만 단독으로 원인성을 증명하지 않는다. US는 eligible/snapshot 5,011 중 fresh 1,464/stale 3,547, latest NAS fetchedAt `22:35:11Z`로 이후 `22:41:21Z` 관측까지 진전이 없었다. 인증 journal에서 첫 refresh request는 `22:15:08Z` 시작했고, 문서 배포 workflow `47217713673`이 `22:28:28Z` 시작·`22:37:19Z` 종료하는 동안 `stockman-fundamentals.service`가 `22:35:07Z` SIGTERM으로 중단됐다. `22:37:13Z` timer는 `already_running`, elapsed 1,285초를 반환했다. activation script가 배포 중 해당 service를 중지하는 것을 함께 확인했으므로 refresh interruption과 배포 겹침의 직접 증거다. 사전 job 15는 eligible 7,347 중 누적 SUCCESS 7,293, deferred FAILED 54, PENDING 0에서 시작했다. 로컬 DB는 운영 근거로 사용하지 않았다.
 - 근본 원인: 장기 PARTIAL job에서 성공 항목은 `SUCCESS`로 영구 skip되고 실패 항목은 개별 backoff가 끝날 때까지 deferred된다. 운영 job 15는 7,293 success/54 deferred/pending 0으로 실제 provider 호출 없이 종료됐다. 이 때문에 성공 종목도 다시 갱신되지 않는 구조를 확인했다. 오래된 snapshot 전체를 item ledger와 종목별 대조하는 진단 API는 제거돼 있어 stale cohort와 54 failures의 일대일 관계 및 provider 실패 코드는 아직 미확인이다.
 - 우선순위와 이유: 높음. 기본정보 신선도가 국내 시총 하한·종목 선별 및 사용자에게 표시되는 snapshot의 최신성에 영향을 준다.
-- 수용 기준: 공개 coverage GET으로 전체 freshness를 측정하고 인증 journal에서 cron 결과를 확인한다. 장기 PARTIAL job에서도 마지막 provider 성공 후 24시간이 지난 SUCCESS 항목이 다시 조회되며, FAILED 항목은 기존 1·2·4·8·24시간 backoff를 유지해야 한다. 다음 배포 후 provider attempted 수와 KR/US fresh/stale 변화를 비교한다.
-- 수정할 코드·문서·테스트: public aggregate coverage GET과 API 계약, 장기 PARTIAL job 성공 항목의 24시간 재조회, 성공 시 실패 횟수 초기화, repository progress 테스트 및 운영 runbook.
+- 수용 기준: 공개 coverage GET으로 전체 freshness를 측정하고 인증 journal에서 cron 결과를 확인한다. 장기 PARTIAL job에서도 마지막 provider 성공 후 24시간이 지난 SUCCESS 항목이 다시 조회되며, FAILED 항목은 기존 1·2·4·8·24시간 backoff를 유지해야 한다. 배포 중단 뒤에도 실제 refresh lock이 free인 경우 다음 timer tick에서 RUNNING 행을 안전하게 orphan 처리하고 durable item ledger를 재개한다. 배포 후 provider attempted 수와 KR/US fresh/stale 변화를 비교한다.
+- 수정할 코드·문서·테스트: public aggregate coverage GET과 API 계약, 장기 PARTIAL job 성공 항목의 24시간 재조회, 성공 시 실패 횟수 초기화, 실제 refresh advisory lock 기반 orphan recovery, repository/route progress 테스트 및 운영 runbook.
 - 재발 자동 감지 방법: public coverage 집계의 fresh/missing/stale 비율을 주기 관찰하고 retry deadline과 함께 기록한다. journal timeout 시 60분·10행으로 줄여 재시도한다.
 - 배포 후 비교할 지표: eligible/fresh/missing/stale snapshot counts, field-invalid counts, latestFetchedAt, cron skip reason/retry nextRetryAt, 재시도 후 fresh coverage 변화.
-- 상태: DEPLOYED_OBSERVING
-- 남은 위험: commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e` OCI run `47212149410` 활성화와 production SHA 일치를 확인했다. 배포 후 22:05Z/22:10Z timer 요청은 기존 retry cooldown으로 skip됐고 KR coverage도 여전히 2,336 stale이다. 수정 로직의 실제 provider 실행 효과는 아직 검증되지 않았다. provider failure code별 분포와 stale snapshot ↔ item ledger 대응도 journal 요약에서 확인할 수 없다. 광범위 journal query는 timeout되어 짧은 시간·행 범위로 관측해야 한다.
+- 상태: IMPROVING
+- 남은 위험: commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e` OCI run `47212149410` 활성화 뒤 KR 2,336건이 갱신되고 US는 1,464/5,011만 fresh였다. 다음 docs-only 배포 `38f802f40fd9df5974e46beee3e2a1092e246b3a`의 activation이 refresh service를 중단했고 automation 행은 RUNNING으로 남았다. lock 검증 기반 orphan 회수 수정은 아직 미배포·미검증이다. provider failure code별 분포와 stale snapshot ↔ item ledger 대조도 불가하다.
+
+### CI-2026-12-04-005 — fundamentals 배포 중단 후 자동 재개
+
+- 발견일: 2026-12-04
+- 영역/API: `POST /api/cron/instrument-fundamentals`, `stockman-fundamentals.service`, OCI activation
+- 문제와 사용자 영향: 24시간 재조회 수정이 진행 중인 동안 문서 배포 activation이 전용 service를 SIGTERM으로 중단했다. 앱의 `automation_runs` 행은 `RUNNING`으로 남아, 다음 timer tick은 실제 worker 종료 여부를 확인하지 않고 5시간 이내 `already_running`으로 skip했다. 이는 남은 US fundamentals freshness를 지연시킨다.
+- 측정 근거: deployment workflow `47217713673`은 `22:28:28Z`–`22:37:19Z` 실행됐고 service SIGTERM은 `22:35:07Z`였다. `22:37:13Z` cron journal은 elapsed 1,285초인 RUNNING 행을 보고했다. 같은 시간의 공개 coverage는 KR 2,336/2,336 fresh, US 1,464/5,011 fresh였다. refresh function이 run 전체에 PostgreSQL advisory lock을 보유하고 systemd activation이 fundamentals service를 명시적으로 stop하는 것을 코드에서 확인했다.
+- 근본 원인: route는 `RUNNING` 상태 행을 실제 refresh lock 상태와 상관없이 활성 작업으로 취급했다. 배포 또는 프로세스 중단 뒤 lock이 이미 해제돼도 최대 5시간 동안 durable item ledger 재개가 막힌다.
+- 수용 기준: lock을 실제로 보유한 worker만 `already_running` 처리하고, lock이 free인 경우 기존 RUNNING 행을 `AUTOMATION_RUN_ORPHANED`로 조건부 마감한 뒤 같은 timer 요청에서 ledger를 재개한다. Lock check 실패는 fail-closed 503이어야 하며 기존 활성 작업과 겹치지 않아야 한다.
+- 공식 근거: PostgreSQL [Advisory Locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS)에서 session-level advisory lock은 세션이 종료되거나 명시적으로 unlock될 때까지 유지됨을 기준으로 worker 활성 상태를 판별한다.
+- 수정할 코드·문서·테스트: cron route가 advisory lock lease를 소유하고 lock-held refresh 실행, module/id/status 제한 orphan update, active-lock skip 및 lock-free recovery 회귀 테스트, runbook/DEVLOG 갱신.
+- 재발 자동 감지 방법: 배포 후 timer journal에서 orphan recovery와 재개된 job ID/attempted counts를 보고, US coverage latestFetchedAt과 fresh count가 전진하는지 공개 aggregate API로 확인한다.
+- 상태: IMPROVING
+- 남은 위험: focused/full local verification 통과했으나 운영 미배포다. 배포 후 lock-free RUNNING row가 자동 정리되고 US refresh가 이어지는지 입증해야 한다. 운영 US 3,547 stale 항목과 54개 provider failure는 재개 후에도 일부 남을 수 있으며 응답 journal이 넓은 시간창에서 timeout될 수 있다.
 
 ### CI-2026-12-03-011 — OCI health page streamed SHA 판독
 

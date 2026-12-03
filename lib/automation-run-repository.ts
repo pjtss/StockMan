@@ -192,6 +192,29 @@ export async function failOrphanedAutomationRun(id: number | string) {
   return result.rows.length > 0;
 }
 
+/** Finalize an interrupted fundamentals run after its refresh advisory lock was acquired. */
+export async function failOrphanedInstrumentFundamentalRun(id: number | string) {
+  const idText = String(id);
+  if (!/^[1-9]\d*$/.test(idText)) return false;
+  const numericId = Number(idText);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) return false;
+  const message = "The fundamentals refresh lock was free while its run was still marked RUNNING";
+  const result = await getPool().query<{ id: number }>(
+    `UPDATE automation_runs
+        SET status = 'FAILED',
+            finished_at = NOW(),
+            duration_ms = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000))::integer,
+            summary = COALESCE(summary, '{}'::jsonb) || jsonb_build_object(
+              'diagnostics', jsonb_build_object('errorCode', 'AUTOMATION_RUN_ORPHANED', 'message', $2::text)
+            ),
+            error_message = $2::text
+      WHERE id = $1 AND module_key = 'instrument-fundamentals' AND status = 'RUNNING'
+      RETURNING id`,
+    [idText, message],
+  );
+  return result.rows.length > 0;
+}
+
 /** Last ledger-backoff skip, used to avoid rebuilding the full instrument scope every timer tick. */
 export async function loadLatestInstrumentFundamentalBackoffSkip() {
   const rows = await getPool().query<{ started_at: string; next_retry_at: string }>(

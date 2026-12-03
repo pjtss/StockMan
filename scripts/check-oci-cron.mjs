@@ -658,8 +658,11 @@ if (!secRssSource.includes("action=getcurrent&count=100&output=atom") || /type=8
 if (!rssRoute.includes("notifyPendingMarketRssArticles(notificationBatchSize)") || !rssRoute.includes("translatePendingMarketRssArticles(translationBatchSize)")) {
   throw new Error("RSS cron must process translation batches and send their translated articles during the same run");
 }
-if (!fs.readFileSync(path.resolve("app/api/cron/instrument-fundamentals/route.ts"), "utf8").includes("MAX_FUNDAMENTALS_RUNNING_SECONDS = 5 * 60 * 60")) {
-  throw new Error("Cron route duplicate-run guard must cover the full dedicated service lifetime");
+const fundamentalsRoute = fs.readFileSync(path.resolve("app/api/cron/instrument-fundamentals/route.ts"), "utf8");
+if (!fundamentalsRoute.includes('acquireAutomationLock("instrument-fundamentals-refresh")') ||
+    !fundamentalsRoute.includes("failOrphanedInstrumentFundamentalRun(latest.id)") ||
+    !fundamentalsRoute.includes('error: "INSTRUMENT_FUNDAMENTALS_LOCK_CHECK_UNAVAILABLE"')) {
+  throw new Error("Fundamentals cron must lock active workers and recover lock-free RUNNING rows before refresh");
 }
 if ((automationRuns.match(/CASE WHEN module_key = 'instrument-fundamentals' THEN \$[23](?:::(?:double precision|bigint|integer))? ELSE \$[12](?:::(?:double precision|bigint|integer))? END/g) ?? []).length < 2 ||
     !automationRuns.includes("[moduleKey, STALE_RUN_AFTER_SECONDS, FUNDAMENTALS_STALE_RUN_AFTER_SECONDS]")) {

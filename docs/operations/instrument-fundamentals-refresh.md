@@ -9,6 +9,7 @@
 ```text
 기능 활성화·예약시각 확인
   → 직전 실행 상태/시각 확인 (조회 실패·잘못된 시각이면 중단)
+  → refresh advisory lock 획득 (점유 중이면 already_running, free + 이전 RUNNING이면 orphan 마감)
   → 활성 COMMON_STOCK 및 비정상 상품 제외 (불명확하면 제외)
   → 200종목 단위로 KIS 조회, 최대 8개 worker
   → HTTP + KIS 업무 코드 + 신선도 + 가격 + 시총 검증
@@ -18,7 +19,7 @@
   → SUCCESS / PARTIAL / FAILED / SKIPPED로 실행상태 반영
 ```
 
-실행은 공유 `stockman-cron.service`가 아니라 전용 `stockman-fundamentals.timer`/`.service`가 담당한다. timer는 5분마다 모듈의 관리자 설정을 확인하고, 실제 전체 갱신은 전용 oneshot service가 응답을 기다린다. 이로써 긴 시총 갱신이 RSS·캔들 등 다른 cron 요청을 순차 지연시키거나 앞선 300초 curl timeout 뒤 다른 KIS 작업과 겹치는 일을 방지한다. HTTP 대기 제한은 4시간 15분, Nginx의 이 전용 경로는 4시간 25분, systemd 서비스 제한은 4시간 30분이며, route 중복 방지와 stale-run 판정은 5시간을 사용해 서비스 최대 실행시간보다 먼저 살아 있는 작업을 종료 처리하지 않는다.
+실행은 공유 `stockman-cron.service`가 아니라 전용 `stockman-fundamentals.timer`/`.service`가 담당한다. timer는 5분마다 모듈의 관리자 설정을 확인하고, 실제 전체 갱신은 전용 oneshot service가 응답을 기다린다. 이로써 긴 시총 갱신이 RSS·캔들 등 다른 cron 요청을 순차 지연시키거나 앞선 300초 curl timeout 뒤 다른 KIS 작업과 겹치는 일을 방지한다. HTTP 대기 제한은 4시간 15분, Nginx의 이 전용 경로는 4시간 25분, systemd 서비스 제한은 4시간 30분이다. 재실행 판정은 automation run 행의 나이만으로 하지 않는다. 모든 cron 시작은 `instrument-fundamentals-refresh` PostgreSQL advisory lock을 먼저 획득하며, lock이 점유됐으면 활성 worker로 보고 건너뛴다. 이전 run이 `RUNNING`이어도 lock을 획득했다면 worker가 종료된 상태이므로 해당 행을 `AUTOMATION_RUN_ORPHANED`로 마감한 뒤 durable item ledger를 재개한다. 따라서 배포/서비스 중단 이후에도 임의의 5시간 대기 없이 다음 timer tick에서 복구하면서 활성 작업과 중복되지 않는다.
 
 ## 데이터 무결성 규칙
 
@@ -41,9 +42,9 @@
 - `PARTIAL` / `FAILED`: 결과와 실제 저장 성공 건수를 구분해 기록한다. 실행은 최소 1시간 cooldown 뒤 재개될 수 있지만, 종목별 provider 실패는 개별 backoff 시각이 된 뒤에만 다시 KIS를 호출한다. 재시도 대상이 아직 없으면 실행을 `SKIPPED`로 기록하고 `nextRetryAt` 및 대기 종목 수를 요약에 남긴다. DB 미시도(PENDING)는 provider backoff를 적용하지 않아 기존 1시간 실행 재시도에서 회수한다.
 - `instrument_retry_backoff`가 기록된 뒤에는 해당 원장의 다음 KIS 재시도 시각 또는 마지막 backoff 관측 후 1시간 중 먼저 도래한 때까지 전체 보통주 universe 재조회/작업 재개를 제한한다. 전용 timer는 계속 5분마다 동작하지만 이 구간에는 소형 automation 이력 조회만 수행하고, 새 universe/보통주 변경 확인의 최대 지연은 1시간이다. 재시도 예정 시각 이후 첫 timer tick에서 재개하며, backoff 이력 조회가 실패하면 재시도를 지연하지 않고 기존 경로로 진행한다.
 - `SKIPPED`: 이미 실행 중인 작업의 advisory lock 획득 실패, 또는 모든 FAILED 종목의 재시도 시각이 아직 오지 않은 경우다. 성공으로 기록하지 않는다.
-- 최근 실행 상태 조회 실패 또는 timestamp가 잘못된 경우 안전한 중복방지 기준을 세울 수 없으므로 cron은 503으로 중단한다.
-- 이전 RUNNING이 2시간 이내면 일반 cron route에서 중복 호출하지 않고, Fundamentals route는 5시간 이내 실행을 활성 작업으로 취급한다. 실제 refresh 경로에는 PostgreSQL advisory lock도 적용한다. stale 판정 역시 일반 자동화는 2시간, Fundamentals는 5시간으로 분리해 다른 모듈이 장시간 정상 실행을 조기 실패 처리하지 않는다.
-- 전용 HTTP 호출 제한은 4시간 15분, Nginx 전용 경로 제한은 4시간 25분, systemd `TimeoutStartSec`은 4시간 30분이다. 5시간 활성/stale 임계값은 시스템 서비스 제한보다 길다. 운영에서 확인된 최장 성공(약 2시간 19분)보다 여유를 둔다. timer가 예약 설정을 5분 단위로 확인하므로 관리자 시간/활성 설정은 계속 적용된다.
+- 최근 실행 상태 조회 실패 또는 timestamp가 잘못된 경우 안전한 중복방지 기준을 세울 수 없으므로 cron은 503으로 중단한다. advisory lock 확인도 실패하면 lock 점유 여부가 불명확하므로 503으로 fail-closed한다.
+- 기존 automation run이 `RUNNING`이면 cron은 실제 refresh advisory lock을 확인한다. lock이 점유되면 `already_running`으로 skip하고, lock 획득에 성공하면 이전 행만 orphaned failure로 마감하고 refresh를 재개한다. lock 조회가 실패하면 503으로 fail-closed한다. 다른 모듈의 stale-run 판정 시간은 기존 정책을 유지한다.
+- 전용 HTTP 호출 제한은 4시간 15분, Nginx 전용 경로 제한은 4시간 25분, systemd `TimeoutStartSec`은 4시간 30분이다. 이 제한 내에 종료된 run은 다음 5분 timer tick의 advisory lock 검증으로 회수한다. 운영에서 확인된 최장 성공(약 2시간 19분)보다 여유를 둔다. timer가 예약 설정을 5분 단위로 확인하므로 관리자 시간/활성 설정은 계속 적용된다.
 
 ## 성능·관측 항목
 

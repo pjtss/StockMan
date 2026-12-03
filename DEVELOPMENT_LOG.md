@@ -12,6 +12,7 @@
 - 새 공개 읽기 전용 `/api/public/instrument-fundamentals-coverage`는 공식 활성 보통주 전체를 거래소별 집계해 snapshot/fresh/stale/missing 및 유효하지 않은 시총·상장주수 수를 반환한다. freshness 입력은 1~720시간으로 제한하고, no-store, 종목코드·이름 및 내부 실행정보 비노출, 빈 universe/DB 오류 fail-closed를 적용한다.
 - API OpenAPI/route inventory 입력을 추가하고, runbook·갱신 절차·역사적 해외 갱신 audit에서 제거된 경로를 현재 진단 도구처럼 안내하지 않도록 수정했다.
 - 후속 root cause 수정: 장기 `PARTIAL` job에서 24시간 지난 `SUCCESS` 항목도 재조회하고, 성공 시 연속 실패 횟수를 초기화한다. 실패한 항목의 1·2·4·8·24시간 retry backoff는 유지한다. runbook, CI-004 근거 및 자동 생성 manual을 함께 갱신했다.
+- 재발 방지 개선: 배포가 4시간 30분 이내 진행 중인 `stockman-fundamentals.service`를 의도적으로 중지한다는 점과 RUNNING status만 확인하는 cron의 5시간 대기 동작이 결합해 부분 갱신을 지연시킬 수 있음을 확인했다. cron이 refresh advisory lock lease를 먼저 획득하도록 바꿔, lock 점유 시만 active skip하고 lock이 비어 있으면 현재 RUNNING row를 조건부 orphan failure 처리한 뒤 같은 호출에서 durable ledger를 재개한다. Lease 획득 실패/DB 오류는 fail-closed한다. CI-2026-12-04-005 및 운영 runbook/manual을 갱신했다.
 - 도구 환경 점검 중 로컬 test Discord webhook 설정값이 출력에 노출된 사실을 기록한다. 값은 반복 출력하거나 문서에 저장하지 않았고, 운영 중단 영향을 고려해 임의 폐기하지 않았다. 안전 조치로 해당 test webhook 재발급 및 `.env.local` 교체가 필요하다.
 
 ### 검증
@@ -28,25 +29,35 @@
 - 수정 전 확인(`2026-12-03T21:17Z`): 재검사 후에도 KR coverage는 2,336/2,336 stale, missing·invalid fields 0이며 latestFetchedAt은 `2026-11-30T17:19:45.755Z` 그대로다. 이전 성공 row가 refresh 재개 때 제외되는 현상과 일치한다.
 - 후속 수정 커밋 `7f7104b32dea08e3e6f3faba79e54c19e2e0489e`를 `oci`에 push했고 OCI deployment workflow `47212149410`의 검증·패키징·업로드·활성화가 모두 성공했다. 운영 `/api/health`와 `/health-check`는 HTTP 200/status=ok이며 streamed health page SHA가 전체 커밋 SHA와 일치한다.
 - 배포 후 timer 관측(`2026-12-03T22:05Z`, `22:10Z`): 두 예약 실행 모두 `instrument_retry_backoff_cooldown`으로 skip됐고 item retry deadline `2026-12-04T12:40:13.026Z`가 남아 있다. 두 번째 응답의 scope recheck `retryAfterSeconds=2`에도 같은 실행이 provider 작업으로 이어지지 않았다. `22:07:38Z` KR coverage는 여전히 eligible/snapshot 2,336, fresh 0, stale 2,336, missing/invalid 0, latestFetchedAt `2026-11-30T17:19:45.755Z`다. 인증 journal의 15분/5행 및 후속 5분/5행 조회는 `JOURNAL_READ_TIMEOUT`; 5분/2행 조회는 22:05 실행 근거를 반환했다. 아직 배포된 재조회 코드가 provider 요청을 수행했다는 증거가 없으므로 개선 효과는 미확인이다.
+- 재관측(`2026-12-03T22:38Z`): 운영 KR coverage는 2,336/2,336 fresh, stale 0, latestFetchedAt `2026-12-03T22:27:10.972Z`; US는 5,011 중 fresh 1,464/stale 3,547, NAS latestFetchedAt `22:35:11.749Z`다. `22:41Z` 재조회에서도 US 수치는 동일했다. 22:15:08Z fundamentals service 실행은 document-only deployment `47217713673`가 실행 중인 22:35:07Z SIGTERM으로 중단됐고, 22:37:13Z 다음 timer 요청은 automation row `RUNNING`, elapsed 1,285초를 근거로 `already_running` skip했다. Workflow 시간은 GitHub 공식 run metadata에서 확인했다. OCI activation 코드가 fundamentals service를 명시적으로 중지하며 PostgreSQL refresh advisory lock은 프로세스 전체 처리 동안 보유되므로, 배포 중단 후 lock-free RUNNING 상태가 생긴 것이 직접 원인이다. 이후 route는 run row age만 보지 않고 refresh lock을 확인해, lock이 없을 때만 orphan row를 마감하고 원장을 재개하도록 개선한다.
+- lock 기반 recovery 회귀 검증: `npx vitest run app/api/cron/instrument-fundamentals/route.test.ts lib/automation-run-repository.test.ts lib/instrument-fundamental-progress.test.ts lib/instrument-fundamentals.test.ts` 통과(4 files/32 tests). 활성 lock 보유 때 중복 refresh를 건너뛰고, lock free + RUNNING row면 해당 모듈·ID만 orphan 처리 후 재개하며, unsafe id는 DB query하지 않는 경로를 추가했다. 공식 근거는 PostgreSQL [Advisory Locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS).
+- 전체 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI activation recovery preflight, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke, 313 test files 중 312 passed/1 skipped, 1,867 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 검사. 첫 실행은 `scripts/check-oci-cron.mjs`가 제거된 `MAX_FUNDAMENTALS_RUNNING_SECONDS` 이름을 요구해 실패했다. 실제 안전조건(advisory lock acquire, lock-free orphan recovery, lock-check 503)을 확인하도록 감사기를 갱신하고 전체 게이트를 다시 통과했다. `npm run cron:check`도 별도 통과.
+- 보안 검토: route는 전용 refresh lock을 요청 전체 동안 소유해 활성 worker와 겹치지 않는다. orphan SQL은 입력 ID를 숫자 형식으로 제한하고 module/status까지 조건에 고정하며, lock 조회 불가 시 refresh를 시작하지 않고 503으로 fail-closed한다. API surface는 변하지 않았고 full verification의 auth/security boundary 검사 통과.
 
 ### 보안 검토 및 남은 위험
 - 새 route는 주식시장 aggregate만 무인증 공개하며 code/name, 내부 automation job, 오류 전문, 비밀정보를 반환하지 않는다. `audit:api-surface` 공개 GET 인증검사가 통과했다. 쿼리 실패 응답은 고정 코드이며 서버 로그에도 상세 오류를 남기지 않는다.
-- 성공 종목을 무기한 skip하는 job 구조는 실제 `attemptedCount=0`의 원인으로 확인해 24시간 후 재조회하도록 수정했고 OCI에 배포했다. 운영 scope cooldown이 계속 skip되며 latest coverage가 갱신되지 않아 새 동작은 아직 입증되지 않았다. 개별 stale snapshot과 ledger 항목 대응 및 54건 provider 실패 원인도 미확인이다. journal 조회 범위에 따라 timeout이 반복된다.
+- 성공 종목을 무기한 skip하는 job 구조는 실제 `attemptedCount=0`의 원인으로 확인해 24시간 후 재조회하도록 수정했고 OCI에 배포했다. KR 전체 coverage는 갱신됐으나 document deployment가 장기 US refresh를 중단해 일부 scope가 stale로 남았다. 자동 run recovery를 lock 상태 기준으로 보강 중이다. 개별 stale snapshot과 ledger 항목 대응 및 54건 provider 실패 원인은 미확인이다. journal 조회 범위에 따라 timeout이 반복된다.
 - 로컬 test webhook 노출은 프로젝트 변경/서비스 배포와 별도의 credential 복구 조치가 남아 있다.
 
 ### 다음 개선
-- 다음 timer scope recheck 및 `2026-12-04T12:40:13.026Z` item retry deadline 이후 제한된 journal GET과 KR/US coverage를 재확인해 provider attempted/success/failure 수와 freshness 변화를 확인한다. 수동 전체 refresh POST는 호출하지 않는다.
+- lock 기반 orphan 자동 회수 수정을 배포한 뒤 다음 timer가 job ledger를 재개하는지 확인한다. 진행 후 US coverage latestFetchedAt/fresh count와 provider attempted/success/failure 요약을 대조하고 `2026-12-04T12:40:13.026Z` 이후 deferred failure 감소도 확인한다. 수동 전체 refresh POST는 호출하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-004
 - 성과 판정: PARTIAL
-- 근거: 운영 job 15가 success 7,293/deferred failure 54/pending 0으로 provider 호출 0건 종료된 사실과 영구 success skip 코드를 확인했다. 24시간 성공 재조회를 구현하고 progress 회귀 테스트를 추가했으며 commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e`/OCI run `47212149410`으로 활성화 및 production SHA를 검증했다. cooldown skip 뒤 coverage가 기존과 같아 운영 효과는 관측 중이다.
+- 근거: 운영 job 15가 success 7,293/deferred failure 54/pending 0으로 provider 호출 0건 종료된 사실과 영구 success skip 코드를 확인했다. 24시간 성공 재조회를 구현하고 commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e`/OCI run `47212149410`으로 배포했다. 다음 관측에서 KR 2,336/2,336 freshness는 회복됐으나 document deployment 중 timer worker가 중단되고 US는 1,464/5,011 fresh에서 정체됐다. lock 기반 orphan 자동 회수는 별도 CI-2026-12-04-005로 보강한다.
 - 재발 자동 감지: coverage API·progress repository tests 및 인증 service journal에서 attempted/deferred counts 확인.
-- 남은 위험: KR 전체 2,336 snapshot은 여전히 stale이며 item별 provider 오류 분포는 모른다. 24시간 refresh fix가 로컬 전체 검증을 통과했지만 아직 배포되지 않았다. retry deadline `2026-12-04T12:40:13.026Z`도 미도래다.
+- 남은 위험: KR freshness는 회복했으나 US 3,547건이 stale이며 이전 deferred failure의 provider 오류 분포는 모른다. 배포 중단 후 RUNNING row를 자동 회수하는 수정은 아직 미배포다. retry deadline `2026-12-04T12:40:13.026Z`도 미도래다.
+
+- 추가 개선 과제 ID: CI-2026-12-04-005
+- 성과 판정: UNMEASURED
+- 근거: 문서 배포 activation이 live fundamentals service를 SIGTERM했고 다음 timer가 5시간 guard 때문에 `already_running`으로 skip한 운영 근거에 따라 advisory lock 상태 기반 orphan recovery를 구현했다. focused tests 4 files/32 tests 및 full `deploy:verify` (1,867 passed/3 skipped) 통과; OCI 배포와 운영 복구 관측은 대기 중이다.
+- 재발 자동 감지: 활성 lock contention과 lock-free orphan reconciliation을 cron regression tests로 검증하고, deployment 후 timer journal의 재개 job ID/attempted count와 공개 US coverage freshness를 대조한다.
+- 남은 위험: 운영 반영 전이다. 배포 후 timer가 lock-free RUNNING을 orphan 처리하고 실제 US provider refresh를 재개하는지 확인해야 한다.
 
 ### 커밋·푸시·배포
 - 기존 coverage API 상태: 완료. `6f0ec47f19d391e6a5e803d403dd8a97baedaaf8`을 push했고 OCI Deploy run `47192075761` 성공. 운영 health HTTP 200/status=ok 및 `/health-check` SHA 일치를 확인했다.
-- 후속 24시간 재조회 수정: 미실행(전체 검증·보안 검토 통과; 이번 수정의 commit/push/OCI 배포 전). 다음 순서대로 반영 후 `/api/health`, `/health-check` SHA 및 예약 job을 확인한다.
+- 후속 24시간 재조회 수정: commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e`, OCI run `47212149410` 성공 및 production SHA 일치. 결과 기록 document commit `38f802f40fd9df5974e46beee3e2a1092e246b3a`, OCI run `47217713673`도 성공했으나 활성화 중 진행되던 US refresh service가 중단됐다. 이에 따른 lock-free RUNNING 회수 개선 CI-2026-12-04-005는 focused tests/full verification 통과, commit/push/OCI 배포와 production 재개 확인 대기.
 
 ## [2026-12-04] 내부 진단 API 비인가 접근 차단 및 KR fundamentals 관찰
 

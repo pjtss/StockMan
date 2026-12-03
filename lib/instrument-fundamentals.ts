@@ -428,6 +428,11 @@ async function executeInstrumentFundamentalsRefresh(options: RefreshOptions = {}
   };
 }
 
+/** Run the refresh while the caller already holds `instrument-fundamentals-refresh`. */
+export function refreshInstrumentFundamentalsUnderLock(options: RefreshOptions = {}) {
+  return executeInstrumentFundamentalsRefresh(options);
+}
+
 export function refreshInstrumentFundamentals(options: RefreshOptions = {}) {
-  return withAutomationLock("instrument-fundamentals-refresh", async () => executeInstrumentFundamentalsRefresh(options));
+  return withAutomationLock("instrument-fundamentals-refresh", async () => refreshInstrumentFundamentalsUnderLock(options));
 }

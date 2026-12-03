@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildStaleRunReconciliationQuery, failOrphanedAutomationRun } from "./automation-run-repository";
+import { buildStaleRunReconciliationQuery, failOrphanedAutomationRun, failOrphanedInstrumentFundamentalRun } from "./automation-run-repository";
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/db", () => ({ getDb: vi.fn(), getPool: () => ({ query }) }));
@@ -20,4 +20,19 @@ it("binds the orphan recovery message as text inside PostgreSQL's polymorphic JS
     expect.stringContaining("'AUTOMATION_RUN_ORPHANED', 'message', $2::text"),
     ["466597", expect.any(String)],
   );
+});
+
+it("reconciles only the requested RUNNING fundamentals automation row", async () => {
+  query.mockResolvedValueOnce({ rows: [{ id: 466598 }] });
+  await expect(failOrphanedInstrumentFundamentalRun("466598")).resolves.toBe(true);
+  expect(query).toHaveBeenCalledWith(
+    expect.stringContaining("WHERE id = $1 AND module_key = 'instrument-fundamentals' AND status = 'RUNNING'"),
+    ["466598", expect.any(String)],
+  );
+});
+
+it("rejects unsafe orphaned fundamentals run IDs without querying", async () => {
+  query.mockClear();
+  await expect(failOrphanedInstrumentFundamentalRun("0;DROP TABLE automation_runs")).resolves.toBe(false);
+  expect(query).not.toHaveBeenCalled();
 });
