@@ -20,14 +20,14 @@ export function classifyFlow(value: number | null): "BUYING" | "SELLING" | "NEUT
   return "NEUTRAL";
 }
 
-async function getRows(path: string, trId: string, params: Record<string, string>, token: string): Promise<InvestorFlowResult> {
+async function getRows(path: string, trId: string, params: Record<string, string>, token: string, feature = "domestic-investor-flow"): Promise<InvestorFlowResult> {
   const url = new URL(`${BASE_URL}${path}`);
   Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
   const { response, parsed } = await kisRequest<{ rt_cd?: string; msg_cd?: string; msg1?: string; output?: unknown; output1?: unknown; output2?: unknown }>({
     url,
     token,
     trId,
-    debug: { feature: "domestic-investor-flow", market: "KR" },
+    debug: { feature, market: "KR", code: params.FID_INPUT_ISCD, timeframe: path.includes("dailychartprice") ? "1m" : undefined },
   });
   const data = parsed ?? {};
   const ok = response.ok && data.rt_cd === "0";
@@ -563,7 +563,7 @@ export function fetchTimeDailyChartPrice(token: string, code: string, date: stri
   return getRows("/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice", "FHKST03010230", {
     FID_COND_MRKT_DIV_CODE: market, FID_INPUT_ISCD: code, FID_INPUT_HOUR_1: hour,
     FID_INPUT_DATE_1: date, FID_PW_DATA_INCU_YN: includePrevious, FID_FAKE_TICK_INCU_YN: includeFakeTick,
-  }, token);
+  }, token, "daytrade-kis-60m");
 }
 
 /** 공식 샘플 [국내주식-045] 업종 분봉. 종목 탐지의 시장 레짐·업종 모멘텀 보조 신호용. */
