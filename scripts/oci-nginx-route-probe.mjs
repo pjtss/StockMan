@@ -34,7 +34,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
   try {
     routeResponse = await request(HEALTH_URL, { host: STOCKMAN_HOST });
   } catch {
-    return { ok: false, reason: "health_request_failed" };
+    return { ok: false, reason: "nginx_http_route_request_failed" };
   }
   const expectedHealthLocation = `https://${STOCKMAN_HOST}/api/health`;
   if (![301, 302, 307, 308].includes(routeResponse.statusCode)
@@ -46,7 +46,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
   try {
     healthResponse = await request(expectedHealthLocation);
   } catch {
-    return { ok: false, reason: "health_request_failed" };
+    return { ok: false, reason: "canonical_https_health_request_failed" };
   }
   if (healthResponse.statusCode !== 200) {
     return { ok: false, reason: "health_http_status" };

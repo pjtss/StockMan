@@ -110,7 +110,22 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 재발 자동 감지 방법: unit tests가 중복 vhost fixture 추출, 민감한 directive 비출력, 실패 시 reason-only 결과를 검사한다.
 - 배포 후 비교할 지표: inventory의 duplicate-name 출처와 `default_server`, 기존 server-name 경고, route probe commit SHA.
 - 상태: IMPLEMENTED
-- 남은 위험: duplicate source는 식별됐으나 activation loopback probe 실패가 남았다. canonical host/TLS block 및 upload/proxy 영향 분석 전에는 server block을 바꾸지 않는다.
+- 남은 위험: duplicate source와 default server는 식별됐고 run `47107235778`의 route probe/health/commit은 통과했다. 중복 warning의 정리는 upload/proxy/TLS 영향을 조사한 다음 검토한다.
+
+### CI-2026-12-03-016 — OCI Nginx route probe 단계별 실패 사유
+
+- 발견일: 2026-12-03
+- 영역/API: `scripts/oci-nginx-route-probe.mjs` 및 OCI activation 진단
+- 문제와 사용자 영향: 로컬 Nginx HTTP 연결 실패와 canonical HTTPS health 연결 실패가 모두 `health_request_failed`로 기록되어 운영 원인을 분리할 수 없다.
+- 측정 근거: OCI run `47101522087`의 probe warning은 public health 응답이 정상임에도 발생했으나, 기존 단일 reason code로는 어느 요청 단계에서 실패했는지 판별할 수 없었다. 후속 run `47107235778`은 route probe를 통과했으므로 이 현상이 매번 재현되는 것은 아니다.
+- 근본 원인: 두 단계의 네트워크 예외를 하나의 reason code로 합쳤다.
+- 우선순위와 이유: 보통. 경고 자체는 비차단이지만 정확한 원인 확인 및 안전한 후속 조치가 지연된다.
+- 수용 기준: 로컬 HTTP 요청과 canonical HTTPS health 요청이 서로 다른 reason code를 반환하고, 예외 상세·비밀값은 로그에 노출하지 않는다.
+- 수정할 코드·문서·테스트: `scripts/oci-nginx-route-probe.mjs`, Vitest, 오류 대응 및 개선 로그.
+- 재발 자동 감지 방법: 각 요청 단계에서 별도 실패를 주입하는 테스트를 유지한다.
+- 배포 후 비교할 지표: OCI activation에서 출력된 단계별 route probe reason과 같은 배포의 public health/commit SHA.
+- 상태: IMPLEMENTED
+- 남은 위험: 단계 구분 변경은 배포 전이다. 이전 warning은 일시/간헐 상태인지 포함해 다음 배포에서 실제 reason code로 확인한다.
 
 ### CI-2026-12-03-005 — US 소형주 이벤트 배치 자동 발견
 

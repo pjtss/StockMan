@@ -55,7 +55,23 @@ describe("OCI Nginx route probe", () => {
   it("does not expose response or network error details", async () => {
     const request = vi.fn().mockRejectedValue(new Error("private host path and credentials"));
     await expect(probeNginxStockmanRoute({ expectedCommit, request }))
-      .resolves.toEqual({ ok: false, reason: "health_request_failed" });
+      .resolves.toEqual({ ok: false, reason: "nginx_http_route_request_failed" });
+  });
+
+  it("distinguishes a local Nginx route failure from canonical HTTPS health failure", async () => {
+    const request = createRequest();
+    request.mockRejectedValueOnce(new Error("private local failure"));
+    await expect(probeNginxStockmanRoute({ expectedCommit, request }))
+      .resolves.toEqual({ ok: false, reason: "nginx_http_route_request_failed" });
+
+    const canonicalHttpsRequest = vi.fn(async (url) => {
+      if (url === "http://127.0.0.1/api/health") {
+        return { statusCode: 301, headers: { location: "https://stockman.r-e.kr/api/health" }, body: "" };
+      }
+      throw new Error("private canonical failure");
+    });
+    await expect(probeNginxStockmanRoute({ expectedCommit, request: canonicalHttpsRequest }))
+      .resolves.toEqual({ ok: false, reason: "canonical_https_health_request_failed" });
   });
 
   it("requires a full hexadecimal release commit", async () => {
