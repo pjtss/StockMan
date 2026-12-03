@@ -59,7 +59,7 @@
 ### 검증
 - `npm run docs:catalog:generate`와 `npm run docs:catalog:check` 통과(467개 검색 문서, 511개 공개 매뉴얼). 최초 check는 원본 문서 수정 뒤 발행 매뉴얼이 오래된 상태를 정확히 검출했고, 생성 후 재검사에서 통과했다.
 - `npm run docs:check` 통과: 467개 카탈로그 문서, 511개 공개 매뉴얼, 공개 API 62개, entrypoint 35개, migration V186.
-- 전체 `npm run deploy:verify` 통과: dependency audit 취약점 0건, 1,749개 테스트 통과·3개 skip, typecheck, production build, standalone HTTP/API·Chrome desktop/390px mobile smoke, 문서/API/KIS/auth/cron 게이트.
+- 최신 `oci`(daytrade 후속 변경 포함)에서 `npm run deploy:verify` 통과: dependency audit 취약점 0건, 1,756개 테스트 통과·3개 skip, typecheck, production build, standalone HTTP/API·Chrome desktop/390px mobile smoke, 문서/API/KIS/auth/cron 게이트.
 - 검증 과정에서 최신 작업 로그에 실행 명령이 없으면 docs 게이트가 차단하는 점을 확인해 이번 검증 명령을 기록하고 통과시켰다.
 
 ### 다음 개선
@@ -68,11 +68,11 @@
 ### 개선 과제
 - 변수 이름 없이 문장·표 안에 직접 노출된 공급자 자격증명 형식의 공개 발행을 차단한다.
 - 개선 과제 ID: CI-2026-12-03-003
-- 성과 판정: PARTIAL
-- 근거: 새 패턴을 가진 문서 probe, 전체 문서 게이트, dependency audit, build·test·runtime smoke가 통과했다. OCI 배포와 운영 health 확인은 완료 후 갱신한다.
+- 성과 판정: IMPROVED
+- 근거: 토큰 형식별 reject probe와 placeholder allow probe, 전체 문서 게이트, dependency audit, build·test·runtime smoke 및 OCI 배포가 통과했다. 운영 health와 새 표준 HTTP 200, 토큰 안내와 카탈로그 연결도 확인했다.
 
 ### 커밋·푸시·배포
-- 미실행. 전체 검증과 보안 검토 후 진행한다.
+- 운영 배포 완료: 보안 토큰 형식 검사 변경 commit `a23c59fc6570dfb7e388c3f2c1b95e1e8a904a08`을 `oci`에 push했다. GitHub Actions [`Deploy OCI` run #46996545731](https://github.com/pjtss/StockMan/actions/runs/46996545731)의 Verify·Package·Upload·Activate가 모두 성공했다. 이후 원격에 병합된 daytrade 성능 변경도 별도 run [#46998069611](https://github.com/pjtss/StockMan/actions/runs/46998069611)에서 배포 성공해, 현재 `oci`와 운영 적용 SHA는 `02d04b8d593177e1b3bc0f27803ce85315d0c849`이다. 운영 `GET /api/health`는 `status=ok`(2026-12-02 23:59:22Z, 1,003ms), 문서 표준은 HTTP 200으로 토큰 탐지 안내를 포함하며 검색 카탈로그 467건에 `development-document-standards`로 등록되어 있다.
 
 ## [2026-12-03] 유형별 문서 작성 템플릿·보안 표준 추가
 
