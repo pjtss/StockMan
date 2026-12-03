@@ -19,23 +19,25 @@
 - 첫 전체 `npm run deploy:verify`는 `docs:check`에서 DEVELOPMENT_LOG 최신 항목의 필수 표준 필드 누락으로 중단됐다. 템플릿 계약에 맞게 항목을 보완한 뒤 전체 게이트를 재실행해 통과했다.
 - 최종 `npm run deploy:verify`: npm audit 취약점 0건, OCI activation preflight, production build, standalone/Chrome 데스크톱·390px 모바일 smoke, Vitest 312개 파일 중 311 passed/1 skipped 및 1,853 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트 통과.
 - `npm run docs:check`: 문서 36 entry point, migration 186개(latest V186), 운영 테이블 31개와 view 2개 검사 통과. `git diff --check` 통과.
+- code commit `c194d9c39cc476ebc516ba2dde5b004252979e32`, Deploy OCI run `47177245354` 성공.
+- 운영 검증: KR/US debug endpoint 무인증 GET 각각 HTTP 401, `x-cron-secret` 포함 GET 각각 HTTP 200/`ok=true` (KR timing 5건, US market 3개). `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 SHA가 배포 commit과 일치했다.
 
 ### 보안 검토 및 남은 위험
-- secret은 응답·로그에 포함되지 않으며, fail-closed authorization은 선택적 DB/journal diagnostic 경로보다 먼저 실행한다. public GET market API와 unauthenticated cron action 정책은 변경하지 않는다.
+- secret은 응답·로그에 포함되지 않으며, fail-closed authorization은 선택적 DB/journal diagnostic 경로보다 먼저 실행한다. 운영에서 두 endpoint의 무인증 401 및 secret 인증 200을 확인했다. public GET market API와 unauthenticated cron action 정책은 변경하지 않았다.
 - 운영 fundamentals sample은 10건이므로 전체 universe freshness를 대표하지 않는다. backoff skip이 stale snapshot의 원인인지는 관리자 전용 actual-run/coverage 진단 전까지 확정하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-003
-- 성과 판정: PARTIAL
-- 근거: 무인증 KR 진단 GET이 HTTP 200을 반환했고, 두 debug handler 모두 guard가 없음을 확인했다. 공통 secret guard, route early-rejection test, 신규 source audit을 구현했다.
+- 성과 판정: IMPROVED
+- 근거: 무인증 KR 진단 GET이 HTTP 200을 반환했고, 두 debug handler 모두 guard가 없음을 확인했다. 공통 secret guard, route early-rejection test, 신규 source audit 구현 후 Deploy OCI run `47177245354`가 성공했다. 운영 KR/US 무인증 GET은 모두 401, secret 인증 GET은 모두 200, health 200과 deployed SHA `c194d9c39cc476ebc516ba2dde5b004252979e32` 일치를 확인했다.
 - 재발 자동 감지: helper/route tests 및 `npm run audit:bearer-auth`가 debug route 인증과 fail-closed 응답을 검사한다.
-- 남은 위험: 전체 gate, OCI push/deploy, live 401/authenticated success 확인 전이다. KR fundamentals stale/backoff 인과도 별도 미확인(CI-2026-12-04-004).
+- 남은 위험: 인증 수정의 배포 확인은 완료했다. KR fundamentals stale/backoff 인과는 별도 미확인(CI-2026-12-04-004).
 
 ### 다음 개선
-- 배포 후 두 debug route에서 무인증 401 및 유효 secret 요청 성공을 확인한다. admin session 진단으로 최신 실제 fundamentals run과 전체 신선도 coverage를 확인하고, 재시도 기한 이후 갱신 결과를 비교한다.
+- 관리자 세션 진단으로 최신 실제 fundamentals run과 전체 신선도 coverage를 확인하고, 재시도 기한 이후 갱신 결과를 비교한다. 두 debug route의 인증 경계는 운영에서 401/200으로 확인했다.
 
 ### 커밋·푸시·배포
-- 상태: 미실행(커밋 전). 전체 `npm run deploy:verify`는 위 품질 게이트와 빌드·테스트·실행 검증을 통과했다. 커밋/푸시/OCI 배포 및 운영 무인증 401·인증 요청 성공·health/SHA 확인이 남아 있다.
+- 상태: 완료. commit `c194d9c39cc476ebc516ba2dde5b004252979e32`을 `oci`에 push했고 Deploy OCI run `47177245354`가 성공했다. 외부 무인증 KR/US 진단 요청 401, 유효한 `x-cron-secret` 요청 200/`ok=true`, `/api/health` 200/status=ok와 `/health-check` SHA 일치를 확인했다.
 
 ## [2026-12-04] OCI Nginx canonical vhost의 request limit 진단 보강
 

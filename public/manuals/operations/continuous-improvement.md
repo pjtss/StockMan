@@ -79,8 +79,8 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 수정할 코드·문서·테스트: `lib/cron-auth.ts`, 두 debug route/테스트, `scripts/audit-bearer-auth.mjs`/테스트, `docs/ERROR_HANDLING.md`, `docs/operations/daily-candle-cache-refresh-diagnosis.md`, 공개 API reference.
 - 재발 자동 감지 방법: helper UTF-8/constant-time comparison 테스트, route early-rejection 테스트, auth source audit.
 - 배포 후 비교할 지표: 외부 무인증 응답 status, 유효 secret 요청의 status/응답, `/api/health`, `/health-check` SHA.
-- 상태: IMPLEMENTED
-- 남은 위험: 배포 전이며 실제 무인증 401 및 인증 성공 응답을 live에서 확인해야 한다.
+- 상태: OBSERVING
+- 남은 위험: OCI run `47177245354` 성공. 운영 KR/US debug path 무인증 GET은 각각 HTTP 401, 유효 `x-cron-secret` GET은 각각 HTTP 200/`ok=true`였다. health 200/status=ok 및 SHA `c194d9c39cc476ebc516ba2dde5b004252979e32` 일치도 확인했다. 주기적 auth audit 및 신규 debug route 검사를 유지한다.
 
 ### CI-2026-12-04-004 — KR fundamentals 지연과 journal 범위 timeout 진단
 

@@ -6,7 +6,8 @@
 - **수정 위치**: `lib/cron-auth.ts`가 `CRON_SECRET`과 `x-cron-secret`을 바이트 길이 확인 후 Node.js `crypto.timingSafeEqual`로 비교하고, 미설정·누락·불일치 시 거부한다. 두 debug route는 데이터 조회·journal 실행 전에 HTTP 401을 반환한다. `scripts/audit-bearer-auth.mjs`는 모든 `/api/debug/*` GET에 cron auth 또는 admin session 호출이 있는지 검사한다. 공개 API reference에서는 내부 debug 계약을 제거하고 내부 운영 절차로 연결한다.
 - **공식 근거**: [Node.js `crypto.timingSafeEqual`](https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b)는 동일 길이 Buffer 비교를 요구하며 상수 시간 비교를 제공한다. 주변 코드도 별도로 timing-safe해야 한다는 주의사항에 따라 길이를 먼저 확인하고 secret 값을 응답·로그에 출력하지 않는다.
 - **회귀 감지**: helper 테스트가 정확한 UTF-8 secret 일치, 누락·불일치·미설정 fail-closed를 검사한다. 두 route 테스트는 인증 실패가 DB/journal 호출 전에 종료되는지 확인한다. auth source audit은 신규 debug route에 guard 누락 시 실패한다.
-- **남은 위험**: 외부 HTTP에서 무인증 401과 올바른 `x-cron-secret`의 200을 재검증하고 배포 SHA를 확인해야 한다. 정상 인증을 제공하는 내부 운영 호출자가 기존대로 동작하는지도 배포 후 확인한다.
+- **운영 확인**: Deploy OCI run `47177245354`가 성공했다. 운영 KR/US debug GET은 무인증 요청에서 각각 HTTP 401, 올바른 `x-cron-secret` 요청에서 각각 HTTP 200/`ok=true`를 반환했다. `/api/health` HTTP 200/status=ok 및 `/health-check` SHA `c194d9c39cc476ebc516ba2dde5b004252979e32`를 확인했다.
+- **남은 위험**: 인증 경계는 확인됐다. KR fundamentals stale snapshot과 retry cooldown의 인과는 별도 운영 진단 과제로 남아 있다.
 
 ## OCI Nginx 구문 검사는 통과하지만 요청 vhost가 확인되지 않음 (2026-12-03)
 
