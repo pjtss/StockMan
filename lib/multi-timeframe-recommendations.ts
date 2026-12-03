@@ -25,8 +25,8 @@ export const latestCompletedDailyDate = (groups: Iterable<{ D: Candle[] }>) => [
 
 export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = "all", limit = 30) {
   const resultLimit = Math.max(1, Math.min(Math.trunc(limit) || 30, 100));
-  const dailyCandidateLimit = mode === "scalp" ? Math.min(100, resultLimit * 3) : resultLimit;
-  const dailyHistoryBars = mode === "scalp" ? 45 : 140;
+  const dailyCandidateLimit = resultLimit;
+  const dailyHistoryBars = mode === "scalp" ? 35 : 140;
   const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
   const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
   const db = getDb();
