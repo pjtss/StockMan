@@ -55,6 +55,7 @@ describe("multi-timeframe day-trade flow", () => {
     expect(dailySql).toContain("LIMIT 140");
     expect(dailySql).toContain("LIMIT 30");
     expect(dailySql).not.toContain("ROW_NUMBER() OVER");
+    expect(dailySql).not.toContain("fetched_at DESC");
     const fundamentalSql = mocks.execute.mock.calls[1][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
     expect(fundamentalSql).toContain("market IN ('KOSPI','KOSDAQ')");
     expect(fundamentalSql).toContain("currency = 'KRW'");
@@ -86,6 +87,7 @@ describe("multi-timeframe day-trade flow", () => {
     expect(dailySql).toContain("CROSS JOIN LATERAL");
     expect(dailySql).toContain("LIMIT 60");
     expect(dailySql).not.toContain("ROW_NUMBER() OVER");
+    expect(dailySql).not.toContain("fetched_at DESC");
     expect(result.responseMeta.dataSource).toBe("DB_DAILY_CACHE+DB_INTRADAY_OBSERVATIONS");
   });
 });
