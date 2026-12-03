@@ -1,14 +1,14 @@
 ## OCI Nginx 구문 검사는 통과하지만 요청 vhost가 확인되지 않음 (2026-12-03)
 
 - **증상**: OCI activation의 `nginx -t`가 syntax OK를 반환하지만 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고가 반복된다. runs `47037203310`, `47044597082`에서 관측했다.
-- **근본 원인**: `server_name _`는 특별한 catch-all 값이 아니다. NGINX 공식 [server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 사용되지 않을 invalid name 예시일 뿐이며 기본 vhost는 `listen default_server`로 결정된다고 설명한다. `nginx -t` 성공은 실제 Host가 어느 server block에 도착하는지 입증하지 않는다.
+- **근본 원인**: OCI run `47101522087`의 sanitized inventory에서 `/etc/nginx/conf.d/stockman.conf`와 `/etc/nginx/sites-enabled/default`가 port 80 `server_name _`를 함께 선언하고, 후자가 `listen 80 default_server`를 소유함을 확인했다. NGINX 공식 [server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 특별한 catch-all 값이 아니며 기본 vhost는 `listen default_server`로 선택된다고 설명한다.
 - **영향**: 배포 activation은 localhost app readiness를 확인했지만 Nginx를 통과한 요청이 Stockman release를 선택하는지 확인하지 못했다. 기존 public ingress가 잘못 라우팅한다고 단정할 증거는 없다.
 - **추가 운영 결과**: Deploy OCI runs `47048565558`, `47053921990`, `47059516789`는 activation 성공으로 끝났다. 공개 HTTP vhost는 HTTPS로 301 redirect하고 canonical HTTPS health는 200/status=ok와 운영 commit을 반환했다. 세 번째 run은 health page SHA 추출만 실패했다.
 - **수정 위치**: `scripts/oci-nginx-route-probe.mjs`가 Nginx loopback에 정식 `Host: stockman.r-e.kr`를 보내 정확한 HTTPS redirect를 확인한 뒤 public HTTPS `/api/health`와 `/health-check`의 health 및 build commit SHA를 archive `build-info.json`과 비교한다. Next.js streamed response에서 `커밋` label 뒤 512자 안의 SHA를 추출한다. activation은 Nginx reload 이후 이를 실행하고 실패 시 reason code 경고만 남긴 채 정상 release를 유지한다.
 - **검증 결과**: `scripts/oci-nginx-route-probe.test.mjs`의 redirect·stream SHA·health·wrong vhost·commit mismatch 및 실제 local HTTP Host 전달 8 tests 통과. `node scripts/test-oci-activation-preflight.mjs` 통과.
-- **운영 확인**: OCI runs `47064711889`와 `47068194751`에서 Nginx route probe가 각각 배포 SHA `f3b8ddddcc54c393107e503a55c452420ae2869c`, `204a7d2d07936f6246286a04986a6f610e650047`와 일치했다. 두 배포의 Flyway V186은 최신이고 public export 10종 warm이 완료됐다. 최신 운영 `/api/health`는 HTTP 200/status=ok, health page SHA도 `204a7d2d`와 일치한다. probe는 loopback HTTP redirect와 canonical public HTTPS 경로를 연결해 확인한다.
+- **운영 확인**: OCI run `47101522087`는 Flyway V186 및 public export 10종 warm으로 성공했다. sanitized inventory는 duplicate `_` 출처와 `sites-enabled/default`의 `default_server`를 기록했다. activation loopback route probe는 `health_request_failed`로 경고했지만, 별도 live check에서 `/api/health` HTTP 200/status=ok 및 `/health-check` HTTP 200/SHA `beb71b726e1c3a38c7f174f5d6fb7611c1a2b53f` 일치를 확인했다.
 - **수동 진단**: 원격 구성 조사 시 `nginx -T` 출력에서 port 80 `listen ... default_server`와 `server_name`을 확인하되 전체 설정에는 내부 값이 포함될 수 있으므로 원문 전체를 ticket/log에 복사하지 않는다. 현재 활성 server block이 확인되기 전에는 distro 기본 site를 자동 비활성화하지 않는다.
-- **남은 위험**: run `47068194751`에서도 기존 `server_name "_"` 경고가 재발했다. 이번 후속 변경은 운영 원문 설정 전체를 노출하지 않고 파일명·listen·server_name만 수집해 중복 출처를 찾도록 한다. loopback redirect와 canonical public HTTPS 응답은 통과했으나 일반 사용자 네트워크 경로는 별도 관찰 대상이다.
+- **남은 위험**: 중복 `_`의 두 출처가 확인됐지만 activation 시 loopback probe는 health request를 통과하지 못했다. 그 뒤 public HTTPS health 및 배포 SHA는 정상이다. `sites-enabled/default`의 canonical host/TLS blocks와 Stockman proxy/upload 설정의 실제 적용 관계를 확인하기 전에는 설정을 바꾸지 않는다.
 
 ## OCI 배포 게이트에서 Windows 경로를 고정한 테스트 실패 (2026-12-03)
 

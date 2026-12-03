@@ -1,10 +1,10 @@
 ## [2026-12-03] OCI Nginx 중복 vhost 원인 제한 진단
 
 ### 목표
-- 반복되는 `conflicting server name "_"`의 실제 설정 파일 출처를 운영 로그에서 확인한다.
+- 반복되는 `conflicting server name "_"`의 실제 설정 파일 출처를 운영 로그에서 확인하고 안전한 후속 조치 범위를 정한다.
 
 ### 근본 원인과 영향
-- OCI run `47068194751`까지 Nginx 설정 검사는 성공하고 Stockman route probe도 배포 SHA와 일치했지만 중복 `_` 이름 경고가 반복됐다. 저장소에는 `listen 80; server_name _;` 블록만 있어 다른 활성 Nginx 설정이 원인일 가능성이 높지만, 그 출처는 아직 운영 설정으로 입증하지 않았다.
+- OCI run `47101522087`의 inventory에서 `conf.d/stockman.conf`와 `sites-enabled/default`가 port 80 `server_name _`를 중복 선언하고, 후자가 `listen 80 default_server`를 소유함을 확인했다. `sites-enabled/default`에는 canonical HTTP/HTTPS Host block도 있다.
 - `nginx -T` 원문은 경로·upstream·인증서 설정 등을 포함할 수 있으므로 전체 출력 로깅은 민감 설정 노출 위험이 있다.
 
 ### 반영
@@ -16,23 +16,25 @@
 - focused vhost inventory/route probe: 12 tests passed.
 - OCI activation preflight 통과(archive containment, recovery, TERM, diagnostics, HTTP readiness 포함).
 - 첫 전체 검증 시 이번 최신 로그에서 `성과 판정`, `근거`, 정규화된 배포 상태 필드가 빠져 `docs:check`가 실패했다. 문서 게이트 계약에 맞게 즉시 보정했다.
-- 원격 `76cafcbe` 기반 전체 검증 통과 후 `0fa94197`을 통합했다. 설정 경로 비노출 보완 및 최신 원격 통합을 포함한 최종 `npm run deploy:verify`를 다시 수행한다. 최신 API surface는 113 routes/63 public GET이다.
+- 최신 원격 `24b41293` 통합 후 `npm run deploy:verify` 통과: 의존성 취약점 0, production build, standalone HTTP 및 desktop/mobile Chrome smoke, 309 test files passed/1 skipped, 1,833 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates.
+
+- OCI run `47101522087` 성공: Flyway V186 및 public export 10종 warm 완료. Activation loopback route probe는 `health_request_failed`로 경고했으나, 별도 live check에서 `/api/health` HTTP 200/status=ok와 `/health-check` HTTP 200/SHA `beb71b726e1c3a38c7f174f5d6fb7611c1a2b53f`를 확인했다.
 
 ### 보안 검토
 - parser는 `nginx -T` 전체 출력을 프로세스 메모리에서만 사용하고 세 허용 필드만 출력한다. 실패 메시지에는 원문 오류나 설정 값을 넣지 않는다. 전체 설정·location·upstream·인증서 값은 출력 대상이 아니다.
 
 ### 다음 개선
-- 다음 OCI activation의 sanitized inventory에서 실제 중복 `server_name` 설정 파일과 `default_server`를 식별하고, 올바른 Host route를 확인한 뒤 필요한 최소 설정만 수정한다.
+- canonical host/TLS blocks와 Stockman proxy/upload 설정의 실제 적용 관계 및 activation loopback probe 실패 원인을 확인한다. 영향 검토 전에는 운영 Nginx 설정을 변경하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-015
-- 상태: IMPLEMENTED (배포 전)
+- 상태: IMPLEMENTED (배포 완료, routing follow-up 관찰 중)
 - 성과 판정: IMPROVED
 - 근거: 원문 전체를 출력하지 않는 vhost inventory parser에 중복 `_` server fixture, 허용 directive 출력 및 실패 시 reason-only 처리 검증을 추가했다. focused 12 tests와 activation preflight가 통과했다.
-- 남은 위험: 운영 inventory가 아직 수집되지 않아 duplicate-name의 실제 원인은 미확인이다.
+- 남은 위험: duplicate source와 default server는 확인했으나 activation loopback probe의 `health_request_failed` 원인은 아직 설명되지 않았다.
 
 ### 커밋·푸시·배포
-- 상태: 미실행 (최신 통합본 검증 완료, commit/push 및 OCI deployment 대기).
+- 상태: commit `beb71b72` push 및 OCI run `47101522087` 완료. live health 200/SHA 일치; loopback probe warning과 duplicate-name은 후속 관찰 대상.
 
 ## [2026-12-03] 단타 60분 EMA 실시간 KIS 데이터 조회
 
