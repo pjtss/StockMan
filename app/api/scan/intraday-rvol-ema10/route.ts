@@ -33,10 +33,13 @@ export async function GET(request: Request) {
         SELECT u.market,u.code,u.name FROM ${universe} u ${krFundamentalJoin}
         WHERE ${commonStockEligibilitySql(region, "u")} ${krCapFilter}
       ), candidates AS (
-        SELECT e.market,e.code,e.name,MAX(i.observed_at) AS latest_observed_at
-        FROM eligible e JOIN intraday_turnover_observations i ON i.market=e.market AND i.code=e.code
-        WHERE i.observed_at >= NOW()-INTERVAL '7 days' AND i.price>0
-        GROUP BY e.market,e.code,e.name ORDER BY latest_observed_at DESC,e.code LIMIT 500
+        SELECT e.market,e.code,e.name,latest.observed_at AS latest_observed_at
+        FROM eligible e JOIN LATERAL (
+          SELECT i.observed_at FROM intraday_turnover_observations i
+          WHERE i.market=e.market AND i.code=e.code AND i.observed_at >= NOW()-INTERVAL '7 days' AND i.price>0
+          ORDER BY i.observed_at DESC LIMIT 1
+        ) latest ON true
+        ORDER BY latest_observed_at DESC,e.code LIMIT 500
       )
       SELECT c.market,c.code,c.name,i.session_date AS date,
         to_char(i.bucket_at AT TIME ZONE '${timeZone}','HH24MI') AS local_time,
