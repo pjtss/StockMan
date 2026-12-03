@@ -12,6 +12,7 @@ import { fetchKrDailyPrice } from "@/lib/kis-kr-daily-price";
 import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
 import { parseServerJournalOptions, readServerJournal } from "@/lib/server-journal";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
+import { isCronRequestAuthorized } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -89,6 +90,10 @@ function compactRunSummary(value: unknown) {
 }
 
 export async function GET(request: Request) {
+
+  if (!isCronRequestAuthorized(request)) {
+    return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401, headers: { "cache-control": "no-store" } });
+  }
 
   const market = new URL(request.url).searchParams.get("market")?.trim().toUpperCase() as keyof typeof MARKET_CONFIG | undefined;
   if (market !== "KR" && market !== "US") return NextResponse.json({ ok: false, error: "INVALID_MARKET", supportedMarkets: ["KR", "US"] }, { status: 400, headers: { "cache-control": "no-store" } });

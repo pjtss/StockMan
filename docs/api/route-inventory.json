@@ -303,7 +303,7 @@
       "methods": [
         "GET"
       ],
-      "access": "internal-or-operator",
+      "access": "cron-guarded",
       "source": "app/api/debug/daily-cache-status/route.ts"
     },
     {
@@ -311,7 +311,7 @@
       "methods": [
         "GET"
       ],
-      "access": "internal-or-operator",
+      "access": "cron-guarded",
       "source": "app/api/debug/us-daily-cache-status/route.ts"
     },
     {

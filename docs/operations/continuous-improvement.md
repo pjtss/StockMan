@@ -67,6 +67,36 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 
 ## 변경 이력 자동 게이트
 
+### CI-2026-12-04-003 — 내부 debug API 인증 집행
+
+- 발견일: 2026-12-04
+- 영역/API: `/api/debug/daily-cache-status`, `/api/debug/us-daily-cache-status`
+- 문제와 사용자 영향: 공개 인터넷에서 secret 없이 KR timing 진단 GET을 호출해 HTTP 200과 10개 운영 timing을 받았다. 두 route handler 모두 인증 검사가 없었고, 내부 coverage·실행 요약·DB/journal 진단이 비인가 요청에서 접근 가능했다.
+- 측정 근거: 무인증 `GET /api/debug/daily-cache-status?market=KR&exportTimingsOnly=true`가 HTTP 200을 반환했다. source 확인상 US 진단도 같은 guard 누락이었다. 내부 운영 문서에는 cron 인증 필수라고 적혀 있어 계약과 구현이 달랐다.
+- 근본 원인: `scripts/api-surface.mjs`가 debug 경로를 public OpenAPI에서 제외했지만 이 분류는 runtime access control이 아니었다. route handler는 `middleware.ts`의 request ID 처리 외에 인증을 하지 않았다.
+- 우선순위와 이유: 높음. internal-only diagnostic 데이터와 선택형 DB/journal 조회는 외부 공개 대상이 아니다.
+- 수용 기준: secret 미설정·누락·불일치 시 두 진단 endpoint가 DB/journal 접근 전에 401을 반환한다. exact `x-cron-secret` 요청은 기존 response contract를 유지한다. 모든 debug route에 cron auth 또는 admin session guard가 있는지 게이트가 검사한다.
+- 수정할 코드·문서·테스트: `lib/cron-auth.ts`, 두 debug route/테스트, `scripts/audit-bearer-auth.mjs`/테스트, `docs/ERROR_HANDLING.md`, `docs/operations/daily-candle-cache-refresh-diagnosis.md`, 공개 API reference.
+- 재발 자동 감지 방법: helper UTF-8/constant-time comparison 테스트, route early-rejection 테스트, auth source audit.
+- 배포 후 비교할 지표: 외부 무인증 응답 status, 유효 secret 요청의 status/응답, `/api/health`, `/health-check` SHA.
+- 상태: IMPLEMENTED
+- 남은 위험: 배포 전이며 실제 무인증 401 및 인증 성공 응답을 live에서 확인해야 한다.
+
+### CI-2026-12-04-004 — KR fundamentals 지연과 journal 범위 timeout 진단
+
+- 발견일: 2026-12-04
+- 영역/API: `instrument-fundamentals` schedule, `/api/public/instrument-fundamentals`, systemd journal diagnostics
+- 문제와 사용자 영향: 운영 KR 활성 COMMON_STOCK 표본 10개의 fundamentals `fetchedAt`이 모두 72시간보다 오래되어, 시총/기본정보를 쓰는 화면과 분석이 stale snapshot을 사용할 수 있다.
+- 측정 근거: public GET checked `2026-12-03T18:15:12Z`; 표본 10/10 stale >72h, fetchedAt 범위 `2026-11-30T17:14:34Z`–`17:19:45Z`. 인증 journal-only 조회에서 `instrument_retry_backoff_cooldown`, `nextRetryAt=2026-12-04T12:40:13Z`가 관측됐다. 60분·10행 journal 조회는 성공했으나 6시간 및 24시간 조회는 `JOURNAL_READ_TIMEOUT`이었다.
+- 근본 원인 가설: retry ledger에 미래 재시도 시각이 남아 전체 refresh 요청이 cooldown gate에 의해 건너뛰는 현상과 stale snapshot이 함께 관측됐다. 현재 유효한 admin debug의 latest actual run 및 full-universe snapshot coverage를 대조하지 않아 인과는 미확정이다.
+- 우선순위와 이유: 높음. 기본정보 신선도가 국내 시총 하한·종목 선별 및 사용자에게 표시되는 snapshot의 최신성에 영향을 준다.
+- 수용 기준: 관리자 세션의 `/api/admin/instrument-fundamentals-debug`에서 actual latest run, by-market fresh/missing counts, retry/partial details를 확인하고, 다음 재시도 뒤 freshness coverage가 갱신되는지 검증한다. 근거가 모이기 전에 backoff 정책을 완화하지 않는다.
+- 수정할 코드·문서·테스트: 운영 진단 기록과 필요한 경우 fundamentals progress/backoff 로직 및 테스트.
+- 재발 자동 감지 방법: 운영 freshness coverage와 retry deadline이 함께 감시되는지 확인하고, journal timeout 시 작은 시간 범위·행 limit으로 재시도한다.
+- 배포 후 비교할 지표: eligible/fresh/missing snapshot counts, latest actual run status/duration, retry nextRetryAt, next journal query success.
+- 상태: IMPROVING
+- 남은 위험: sample n=10은 universe 전체를 대표하지 않고 underlying admin diagnostics는 조회하지 않았다. cooldown이 전체 stale의 원인인지는 아직 입증되지 않았다.
+
 ### CI-2026-12-03-011 — OCI health page streamed SHA 판독
 
 - 발견일: 2026-12-03

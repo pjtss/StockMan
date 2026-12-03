@@ -7,6 +7,7 @@ import { isWithinSchedule } from "@/lib/schedule-time";
 import { isDailyCandleAutomationEnabled } from "@/lib/us-daily-global-gate";
 import { resolveRequestId, responseTimeMs, withRequestTrace } from "@/lib/request-trace";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
+import { isCronRequestAuthorized } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,9 @@ function timestamp(value: unknown) {
 }
 
 export async function GET(request: Request) {
+  if (!isCronRequestAuthorized(request)) {
+    return NextResponse.json({ requestId: resolveRequestId(request), ok: false, errorCode: "UNAUTHORIZED" }, { status: 401, headers: { "cache-control": "no-store" } });
+  }
   const startedAt = Date.now();
   const requestId = resolveRequestId(request);
   const respond = (body: Record<string, unknown>, status = 200) => {

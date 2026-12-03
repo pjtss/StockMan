@@ -1,3 +1,13 @@
+## 내부 일봉 진단 API가 무인증으로 응답함 (2026-12-04)
+
+- **증상**: `GET /api/debug/daily-cache-status?market=KR&exportTimingsOnly=true`가 인증 헤더 없이 HTTP 200과 운영 요청 timing 10건을 반환했다. `/api/debug/us-daily-cache-status`도 route handler에 인증 검사가 없었다.
+- **근본 원인**: 공개 route inventory에서 debug 경로를 문서 대상에서 제외한 것을 요청 인증과 혼동했다. `middleware.ts`는 request ID만 설정하고, 두 진단 handler에는 secret/session guard가 없었다. 운영 runbook과 API 설명은 이미 cron 인증이 필요하다고 명시해 코드와 문서가 불일치했다.
+- **영향**: 인터넷 요청자가 내부 캐시 coverage, run 요약, 제한된 DB/journal 진단 및 프로세스 내 export timing 조회를 요청할 수 있었다. 이번 확인은 읽기 GET만 수행했으며, 데이터/상태 변경은 하지 않았다.
+- **수정 위치**: `lib/cron-auth.ts`가 `CRON_SECRET`과 `x-cron-secret`을 바이트 길이 확인 후 Node.js `crypto.timingSafeEqual`로 비교하고, 미설정·누락·불일치 시 거부한다. 두 debug route는 데이터 조회·journal 실행 전에 HTTP 401을 반환한다. `scripts/audit-bearer-auth.mjs`는 모든 `/api/debug/*` GET에 cron auth 또는 admin session 호출이 있는지 검사한다. 공개 API reference에서는 내부 debug 계약을 제거하고 내부 운영 절차로 연결한다.
+- **공식 근거**: [Node.js `crypto.timingSafeEqual`](https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b)는 동일 길이 Buffer 비교를 요구하며 상수 시간 비교를 제공한다. 주변 코드도 별도로 timing-safe해야 한다는 주의사항에 따라 길이를 먼저 확인하고 secret 값을 응답·로그에 출력하지 않는다.
+- **회귀 감지**: helper 테스트가 정확한 UTF-8 secret 일치, 누락·불일치·미설정 fail-closed를 검사한다. 두 route 테스트는 인증 실패가 DB/journal 호출 전에 종료되는지 확인한다. auth source audit은 신규 debug route에 guard 누락 시 실패한다.
+- **남은 위험**: 외부 HTTP에서 무인증 401과 올바른 `x-cron-secret`의 200을 재검증하고 배포 SHA를 확인해야 한다. 정상 인증을 제공하는 내부 운영 호출자가 기존대로 동작하는지도 배포 후 확인한다.
+
 ## OCI Nginx 구문 검사는 통과하지만 요청 vhost가 확인되지 않음 (2026-12-03)
 
 - **증상**: OCI activation의 `nginx -t`가 syntax OK를 반환하지만 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고가 반복된다. runs `47037203310`, `47044597082`에서 관측했다.

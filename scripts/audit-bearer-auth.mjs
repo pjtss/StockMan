@@ -17,6 +17,13 @@ export function findCronRoutesStillRequiringAuthentication(files) {
     .map(({ file }) => file);
 }
 
+export function findDebugRoutesMissingAuthentication(files) {
+  return files
+    .filter(({ file, content }) => /(?:^|[/\\])debug(?:[/\\]|$)/i.test(file)
+      && !/isCronRequestAuthorized|requireAdminSession/.test(content))
+    .map(({ file }) => file);
+}
+
 function collectApiRoutes(directory, root = directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = path.join(directory, entry.name);
@@ -30,6 +37,7 @@ export function auditBearerAuth(root = process.cwd()) {
   const routes = collectApiRoutes(path.join(root, "app", "api"));
   const invalid = findDoubleEscapedBearerParsers(routes);
   const authenticatedCronRoutes = findCronRoutesStillRequiringAuthentication(routes);
+  const unauthenticatedDebugRoutes = findDebugRoutesMissingAuthentication(routes);
   if (invalid.length) {
     console.error(`Invalid double-escaped Bearer whitespace parser:\n${invalid.map((file) => `- ${file}`).join("\n")}`);
     return false;
@@ -38,7 +46,11 @@ export function auditBearerAuth(root = process.cwd()) {
     console.error(`Cron routes must not require caller authentication:\n${authenticatedCronRoutes.map((file) => `- ${file}`).join("\n")}`);
     return false;
   }
-  console.log(`Auth source audit OK (${routes.length} API routes; cron actions are unauthenticated).`);
+  if (unauthenticatedDebugRoutes.length) {
+    console.error(`Debug routes must require cron authentication or an admin session:\n${unauthenticatedDebugRoutes.map((file) => `- ${file}`).join("\n")}`);
+    return false;
+  }
+  console.log(`Auth source audit OK (${routes.length} API routes; cron actions remain unauthenticated and debug routes are protected).`);
   return true;
 }
 

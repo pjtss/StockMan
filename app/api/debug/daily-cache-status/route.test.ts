@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   readServerJournal: vi.fn(),
   getRecentPublicDailyExportTimings: vi.fn(),
+  cronAuthorized: vi.fn(() => true),
 }));
 
 vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query, connect: mocks.connect }) }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/server-journal", async (importOriginal) => {
   return { ...actual, readServerJournal: mocks.readServerJournal };
 });
 vi.mock("@/lib/public-daily-export-timing", () => ({ getRecentPublicDailyExportTimings: mocks.getRecentPublicDailyExportTimings }));
+vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: mocks.cronAuthorized }));
 
 import { GET } from "./route";
 
@@ -28,6 +30,8 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     mocks.connect.mockReset();
     mocks.readServerJournal.mockReset();
     mocks.getRecentPublicDailyExportTimings.mockReset();
+    mocks.cronAuthorized.mockReset();
+    mocks.cronAuthorized.mockReturnValue(true);
     mocks.readServerJournal.mockResolvedValue({ source: "systemd-journal", units: [] });
     mocks.getRecentPublicDailyExportTimings.mockReturnValue([]);
     mocks.query.mockImplementation(async (sql: string) => {
@@ -39,6 +43,18 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
       if (sql.includes("GROUP BY market, candle_date")) return { rows: [] };
       return { rows: [] };
     });
+  });
+
+  it("rejects unauthenticated diagnostics before reading the database or journal", async () => {
+    mocks.cronAuthorized.mockReturnValue(false);
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR"));
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({ ok: false, error: "UNAUTHORIZED" });
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.readServerJournal).not.toHaveBeenCalled();
   });
 
   it("returns bounded exporter timings through an authenticated database-free path", async () => {

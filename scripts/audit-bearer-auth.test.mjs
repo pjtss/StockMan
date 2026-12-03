@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDoubleEscapedBearerParsers, findCronRoutesStillRequiringAuthentication } from "./audit-bearer-auth.mjs";
+import { findDoubleEscapedBearerParsers, findCronRoutesStillRequiringAuthentication, findDebugRoutesMissingAuthentication } from "./audit-bearer-auth.mjs";
 
 describe("Bearer parser source audit", () => {
   it("flags a regex that matches a literal backslash-s instead of whitespace", () => {
@@ -21,5 +21,14 @@ describe("Bearer parser source audit", () => {
       { file: "cron/open/route.ts", content: "export async function POST() {}" },
       { file: "public/route.ts", content: 'request.headers.get("authorization")' },
     ])).toEqual(["cron/new/route.ts", "cron/old/route.ts"]);
+  });
+
+  it("requires authentication in internal debug endpoints", () => {
+    expect(findDebugRoutesMissingAuthentication([
+      { file: "debug/status/route.ts", content: "export async function GET() {}" },
+      { file: "debug/secured/route.ts", content: "if (isCronRequestAuthorized(request)) {}" },
+      { file: "debug/admin/route.ts", content: "await requireAdminSession()" },
+      { file: "public/data/route.ts", content: "export async function GET() {}" },
+    ])).toEqual(["debug/status/route.ts"]);
   });
 });

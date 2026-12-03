@@ -1,3 +1,42 @@
+## [2026-12-04] 내부 진단 API 비인가 접근 차단 및 KR fundamentals 관찰
+
+### 목표
+- 연속 개선 중 확인된 내부 일봉 진단 API의 무인증 접근을 차단하고, 이전에 남은 KR fundamentals 신선도 문제의 현재 운영 근거를 안전하게 확인한다.
+
+### 근거와 영향
+- 운영 무인증 `GET /api/debug/daily-cache-status?market=KR&exportTimingsOnly=true`가 HTTP 200과 운영 timing 10건을 반환했다. 두 debug handler 모두 route-level auth guard가 없었고 request-ID middleware는 인증을 수행하지 않는다.
+- 공개 fundamentals GET에서 활성 KR COMMON_STOCK 10개 표본이 모두 72시간보다 오래됐다(checked `2026-12-03T18:15:12Z`, fetchedAt `2026-11-30T17:14:34Z`–`17:19:45Z`). 표본 조회는 read-only이며 종목별 응답 데이터는 로그에 기록하지 않았다.
+- 인증 journal-only GET은 `instrument_retry_backoff_cooldown`, `nextRetryAt=2026-12-04T12:40:13.026Z`를 보였다. 60분·10행 조회는 성공했지만 6시간 및 24시간 조회는 `JOURNAL_READ_TIMEOUT`이었다. sample freshness와 retry cooldown 간 인과는 아직 확인되지 않았다.
+
+### 반영
+- `lib/cron-auth.ts`에서 UTF-8 byte length 검사 후 `crypto.timingSafeEqual`로 `CRON_SECRET`과 `x-cron-secret`을 비교하고, secret 미설정·누락·불일치면 거부한다.
+- KR/US debug route는 DB·journal 접근 전에 401을 반환하도록 변경한다. 인증 source audit에 모든 debug route의 cron-auth/admin-session guard 검사를 추가한다.
+- 공개 API reference에서 내부 debug endpoint 계약을 제거하고, 내부 runbook에 정확한 헤더·401 동작을 기록한다.
+
+### 검증
+- Node 공식 `crypto.timingSafeEqual` 문서 기준으로 같은 바이트 길이의 Buffer만 비교한다: https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b
+- 첫 focused run은 29 passed/1 failed였다. 테스트가 Fetch `Request` 헤더에 허용되지 않는 Hangul 문자를 넣어 ByteString 입력 검증에서 실패한 fixture 문제였고, 올바른 ASCII header fixture로 교체했다. 재실행은 4 files/30 tests passed 및 `npm run audit:bearer-auth` 통과했다.
+- 첫 전체 `npm run deploy:verify`는 `docs:check`에서 DEVELOPMENT_LOG 최신 항목의 필수 표준 필드 누락으로 중단됐다. 템플릿 계약에 맞게 항목을 보완한 뒤 전체 게이트를 재실행해 통과했다.
+- 최종 `npm run deploy:verify`: npm audit 취약점 0건, OCI activation preflight, production build, standalone/Chrome 데스크톱·390px 모바일 smoke, Vitest 312개 파일 중 311 passed/1 skipped 및 1,853 tests passed/3 skipped, Node export test 1건, typecheck, docs/API/scope/KIS/Bearer/cron 게이트 통과.
+- `npm run docs:check`: 문서 36 entry point, migration 186개(latest V186), 운영 테이블 31개와 view 2개 검사 통과. `git diff --check` 통과.
+
+### 보안 검토 및 남은 위험
+- secret은 응답·로그에 포함되지 않으며, fail-closed authorization은 선택적 DB/journal diagnostic 경로보다 먼저 실행한다. public GET market API와 unauthenticated cron action 정책은 변경하지 않는다.
+- 운영 fundamentals sample은 10건이므로 전체 universe freshness를 대표하지 않는다. backoff skip이 stale snapshot의 원인인지는 관리자 전용 actual-run/coverage 진단 전까지 확정하지 않는다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-003
+- 성과 판정: PARTIAL
+- 근거: 무인증 KR 진단 GET이 HTTP 200을 반환했고, 두 debug handler 모두 guard가 없음을 확인했다. 공통 secret guard, route early-rejection test, 신규 source audit을 구현했다.
+- 재발 자동 감지: helper/route tests 및 `npm run audit:bearer-auth`가 debug route 인증과 fail-closed 응답을 검사한다.
+- 남은 위험: 전체 gate, OCI push/deploy, live 401/authenticated success 확인 전이다. KR fundamentals stale/backoff 인과도 별도 미확인(CI-2026-12-04-004).
+
+### 다음 개선
+- 배포 후 두 debug route에서 무인증 401 및 유효 secret 요청 성공을 확인한다. admin session 진단으로 최신 실제 fundamentals run과 전체 신선도 coverage를 확인하고, 재시도 기한 이후 갱신 결과를 비교한다.
+
+### 커밋·푸시·배포
+- 상태: 미실행(커밋 전). 전체 `npm run deploy:verify`는 위 품질 게이트와 빌드·테스트·실행 검증을 통과했다. 커밋/푸시/OCI 배포 및 운영 무인증 401·인증 요청 성공·health/SHA 확인이 남아 있다.
+
 ## [2026-12-04] OCI Nginx canonical vhost의 request limit 진단 보강
 
 ### 목표
