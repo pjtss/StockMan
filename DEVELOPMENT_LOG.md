@@ -15,11 +15,12 @@
 ### 검증
 - 운영 US `limit=30`: HTTP 200, 후보 scope 30, 일봉 분석/최종 통과 3/3, KIS 오류 0, 20.8초. `limit=100`: HTTP 200, scope 100, 분석/통과 8/8, KIS 오류 0, 9.9초. 8개 통과 종목(LAES, CIRC, SMMT, JBLU, NWL, PCG, NCLH, EZGO)은 각 일봉 조건과 최신 완료 60분봉 종가 ≥ EMA10을 확인했다. 60분봉 시각은 모두 2026-12-02 15:00 ET였고 부족·오래됨·거절 카운터는 0이었다. 각 응답은 단일 실측이므로 p50/p95나 limit별 성능 우열은 미확인이다.
 - 운영 KR `limit=30/100`: HTTP 200, 약 3.1초/0.8초, 후보 scope 0, `PARTIAL`, KIS 호출 0. 표본 10종목의 스냅샷은 약 76.5시간 이전이었다. 로컬 DB는 운영 API와 달라 운영 판정 근거에서 제외했다.
+- 배포 후 재검증: Deploy OCI run `47120425117` 성공. 운영 `/api/health` HTTP 200/status=`ok`; `/health-check` HTTP 200에서 SHA `c067fc463f4a9c974ea7547035cc6d8273563571` 일치를 확인했다. KR `limit=100`은 758ms, eligible COMMON_STOCK 2,336개 중 fresh-above/below 0개, missing/stale 2,336개, candidate scope 0이었다. US `limit=30`은 8.46초·scope 30·분석/통과 3/3 (`LAES,CIRC,EZGO`), `limit=100`은 10.95초·scope 100·분석/통과 8/8, 두 응답 모두 KIS 오류 0 및 `COMPLETED`였다.
 - focused API/서비스 테스트 통과. 최신 OCI 통합 상태에서 `npm run deploy:verify` 통과: 310 test files 중 309 passed/1 skipped, 1,836 passed/3 skipped, typecheck, production build, standalone API/runtime, Chrome desktop/390px mobile smoke 및 docs/API/security/KIS/Bearer/cron gates.
 - 보안 검토: 기존 공개 읽기 GET 계약만 확장했고 종목별 시총·시각·자격증명·원문을 새로 노출하지 않는다. 기존 시총 제외 및 인증 경계는 유지한다. `git diff --check` 통과.
 
 ### 다음 개선
-- 배포 후 KR 응답의 coverage 집계가 실제 운영에서 stale/missing 비중을 보이는지 확인한다. 신선한 적격 종목이 생기면 국내 KIS 실시간 60분봉 row 필드와 응답 지연을 직접 검증한다.
+- 2,336개 전체가 stale/missing으로 분류된 만큼 다음에는 운영 fundamentals 갱신 예약 실행 결과와 snapshot `fetchedAt` 갱신을 관리자 진단 경로에서 대조한다. 신선한 적격 종목이 생기면 국내 KIS 실시간 60분봉 row 필드와 응답 지연을 직접 검증한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-016
@@ -29,7 +30,7 @@
 - 남은 위험: KR fundamentals 갱신 지연의 운영 원인은 아직 조사되지 않았고 국내 KIS 60분봉의 운영 row field는 미검증이다. 응답시간 p50/p95도 표본이 부족하다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행. 전체 배포 검증은 통과했고 결과를 포함할 변경 커밋을 만든 뒤 OCI workflow와 운영 health/API를 확인한다.
+- 배포 상태: 완료. 커밋 `c067fc46`을 `oci`에 push했고 Deploy OCI run `47120425117`이 성공했다. health·배포 SHA, KR coverage, US 30/100 실측 응답을 확인했다.
 
 ## [2026-12-03] OCI Nginx 중복 vhost 원인 제한 진단
 
