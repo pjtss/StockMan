@@ -50,6 +50,11 @@ describe("multi-timeframe day-trade flow", () => {
 
     expect(mocks.loadKrMarketCapSnapshots).toHaveBeenCalledWith([{ market: "KOSPI", code: "005930", name: "Samsung" }]);
     expect(mocks.execute).toHaveBeenCalledTimes(2);
+    const dailySql = mocks.execute.mock.calls[0][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
+    expect(dailySql).toContain("CROSS JOIN LATERAL");
+    expect(dailySql).toContain("LIMIT 140");
+    expect(dailySql).toContain("LIMIT 30");
+    expect(dailySql).not.toContain("ROW_NUMBER() OVER");
     const fundamentalSql = mocks.execute.mock.calls[1][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
     expect(fundamentalSql).toContain("market IN ('KOSPI','KOSDAQ')");
     expect(fundamentalSql).toContain("currency = 'KRW'");
@@ -78,7 +83,9 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.policy.sixtyMinuteGate).toMatchObject({ minimumBars: 10, minimumObservedMinutesPerBar: 45, failClosed: true });
     expect(result.policy.dailyHistoryBars).toBe(60);
     const dailySql = mocks.execute.mock.calls[0][0].toQuery({ dialect: new PgDialect(), casing: new CasingCache() }).sql;
-    expect(dailySql).toContain("rn <= 60");
+    expect(dailySql).toContain("CROSS JOIN LATERAL");
+    expect(dailySql).toContain("LIMIT 60");
+    expect(dailySql).not.toContain("ROW_NUMBER() OVER");
     expect(result.responseMeta.dataSource).toBe("DB_DAILY_CACHE+DB_INTRADAY_OBSERVATIONS");
   });
 });
