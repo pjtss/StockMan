@@ -94,8 +94,8 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 수정할 코드·문서·테스트: public aggregate coverage GET과 API 계약, 장기 PARTIAL job 성공 항목의 24시간 재조회, 성공 시 실패 횟수 초기화, repository progress 테스트 및 운영 runbook.
 - 재발 자동 감지 방법: public coverage 집계의 fresh/missing/stale 비율을 주기 관찰하고 retry deadline과 함께 기록한다. journal timeout 시 60분·10행으로 줄여 재시도한다.
 - 배포 후 비교할 지표: eligible/fresh/missing/stale snapshot counts, field-invalid counts, latestFetchedAt, cron skip reason/retry nextRetryAt, 재시도 후 fresh coverage 변화.
-- 상태: IMPROVING
-- 남은 위험: 24시간 재조회 로직과 success retry-counter reset이 로컬 `deploy:verify`를 통과했으나 미배포다. provider failure code별 분포와 stale snapshot ↔ item ledger 대응은 journal 요약에서 확인할 수 없다. 광범위 journal query는 timeout되어 15분·5행 범위로 재시도해야 한다.
+- 상태: DEPLOYED_OBSERVING
+- 남은 위험: commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e` OCI run `47212149410` 활성화와 production SHA 일치를 확인했다. 배포 후 22:05Z/22:10Z timer 요청은 기존 retry cooldown으로 skip됐고 KR coverage도 여전히 2,336 stale이다. 수정 로직의 실제 provider 실행 효과는 아직 검증되지 않았다. provider failure code별 분포와 stale snapshot ↔ item ledger 대응도 journal 요약에서 확인할 수 없다. 광범위 journal query는 timeout되어 짧은 시간·행 범위로 관측해야 한다.
 
 ### CI-2026-12-03-011 — OCI health page streamed SHA 판독
 

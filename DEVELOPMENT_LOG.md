@@ -26,19 +26,21 @@
 - 제한 journal GET(`2026-12-03T20:39Z`): 60분·10행은 `JOURNAL_READ_TIMEOUT`, runbook에 따라 15분·5행은 성공했다. `stockman-fundamentals.service`가 20:36:55Z 시작해 20:37:00Z `instrument_retry_backoff_cooldown`으로 종료됐고 `nextRetryAt=2026-12-04T12:40:13.026Z`, `retryAfterSeconds=1685`였다. 이는 약 28분 뒤 범위 재검사 예정이며 item retry deadline 자체가 지난 것은 아니다.
 - 실 job 재검사(`2026-12-03T21:10Z`): service가 job 15 (7,347 종목)를 재개했지만 7,293 SUCCESS/54 FAILED deferred/PENDING 0이라 provider attempted 0건으로 `instrument_retry_backoff` 종료됐다. 코드 대조로 PARTIAL job의 SUCCESS가 재조회에서 영구 제외되는 구조를 확인했다. 성공 종목이 stale해져도 54개 미해결 실패 항목이 job 전체를 묶을 수 있으므로, 성공 후 24시간이 지난 종목을 재조회하고 성공 시 연속 실패 카운터를 초기화하도록 수정한다. 실패별 backoff 시간은 유지한다.
 - 수정 전 확인(`2026-12-03T21:17Z`): 재검사 후에도 KR coverage는 2,336/2,336 stale, missing·invalid fields 0이며 latestFetchedAt은 `2026-11-30T17:19:45.755Z` 그대로다. 이전 성공 row가 refresh 재개 때 제외되는 현상과 일치한다.
+- 후속 수정 커밋 `7f7104b32dea08e3e6f3faba79e54c19e2e0489e`를 `oci`에 push했고 OCI deployment workflow `47212149410`의 검증·패키징·업로드·활성화가 모두 성공했다. 운영 `/api/health`와 `/health-check`는 HTTP 200/status=ok이며 streamed health page SHA가 전체 커밋 SHA와 일치한다.
+- 배포 후 timer 관측(`2026-12-03T22:05Z`, `22:10Z`): 두 예약 실행 모두 `instrument_retry_backoff_cooldown`으로 skip됐고 item retry deadline `2026-12-04T12:40:13.026Z`가 남아 있다. 두 번째 응답의 scope recheck `retryAfterSeconds=2`에도 같은 실행이 provider 작업으로 이어지지 않았다. `22:07:38Z` KR coverage는 여전히 eligible/snapshot 2,336, fresh 0, stale 2,336, missing/invalid 0, latestFetchedAt `2026-11-30T17:19:45.755Z`다. 인증 journal의 15분/5행 및 후속 5분/5행 조회는 `JOURNAL_READ_TIMEOUT`; 5분/2행 조회는 22:05 실행 근거를 반환했다. 아직 배포된 재조회 코드가 provider 요청을 수행했다는 증거가 없으므로 개선 효과는 미확인이다.
 
 ### 보안 검토 및 남은 위험
 - 새 route는 주식시장 aggregate만 무인증 공개하며 code/name, 내부 automation job, 오류 전문, 비밀정보를 반환하지 않는다. `audit:api-surface` 공개 GET 인증검사가 통과했다. 쿼리 실패 응답은 고정 코드이며 서버 로그에도 상세 오류를 남기지 않는다.
-- 성공 종목을 무기한 skip하는 job 구조는 실제 `attemptedCount=0`의 원인으로 확인해 24시간 후 재조회하도록 수정했다. 개별 stale snapshot과 ledger 항목 대응 및 54건 provider 실패 원인은 아직 확인되지 않는다. 60분 journal 조회는 timeout되어 15분 범위로 축소해야 했다.
+- 성공 종목을 무기한 skip하는 job 구조는 실제 `attemptedCount=0`의 원인으로 확인해 24시간 후 재조회하도록 수정했고 OCI에 배포했다. 운영 scope cooldown이 계속 skip되며 latest coverage가 갱신되지 않아 새 동작은 아직 입증되지 않았다. 개별 stale snapshot과 ledger 항목 대응 및 54건 provider 실패 원인도 미확인이다. journal 조회 범위에 따라 timeout이 반복된다.
 - 로컬 test webhook 노출은 프로젝트 변경/서비스 배포와 별도의 credential 복구 조치가 남아 있다.
 
 ### 다음 개선
-- 다음 단계로 이 수정분을 커밋·배포하고 timer의 예약 job에서 provider attempted 수 및 KR/US coverage freshness를 확인한다. 54개 failed item의 예정 retry `2026-12-04T12:40:13.026Z` 후 실패 감소도 비교한다. 수동 전체 refresh POST는 호출하지 않는다.
+- 다음 timer scope recheck 및 `2026-12-04T12:40:13.026Z` item retry deadline 이후 제한된 journal GET과 KR/US coverage를 재확인해 provider attempted/success/failure 수와 freshness 변화를 확인한다. 수동 전체 refresh POST는 호출하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-004
 - 성과 판정: PARTIAL
-- 근거: 운영 job 15가 success 7,293/deferred failure 54/pending 0으로 provider 호출 0건 종료된 사실과 영구 success skip 코드를 확인했다. 24시간 성공 재조회를 구현하고 progress 회귀 테스트를 추가했다. 운영 freshness 개선은 배포 후 확인한다.
+- 근거: 운영 job 15가 success 7,293/deferred failure 54/pending 0으로 provider 호출 0건 종료된 사실과 영구 success skip 코드를 확인했다. 24시간 성공 재조회를 구현하고 progress 회귀 테스트를 추가했으며 commit `7f7104b32dea08e3e6f3faba79e54c19e2e0489e`/OCI run `47212149410`으로 활성화 및 production SHA를 검증했다. cooldown skip 뒤 coverage가 기존과 같아 운영 효과는 관측 중이다.
 - 재발 자동 감지: coverage API·progress repository tests 및 인증 service journal에서 attempted/deferred counts 확인.
 - 남은 위험: KR 전체 2,336 snapshot은 여전히 stale이며 item별 provider 오류 분포는 모른다. 24시간 refresh fix가 로컬 전체 검증을 통과했지만 아직 배포되지 않았다. retry deadline `2026-12-04T12:40:13.026Z`도 미도래다.
 
