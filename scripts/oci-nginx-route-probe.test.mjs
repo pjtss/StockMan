@@ -14,11 +14,11 @@ function createRequest({ health = { status: "ok" }, healthStatus = 200, page = h
 }
 
 describe("OCI Nginx route probe", () => {
-  it("checks health and the active release commit through the localhost vhost", async () => {
+  it("checks health and the active release commit through the canonical Stockman vhost", async () => {
     const request = createRequest();
     await expect(probeNginxStockmanRoute({ expectedCommit, request })).resolves.toEqual({ ok: true, commit: expectedCommit });
-    expect(request).toHaveBeenNthCalledWith(1, "http://127.0.0.1/api/health", { host: "localhost" });
-    expect(request).toHaveBeenNthCalledWith(2, "http://127.0.0.1/health-check", { host: "localhost" });
+    expect(request).toHaveBeenNthCalledWith(1, "http://127.0.0.1/api/health", { host: "stockman.r-e.kr" });
+    expect(request).toHaveBeenNthCalledWith(2, "http://127.0.0.1/health-check", { host: "stockman.r-e.kr" });
   });
 
   it("fails safely when the health endpoint is unavailable or degraded", async () => {
@@ -50,7 +50,7 @@ describe("OCI Nginx route probe", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it("sends the localhost Host header to the selected local virtual server", async () => {
+  it("sends the canonical Host header to the selected local virtual server", async () => {
     let receivedHost = "";
     const server = createServer((request, response) => {
       receivedHost = request.headers.host ?? "";
@@ -61,9 +61,9 @@ describe("OCI Nginx route probe", () => {
     await once(server, "listening");
     const address = server.address();
     try {
-      const response = await requestText(`http://127.0.0.1:${address.port}/api/health`, { host: "localhost" });
+      const response = await requestText(`http://127.0.0.1:${address.port}/api/health`, { host: "stockman.r-e.kr" });
       expect(response).toEqual({ statusCode: 200, body: "ok" });
-      expect(receivedHost).toBe("localhost");
+      expect(receivedHost).toBe("stockman.r-e.kr");
     } finally {
       server.close();
       await once(server, "close");

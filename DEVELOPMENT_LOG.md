@@ -1,36 +1,38 @@
 ## [2026-12-03] OCI Nginx 기본 vhost 경유 readiness probe
 
 ### 목표
-- `nginx -t` 성공만으로 요청 라우팅을 입증할 수 없는 공백을 줄이고, 활성 Nginx의 `Host: localhost` 요청이 현재 release의 health와 commit을 반환하는지 배포 중 기록한다.
+- `nginx -t` 성공만으로 요청 라우팅을 입증할 수 없는 공백을 줄이고, 활성 Nginx의 정식 운영 Host 요청이 현재 release의 health와 commit을 반환하는지 배포 중 기록한다.
 
 ### 반영
 - OCI runs `47037203310` 및 `47044597082` 모두 activation의 Nginx 구문 검사는 통과했지만 `conflicting server name "_" on 0.0.0.0:80, ignored` 경고를 남겼다. NGINX 공식 [server names 문서](https://nginx.org/en/docs/http/server_names.html)는 `_`가 catch-all 이름이 아니며 기본 vhost는 `listen default_server`에서 선택된다고 설명한다.
-- `scripts/oci-nginx-route-probe.mjs`를 추가해 Nginx localhost 경유 `/api/health`가 HTTP 200/status=ok인지, `/health-check` HTML의 commit이 해당 archive의 `build-info.json` SHA와 일치하는지 확인한다. 응답 본문·내부 오류는 기록하지 않고 제한된 reason code만 출력한다.
+- 첫 반영 `71e05c4b`의 Deploy OCI run `47048565558`은 전체 검증·activation 성공으로 완료됐지만 loopback `Host: localhost` probe가 status 실패를 반환했다. 공개 운영 `https://stockman.r-e.kr/api/health`와 `/health-check`는 HTTP 200 및 commit `71e05c4b7becc39a890b8d7d23b23b471dab86df`를 반환했다. 앱은 정상이며 probe의 Host가 정식 vhost와 다름을 확인해 보정했다.
+- `scripts/oci-nginx-route-probe.mjs`가 Nginx loopback에서 `Host: stockman.r-e.kr`로 `/api/health` HTTP 200/status=ok 및 `/health-check`의 commit이 해당 archive의 `build-info.json` SHA와 일치하는지 확인한다. 응답 본문·내부 오류는 기록하지 않고 제한된 reason code만 출력한다.
 - activation은 Nginx reload 후 probe를 best-effort 실행한다. probe 실패 시 구체적인 경고를 남기고 이미 readiness를 통과한 release는 유지한다. OCI archive 패키징과 activation regression gate에 helper를 포함했다.
 - `deploy/oci/README.md`, `docs/ERROR_HANDLING.md`, 기존 Nginx 성능 기록에 probe 절차와 범위 한계를 반영한다.
 
 ### 검증
-- `npx vitest run scripts/oci-nginx-route-probe.test.mjs`: 6 tests passed. Local HTTP integration case가 `Host: localhost` 헤더 전달을 확인한다.
+- `npx vitest run scripts/oci-nginx-route-probe.test.mjs`: 6 tests passed. 정식 `Host: stockman.r-e.kr` 전달을 확인한다.
 - `node scripts/test-oci-activation-preflight.mjs`: OCI activation recovery/readiness smoke 통과.
-- `npm run deploy:verify`: 통과. build, standalone runtime 및 Chrome desktop/mobile smoke, 306 test files passed/1 skipped, 1,820 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates 포함.
+- Host 보정 후 `npm run deploy:verify`: 통과. build, standalone runtime 및 Chrome desktop/mobile smoke, 306 test files passed/1 skipped, 1,820 tests passed/3 skipped, typecheck, docs/API/security/KIS/cron gates 포함.
+- 첫 재검증은 log delivery status가 docs checker의 정규 표기(미실행/완료/실패/차단)를 포함하지 않아 `docs:check`에서 중단했다. 상태 문구를 `미실행`으로 수정한 뒤 전체 `npm run deploy:verify`를 다시 실행해 통과했다.
 - 직전 code deployment [OCI run 47044597082](https://github.com/pjtss/StockMan/actions/runs/47044597082)은 Verify/Package/Upload/Activate 성공, Flyway V186 up-to-date, export cache 10개 예열 완료. 같은 run에서 Nginx server-name 경고가 다시 나타나 이 probe를 추가했다.
-- `docs:check`: 통과. 전체 검증이 변경된 코드·문서를 포함한다.
+- `docs:check`: 보정 후 전체 검증에서 통과.
 
 ### 보안 검토
 - probe는 loopback의 두 GET만 보내며 인증 헤더·자격증명·요청 본문을 전송하지 않는다. health HTML은 메모리에서 commit 문자열만 비교하고 응답 내용이나 오류 메시지를 로그하지 않는다.
 
 ### 다음 개선
-- 다음 OCI activation log에서 `Nginx route probe passed`와 build commit 일치를 확인한다. `Host: localhost` 확인은 공용 HTTPS/load balancer 경로 전체를 입증하지 않으므로, public domain probe는 운영 hostname과 허용된 ingress 주소가 확인될 때 별도로 검증한다.
+- 다음 OCI activation log에서 `Nginx route probe passed`와 build commit 일치를 확인한다. 정식 Host를 지정한 loopback 검사는 공용 HTTPS/load balancer의 TLS 및 외부 경로 자체를 검사하지 않는다.
 - 반복 중인 server-name 경고의 실제 설정 파일/default server 선택을 원격에서 secret 노출 없이 식별한 뒤 구성 변경 필요성을 결정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-008
 - 성과 판정: IMPROVED
 - 근거: 설정 구문 검사와 앱 loopback readiness 사이에 있던 Nginx vhost 경로 공백을 재현 가능한 6개 단위 테스트 및 activation probe로 보완했다. 실제 OCI에서 새 경고 해소 여부는 배포 후 관찰한다.
-- 남은 위험: `server_name _` 경고 원인 구성은 수정하지 않았고 probe는 localhost host만 검사한다.
+- 남은 위험: `server_name _` 경고 원인 구성은 수정하지 않았다. 정식 Host probe는 다음 배포 후 확인한다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 커밋·푸시·배포 미실행(검증 통과, 원격 상태 확인 후 순차 실행 예정). 직전 배포 `f0d80a18` / OCI run `47044597082`는 activation 성공 및 Flyway V186 up-to-date를 확인했다.
+- 커밋·푸시·배포: 첫 반영 `71e05c4b` push 및 run `47048565558` 성공; Flyway V186 up-to-date, public `/api/health` HTTP 200/status=ok 및 적용 SHA를 확인했다. run의 Nginx probe가 localhost Host 불일치를 감지했다. 정식 Host 보정 commit 생성, 검증 통과. 원격 `oci` 선행 daytrade commit `3cf9928b`를 반영해 재검증했으며 push/재배포 미실행(순차 진행 예정).
 
 ## [2026-12-03] 단타 60분 EMA 후보 선조회 한도
 

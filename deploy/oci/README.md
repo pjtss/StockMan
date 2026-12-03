@@ -124,7 +124,7 @@ sudo systemctl enable --now nginx
 sudo systemctl reload nginx
 ```
 
-`nginx-stockman.conf`에는 종목 마스터 파일 업로드를 위해 `client_max_body_size 20m`이 설정되어 있습니다. 기존 운영 서버에 이미 설정 파일이 설치되어 있다면 파일을 다시 복사한 뒤 `nginx -t`와 `systemctl reload nginx`를 실행해야 합니다. OCI activation은 reload 뒤 `Host: localhost`로 Nginx의 `/api/health`와 `/health-check`를 조회해 health 및 release commit을 확인합니다. 실패는 운영 로그에 reason code 경고로 남으며 이미 readiness를 통과한 release는 유지됩니다. 이 probe는 공용 HTTPS/load balancer 경로를 대신 확인하지 않습니다.
+`nginx-stockman.conf`에는 종목 마스터 파일 업로드를 위해 `client_max_body_size 20m`이 설정되어 있습니다. 기존 운영 서버에 이미 설정 파일이 설치되어 있다면 파일을 다시 복사한 뒤 `nginx -t`와 `systemctl reload nginx`를 실행해야 합니다. OCI activation은 loopback Nginx에 `Host: stockman.r-e.kr`를 지정해 `/api/health`와 `/health-check`를 조회하고 health 및 release commit을 확인합니다. 실패는 운영 로그에 reason code 경고로 남으며 이미 readiness를 통과한 release는 유지됩니다. 이 probe는 공용 HTTPS/load balancer 경로를 대신 확인하지 않습니다.
 
 `conflicting server name "_" ... ignored` 경고가 나오면 `server_name _`가 catch-all이라고 가정하지 마십시오. NGINX의 기본 vhost는 `listen default_server`로 결정됩니다([공식 문서](https://nginx.org/en/docs/http/server_names.html)). 원격 설정의 기본 서버와 중복 이름 출처를 확인한 뒤 변경하십시오. 기존 기본 site는 선택된 vhost를 식별하기 전 자동 비활성화하지 않습니다.
 

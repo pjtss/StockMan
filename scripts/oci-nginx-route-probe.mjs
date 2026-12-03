@@ -5,9 +5,10 @@ import { fileURLToPath } from "node:url";
 
 const HEALTH_URL = "http://127.0.0.1/api/health";
 const HEALTH_PAGE_URL = "http://127.0.0.1/health-check";
+const STOCKMAN_HOST = "stockman.r-e.kr";
 const EXPECTED_COMMIT_PATTERN = /^[0-9a-f]{40}$/i;
 
-export function requestText(url, { host = "localhost", timeoutMs = 8_000 } = {}) {
+export function requestText(url, { host = STOCKMAN_HOST, timeoutMs = 8_000 } = {}) {
   return new Promise((resolve, reject) => {
     const request = http.get(url, {
       headers: { host },
@@ -30,7 +31,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
 
   let healthResponse;
   try {
-    healthResponse = await request(HEALTH_URL, { host: "localhost" });
+    healthResponse = await request(HEALTH_URL, { host: STOCKMAN_HOST });
   } catch {
     return { ok: false, reason: "health_request_failed" };
   }
@@ -48,7 +49,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
 
   let healthPageResponse;
   try {
-    healthPageResponse = await request(HEALTH_PAGE_URL, { host: "localhost" });
+    healthPageResponse = await request(HEALTH_PAGE_URL, { host: STOCKMAN_HOST });
   } catch {
     return { ok: false, reason: "health_page_request_failed" };
   }
