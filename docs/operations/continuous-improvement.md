@@ -79,8 +79,8 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 수정할 코드·문서·테스트: `scripts/oci-nginx-route-probe.mjs`, Vitest, OCI 오류 처리, 개발 로그.
 - 재발 자동 감지 방법: 8개 unit/integration tests가 streamed SHA, mismatch, missing label, wrong redirect 및 degraded health를 확인하고 activation preflight가 helper 배포를 검증한다.
 - 배포 후 비교할 지표: `Nginx route probe passed` commit, health status, Flyway version.
-- 상태: IMPLEMENTED
-- 남은 위험: parser 보정은 다음 OCI activation run에서 확인해야 한다. 반복된 Nginx server-name warning은 조사 대상이다.
+- 상태: OBSERVING
+- 남은 위험: OCI run `47064711889`에서 redirect, HTTPS health 및 streamed SHA probe 통과를 확인했다. 반복된 Nginx server-name warning의 실제 구성 원인은 조사 대상이다.
 
 ### CI-2026-12-03-008 — OCI Nginx 기본 vhost 선택 검증
 

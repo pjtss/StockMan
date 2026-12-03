@@ -6,9 +6,9 @@
 - **추가 운영 결과**: Deploy OCI runs `47048565558`, `47053921990`, `47059516789`는 activation 성공으로 끝났다. 공개 HTTP vhost는 HTTPS로 301 redirect하고 canonical HTTPS health는 200/status=ok와 운영 commit을 반환했다. 세 번째 run은 health page SHA 추출만 실패했다.
 - **수정 위치**: `scripts/oci-nginx-route-probe.mjs`가 Nginx loopback에 정식 `Host: stockman.r-e.kr`를 보내 정확한 HTTPS redirect를 확인한 뒤 public HTTPS `/api/health`와 `/health-check`의 health 및 build commit SHA를 archive `build-info.json`과 비교한다. Next.js streamed response에서 `커밋` label 뒤 512자 안의 SHA를 추출한다. activation은 Nginx reload 이후 이를 실행하고 실패 시 reason code 경고만 남긴 채 정상 release를 유지한다.
 - **검증 결과**: `scripts/oci-nginx-route-probe.test.mjs`의 redirect·stream SHA·health·wrong vhost·commit mismatch 및 실제 local HTTP Host 전달 8 tests 통과. `node scripts/test-oci-activation-preflight.mjs` 통과.
-- **운영 확인**: 다음 OCI run에서 `Nginx route probe passed: commit=<SHA>`와 archive build SHA 일치를 확인한다. probe는 loopback HTTP redirect와 canonical public HTTPS 경로를 연결해 확인한다.
+- **운영 확인**: OCI run `47064711889`에서 `Nginx route probe passed: commit=f3b8ddddcc54c393107e503a55c452420ae2869c`를 확인했다. Flyway V186은 최신이고 운영 `/api/health`는 HTTP 200/status=ok, health page SHA도 배포 commit과 일치한다. probe는 loopback HTTP redirect와 canonical public HTTPS 경로를 연결해 확인한다.
 - **수동 진단**: 원격 구성 조사 시 `nginx -T` 출력에서 port 80 `listen ... default_server`와 `server_name`을 확인하되 전체 설정에는 내부 값이 포함될 수 있으므로 원문 전체를 ticket/log에 복사하지 않는다. 현재 활성 server block이 확인되기 전에는 distro 기본 site를 자동 비활성화하지 않는다.
-- **남은 위험**: 기존 중복 server name 설정은 변경하지 않았으며 실제 public domain/ingress 요청 경로는 별도 확인이 필요하다.
+- **남은 위험**: 기존 중복 server name 설정은 변경하지 않았다. loopback redirect와 canonical public HTTPS 응답을 확인했으나 일반 사용자 네트워크 경로는 별도 관찰 대상이다.
 
 ## OCI 배포 게이트에서 Windows 경로를 고정한 테스트 실패 (2026-12-03)
 

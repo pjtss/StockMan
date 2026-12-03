@@ -14,22 +14,22 @@
 ### 검증
 - `npx vitest run scripts/oci-nginx-route-probe.test.mjs`: 8 tests passed.
 - 전체 `npm run deploy:verify` 통과: build, standalone runtime/Chrome smoke, 306 test files passed/1 skipped, 1,822 tests passed/3 skipped, typecheck 및 docs/API/security/KIS/cron gates.
-- 운영 HTTPS `/api/health`: HTTP 200/status=ok. `/health-check` streamed payload에서 commit `b9c41ad99237ed4b8005c15d0e8108f2e587ceb4` 확인.
+- 운영 OCI run `47064711889`: Nginx route probe가 SHA `f3b8ddddcc54c393107e503a55c452420ae2869c`와 일치해 통과했다. Flyway V186 up-to-date, public export 10종 warm 완료. 운영 HTTPS `/api/health` HTTP 200/status=ok와 `/health-check` streamed SHA도 같은 commit이다.
 
 ### 보안 검토
 - loopback redirect 및 public HTTPS GET 세 건만 수행한다. 인증 헤더, 자격증명, 본문을 보내지 않으며 response body는 로그에 노출하지 않는다.
 
 ### 다음 개선
-- 재배포 run에서 `Nginx route probe passed`가 archive build SHA와 일치하는지 확인한다. Nginx `server_name "_"` warning 자체의 실제 구성 원인은 별도 점검이 필요하다.
+- Nginx `server_name "_"` warning 자체의 실제 구성 원인은 별도 점검이 필요하다. 다음 배포에서도 route probe 결과를 지속 관찰한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-03-011
 - 성과 판정: IMPROVED
 - 근거: 3회 운영 run에서 관찰한 Host, redirect, streamed response 차이를 각각 반영했고 8개 회귀 테스트로 자동 감지한다.
-- 남은 위험: 수정된 SHA parser는 다음 OCI activation에서 확인해야 한다.
+- 남은 위험: SHA parser와 전체 route probe는 OCI run `47064711889`에서 통과했다. 반복된 Nginx server-name warning의 실제 구성 원인은 아직 확인되지 않았다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 코드 변경 전체 검증 통과. streamed SHA parser 변경의 커밋·푸시·재배포 미실행(순차 진행).
+- 커밋·푸시·배포: `f3b8dddd` push 및 Deploy OCI run `47064711889` 성공. route probe와 live health commit 일치, Flyway V186 및 export cache 10종 완료 확인.
 
 ## [2026-12-03] 단타 최신 일봉 기준일 인덱스 조회 최적화
 
