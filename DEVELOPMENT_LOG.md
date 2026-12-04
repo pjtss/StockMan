@@ -1,3 +1,35 @@
+## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
+
+### 목표
+- 일봉 RVOL과 완료된 60분봉 EMA10을 독립 조건으로 유지하면서 공개 KR·US scanner의 US HTTP 504 원인을 개선하고 운영 배포를 확인한다.
+
+### 반영
+- 후보 조회의 전체 기간 집계를 종목별 (market, code, observed_at) 인덱스 기반 LATERAL 최신 1건 조회로 바꿨다. intraday 관측은 최근 7일로 제한하고, 일봉 21개는 별도 bulk query로 조회한다.
+- 신호 조건은 일봉 최신 거래량 / 직전 20개 일봉 평균 거래량이 2 이상이고, 가장 최근 완성된 60분봉 종가가 60분 EMA10 이상인 경우로 각각 판정한다. 후보는 최근 7일 관측 기준 최대 500 보통주이며, 불충분한 데이터는 fail-closed 처리한다.
+- 배포 확인 전 504가 반복돼 SQL을 시간봉 단위 DB 집계로 변경했다. 일봉 RVOL query는 분봉과 별도 유지한다.
+
+### 검증
+- focused tests 11건 통과. 전체 npm run deploy:verify는 312 test files passed/1 skipped, 1,868 tests passed/3 skipped, typecheck, 문서/API/auth/KIS/cron gates, production build와 standalone HTTP/Chrome smoke를 통과했다.
+- 운영 배포 후 KR API: HTTP 200, 2초, coverage 0. US API: HTTP 200, 41초, coverage 316, candidate 0. 두 응답 criteria는 일봉 RVOL≥2 및 완료된 60분봉 종가≥EMA10이었다. 검증시각 2026-12-04T01:08:32Z은 미국 장외·한국 장전이었다. 504는 재현되지 않았으나 41초 응답은 여전히 느리다.
+- 문서 계약을 갖추지 않은 첫 재실행은 docs:check에서 실패했다. 필수 섹션을 보완한 뒤 npm run deploy:verify 전체 게이트를 통과시켰다: dependency audit 취약점 0, OCI activation smoke, 문서/API/auth/KIS/cron gates, production build 및 standalone/Chrome smoke, 312 test files passed/1 skipped, 1,868 tests passed/3 skipped, 추가 node test 1건, typecheck.
+
+### 보안 검토
+- SQL 동적 테이블명은 KR/US 상수에서만 선택되고 ticker 값은 parameterized 배열로 전달된다. 공개 GET은 읽기 전용이며 응답에 사용자 데이터나 자격증명이 포함되지 않는다.
+
+### 다음 개선
+- 정규장에 US latency와 coverage를 다시 측정하고, 응답 지연이 지속되면 read-only DB query timing/EXPLAIN 및 관련 인덱스를 확인한다. KR은 장중 coverage와 fundamentals snapshot 신선도를 대조한다.
+- 장외/장전 coverage 0 및 candidate 0을 신호 부재로 해석하지 않는다. 이전 504 또는 장시간 응답이 다시 발생하면 해당 실행시간과 safe query diagnostics를 보존한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-006
+- 상태: OBSERVING
+- 성과 판정: PARTIAL
+- 근거: 배포된 US endpoint가 HTTP 200으로 41초에 완료되고 coverage 316을 반환했으며 KR은 2초에 HTTP 200이었다. 이전 US 504는 재현되지 않았다. 검증 시간이 장외·장전이고 US candidate 0, KR coverage 0이므로 장중 신호 탐지와 성능 기준은 추가 확인이 필요하다.
+- 남은 위험: US 응답 41초가 느리고 장중 DB 부하 시 504가 재발할 수 있다. 실제 신호 0건과 운영 데이터 freshness는 이 장외 표본으로 판단할 수 없다.
+
+### 커밋·푸시·배포
+- 배포 상태: 완료. 코드 커밋 8e84ae96676a3d2e380f0e5e090294a786a67ff0와 같은 소스 트리의 trigger commit 3a1c4d4787c9d37c92ea786180d7f31479c7de74가 push됐다. OCI run #1768은 runner 상태가 장시간 갱신되지 않아 취소했고, run #1770은 성공했다. 운영 /health-check에서 trigger SHA를 확인했고 /api/health는 HTTP 200/status=ok를 반환했다. 개발 로그 수정은 이 항목에 이어 기록한다.
+
 ## [2026-12-04] Fundamentals 저장 대기 timeout 및 운영 진행 로그 추가
 
 ### 목표
@@ -53,31 +85,7 @@
 ### 커밋·푸시·배포
 - 보고서 커밋/배포: `1f979922` push 완료, GitHub Actions Deploy OCI #1773 성공. 운영 `/manuals/operations/sec-risk-review-rvol-ge2-60m-20261204.md`가 UTF-8 Markdown HTTP 200이며 `/api/health`도 HTTP 200/status=ok로 확인했다. 운영 KR·US refresh/worker lock은 배포 전 비어 있었고 US/NAS·NYS·AMS 최신 cache date는 2026-12-02다. 개선 로그 반영분도 같은 검증·배포 절차로 반영한다.
 
-## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
-
-### 목적·범위
-- 배포된 KR·US 공개 스캐너의 실제 운영 응답을 확인하고 US HTTP 504 원인을 좁힌다.
-
-### 근본 원인·변경
-- 최초 개선 후에도 US 요청이 504였고 KR은 HTTP 200/coverage 0이었다. 후보 선정이 전체 적격 universe와 기간 내 관측을 조인한 뒤 ticker별 MAX/GROUP BY를 계산해 대량 관측 범위를 집계하는 구조임을 확인했다.
-- `app/api/scan/intraday-rvol-ema10/route.ts` 후보 선정은 적격 각 종목에서 `(market, code, observed_at)` 인덱스를 이용하는 LATERAL 최신 1건 조회로 교체했다. 직전 변경에서 분봉을 최근 7일로 제한하고 일봉 21개는 별도 bulk 조회한다. 일봉 RVOL≥2와 60분 EMA10 조건은 유지한다.
-- 영향: 최근 7일 내 실제 관측이 있는 보통주 중 최신 관측 순 500종목을 후보로 삼는다. 10개 완성 시간봉 확보에 부족한 종목은 기존 fail-closed 조건으로 제외한다.
-
-### 검증·보안·배포
-- focused 테스트 10개 통과. `npm run deploy:verify` 통과: 312 test files passed/1 skipped, 1,868 tests passed/3 skipped, typecheck, documentation/API/auth/KIS/cron gates, production build, standalone HTTP/Chrome smoke.
-- SQL 동적 테이블명은 KR/US 상수 선택이고 입력 ticker 값은 parameterized unnest 배열이다. 공개 GET은 읽기 전용이며 사용자 정보·자격증명 응답은 없다.
-- 커밋·푸시·OCI 배포 및 운영 재검증 결과는 배포 이후 이 항목에 추가한다.
-
-### 재발 감지·잔여 위험
-- 정규장 운영 API에서 응답 HTTP/status와 latency, market coverage, criteria를 재확인한다. 이전 504는 aggregate-query 계획과 DB 부하 모두의 영향을 받을 수 있어 새 SQL 배포만으로 해소됐다고 단정하지 않는다.
-- 정규장 결과 검증 시 적격 universe coverage가 0이면 API 내부 관측 coverage와 함께 해석하고, 504가 지속되면 read-only DB EXPLAIN/실행시간 및 운영 DB 인덱스 상태를 확인한다.
-
-### 개선 과제
-- 개선 과제 ID: CI-2026-12-04-006
-- 상태: IMPLEMENTED (배포 확인 대기)
-- 성과 판정: PARTIAL
-- 근거: 운영 US 요청에서 504 재현, KR HTTP 200/coverage 0 확인. 후보 전체 집계를 per-instrument indexed latest-row lookup으로 바꿨다. 검증 실행 결과 위 기록 참조.
-- 다음 조치: 신규 SHA 배포 뒤 US API 응답 및 latency를 재측정하고 health SHA를 확인한다.## [2026-12-04] KR fundamentals 전체 신선도 집계 및 오래된 진단 문서 정정
+## [2026-12-04] KR fundamentals 전체 신선도 집계 및 오래된 진단 문서 정정
 
 ### 목표
 - 운영 KR fundamentals stale coverage를 공식 보통주 전체 기준으로 측정하고, 제거된 admin/debug API 안내를 현재 코드와 일치시킨다. 실제 partial-job 재개 결과를 확인한 뒤 장기 성공 항목의 신선도 정체를 해소한다.
