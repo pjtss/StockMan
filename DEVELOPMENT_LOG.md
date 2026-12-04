@@ -51,7 +51,7 @@
 - 근거: 52개 종목의 기술·SEC 위험 결과와 운영 상태를 확인했다. US 원천 cache 최신일은 12/02이고 새 보고서의 정식 배포 후 확인은 남아 있다.
 - 남은 위험: SEC는 발행사당 선정 문서 최대 2건 검토이며 전체 공시 실사와 같지 않다. 60분 EMA 계산은 제공된 KIS 이력 범위에 한정된다.
 ### 커밋·푸시·배포
-- 미실행. Linux 전체 검증과 현재 운영 health/idle lock 확인 완료. 보고서·JSON·인덱스·이 로그만 순차 커밋/푸시하고 배포 후 적용 버전·health를 재검증한다.
+- 보고서 커밋/배포: `1f979922` push 완료, GitHub Actions Deploy OCI #1773 성공. 운영 `/manuals/operations/sec-risk-review-rvol-ge2-60m-20261204.md`가 UTF-8 Markdown HTTP 200이며 `/api/health`도 HTTP 200/status=ok로 확인했다. 운영 KR·US refresh/worker lock은 배포 전 비어 있었고 US/NAS·NYS·AMS 최신 cache date는 2026-12-02다. 개선 로그 반영분도 같은 검증·배포 절차로 반영한다.
 
 ## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 
