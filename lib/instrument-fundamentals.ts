@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { instrumentFundamentalHistory, instrumentFundamentalSnapshots, krCommonStockUniverse, usCommonStockUniverse } from "@/lib/schema";
 import { fetchKrPriceDetail } from "@/lib/kis-kr-price-detail";
@@ -15,6 +15,8 @@ const FETCH_CONCURRENCY = 8;
 const WRITE_BATCH_SIZE = 200;
 const WRITE_QUEUE_CAPACITY = 2;
 const MAX_FAILURE_SAMPLES = 100;
+const WRITE_LOCK_TIMEOUT = "10s";
+const WRITE_STATEMENT_TIMEOUT = "60s";
 
 type Instrument = { market: string; code: string; name: string };
 type FundamentalsRow = {
@@ -32,6 +34,11 @@ type RefreshOptions = {
   instruments?: Array<Pick<Instrument, "market" | "code">>;
   onProgress?: (progress: Progress) => void | Promise<void>;
 };
+
+async function configureFundamentalsWriteTimeout(tx: { execute(query: SQL): Promise<unknown> }) {
+  await tx.execute(sql`SELECT set_config('lock_timeout', ${WRITE_LOCK_TIMEOUT}, true)`);
+  await tx.execute(sql`SELECT set_config('statement_timeout', ${WRITE_STATEMENT_TIMEOUT}, true)`);
+}
 
 function finiteNumber(value: unknown): number | null {
   if (value == null || String(value).trim() === "") return null;
@@ -244,6 +251,7 @@ async function executeInstrumentFundamentalsRefresh(options: RefreshOptions = {}
     let lastError: unknown;
     for (let attempt = 1; attempt <= 3; attempt++) try {
       await db.transaction(async (tx) => {
+        await configureFundamentalsWriteTimeout(tx);
         if (batch.length) {
           const succeeded = batch.map(({ market, code, name }) => ({ market, code, name }));
           await tx.insert(instrumentFundamentalHistory).values(batch.map((row) => ({ ...row, observedAt, fetchedAt: observedAt })))
@@ -259,23 +267,30 @@ async function executeInstrumentFundamentalsRefresh(options: RefreshOptions = {}
       lastError = error;
       if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 250));
     }
-    if (lastError) databaseFailure = { errorCode: "DATABASE_CONNECTION_FAILED" };
+    const databaseWriteErrorCode = lastError && typeof lastError === "object" && "code" in lastError
+      && ["57014", "55P03"].includes(String((lastError as { code?: unknown }).code))
+      ? "DATABASE_WRITE_TIMEOUT"
+      : "DATABASE_CONNECTION_FAILED";
+    if (lastError) databaseFailure = { errorCode: databaseWriteErrorCode };
     if (batch.length && !lastError) {
       savedCount += batch.length;
       for (const row of batch) { const counts = marketCounts.get(row.market); if (counts) counts.savedCount += 1; }
     }
     if (lastError && batch.length) {
-      databaseFailure = { errorCode: "DATABASE_CONNECTION_FAILED" };
+      databaseFailure = { errorCode: databaseWriteErrorCode };
       failureCount += batch.length;
-      failureCodeCounts.DATABASE_CONNECTION_FAILED = (failureCodeCounts.DATABASE_CONNECTION_FAILED ?? 0) + batch.length;
+      failureCodeCounts[databaseWriteErrorCode] = (failureCodeCounts[databaseWriteErrorCode] ?? 0) + batch.length;
       for (const row of batch) {
         failedInstrumentKeys.add(`${row.market}:${row.code}`);
         failureCodeCountsByMarket[row.market] ??= {};
-        failureCodeCountsByMarket[row.market].DATABASE_CONNECTION_FAILED = (failureCodeCountsByMarket[row.market].DATABASE_CONNECTION_FAILED ?? 0) + 1;
-        failureAggregator.record(row.market, "DATABASE_CONNECTION_FAILED");
-        if (failures.length < MAX_FAILURE_SAMPLES) failures.push({ market: row.market, code: row.code, error: "DATABASE_CONNECTION_FAILED" });
+        failureCodeCountsByMarket[row.market][databaseWriteErrorCode] = (failureCodeCountsByMarket[row.market][databaseWriteErrorCode] ?? 0) + 1;
+        failureAggregator.record(row.market, databaseWriteErrorCode);
+        if (failures.length < MAX_FAILURE_SAMPLES) failures.push({ market: row.market, code: row.code, error: databaseWriteErrorCode });
       }
-      await db.transaction(async (tx) => markFundamentalBatchInTransaction(tx, progress.jobId, [], batch.map((row) => ({ market: row.market, code: row.code, name: row.name, errorCode: "DATABASE_CONNECTION_FAILED" })))).catch(() => undefined);
+      await db.transaction(async (tx) => {
+        await configureFundamentalsWriteTimeout(tx);
+        await markFundamentalBatchInTransaction(tx, progress.jobId, [], batch.map((row) => ({ market: row.market, code: row.code, name: row.name, errorCode: databaseWriteErrorCode })));
+      }).catch(() => undefined);
     }
     if (batchFailures.length && !lastError) persistedFailureCount += batchFailures.length;
     dbWriteDurationMs += performance.now() - writeStarted;

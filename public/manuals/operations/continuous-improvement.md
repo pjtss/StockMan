@@ -111,6 +111,33 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 상태: IMPROVING
 - 남은 위험: focused/full local verification 통과했으나 운영 미배포다. 배포 후 lock-free RUNNING row가 자동 정리되고 US refresh가 이어지는지 입증해야 한다. 운영 US 3,547 stale 항목과 54개 provider failure는 재개 후에도 일부 남을 수 있으며 응답 journal이 넓은 시간창에서 timeout될 수 있다.
 
+### CI-2026-12-04-006 — 공개 스캐너 집계 쿼리 비용 축소
+
+- 발견일: 2026-12-04
+- 영역/API: `GET /api/scan/intraday-rvol-ema10`
+- 문제와 사용자 영향: US 스캐너 응답이 HTTP 504를 반환하고 KR 응답은 HTTP 200이어도 coverage가 0이었다.
+- 측정 근거: 운영 공개 GET에서 US 504, KR 200/coverage 0을 확인했다. 후보 선정은 적격 universe와 기간 관측을 전체 집계하고 있었다.
+- 근본 원인: 7일 분봉 후보를 먼저 축소하지 않고 기간 관측 전체를 ticker별 MAX/GROUP BY 집계했다.
+- 수용 기준: 최근 7일 관측을 적격 종목별 indexed latest-row lookup으로 최대 500개까지 좁히고 기존 EMA/RVOL 판정은 유지한다.
+- 수정할 코드·문서·테스트: scan route, focused tests, DEVELOPMENT_LOG.
+- 재발 자동 감지 방법: route tests와 전체 deployment verification, 운영 KR/US status·latency·criteria를 확인한다.
+- 상태: OBSERVING
+- 남은 위험: production 재측정 대기.
+
+### CI-2026-12-04-007 — fundamentals DB wait timeout과 progress logging
+
+- 발견일: 2026-12-04
+- 영역/API: `instrument-fundamentals` DB persistence, `/api/cron/instrument-fundamentals`, dedicated systemd journal
+- 문제와 사용자 영향: 운영 US coverage 4,957/5,011 fresh 후 남은 54건이 6분 이상 정체했고 refresh automation은 RUNNING이었다. 제한된 journal 창은 비어 있었고 coverage GET에서 502가 한 차례 관측됐다.
+- 측정 근거: `2026-12-04T00:11:25.961Z` 이후 `00:18:41Z`까지 coverage 변동이 없었다. API health는 재확인 시 200. 실행이 DB write, provider fetch 또는 후처리 중 어디서 기다렸는지 확정할 수는 없었다.
+- 근본 원인: batch transaction에는 transaction-local `statement_timeout`/`lock_timeout`이 없고 cron route는 이미 구현된 progress callback을 연결하지 않아 장시간 wait 원인을 분리할 운영 증거가 부족했다.
+- 수용 기준: fundamentals batch transaction만 lock 10초, statement 60초 timeout을 두고 초과 batch는 rollback/재시도/종목 실패로 기록한다. 100종목 진행 상태와 timing counters를 journal에 남긴다.
+- 공식 근거: PostgreSQL [`statement_timeout`/`lock_timeout`](https://www.postgresql.org/docs/current/runtime-config-client.html) 및 transaction-local [`set_config`](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET) 문서.
+- 수정할 코드·문서·테스트: fundamentals writer, cron route, regression tests, 운영 runbook, `ERROR_HANDLING.md`, `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: focused/full verification에서 transaction-local timeout 설정과 progress log 연결을 검사하고, 배포 후 coverage aggregate·health latency·timer journal을 관찰한다.
+- 상태: IMPLEMENTED (검증·배포 대기)
+- 남은 위험: 실제 wait 원인은 미확정. 별도 provider failure 및 durable ledger 재시도는 남을 수 있다.
+
 ### CI-2026-12-03-011 — OCI health page streamed SHA 판독
 
 - 발견일: 2026-12-03

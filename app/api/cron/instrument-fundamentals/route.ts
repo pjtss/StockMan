@@ -63,7 +63,11 @@ export async function POST(request: Request) {
     if (latestStatus === "RUNNING" && latest?.id != null) {
       await failOrphanedInstrumentFundamentalRun(latest.id);
     }
-    const result = await withAutomationRun("instrument-fundamentals", () => refreshInstrumentFundamentalsUnderLock());
+    const result = await withAutomationRun("instrument-fundamentals", () => refreshInstrumentFundamentalsUnderLock({
+      onProgress: (progress) => {
+        console.info("[API /cron/instrument-fundamentals] progress:", JSON.stringify(progress));
+      },
+    }));
     return NextResponse.json(result);
   } finally {
     await lease.release();

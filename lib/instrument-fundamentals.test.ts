@@ -9,8 +9,10 @@ const state = vi.hoisted(() => ({
   snapshotRows: [] as Array<Record<string, unknown>>,
   snapshotSet: null as Record<string, unknown> | null,
   transactionCount: 0,
+  transactionTimeoutQueries: [] as unknown[],
   insertAttemptCount: 0,
   failSnapshotWrites: false,
+  snapshotWriteErrorCode: "ECONNREFUSED",
   fromIndex: 0,
   progressJobId: 1,
   progressItems: [] as Array<{ market: string; code: string; name: string }>,
@@ -33,11 +35,11 @@ vi.mock("@/lib/db", () => ({
             state.insertAttemptCount++;
             state.snapshotRows.push(...rows);
             state.snapshotSet = config.set;
-            if (state.failSnapshotWrites) throw Object.assign(new Error("database unavailable"), { code: "ECONNREFUSED" });
+            if (state.failSnapshotWrites) throw Object.assign(new Error("database unavailable"), { code: state.snapshotWriteErrorCode });
           },
         }),
       }),
-      execute: async () => undefined,
+      execute: async (query: unknown) => { state.transactionTimeoutQueries.push(query); return undefined; },
     };
     return {
       select: () => ({ from: () => { const index = state.fromIndex++; return { where: async () => index === 0 ? state.krRows : state.usRows }; } }),
@@ -95,8 +97,10 @@ beforeEach(() => {
   state.snapshotRows = [];
   state.snapshotSet = null;
   state.transactionCount = 0;
+  state.transactionTimeoutQueries = [];
   state.insertAttemptCount = 0;
   state.failSnapshotWrites = false;
+  state.snapshotWriteErrorCode = "ECONNREFUSED";
   state.fromIndex = 0;
   state.progressJobId = 1;
   state.progressItems = [];
@@ -289,5 +293,26 @@ describe("instrument-fundamentals refresh", () => {
     expect(instrumentFundamentalHistory).toBeDefined();
     expect(instrumentFundamentalSnapshots).toBeDefined();
     expect(state.historyRows[0]).toMatchObject({ market: "NAS", code: "AAPL", price: 10, marketCap: 100 });
+    const timeoutStatements = state.transactionTimeoutQueries.map((query: any) => new PgDialect().sqlToQuery(query));
+    expect(timeoutStatements.map(({ sql: query }) => query)).toEqual([
+      "SELECT set_config('lock_timeout', $1, true)",
+      "SELECT set_config('statement_timeout', $1, true)",
+    ]);
+    expect(timeoutStatements.map(({ params }) => params)).toEqual([["10s"], ["60s"]]);
+  });
+
+  it("classifies PostgreSQL lock/query timeout failures for retry observability", async () => {
+    state.failSnapshotWrites = true;
+    state.snapshotWriteErrorCode = "57014";
+
+    const result = await refreshInstrumentFundamentals();
+
+    expect(result).toMatchObject({
+      ok: false,
+      databaseFailure: { errorCode: "DATABASE_WRITE_TIMEOUT" },
+      failureCodeCounts: { DATABASE_WRITE_TIMEOUT: 1 },
+      failureSamples: [{ market: "NAS", code: "AAPL", error: "DATABASE_WRITE_TIMEOUT" }],
+    });
+    expect(state.insertAttemptCount).toBe(3);
   });
 });

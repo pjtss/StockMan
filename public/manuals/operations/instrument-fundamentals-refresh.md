@@ -21,6 +21,8 @@
 
 실행은 공유 `stockman-cron.service`가 아니라 전용 `stockman-fundamentals.timer`/`.service`가 담당한다. timer는 5분마다 모듈의 관리자 설정을 확인하고, 실제 전체 갱신은 전용 oneshot service가 응답을 기다린다. 이로써 긴 시총 갱신이 RSS·캔들 등 다른 cron 요청을 순차 지연시키거나 앞선 300초 curl timeout 뒤 다른 KIS 작업과 겹치는 일을 방지한다. HTTP 대기 제한은 4시간 15분, Nginx의 이 전용 경로는 4시간 25분, systemd 서비스 제한은 4시간 30분이다. 재실행 판정은 automation run 행의 나이만으로 하지 않는다. 모든 cron 시작은 `instrument-fundamentals-refresh` PostgreSQL advisory lock을 먼저 획득하며, lock이 점유됐으면 활성 worker로 보고 건너뛴다. 이전 run이 `RUNNING`이어도 lock을 획득했다면 worker가 종료된 상태이므로 해당 행을 `AUTOMATION_RUN_ORPHANED`로 마감한 뒤 durable item ledger를 재개한다. 따라서 배포/서비스 중단 이후에도 임의의 5시간 대기 없이 다음 timer tick에서 복구하면서 활성 작업과 중복되지 않는다.
 
+각 fundamentals 저장 트랜잭션은 transaction-local `lock_timeout=10s`와 `statement_timeout=60s`를 적용한다. lock 대기나 쿼리가 한도를 넘으면 해당 batch 트랜잭션을 rollback하고 3회 bounded retry 후 해당 종목을 `DATABASE_WRITE_TIMEOUT`으로 표시해 이후 재시도 가능하게 한다. 전용 cron journal에는 종목코드 없이 100종목마다 processed/fetched/saved/failure 수, elapsed와 DB 대기·쓰기 계측을 기록한다. PostgreSQL 공식 문서의 [`lock_timeout`/`statement_timeout`](https://www.postgresql.org/docs/current/runtime-config-client.html)과 transaction-local `set_config(..., true)` 동작을 따른다.
+
 ## 데이터 무결성 규칙
 
 - 빈 문자열·누락·숫자 변환 실패는 `0`이 아니라 `null`이다. 실제 숫자 0은 0으로 보존한다.

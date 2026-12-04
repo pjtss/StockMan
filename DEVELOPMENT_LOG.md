@@ -1,3 +1,32 @@
+## [2026-12-04] Fundamentals 저장 대기 timeout 및 운영 진행 로그 추가
+
+### 목표
+- 배포 후 US fundamentals 갱신 마지막 batch가 오래 정체된 현상을 추가 중단 없이 진단하고, DB 저장이 무기한 대기하지 않도록 한다.
+
+### 반영
+- 운영 공개 coverage는 `2026-12-04T00:11:25.961Z` 이후 `00:18:41Z`까지 4,957/5,011 fresh, 54 stale에서 움직이지 않았다. fundamentals 실행 표시는 RUNNING이었고 제한된 journal 조회는 최근 2분 항목이 없었다. 중간 coverage 502 1회 뒤 `/api/health`는 200이었다. DB writer 정체가 후보이나 실제 대기 지점은 운영 데이터로 확정하지 않았다.
+- fundamentals history/snapshot/progress write와 failure ledger transaction에 transaction-local `lock_timeout=10s`, `statement_timeout=60s`를 적용한다. timeout/lock cancellation은 `DATABASE_WRITE_TIMEOUT`으로 고정 분류하고 기존 bounded retry와 item ledger 재시도에 맡긴다.
+- cron route가 이미 정의된 progress callback을 journal에 연결해 종목코드 없이 매 100종목 처리량과 처리/DB timing counters를 기록한다.
+- 관련 운영 runbook, 오류 대응 문서, 개선 과제 레지스트리를 갱신했다. 기존 문서에 남아 있던 CI-2026-12-04-006 공개 스캐너 항목도 레지스트리에 보완 등록했다.
+
+### 검증
+- `npx vitest run lib/instrument-fundamentals.test.ts app/api/cron/instrument-fundamentals/route.test.ts`: 2개 파일, 23개 테스트 통과. timeout code 분류와 transaction-local 값도 검증한다.
+- 보안 검수: 변경은 transaction-local DB timeout과 숫자 진행량 로그만 추가한다. 종목 식별자·원문 응답·secret 출력 없음.
+- `npm run deploy:verify` 최종 코드 기준 통과: dependency audit 0 vulnerabilities, OCI activation preflight, 312 test files passed/1 skipped, 1,868 tests passed/3 skipped, 1 Node export test, typecheck, docs/API/scope/KIS/Bearer/cron gates, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke.
+
+### 커밋·푸시·배포
+- 상태: 미실행 (검증 완료, 순차 commit/push/배포 대기)
+
+### 다음 개선
+- OCI 재개 뒤 journal progress와 US coverage가 다시 움직이는지 확인하고, timeout 발생 시 기록된 `DATABASE_WRITE_TIMEOUT`과 provider failures를 구분한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-007
+- 상태: IMPLEMENTED (전체 검증 및 운영 배포 확인 대기)
+- 성과 판정: PARTIAL
+- 근거: 35분 이상 4,957 fresh/54 stale 정체와 lock 보유 상태를 관측했으나 실제 대기 지점은 미확정이다. 거래 범위에 한정된 timeout과 운영 진행 로그 코드는 반영했고 focused tests 23개 및 마지막 전체 deployment verification이 통과했다.
+- 커밋·푸시·배포: 미실행
+
 ## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 
 ### 목적·범위
