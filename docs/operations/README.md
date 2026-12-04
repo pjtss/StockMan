@@ -55,7 +55,7 @@
 
 - **국내 스크리너·업종 분석**: `kr-` 접두사의 일자별 결과, 업종 거래대금, RVOL 및 단타 기록. [보통주 RVOL runbook](./kr-common-stock-rvol-under-1t-runbook.md)을 기준으로 재현한다.
 - **미국 후보·시세 분석**: `us-common-stock` 또는 `us-common-stocks` 접두사의 날짜별 Markdown·HTML 결과는 카탈로그에서 검색할 수 있다. CSV·JSON은 각 결과 보고서가 연결하는 원본 산출물로 별도 색인하지 않는다.
-- **미국 RVOL·SEC 공시 리스크**: [2026-12-02 RVOL ≥2·60분 EMA10 이상 164개 티커 보고서](./sec-risk-review-rvol-ge2-60m-20261202.md)와 [원본 스크리닝 JSON](../../data/daily-exports/daytrade-us-rvol-ge2-60m-ema10-2026-12-02.json).
+- **미국 RVOL·SEC 공시 리스크**: [2026-12-02 RVOL ≥2·60분 EMA10 이상 164개 티커 보고서](./sec-risk-review-rvol-ge2-60m-20261202.md)와 [원본 스크리닝 JSON](../../data/daily-exports/daytrade-us-rvol-ge2-60m-ema10-2026-12-02.json). · [2026-12-04 RVOL·유동성·60분 EMA10 SEC 리스크 보고서](./sec-risk-review-rvol-ge2-60m-20261204.md) 및 [재현용 봉 데이터 JSON](./sec-risk-review-rvol-ge2-60m-20261204.json)
 - **색인 제외 경계**: CSV·JSON은 결과 보고서에서 링크로 추적한다. 보고서가 없는 임시 검토표는 이 인덱스에서 키워드 탐색 대상으로 취급하지 않는다. `daily-candles-kr.json`·`daily-candles-us.json` 및 압축본은 2026-11-19 실행 기록의 검증된 당시 snapshot이며, 공개 카탈로그/게시 매뉴얼이 아닌 로컬 재현용 대용량 산출물이다. 최신 운영 데이터로 사용하지 않는다.
 - **희석·SEC 조사**: [2026년 희석 검토 요청](./us-2026-dilution-review-request.md), [SEC filing 색인](./us-2026-dilution-sec-filing-index.md), [희석 조사 harness](./us-equity-dilution-risk-harness.md), [SEC 주식수 자료](./us-smallcap-sec-shares.md)
 - **이벤트·리스크 기록**: `us-smallcap-event-review-*.md`와 `us-*-2026*.md`는 배치 또는 기준일별 기록이다. canonical event-data contract와 리뷰 기준을 먼저 확인한다.

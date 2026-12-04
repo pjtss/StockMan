@@ -30,6 +30,29 @@
 - 근거: 35분 이상 4,957 fresh/54 stale 정체와 lock 보유 상태를 관측했으나 실제 대기 지점은 미확정이다. 거래 범위에 한정된 timeout과 운영 진행 로그 코드는 반영했고 focused tests 23개 및 마지막 전체 deployment verification이 통과했다.
 - commit 후 push와 OCI 배포 대기.
 
+
+## [2026-12-04] 미국 RVOL·유동성·60분 EMA10 SEC 리스크 보고서
+### 목표
+- 일봉 RVOL≥2, 60분봉 종가≥EMA10, 명시적 최소 거래량·거래대금 기준으로 미국 보통주를 추리고 SEC 공시 위험을 요약한다.
+### 반영
+- `docs/operations/sec-risk-review-rvol-ge2-60m-20261204.md`와 계산 입력/봉 갱신시각을 보존한 `docs/operations/sec-risk-review-rvol-ge2-60m-20261204.json`을 추가하고 운영 인덱스에 연결했다.
+- 최신 공통 완료 거래일은 2026-12-02 미국장이다. 활성 보통주 5,011 중 같은 최신일 일봉 4,820개를 평가했고, 20일 평균 거래량 50만주 및 신호일 거래대금 $10m 하한을 1,918개가 통과했다. RVOL≥2 82개 중 KIS 60분 EMA10 상회 조건까지 52개가 통과했다.
+- 52개 SEC CIK 대응을 확인하고 종목별로 최신 관련 주 문서 최대 2건, 총 104건을 공식 SEC 원문에서 대조했다. 종목별 요약·원문 링크는 보고서 표에 기재했다.
+- 로컬의 요약본만 남아 있던 2026-12-02 보고서는 `origin/oci`의 기존 공식 문서에서 원본 전체본(164개 티커 표)을 복원해 로컬에 되돌렸다. 해당 원본은 이 작업의 원격 기준 브랜치에도 보존되어 있다.
+### 검증·보안
+- 읽기 전용 운영 공개 시장 GET, 허용된 KIS 시장 데이터 GET, SEC 공식 공개 GET만 사용했다. 주문·계좌 API를 호출하지 않았고 자격증명/SEC User-Agent 값을 결과물에 쓰지 않았다.
+- 로컬 `npm run docs:check`에서 카탈로그와 UTF-8 및 링크 검사를 통과했다. 최신 원격 기준 커밋 `3a1c4d47`을 반영한 Linux 격리 환경에서 `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 전체를 실행해 dependency audit(취약점 0), OCI preflight, docs/API/KIS/cron 검사, production build·타입검사·54개 정적 페이지, standalone HTTP·11개 JS 청크, Chrome 데스크톱/390px 모바일 smoke, 전체 테스트(312 files, 1,866 passed·4 skipped; 별도 Node 1 passed)를 통과했다. Windows 실행은 standalone trace의 pnpm symlink 생성 `EPERM`으로 종료되어 Linux 결과를 최종 검증으로 사용했다.
+### 다음 개선
+- 2026-12-04 01:08 UTC 인증 진단에서 US/NAS·NYS·AMS 전체 eligible coverage가 12/02이며 refresh/worker lock은 모두 비어 있음을 확인했다. 최신 US run은 `SCHEMA_TABLE_MISSING` 실패 상태다. 원인을 고치고 새 완료 거래일을 확보한 뒤 같은 조건을 재실행한다.
+- 현재 운영 적용 커밋 `3a1c4d47`의 Deploy OCI workflow 성공과 `/api/health` 200/status=ok 및 누락 schema 항목 없음, 양 시장 refresh/worker lock 미보유를 확인했다. 이번 보고서 파일을 최신 head에서 별도 배포하고 적용 버전을 확인한다.
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-011
+- 성과 판정: PARTIAL
+- 근거: 52개 종목의 기술·SEC 위험 결과와 운영 상태를 확인했다. US 원천 cache 최신일은 12/02이고 새 보고서의 정식 배포 후 확인은 남아 있다.
+- 남은 위험: SEC는 발행사당 선정 문서 최대 2건 검토이며 전체 공시 실사와 같지 않다. 60분 EMA 계산은 제공된 KIS 이력 범위에 한정된다.
+### 커밋·푸시·배포
+- 미실행. Linux 전체 검증과 현재 운영 health/idle lock 확인 완료. 보고서·JSON·인덱스·이 로그만 순차 커밋/푸시하고 배포 후 적용 버전·health를 재검증한다.
+
 ## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 
 ### 목적·범위
