@@ -41,7 +41,7 @@
 ## 실행 상태 및 재시도
 
 - `SUCCESS`: 대상 전체 저장 완료. 설정된 실행 간격 전에는 다시 실행하지 않는다.
-- `PARTIAL` / `FAILED`: 결과와 실제 저장 성공 건수를 구분해 기록한다. 실행은 최소 1시간 cooldown 뒤 재개될 수 있지만, 종목별 provider 실패는 개별 backoff 시각이 된 뒤에만 다시 KIS를 호출한다. 재시도 대상이 아직 없으면 실행을 `SKIPPED`로 기록하고 `nextRetryAt` 및 대기 종목 수를 요약에 남긴다. DB 미시도(PENDING)는 provider backoff를 적용하지 않아 기존 1시간 실행 재시도에서 회수한다.
+- `PARTIAL` / `FAILED`: 결과와 실제 저장 성공 건수를 구분해 기록하고 다음 5분 timer tick에서 durable ledger를 재개한다. 전체 실행의 1시간 cooldown은 두지 않는다. 성공 종목은 최근 24시간 안에 성공한 경우 건너뛰고, provider 실패 종목은 각 `next_attempt_at`이 도래했을 때만 KIS를 재호출한다. 재시도할 미완료 항목이 없고 실패 항목만 대기 중이면 실행을 `SKIPPED`로 기록하고 `nextRetryAt` 및 대기 종목 수를 요약에 남긴다. DB 미시도(PENDING)는 provider backoff를 적용하지 않아 다음 timer에서 회수한다.
 - `instrument_retry_backoff`가 기록된 뒤에는 해당 원장의 다음 KIS 재시도 시각 또는 마지막 backoff 관측 후 1시간 중 먼저 도래한 때까지 전체 보통주 universe 재조회/작업 재개를 제한한다. 전용 timer는 계속 5분마다 동작하지만 이 구간에는 소형 automation 이력 조회만 수행하고, 새 universe/보통주 변경 확인의 최대 지연은 1시간이다. 재시도 예정 시각 이후 첫 timer tick에서 재개하며, backoff 이력 조회가 실패하면 재시도를 지연하지 않고 기존 경로로 진행한다.
 - `SKIPPED`: 이미 실행 중인 작업의 advisory lock 획득 실패, 또는 모든 FAILED 종목의 재시도 시각이 아직 오지 않은 경우다. 성공으로 기록하지 않는다.
 - 최근 실행 상태 조회 실패 또는 timestamp가 잘못된 경우 안전한 중복방지 기준을 세울 수 없으므로 cron은 503으로 중단한다. advisory lock 확인도 실패하면 lock 점유 여부가 불명확하므로 503으로 fail-closed한다.

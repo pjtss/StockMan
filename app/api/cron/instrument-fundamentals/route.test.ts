@@ -40,13 +40,23 @@ beforeEach(() => {
 
 describe("instrument fundamentals cron retry policy", () => {
   it("allows a retry after the failure cooldown for a prior partial run", async () => {
-    state.latest = { status: "PARTIAL", started_at: new Date(Date.now() - 3700_000).toISOString() };
+    state.latest = { status: "PARTIAL", started_at: new Date(Date.now() - 60_000).toISOString() };
     state.runResult = { ok: false };
 
     const response = await post();
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: false });
+    expect(state.runCalls).toBe(1);
+  });
+
+  it("resumes a failed durable refresh on the next timer tick without waiting an hour", async () => {
+    state.latest = { status: "FAILED", started_at: new Date(Date.now() - 5_000).toISOString() };
+
+    const response = await post();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
     expect(state.runCalls).toBe(1);
   });
 

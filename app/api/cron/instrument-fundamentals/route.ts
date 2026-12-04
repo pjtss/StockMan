@@ -21,10 +21,9 @@ export async function POST(request: Request) {
   const latestStartedAt = latest?.started_at ? new Date(latest.started_at).getTime() : Number.NaN;
   if (latest && !Number.isFinite(latestStartedAt)) return NextResponse.json({ ok: false, error: "INVALID_LAST_RUN_TIMESTAMP" }, { status: 503 });
   const elapsed = latest ? Math.max(0, Math.round((Date.now() - latestStartedAt) / 1000)) : null;
-  const retryIntervalSeconds = latestStatus === "SUCCESS" ? intervalSeconds : Math.min(intervalSeconds, 3600);
-  if (latestStatus !== "RUNNING" && elapsed != null && elapsed < retryIntervalSeconds) {
-    await recordSkippedAutomationRun("instrument-fundamentals", latestStatus === "SUCCESS" ? "outside_interval" : "retry_cooldown", { intervalSeconds: retryIntervalSeconds, elapsedSeconds: elapsed, lastStatus: latestStatus });
-    return NextResponse.json({ ok: true, skipped: true, reason: latestStatus === "SUCCESS" ? "outside_interval" : "retry_cooldown", intervalSeconds: retryIntervalSeconds, elapsedSeconds: elapsed, lastStatus: latestStatus });
+  if (latestStatus === "SUCCESS" && elapsed != null && elapsed < intervalSeconds) {
+    await recordSkippedAutomationRun("instrument-fundamentals", "outside_interval", { intervalSeconds, elapsedSeconds: elapsed, lastStatus: latestStatus });
+    return NextResponse.json({ ok: true, skipped: true, reason: "outside_interval", intervalSeconds, elapsedSeconds: elapsed, lastStatus: latestStatus });
   }
   let latestBackoffSkip;
   try {

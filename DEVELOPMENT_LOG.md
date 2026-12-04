@@ -1,3 +1,39 @@
+## [2026-12-04] PARTIAL fundamentals timer 재개 cooldown 제거
+
+### 목표
+- 5분 전용 timer가 운영 coverage를 복구할 수 있도록 PARTIAL/FAILED 원장 갱신을 지연하는 잘못된 1시간 전체 실행 cooldown을 제거한다.
+
+### 근거와 영향
+- 운영 coverage는 US 활성 보통주 5,011개 중 fresh 4,957/stale 54로 고정됐고 마지막 fetchedAt은 `2026-12-04T00:11:25.961Z`였다.
+- 인증 journal에서 01:30:28Z, 01:35:02Z, 01:39:02Z, 01:40:01Z 예약 요청이 모두 `retry_cooldown`, `lastStatus=PARTIAL`로 끝났다. 전용 service와 timer는 동작했으나 cron route가 원장 재개를 한 시간 차단한 직접 증거다.
+- 코드에서 SUCCESS 이외 모든 상태에 최소 1시간 cooldown을 적용하는 분기를 확인했다. provider별 `next_attempt_at`과 별도의 `instrument_retry_backoff_cooldown`은 해당 route gate와 독립적이다.
+
+### 반영
+- 실행 간격 cooldown은 마지막 실제 실행이 SUCCESS인 경우에만 적용한다. PARTIAL/FAILED는 advisory lock을 확인하고 다음 timer에서 durable ledger를 재개한다.
+- 회귀 테스트는 최근 PARTIAL·FAILED 직후 재개와 daily SUCCESS interval 보호를 확인한다.
+- refresh runbook 및 CI-2026-12-04-008을 갱신했다.
+
+### 검증
+- `npx vitest run app/api/cron/instrument-fundamentals/route.test.ts lib/instrument-fundamental-progress.test.ts`: 2 files/15 tests passed.
+- 첫 `npm run deploy:verify`는 DEVELOPMENT_LOG delivery status 필수 항목 누락으로 docs:check가 중단됐다. 보완 후 재실행은 OCI activation preflight, docs/catalog, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke, 312 test files/1,870 passed/3 skipped, Node export 1개, typecheck, verify-scope/KIS/Bearer/cron audits까지 전부 통과했다.
+- 보안 검토: 새 API·권한·외부 입력 범위를 추가하지 않고 기존 advisory lock, per-item provider backoff, full-scope backoff를 유지한다.
+
+### 커밋·푸시·배포
+- 커밋: `2813bdbf` (`fix: resume partial fundamentals refresh promptly`)
+- 푸시: 미실행
+- 배포: 미실행
+
+### 다음 개선
+- 배포 뒤 journal에서 timer 호출이 `retry_cooldown` 없이 재개되는지, provider attempted/saved 수와 US coverage freshness가 변하는지 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-008
+- 상태: IMPLEMENTED (검증 및 배포 관찰 대기)
+- 성과 판정: PARTIAL
+- 근거: production journal이 연속 네 timer tick의 `retry_cooldown` 응답을 직접 보여줬고, 실행 gate 코드에서 이를 생성하는 조건을 확인해 수정했다.
+- 검증 근거: focused tests 15건 통과. 전체 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI preflight, 312 test files passed/1 skipped, 1,870 tests passed/3 skipped, Node export test 1, typecheck, docs/API/scope/KIS/Bearer/cron gates, build 및 standalone/Chrome desktop/mobile smoke.
+- 남은 위험: 개별 provider 실패 및 provider backoff는 유지되며 실제 개선 효과는 배포 후 지표로 판정한다.
+
 ## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 
 ### 목표
@@ -29,7 +65,6 @@
 
 ### 커밋·푸시·배포
 - 배포 상태: 완료. 코드 커밋 8e84ae96676a3d2e380f0e5e090294a786a67ff0와 같은 소스 트리의 trigger commit 3a1c4d4787c9d37c92ea786180d7f31479c7de74가 push됐다. OCI run #1768은 runner 상태가 장시간 갱신되지 않아 취소했고, run #1770은 성공했다. 운영 /health-check에서 trigger SHA를 확인했고 /api/health는 HTTP 200/status=ok를 반환했다. 개발 로그 수정은 이 항목에 이어 기록한다.
-
 ## [2026-12-04] Fundamentals 저장 대기 timeout 및 운영 진행 로그 추가
 
 ### 목표

@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 473,
+  "documentCount": 474,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -6940,6 +6940,32 @@
           "title": "SEC 공시 상세 요약 표준",
           "url": "/manuals/operations/sec-filing-detail-summary-standard.md",
           "sourcePath": "docs/operations/sec-filing-detail-summary-standard.md"
+        }
+      ]
+    },
+    {
+      "id": "operations-sec-risk-review-rvol-ge2-60m-20261204",
+      "title": "미국 일봉 RVOL·60분 EMA10 및 SEC 공시 리스크 보고서 — 2026-12-04",
+      "category": "operations",
+      "format": "md",
+      "description": "표의 RVOL은 배수, 거래대금은 신호일 기준 USD 환산값이다. 60분 값은 마지막 정규장 종가 / EMA10이다. SEC 행의 링크는 수집한 공식 제출 문서이며, 발행·등록·재매각은 실제 자금 유입과 구별했다.",
+      "url": "/manuals/operations/sec-risk-review-rvol-ge2-60m-20261204.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [
+        "docs/operations/sec-filing-detail-summary-standard.md",
+        "docs/architecture/sec-ticker-disclosure-analysis-design.md"
+      ],
+      "sourcePath": "docs/operations/sec-risk-review-rvol-ge2-60m-20261204.md",
+      "related": [
+        {
+          "title": "SEC 공시 상세 요약 표준",
+          "url": "/manuals/operations/sec-filing-detail-summary-standard.md",
+          "sourcePath": "docs/operations/sec-filing-detail-summary-standard.md"
+        },
+        {
+          "title": "SEC Ticker 공시 수집·Codex 분석 설계",
+          "url": "/manuals/architecture/sec-ticker-disclosure-analysis-design.md",
+          "sourcePath": "docs/architecture/sec-ticker-disclosure-analysis-design.md"
         }
       ]
     },

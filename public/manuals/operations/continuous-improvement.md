@@ -138,6 +138,21 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 상태: IMPLEMENTED (검증·배포 대기)
 - 남은 위험: 실제 wait 원인은 미확정. 별도 provider failure 및 durable ledger 재시도는 남을 수 있다.
 
+### CI-2026-12-04-008 — PARTIAL fundamentals refresh timer cooldown 제거
+
+- 발견일: 2026-12-04
+- 영역/API: `/api/cron/instrument-fundamentals`, `stockman-fundamentals.timer`
+- 문제와 사용자 영향: timer가 5분마다 실행돼도 마지막 PARTIAL/FAILED automation run 이후 1시간 동안 `retry_cooldown`으로 종료해 5,011개 US universe 중 stale 54개의 복구가 지연됐다.
+- 측정 근거: 운영 coverage는 4,957/5,011 fresh, 54 stale로 마지막 snapshot이 `2026-12-04T00:11:25.961Z`에 고정됐다. 인증 journal은 `2026-12-04T01:30:28Z`, `01:35:02Z`, `01:39:02Z`, `01:40:01Z`에 각각 `retry_cooldown`, `lastStatus=PARTIAL`을 기록했다. timer가 정상 동작하지만 refresh route 시작을 시간 gate가 차단했다.
+- 근본 원인: `app/api/cron/instrument-fundamentals/route.ts`가 이전 실행이 SUCCESS인지와 무관하게 모든 비성공 실행에 최소 1시간 cooldown을 적용했다. 이 정책은 5분 단위의 dedicated timer 및 영속 종목별 ledger 재개와 충돌했다.
+- 우선순위와 이유: 높음. 원장에 재시도 가능한 항목이나 PENDING이 있어도 한 시간 동안 새 작업을 시작하지 못한다.
+- 수용 기준: 직전 실행이 SUCCESS일 때만 설정 주기의 cooldown을 적용한다. PARTIAL/FAILED는 다음 timer tick에 재개하며, 종목 provider backoff와 전체 범위 재조회 제한은 기존대로 지킨다.
+- 수정할 코드·문서·테스트: fundamentals cron route/test, 운영 refresh runbook, DEVELOPMENT_LOG.
+- 재발 자동 감지 방법: route tests가 최근 PARTIAL/FAILED 직후에도 재개와 SUCCESS cooldown 보존을 검증한다. 배포 후 journal의 retry_cooldown 부재와 provider attempted 수, coverage freshness 증가를 확인한다.
+- 배포 후 비교할 지표: service 시작/완료와 응답 사유, provider attempted/saved/failure 수, eligible/fresh/stale coverage 및 fetchedAt.
+- 상태: IMPLEMENTED
+- 남은 위험: 개별 provider 실패 및 1~24시간 원장 backoff는 유지된다. 수정 배포 후 실제 재개 결과를 관찰해야 한다.
+
 ### CI-2026-12-03-011 — OCI health page streamed SHA 판독
 
 - 발견일: 2026-12-03
