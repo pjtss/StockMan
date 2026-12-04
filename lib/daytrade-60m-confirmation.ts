@@ -1,5 +1,6 @@
 export type IntradayPriceObservation = { date: string; localTime: string; price: number; volume?: number | null; updatedAt: string | null };
 export type HourCandle = { date: string; time: string; close: number; observationCount: number; volume?: number | null; updatedAt: string | null };
+export type StoredHourAggregate = { date: string; time: string; close: number | string; observation_count: number | string; first_minute: number | string; last_minute: number | string; volume: number | string | null; updated_at: Date | string | null };
 export type SixtyMinuteConfirmation = {
   qualifies: boolean;
   status: "QUALIFIED" | "REJECTED" | "INSUFFICIENT_HISTORY" | "STALE_DATA";
@@ -61,6 +62,30 @@ export function aggregateSixtyMinuteBars(input: {
       ? ordered.reduce((sum, row) => sum + Number(row.volume), 0)
       : null;
     return [{ date, time: `${String(Math.floor((bucketStart + 60) / 60)).padStart(2, "0")}${String((bucketStart + 60) % 60).padStart(2, "0")}`, close: ordered.at(-1)!.price, observationCount: ordered.length, ...(volume === null ? {} : { volume }), updatedAt: ordered.at(-1)!.updatedAt ?? null }];
+  }).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+}
+
+/** Validate SQL-grouped 60-minute rows against the same completeness rules as minute aggregation. */
+export function selectCompleteStoredSixtyMinuteBars(input: {
+  market: "KR" | "US";
+  rows: StoredHourAggregate[];
+  sessionDateNow: string;
+  localMinuteNow: number;
+  minObservationsPerBar?: number;
+}): HourCandle[] {
+  const sessionOpen = input.market === "KR" ? 9 * 60 : 9 * 60 + 30;
+  const minObservations = input.minObservationsPerBar ?? 45;
+  return input.rows.flatMap((row) => {
+    const date = String(row.date).replace(/\D/g, "").slice(0, 8);
+    const time = String(row.time).replace(/\D/g, "").padStart(4, "0").slice(-4);
+    if (!/^\d{8}$/.test(date) || !/^\d{4}$/.test(time)) return [];
+    const endMinute = Number(time.slice(0, 2)) * 60 + Number(time.slice(2, 4));
+    const startMinute = endMinute - 60;
+    const count = Number(row.observation_count), firstMinute = Number(row.first_minute), lastMinute = Number(row.last_minute), close = Number(row.close);
+    if (startMinute < sessionOpen || !Number.isFinite(close) || close <= 0 || !Number.isFinite(count) || count < minObservations || firstMinute > startMinute + 5 || lastMinute < startMinute + 55) return [];
+    if (date === input.sessionDateNow && input.localMinuteNow < endMinute) return [];
+    const updatedAt = row.updated_at ? new Date(row.updated_at).toISOString() : null;
+    return [{ date, time, close, observationCount: count, volume: row.volume == null ? null : Number(row.volume), updatedAt }];
   }).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }
 

@@ -9,7 +9,7 @@
 - 영향: 최근 7일 내 실제 관측이 있는 보통주 중 최신 관측 순 500종목을 후보로 삼는다. 10개 완성 시간봉 확보에 부족한 종목은 기존 fail-closed 조건으로 제외한다.
 
 ### 검증·보안·배포
-- focused 테스트 10개 통과. `npm run deploy:verify` 통과: 312 test files passed/1 skipped, 1,867 tests passed/3 skipped, typecheck, documentation/API/auth/KIS/cron gates, production build, standalone HTTP/Chrome smoke.
+- focused 테스트 10개 통과. `npm run deploy:verify` 통과: 312 test files passed/1 skipped, 1,868 tests passed/3 skipped, typecheck, documentation/API/auth/KIS/cron gates, production build, standalone HTTP/Chrome smoke.
 - SQL 동적 테이블명은 KR/US 상수 선택이고 입력 ticker 값은 parameterized unnest 배열이다. 공개 GET은 읽기 전용이며 사용자 정보·자격증명 응답은 없다.
 - 커밋·푸시·OCI 배포 및 운영 재검증 결과는 배포 이후 이 항목에 추가한다.
 
@@ -407,7 +407,7 @@
 
 ### 커밋·푸시·배포
 - 초기 구현 commit `6f0d2bf5ddb36e26c6e10b900df702c1031a21f5`는 60분 RVOL을 잘못 계산해 배포됐다. 사용자 정정 후 일봉 RVOL 및 60분 EMA10으로 수정했다. 수정 배포 commit `f2adc936c7d4ed5f562387fc248a593ea854ad21`, OCI run `47113576544` (#1746) 성공. 운영 `/api/health` 200/status=ok, `/health-check`에서 적용 SHA 일치, KR API는 새 일봉 RVOL·60분 EMA10 기준을 명시하며 HTTP 200을 반환했다. 장 마감 후 KR coverage 0/candidate 0이다.
-- US 운영 API가 HTTP 504를 반환했다. 쿼리가 ticker별 21개 일봉 이력을 7~30일 분봉 관측치마다 join해 payload를 증폭하는 것을 원인으로 확인했다. 2026-12-04 변경은 최근 7일 observation 조회 및 일봉 이력 별도 bulk query로 응답 행을 축소한다. 후속 commit, 검증, 배포 결과는 새 최신 로그 항목에 기록한다.
+- US 운영 API가 HTTP 504를 반환했다. 쿼리가 ticker별 21개 일봉 이력을 7~30일 분봉 관측치마다 join해 payload를 증폭하는 것을 원인으로 확인했다. 2026-12-04 변경은 최근 7일 observation 조회 및 일봉 이력 별도 bulk query로 응답 행을 축소한다. SQL 시간봉 집계 변경은 focused 11 tests 및 전체 `npm run deploy:verify` 통과(312 files, 1,868 tests). 수정 commit과 재배포 후 운영 API 결과를 추가한다.
 
 ## [2026-12-03] OCI health page streamed SHA probe 보정
 

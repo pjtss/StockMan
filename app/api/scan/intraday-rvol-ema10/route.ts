@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
-import { aggregateSixtyMinuteBars, evaluateSixtyMinuteEma10, type IntradayPriceObservation } from "@/lib/daytrade-60m-confirmation";
+import { evaluateSixtyMinuteEma10, selectCompleteStoredSixtyMinuteBars, type StoredHourAggregate } from "@/lib/daytrade-60m-confirmation";
 import { calculateDailyRvol, type DailyVolumeCandle } from "@/lib/intraday-rvol-ema10";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
 
 export const dynamic = "force-dynamic";
 
-type ObservationRow = { market: string; code: string; name: string; date: string; local_time: string; price: number | string; volume: number | string | null; updated_at: Date | string | null };
+type ObservationRow = { market: string; code: string; name: string; date: string; time: string; close: number | string; observation_count: number | string; first_minute: number | string; last_minute: number | string; volume: number | string | null; updated_at: Date | string | null };
 type DailyRow = { market: string; code: string; date: string; volume: number | string; updated_at: Date | string | null };
 
 function marketClock(timeZone: string, now: Date) {
@@ -29,6 +29,9 @@ export async function GET(request: Request) {
       const timeZone = region === "KR" ? "Asia/Seoul" : "America/New_York";
       const krFundamentalJoin = region === "KR" ? `JOIN LATERAL (SELECT market_cap,currency,fetched_at FROM instrument_fundamental_snapshots f WHERE f.market=u.market AND f.code=u.code ORDER BY f.observed_at DESC,f.fetched_at DESC LIMIT 1) f ON true` : "";
       const krCapFilter = region === "KR" ? "AND f.market_cap > 30000000000 AND f.currency='KRW' AND f.fetched_at >= NOW()-INTERVAL '24 hours'" : "";
+      const sessionOpen = region === "KR" ? 9 * 60 : 9 * 60 + 30;
+      const lastFullHourEnd = region === "KR" ? 15 * 60 : 15 * 60 + 30;
+      const clock = marketClock(timeZone, checkedAt);
       const sql = `WITH eligible AS (
         SELECT u.market,u.code,u.name FROM ${universe} u ${krFundamentalJoin}
         WHERE ${commonStockEligibilitySql(region, "u")} ${krCapFilter}
@@ -41,13 +44,28 @@ export async function GET(request: Request) {
         ) latest ON true
         ORDER BY latest_observed_at DESC,e.code LIMIT 500
       )
-      SELECT c.market,c.code,c.name,i.session_date AS date,
-        to_char(i.bucket_at AT TIME ZONE '${timeZone}','HH24MI') AS local_time,
-        i.price,i.volume,i.observed_at AS updated_at
-      FROM candidates c JOIN intraday_turnover_observations i ON i.market=c.market AND i.code=c.code
-      WHERE i.observed_at >= NOW()-INTERVAL '7 days' AND i.price>0
-      ORDER BY c.market,c.code,i.session_date,i.bucket_at`;
-      const rows = (await getPool().query<ObservationRow>(sql)).rows;
+      , minute_rows AS (
+        SELECT c.market,c.code,c.name,i.session_date AS date,
+          (EXTRACT(HOUR FROM i.bucket_at AT TIME ZONE '${timeZone}')::int * 60 + EXTRACT(MINUTE FROM i.bucket_at AT TIME ZONE '${timeZone}')::int) AS local_minute,
+          FLOOR(((EXTRACT(HOUR FROM i.bucket_at AT TIME ZONE '${timeZone}')::int * 60 + EXTRACT(MINUTE FROM i.bucket_at AT TIME ZONE '${timeZone}')::int) - $3) / 60.0)::int AS hour_bucket,
+          i.price,i.volume,i.observed_at
+        FROM candidates c JOIN intraday_turnover_observations i ON i.market=c.market AND i.code=c.code
+        WHERE i.observed_at >= NOW()-INTERVAL '7 days' AND i.price>0
+      ), session_rows AS (
+        SELECT *, $3 + (hour_bucket + 1) * 60 AS hour_end
+        FROM minute_rows WHERE hour_bucket BETWEEN 0 AND 5
+      )
+      SELECT market,code,name,date,
+        LPAD((hour_end / 60)::int::text,2,'0') || LPAD((hour_end % 60)::int::text,2,'0') AS time,
+        (ARRAY_AGG(price ORDER BY local_minute DESC))[1] AS close,
+        COUNT(*)::int AS observation_count,MIN(local_minute)::int AS first_minute,MAX(local_minute)::int AS last_minute,
+        CASE WHEN COUNT(volume)=COUNT(*) THEN SUM(volume) ELSE NULL END AS volume,
+        MAX(observed_at) AS updated_at
+      FROM session_rows
+      WHERE hour_end <= $4 AND (date <> $1 OR hour_end <= $2)
+      GROUP BY market,code,name,date,hour_bucket,hour_end
+      ORDER BY market,code,date,time`;
+      const rows = (await getPool().query<ObservationRow>(sql, [clock.sessionDate, clock.localMinute, sessionOpen, lastFullHourEnd])).rows;
       const instrumentKeys = [...new Map(rows.map((row) => [`${row.market}:${row.code}`, { market: row.market, code: row.code }])).values()];
       const dailyTable = region === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
       const dailyRows = instrumentKeys.length === 0 ? [] : (await getPool().query<DailyRow>(
@@ -59,11 +77,11 @@ export async function GET(request: Request) {
         ) SELECT market,code,date,volume,updated_at FROM ranked WHERE rn<=21 ORDER BY market,code,date`,
         [instrumentKeys.map((item) => item.market), instrumentKeys.map((item) => item.code)],
       )).rows;
-      const grouped = new Map<string, { instrument: { market: string; code: string; name: string }; observations: IntradayPriceObservation[]; dailyCandles: Map<string, DailyVolumeCandle> }>();
+      const grouped = new Map<string, { instrument: { market: string; code: string; name: string }; hourlyRows: StoredHourAggregate[]; dailyCandles: Map<string, DailyVolumeCandle> }>();
       for (const row of rows) {
         const key = `${row.market}:${row.code}`;
-        const item = grouped.get(key) ?? { instrument: { market: row.market, code: row.code, name: row.name }, observations: [] as IntradayPriceObservation[], dailyCandles: new Map<string, DailyVolumeCandle>() };
-        item.observations.push({ date: String(row.date), localTime: String(row.local_time), price: Number(row.price), volume: row.volume == null ? null : Number(row.volume), updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null });
+        const item = grouped.get(key) ?? { instrument: { market: row.market, code: row.code, name: row.name }, hourlyRows: [] as StoredHourAggregate[], dailyCandles: new Map<string, DailyVolumeCandle>() };
+        item.hourlyRows.push(row);
         grouped.set(key, item);
       }
       for (const row of dailyRows) {
@@ -73,9 +91,8 @@ export async function GET(request: Request) {
         item.dailyCandles.set(date, { date, volume: Number(row.volume), updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null });
       }
       coverage[region] = grouped.size;
-      const clock = marketClock(timeZone, checkedAt);
-      for (const { instrument, observations, dailyCandles } of grouped.values()) {
-        const bars = aggregateSixtyMinuteBars({ market: region, observations, sessionDateNow: clock.sessionDate, localMinuteNow: clock.localMinute });
+      for (const { instrument, hourlyRows, dailyCandles } of grouped.values()) {
+        const bars = selectCompleteStoredSixtyMinuteBars({ market: region, rows: hourlyRows, sessionDateNow: clock.sessionDate, localMinuteNow: clock.localMinute });
         const rvol = calculateDailyRvol([...dailyCandles.values()]);
         if (!rvol || rvol.rvol < 2) continue;
         const confirmation = evaluateSixtyMinuteEma10(bars, 10);

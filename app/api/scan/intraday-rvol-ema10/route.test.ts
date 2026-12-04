@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateDailyRvol } from "@/lib/intraday-rvol-ema10";
-import { aggregateSixtyMinuteBars, evaluateSixtyMinuteEma10 } from "@/lib/daytrade-60m-confirmation";
+import { aggregateSixtyMinuteBars, evaluateSixtyMinuteEma10, selectCompleteStoredSixtyMinuteBars } from "@/lib/daytrade-60m-confirmation";
 
 describe("daily RVOL and 60-minute EMA10 scan", () => {
   it("uses completed session-aligned sixty-minute bars and sums minute volume", () => {
@@ -17,6 +17,16 @@ describe("daily RVOL and 60-minute EMA10 scan", () => {
     expect(calculated?.averageVolume).toBe(100);
     expect(calculated?.rvol).toBe(2);
     expect(calculateDailyRvol(candles.slice(0, 20))).toBeNull();
+  });
+
+  it("validates SQL-aggregated 60-minute bar completeness and drops the forming bar", () => {
+    const rows = [
+      { date: "20261203", time: "1000", close: 101, observation_count: 45, first_minute: 545, last_minute: 599, volume: 450, updated_at: "2026-12-03T01:00:00Z" },
+      { date: "20261203", time: "1100", close: 102, observation_count: 44, first_minute: 600, last_minute: 659, volume: 440, updated_at: null },
+      { date: "20261203", time: "1200", close: 103, observation_count: 60, first_minute: 660, last_minute: 719, volume: 600, updated_at: null },
+    ];
+    const bars = selectCompleteStoredSixtyMinuteBars({ market: "KR", rows, sessionDateNow: "20261203", localMinuteNow: 11 * 60 });
+    expect(bars).toEqual([{ date: "20261203", time: "1000", close: 101, observationCount: 45, volume: 450, updatedAt: "2026-12-03T01:00:00.000Z" }]);
   });
 
   it("applies EMA10 only to completed 60-minute closes with ten bars of history", () => {
