@@ -9,7 +9,7 @@
 - 영향: 최근 7일 내 실제 관측이 있는 보통주 중 최신 관측 순 500종목을 후보로 삼는다. 10개 완성 시간봉 확보에 부족한 종목은 기존 fail-closed 조건으로 제외한다.
 
 ### 검증·보안·배포
-- focused 테스트 10개 통과. `npm run deploy:verify` 통과: 312 test files passed/1 skipped, 1,864 tests passed/3 skipped, typecheck, documentation/API/auth/KIS/cron gates, production build, standalone HTTP/Chrome smoke.
+- focused 테스트 10개 통과. `npm run deploy:verify` 통과: 312 test files passed/1 skipped, 1,867 tests passed/3 skipped, typecheck, documentation/API/auth/KIS/cron gates, production build, standalone HTTP/Chrome smoke.
 - SQL 동적 테이블명은 KR/US 상수 선택이고 입력 ticker 값은 parameterized unnest 배열이다. 공개 GET은 읽기 전용이며 사용자 정보·자격증명 응답은 없다.
 - 커밋·푸시·OCI 배포 및 운영 재검증 결과는 배포 이후 이 항목에 추가한다.
 
@@ -18,7 +18,7 @@
 - 정규장 결과 검증 시 적격 universe coverage가 0이면 API 내부 관측 coverage와 함께 해석하고, 504가 지속되면 read-only DB EXPLAIN/실행시간 및 운영 DB 인덱스 상태를 확인한다.
 
 ### 개선 과제
-- 개선 과제 ID: CI-2026-12-04-001
+- 개선 과제 ID: CI-2026-12-04-006
 - 상태: IMPLEMENTED (배포 확인 대기)
 - 성과 판정: PARTIAL
 - 근거: 운영 US 요청에서 504 재현, KR HTTP 200/coverage 0 확인. 후보 전체 집계를 per-instrument indexed latest-row lookup으로 바꿨다. 검증 실행 결과 위 기록 참조.
