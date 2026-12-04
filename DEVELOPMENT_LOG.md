@@ -12,10 +12,13 @@
 ### 검증
 - `npx vitest run lib/instrument-fundamentals.test.ts app/api/cron/instrument-fundamentals/route.test.ts`: 2개 파일, 23개 테스트 통과. timeout code 분류와 transaction-local 값도 검증한다.
 - 보안 검수: 변경은 transaction-local DB timeout과 숫자 진행량 로그만 추가한다. 종목 식별자·원문 응답·secret 출력 없음.
-- `npm run deploy:verify` 최종 코드 기준 통과: dependency audit 0 vulnerabilities, OCI activation preflight, 312 test files passed/1 skipped, 1,868 tests passed/3 skipped, 1 Node export test, typecheck, docs/API/scope/KIS/Bearer/cron gates, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke.
+- `npm run deploy:verify` 최종 코드 기준 통과: dependency audit 0 vulnerabilities, OCI activation preflight, 312 test files passed/1 skipped, 1,869 tests passed/3 skipped, 1 Node export test, typecheck, docs/API/scope/KIS/Bearer/cron gates, production build, standalone HTTP 및 Chrome desktop/390px mobile smoke.
 
 ### 커밋·푸시·배포
-- 상태: 미실행 (검증 완료, 순차 commit/push/배포 대기)
+- 커밋: `66aeb7dc` (`fix: bound fundamentals database writes`)
+- 푸시: 미실행 (`origin/oci` 기준 ahead 1)
+- 배포: 미실행
+- 상태: 미실행
 
 ### 다음 개선
 - OCI 재개 뒤 journal progress와 US coverage가 다시 움직이는지 확인하고, timeout 발생 시 기록된 `DATABASE_WRITE_TIMEOUT`과 provider failures를 구분한다.
@@ -25,7 +28,7 @@
 - 상태: IMPLEMENTED (전체 검증 및 운영 배포 확인 대기)
 - 성과 판정: PARTIAL
 - 근거: 35분 이상 4,957 fresh/54 stale 정체와 lock 보유 상태를 관측했으나 실제 대기 지점은 미확정이다. 거래 범위에 한정된 timeout과 운영 진행 로그 코드는 반영했고 focused tests 23개 및 마지막 전체 deployment verification이 통과했다.
-- 커밋·푸시·배포: 미실행
+- commit 후 push와 OCI 배포 대기.
 
 ## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 
