@@ -1,3 +1,32 @@
+## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정
+
+### 목표
+- 운영에서 US `limit=1/30/100`이 각각 0/3/7종목을 반환한 이유를 조사했다. 이전 limit1 호출은 전체 후보 중 하나만 평가한 결과였고, `COMPLETED`와 0종목 표기가 전체 검색 완료로 오해될 수 있었다.
+- 로컬 사용자 작업 트리는 1,862개 변경이 있어 보존하고, 배포 기준 `origin/oci`에서 별도 worktree/branch `codex/daytrade-scan-recall-20261204`를 만들어 단타 스캐너·회귀 테스트·관련 문서만 수정했다.
+
+### 반영
+- 근본 원인: 요청 limit를 결과 상한 이전에 거래량 상위 후보 상한으로 사용했고, scalp 판정기가 RVOL 외 EMA 정렬·양봉·OBV·ADL도 필수화했다. 이 때문에 요청한 RVOL·60분 EMA 두 조건을 통과해도 누락될 수 있었다. 완료 일봉 조건도 당일 날짜를 종일 제외해 정규장 종료 뒤 생성된 일봉을 다음 현지 날짜까지 미뤘다.
+- `lib/multi-timeframe-recommendations.ts`는 두 개의 기술 필터(완료 일봉 RVOL ≥2, 최신 완료 60분봉 종가 ≥EMA10)만 통과 기준으로 적용한다. 일봉 EMA·양봉·OBV·ADL은 설명용 진단으로 유지한다. RVOL 계산에는 최신 포함 21개 일봉이 필요하다. 적격 보통주를 거래량 순 30~100개씩 검사해 limit 결과를 채우거나 후보군을 소진한다. US 16:00 ET / KR 15:30 KST 종가 이후 fetched_at이 설정된 당일봉만 완료봉으로 허용한다. 응답에 후보검사수·전체검사여부·결과상한도달·RVOL 하한 탈락수를 추가한다.
+- `lib/multi-timeframe-recommendations.test.ts` 및 `lib/daytrade-signal.test.ts`에 상위 30개가 모두 탈락해도 limit1이 31번째 통과 종목을 찾는 테스트와, RVOL 외 일봉 기술조건 실패가 통과를 막지 않는 테스트를 추가한다. 설계 문서·OpenAPI description·공개 API reference·오류 대응 및 개선 과제를 코드와 맞춘다.
+- 개선 과제 `CI-2026-12-04-009` 등록. 상세 원인·영향·자동감지·잔여 위험은 `docs/ERROR_HANDLING.md` 및 `docs/operations/continuous-improvement.md` 참고.
+
+### 검증
+- 구현 전 운영 `/api/scan/daytrade?market=US&limit=100`은 7종목, 일봉 기준일 `20261202`, 최신 60분봉 `20261203 15:00 ET`, KIS API failure 0 / 60분 거부 1이었다. 정확히 두 조건만 쓰는 저장 분봉 별도 endpoint는 US 최근관측 coverage 316, 결과 0으로 저장관측 경로만으로는 스캔 coverage가 불충분했다.
+- 구현 기준 focused Vitest 15건과 `npm run typecheck`, `npm run docs:check`가 통과했다. upstream 최신 `origin/oci`로 rebase한 후 `DEPLOY_VERIFY_DIST_DIR=.next-deploy-verify-rebased2 npm run deploy:verify`를 통과했다: dependency audit 취약점 0건, OCI activation recovery, API/scope/KIS/Bearer/cron 감사, production build, standalone HTTP/11 JS chunks 및 Chrome 데스크톱·모바일 smoke, 319개 테스트 파일 통과/1개 skip, 테스트 1,903 passed/3 skipped, Node test 1 passed, typecheck 및 전체 docs:check.
+- 보안 영향: 공개 endpoint는 read-only이며 인증·사용자 데이터·비밀값 경계 변경이 없다. 입력된 시장·limit은 route에서 고정 enum 및 1~100으로 clamp되고, 종목 쌍은 Drizzle parameterized SQL로 전달한다. KIS 외부 요청은 기존 공용 throttle·자격증명 경로를 유지한다.
+
+### 다음 개선
+- 배포 직전 2026-12-06 인증 read-only `GET /api/debug/daily-cache-status?market=KR|US`를 확인했다. KR·US 모두 refresh/worker advisory lock `held=false`; KR recent run에는 오래된 `RUNNING` 행이 있으나 lock holder는 없어 activation 충돌이 관측되지 않았다. KR 일봉 coverage는 2,334/2,334, US AMS/NAS/NYS 모두 각 universe와 cached/latestDate 수가 일치했다. 배포 뒤 limit1과 limit100 결과의 60분 close≥EMA10, 일봉 RVOL≥2, 기준 거래일/갱신시각, candidateScanCount 및 전체검사 여부를 대조한다.
+- limit에 도달하면 뒤 순위는 결과 상한대로 검사하지 않는다. 조기종료일 공식 캘린더는 이번 범위에 포함되지 않아 정규 종가 전에는 이전 완료일을 유지한다. 실제 운영 데이터/응답이 조건 전수성을 증명하지 못하면 완료로 보고하지 않는다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-009
+- 성과 판정: PARTIAL
+- 근거: limit가 후보 스코프를 미리 자르던 원인을 수정하고 exact-filter regression tests를 추가했다. 최신 `origin/oci` rebase HEAD에서 전체 `npm run deploy:verify`가 통과했고, 운영 KR·US lock-free 사전점검도 확인했다. 배포 및 운영 스캔 커버리지 대조는 진행 중이다.
+
+### 커밋·푸시·배포
+- 최신 기준 HEAD에서 `npm run deploy:verify` 통과. 운영 루트 `.env.local`의 `CRON_SECRET`은 원문 미출력 상태로 메모리에서 읽어 진단 요청에 사용했다. KR·US refresh/worker lock held=false, coverage 확인 완료. 커밋·푸시와 Deploy OCI workflow 및 운영 health/SHA·limit1/100 검증을 이어간다.
+
 ## [2026-12-04] 모의 매매 판단 MVP 통합 및 공개 일봉 워크포워드
 
 ### 목표
@@ -71,6 +100,7 @@
 - 검증 근거: focused tests 15건 통과. 전체 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI preflight, 312 test files passed/1 skipped, 1,870 tests passed/3 skipped, Node export test 1, typecheck, docs/API/scope/KIS/Bearer/cron gates, build 및 standalone/Chrome desktop/mobile smoke.
 - 남은 위험: 개별 provider 실패 및 provider backoff는 유지되며 실제 개선 효과는 배포 후 지표로 판정한다.
 
+## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 ## [2026-12-04] 공개 일봉 RVOL·60분 EMA 스캔 504 진단 및 SQL 개선
 
 ### 목표

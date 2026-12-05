@@ -6,7 +6,7 @@ const lowerBand = (values: number[], period = 20) => { if (values.length < perio
 const slope = (values: number[]) => values.length >= 3 ? values.at(-1)! - values.at(-3)! : null;
 
 /** Conservative completed-daily-bar candidate. Entry is next session, never the signal close. */
-export function evaluateDayTradeSignal(candles: DayTradeCandle[], options: { minCandles?: number; minRvol?: number; minTurnoverRatio?: number; marketCap?: number; tradingValue?: number } = {}): DayTradeSignal {
+export function evaluateDayTradeSignal(candles: DayTradeCandle[], options: { minCandles?: number; minRvol?: number; minTurnoverRatio?: number; marketCap?: number; tradingValue?: number; qualificationMode?: "full-confirmation" | "rvol-only" } = {}): DayTradeSignal {
   const rows = candles.filter((row) => [row.open, row.high, row.low, row.close, row.volume].every(Number.isFinite) && row.close > 0 && row.high >= row.low && row.volume >= 0).sort((a, b) => a.date.localeCompare(b.date));
   const empty = { ema9: null, ema20: null, rvol: null, obvSlope: null, adlSlope: null, bbLower: null };
   if (rows.length < (options.minCandles ?? 35)) return { qualifies: false, state: "INSUFFICIENT_HISTORY", score: 0, signalDate: rows.at(-1)?.date ?? null, entryReference: null, indicators: empty, reasons: [], warnings: ["INSUFFICIENT_HISTORY", "NEXT_SESSION_OPEN_REQUIRED"] };
@@ -33,7 +33,9 @@ export function evaluateDayTradeSignal(candles: DayTradeCandle[], options: { min
   const turnoverRatio = options.marketCap && options.tradingValue && options.marketCap > 0 ? options.tradingValue / options.marketCap : null;
   const turnoverGateEnabled = turnoverRatio !== null && (options.minTurnoverRatio ?? 0) > 0;
   if (turnoverGateEnabled && turnoverRatio < options.minTurnoverRatio!) warnings.push("TURNOVER_BELOW_THRESHOLD");
-  const qualifies = reasons.length === 6 && (!turnoverGateEnabled || turnoverRatio >= options.minTurnoverRatio!);
+  const qualifies = options.qualificationMode === "rvol-only"
+    ? rvol !== null && rvol >= (options.minRvol ?? 1)
+    : reasons.length === 6 && (!turnoverGateEnabled || turnoverRatio >= options.minTurnoverRatio!);
   warnings.push("NEXT_SESSION_OPEN_REQUIRED");
   return { qualifies, state: qualifies ? "QUALIFIED" : score >= 50 ? "WATCH" : "REJECTED", score, signalDate: last.date, entryReference: null, indicators: { ema9: e9.at(-1)!, ema20: e20.at(-1)!, rvol, obvSlope, adlSlope, bbLower }, reasons, warnings };
 }

@@ -82,6 +82,21 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 
 ## 변경 이력 자동 게이트
 
+### CI-2026-12-04-009 — 단타 스캔 결과 상한과 후보 탐색 범위 분리
+
+- 발견일: 2026-12-04
+- 영역/API: `GET /api/scan/daytrade?market=KR|US&limit=1..100`
+- 문제와 사용자 영향: 운영 응답에서 US limit 1은 0종목, limit 30은 3종목, limit 100은 7종목이었다. RVOL≥2와 최신 60분 종가≥EMA(10) 후보가 있었는데도 limit이 작으면 거래량 상위 소수만 검사하고 통과 종목을 놓칠 수 있었다. 응답의 COMPLETED 상태는 이 범위 누락을 나타내지 않았다.
+- 측정 근거: limit1 응답 `candidateScopeCount=1, analyzedCount=0, qualifiedCount=0, status=COMPLETED`; limit30 `qualifiedCount=3`; limit100 `qualifiedCount=7`, 60분봉 거부 1. 공통 일봉 기준일은 `20261202`, 반환된 미국 60분봉은 `20261203 15:00 ET`였다. 같은 날 운영 `/api/scan/intraday-rvol-ema10?market=US`는 recent stored-minute coverage 316, 결과 0으로, 1분 저장관측 공급만으로는 live KIS 확인을 대신할 수 없음을 확인했다.
+- 근본 원인: `resultLimit`을 일봉/60분 검사를 하기 전에 후보 거래량 순으로 잘랐다. 또한 scalp 판정기가 RVOL 외 EMA 정렬·양봉·OBV·ADL을 필수 조건으로 적용해 사용자가 지정한 두 필터와 달랐다. 완료 일봉 SQL이 정규장 종료 뒤에도 당일봉을 다음 현지 날짜까지 제외했다.
+- 우선순위와 이유: 높음. 검색상한과 결과상한이 혼동되면 사용자 요청 limit가 후보 커버리지를 바꾸고 RVOL 통과 후보를 누락한다.
+- 수용 기준: 통과 기술 필터는 RVOL 하한 2.0과 최신 완료 60분봉 종가 ≥EMA10 두 가지로 한정한다. limit는 결과 수의 상한으로 동작하고 거래량 순으로 묶음 검색을 반복해 통과 결과가 limit에 도달하거나 eligible 후보를 소진해야 한다. 완료된 당일 일봉은 KR 15:30 KST/US 16:00 ET 이후이면서 fetched_at도 정규장 종가 이후일 때만 사용한다. 응답은 candidate scanned/available, full scan, result cap 상태 및 RVOL 탈락 카운터를 제공한다. 오류가 있으면 PARTIAL을 유지한다.
+- 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts` 및 회귀 테스트, API/OpenAPI limit 계약, `docs/DAYTRADE_DETECTION_DESIGN.md`, `docs/ERROR_HANDLING.md`, 최신 `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: RVOL이 2 이상이면 일봉 EMA/양봉/OBV·ADL이 약해도 일봉 게이트를 통과하는지, 상위 30개가 탈락하면 limit1에서 31번째 통과 후보를 찾는지 Vitest로 검증한다. 60분 EMA10, US/KR 종가 및 당일 fetched_at 필터와 scan coverage metadata도 검사한다. 운영에서 limit1과 100을 조회해 RVOL/60분 EMA/기준시각과 검색 coverage를 대조한다.
+- 배포 후 비교할 지표: universe/후보/검사 수, 전체 검사 여부, limit 도달 여부, RVOL 탈락·일봉 데이터 부족·KIS 실패/거부 카운터, qualifiedCount, 응답시간, latestDailyDate 대 최신 완료 60분 신호일, health SHA.
+- 상태: IMPLEMENTED (검증·배포 대기)
+- 남은 위험: limit에 도달하면 뒤 순위 후보는 의도적으로 검사하지 않는다. RVOL 산출에 필요한 21개 미만 일봉 이력은 fail-closed로 탈락한다. regular-close predicate는 일반 16:00 ET/15:30 KST를 사용하고 조기 종료 캘린더는 추론하지 않는다.
+
 ### CI-2026-12-04-003 — 내부 debug API 인증 집행
 
 - 발견일: 2026-12-04

@@ -235,7 +235,7 @@ KIS 공식 활성 `COMMON_STOCK` 마스터와 저장된 완료 일봉으로 사�
 - 종목·시장: /api/stock/chart, /api/stock/kr/top-rising-chart, /api/stock/lookup, /api/stock/us/top-rising, /api/stock/us/top-rising-chart
 - 레거시: /api/automation-settings는 Deprecation=true로 표시된다. 새 연동에서 이 endpoint에 의존하지 않는다.
 
-`GET /api/scan/daytrade?market=KR|US&limit=30`은 일봉 단타 신호에 더해 최신 완성 60분봉 종가가 EMA(10) 이상인 활성 보통주 후보를 반환한다. 60분봉은 `intraday_turnover_observations`의 1분 관측값에서 구성하며, 시간당 60개 중 최소 45개 관측과 구간 시작·종료 근접 관측이 필요하다. 계산에는 최근 30일 이내 완성 60분봉 10개를 사용하고, 일봉 신호일보다 오래된 시간봉과 진행 중 시간봉은 통과시키지 않는다. 추출된 종목의 이름·코드와 일봉 기준시각 및 EMA에 사용된 10개 60분봉의 거래시각·종가·갱신시각은 `results[].timeframeMeta`에서 확인한다. worker 관측값이 없는 후보는 `insufficientSixtyMinuteDataCount`로 집계되며 API가 KIS 분봉을 요청 시마다 호출하지 않는다. 상세 판정 기준은 [`단타 종목 탐지 설계`](./manuals/DAYTRADE_DETECTION_DESIGN.md)를 참고한다.
+`GET /api/scan/daytrade?market=KR|US&limit=30`은 완료 일봉 RVOL 2 이상과 기존 일봉 추세·양봉·OBV·ADL 조건, 최신 완성 KIS 60분봉 종가 ≥ EMA(10)을 충족한 활성 보통주 후보를 반환한다. `limit`은 반환 결과 수의 상한이며, 일봉 거래량 순으로 30~100종목씩 판정해 결과 상한을 채우거나 후보군을 소진할 때까지 계속 검색한다. 응답의 `candidateScanCount`, `allCandidatesScanned`, `resultLimitReached`, `rvolBelowThresholdCount`로 실제 검색 범위와 RVOL 탈락 수를 확인할 수 있다. RVOL은 기준봉을 제외한 직전 20개 완료 일봉 평균 대비 최신 완료 일봉 거래량으로 계산한다. 미국 일봉은 정규장 16:00 ET, 국내 일봉은 15:30 KST 이후에 갱신된 당일 봉을 완료봉으로 인정하며, 미국 60분봉은 KIS 현지시각으로 10:00~15:00 ET의 완성봉을 평가한다. 세부 조건은 [`단타 종목 탐지 설계`](./manuals/DAYTRADE_DETECTION_DESIGN.md)를 참고한다.
 
 ## 외부 AI 호출 절차
 

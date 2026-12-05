@@ -188,7 +188,7 @@ function queryParameters(source, path) {
       market: { type: "string", default: "J" },
       mode: { type: "string", enum: ["investor", "estimate", "program"], default: "investor" },
     },
-    "/api/scan/daytrade": { market: { type: "string", enum: ["KR", "US"], default: "US" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 30 } },
+    "/api/scan/daytrade": { market: { type: "string", enum: ["KR", "US"], default: "US" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 30, description: "최종 반환 후보 상한. 일봉 RVOL≥2 및 최신 완성 60분봉 EMA(10) 이상을 통과한 결과가 상한에 이를 때까지 거래량 순으로 후보 묶음을 계속 검사합니다." } },
     "/api/scan/intraday-rvol-ema10": { market: { type: "string", enum: ["ALL", "KR", "US"], default: "ALL", description: "시장 필터. 생략하면 국내·미국을 함께 조회합니다." } },
     "/api/stock/us/mfi-oversold": { period: { type: "integer", minimum: 2, maximum: 200 }, threshold: { type: "number", minimum: 0, maximum: 100 } },
     "/api/stock/us/news": {
@@ -357,7 +357,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/market-impact-events/guide": "공시 영향 이벤트 분석·JSON 갱신 가이드 조회",
     "/api/public/market-intelligence": "티커 통합 시장·공시 정보 조회",
     "/api/public/us-smallcap-shares": "미국 보통주 시총·발행주식 수 조회",
-    "/api/scan/daytrade": "일봉 단타 신호와 완성 60분봉 EMA(10) 조건을 충족한 후보 조회. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
+    "/api/scan/daytrade": "일봉 RVOL 2 이상과 최신 완성 60분봉 종가 EMA(10) 이상을 충족한 활성 보통주 후보 조회. 요청 limit은 결과 상한이며 조건 통과 결과를 채우거나 후보군을 소진할 때까지 묶음 단위로 검색합니다. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
     "/api/scan/intraday-rvol-ema10": "국내·미국 활성 보통주 중 일봉 RVOL 2 이상·완성 60분봉 종가 EMA10 이상인 후보를 일봉 RVOL 내림차순으로 조회",
     "/api/scan/kr-accumulation": "국내 매집 후보 조회",
     "/api/scan/kr-bollinger-rebound-ema9-rvol-avg": "국내 EMA9·RVOL 볼린저 반등 후보",

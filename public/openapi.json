@@ -5245,7 +5245,7 @@
           "scan"
         ],
         "operationId": "getScanDaytrade",
-        "summary": "일봉 단타 신호와 완성 60분봉 EMA(10) 조건을 충족한 후보 조회. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
+        "summary": "일봉 RVOL 2 이상과 최신 완성 60분봉 종가 EMA(10) 이상을 충족한 활성 보통주 후보 조회. 요청 limit은 결과 상한이며 조건 통과 결과를 채우거나 후보군을 소진할 때까지 묶음 단위로 검색합니다. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
         "description": "인증 없이 호출할 수 있는 읽기 전용 GET endpoint. Query field와 검증 규칙은 app/api/scan/daytrade/route.ts의 현재 구현을 기준으로 합니다. 프로젝트별 응답 DTO는 수집원·데이터 가용성에 따라 달라질 수 있습니다.",
         "parameters": [
           {
@@ -5256,8 +5256,10 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 30
-            }
+              "default": 30,
+              "description": "최종 반환 후보 상한. 일봉 RVOL≥2 및 최신 완성 60분봉 EMA(10) 이상을 통과한 결과가 상한에 이를 때까지 거래량 순으로 후보 묶음을 계속 검사합니다."
+            },
+            "description": "최종 반환 후보 상한. 일봉 RVOL≥2 및 최신 완성 60분봉 EMA(10) 이상을 통과한 결과가 상한에 이를 때까지 거래량 순으로 후보 묶음을 계속 검사합니다."
           },
           {
             "name": "market",

@@ -26,8 +26,9 @@ export const latestCompletedDailyDate = (groups: Iterable<{ D: Candle[] }>) => [
 
 export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = "all", limit = 30) {
   const resultLimit = Math.max(1, Math.min(Math.trunc(limit) || 30, 100));
-  const dailyCandidateLimit = resultLimit;
-  const dailyHistoryBars = mode === "scalp" ? 35 : 140;
+  const candidateBatchSize = mode === "scalp" ? Math.min(100, Math.max(30, resultLimit)) : resultLimit;
+  const minimumDailyRvol = 2;
+  const dailyHistoryBars = mode === "scalp" ? 21 : 140;
   const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
   const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
   const db = getDb();
@@ -52,7 +53,12 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
       maxSnapshotAgeHours: KR_MARKET_CAP_MAX_AGE_HOURS,
     };
   })() : null;
-  const completedDailyFilter = mode === "scalp" ? `AND c.candle_date < to_char((CURRENT_TIMESTAMP AT TIME ZONE '${market === "KR" ? "Asia/Seoul" : "America/New_York"}')::date, 'YYYYMMDD')` : "";
+  const exchangeTimeZone = market === "KR" ? "Asia/Seoul" : "America/New_York";
+  const regularClose = market === "KR" ? "15:30" : "16:00";
+  const localSessionDate = `(CURRENT_TIMESTAMP AT TIME ZONE '${exchangeTimeZone}')::date`;
+  const completedDailyFilter = mode === "scalp"
+    ? `AND (c.candle_date < to_char(${localSessionDate}, 'YYYYMMDD') OR (c.candle_date = to_char(${localSessionDate}, 'YYYYMMDD') AND (CURRENT_TIMESTAMP AT TIME ZONE '${exchangeTimeZone}')::time >= TIME '${regularClose}' AND c.fetched_at >= ((${localSessionDate} + TIME '${regularClose}') AT TIME ZONE '${exchangeTimeZone}')))`
+    : "";
   const candidateUniverseScopes = mode === "scalp" && market === "KR"
     ? scopes.rows.filter((scope) => meetsKrMarketCapFloorKrw(marketCaps.get(`${scope.market}:${scope.code}`) ?? null))
     : scopes.rows;
@@ -62,24 +68,22 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
     candidateScopeRows = [];
     if (candidateUniverseScopes.length) {
       const eligiblePairs = sql.join(candidateUniverseScopes.map((scope) => sql`(${scope.market}, ${scope.code})`), sql`, `);
-      const candidateSelection = await db.execute(sql`WITH eligible (market, code) AS (VALUES ${eligiblePairs}), latest_daily_per_instrument AS MATERIALIZED (SELECT e.market, e.code, latest.candle_date, latest.volume FROM eligible e CROSS JOIN LATERAL (SELECT c.candle_date, c.volume FROM ${sql.raw(candlesTable)} c WHERE c.market = e.market AND c.code = e.code AND c.timeframe = 'D' ${sql.raw(completedDailyFilter)} AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) latest), latest_daily AS (SELECT MAX(candle_date) AS "latestDailyDate" FROM latest_daily_per_instrument), ranked AS (SELECT market, code FROM latest_daily_per_instrument ORDER BY volume DESC NULLS LAST, code ASC LIMIT ${resultLimit}) SELECT candidate.market, candidate.code, latest_daily."latestDailyDate" FROM latest_daily LEFT JOIN ranked candidate ON true ORDER BY candidate.code`);
+      const candidateSelection = await db.execute(sql`WITH eligible (market, code) AS (VALUES ${eligiblePairs}), latest_daily_per_instrument AS MATERIALIZED (SELECT e.market, e.code, latest.candle_date, latest.volume FROM eligible e CROSS JOIN LATERAL (SELECT c.candle_date, c.volume FROM ${sql.raw(candlesTable)} c WHERE c.market = e.market AND c.code = e.code AND c.timeframe = 'D' ${sql.raw(completedDailyFilter)} AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) latest), latest_daily AS (SELECT MAX(candle_date) AS "latestDailyDate" FROM latest_daily_per_instrument), ranked AS (SELECT market, code, volume FROM latest_daily_per_instrument ORDER BY volume DESC NULLS LAST, code ASC) SELECT candidate.market, candidate.code, latest_daily."latestDailyDate", candidate.volume AS "latestDailyVolume" FROM latest_daily LEFT JOIN ranked candidate ON true ORDER BY candidate.volume DESC NULLS LAST, candidate.code ASC`);
       const candidateRows = candidateSelection.rows as Array<{ market: string | null; code: string | null; latestDailyDate: string | null }>;
-      latestDailyDateFromDatabase = candidateRows[0]?.latestDailyDate == null ? null : String(candidateRows[0].latestDailyDate);
-      const selectedKeys = new Set(candidateRows.filter((row) => row.market != null && row.code != null).map((row) => `${row.market}:${row.code}`));
-      candidateScopeRows = candidateUniverseScopes.filter((scope) => selectedKeys.has(`${scope.market}:${scope.code}`));
+      latestDailyDateFromDatabase = candidateRows.find((row) => row.latestDailyDate != null)?.latestDailyDate ?? null;
+      const scopesByKey = new Map(candidateUniverseScopes.map((scope) => [`${scope.market}:${scope.code}`, scope]));
+      candidateScopeRows = candidateRows.flatMap((row) => {
+        if (row.market == null || row.code == null) return [];
+        const scope = scopesByKey.get(`${row.market}:${row.code}`);
+        return scope ? [scope] : [];
+      });
     }
   }
   const dailyCandleSelection = `(SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${candlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D' ${completedDailyFilter} AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT ${dailyHistoryBars})`;
   const otherCandleSelections = mode === "scalp" ? "" : `UNION ALL (SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${candlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'W' AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT 30) UNION ALL (SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${candlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'M' AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT 30)`;
-  const candidateScopeFilter = mode === "scalp" && candidateScopeRows.length
-    ? sql`AND (u.market, u.code) IN (${sql.join(candidateScopeRows.map((scope) => sql`(${scope.market}, ${scope.code})`), sql`, `)})`
-    : sql.empty();
   const universeEligibilityFilter = market === "KR"
     ? sql.raw("AND COALESCE(u.is_suspended, false) = false AND COALESCE(u.trading_halt_code, '') NOT IN ('Y','1') AND COALESCE(u.liquidation_code, '') NOT IN ('Y','1') AND COALESCE(u.managed_issue_code, '') <> 'Y'")
     : sql.raw("AND COALESCE(u.is_etf, false) = false AND COALESCE(u.is_warrant, false) = false AND COALESCE(u.is_derivative, false) = false AND COALESCE(u.is_dr, false) = false AND COALESCE(u.is_leveraged, false) = false AND COALESCE(u.is_inverse, false) = false");
-  const candles = mode === "scalp" && candidateScopeRows.length === 0
-    ? { rows: [] as Record<string, unknown>[] }
-    : await db.execute(sql`SELECT c.market, c.code, c.timeframe, c.date, c.open, c.high, c.low, c.close, c.volume, c."updatedAt" FROM ${sql.raw(universeTable)} u CROSS JOIN LATERAL (${sql.raw(dailyCandleSelection)} ${sql.raw(otherCandleSelections)}) c WHERE u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' ${universeEligibilityFilter} ${candidateScopeFilter} ORDER BY c.market, c.code, c.timeframe, c.date`);
   let fundamentals = new Map<string, any>();
   try {
     const snapshotMarkets = market === "KR" ? "'KOSPI','KOSDAQ'" : "'NAS','NYS','AMS'";
@@ -90,99 +94,123 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
     if (market === "KR") throw error;
     /* US fundamentals remain an enhancement; the KR floor must fail closed. */
   }
-  const grouped = new Map<string, { D: Candle[]; W: Candle[]; M: Candle[] }>();
-  for (const row of candles.rows as any[]) { const key = `${row.market}:${row.code}`; const item = grouped.get(key) ?? { D: [], W: [], M: [] }; item[row.timeframe as "D" | "W" | "M"].push({ date: String(row.date), open: Number(row.open ?? row.close), high: Number(row.high ?? row.close), low: Number(row.low ?? row.close), close: Number(row.close), volume: Number(row.volume ?? 0), updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null }); grouped.set(key, item); }
-  const latestDailyDate = latestDailyDateFromDatabase ?? latestCompletedDailyDate(grouped.values());
   let insufficientTimeframeDataCount = 0;
   let staleDailyDateCount = 0;
   let invalidLatestVolumeCount = 0;
-  const dailyResults = (candidateScopeRows as any[])
-    .map((scope) => {
-      const g = grouped.get(`${scope.market}:${scope.code}`);
-      if (!g || g.D.length < 20 || (mode !== "scalp" && (g.W.length < 20 || g.M.length < 20))) { insufficientTimeframeDataCount += 1; return null; }
-      const f = fundamentals.get(`${scope.market}:${scope.code}`);
-      const snapshotCap = market === "KR"
-        ? marketCaps.get(`${scope.market}:${scope.code}`) ?? null
-        : f?.currency === "USD" ? Number(f.marketCap) : null;
-      if (market === "KR" && !meetsKrMarketCapFloorKrw(snapshotCap)) return null;
-      const d = g.D;
-      const w = g.W;
-      const m = g.M;
-      const dc = d.at(-1)!;
-      const wc = w.at(-1) ?? null;
-      const mc = m.at(-1) ?? null;
-      if (!Number.isFinite(dc.volume) || dc.volume <= 0) { invalidLatestVolumeCount += 1; return null; }
-      if (latestDailyDate !== null && dc.date !== latestDailyDate) { staleDailyDateCount += 1; return null; }
-
-      const technical = analyzeTechnicalEntry(d);
-      const dbb = bb(d.map((x) => x.close))!;
-      const wbb = bb(w.map((x) => x.close));
-      const mbb = bb(m.map((x) => x.close));
-      const dE9 = ema(d.map((x) => x.close), 9)!;
-      const dE20 = ema(d.map((x) => x.close), 20)!;
-      const wE9 = w.length ? ema(w.map((x) => x.close), 9)! : null;
-      const wE20 = w.length ? ema(w.map((x) => x.close), 20)! : null;
-      const flow = calculateDayTradeFlowState(d);
-      const dVol = avg(d.slice(-20).map((x) => x.volume)) ?? 0;
-      const volRatio = dVol > 0 ? dc.volume / dVol : 0;
-      const tradingValue = Number(f?.tradingValue ?? 0);
-      const marketCap = Number(snapshotCap ?? f?.marketCap ?? 0);
-      const valuePerCap = marketCap > 0 ? tradingValue / marketCap : 0;
-      const dayTrade = evaluateDayTradeSignal(d, { minRvol: 1 });
-      if (mode === "scalp" && !dayTrade.qualifies) return null;
-
-      const trend = (dc.close > dE9 ? 10 : 0) + (dE9 > dE20 ? 10 : 0) + (wc && wE9 && wE20 && wc.close > wE9 && wE9 > wE20 ? 15 : 0) + (mc && mbb && mc.close >= mbb.mid ? 10 : 0);
-      const momentum = dc.close >= dbb.mid && dc.close <= dbb.upper ? 10 : dc.close > dbb.upper ? 5 : 0;
-      const liquidity = volRatio >= 1.5 ? 15 : volRatio >= 1 ? 8 : 0;
-      const turnover = valuePerCap >= 0.03 ? 10 : valuePerCap >= 0.01 ? 5 : 0;
-      const pullback = dc.close <= dbb.mid && dc.close >= dbb.lower ? 10 : 0;
-      const flowScore = flow.obvAboveSignal && flow.adlAboveSignal ? 10 : flow.obvAboveSignal || flow.adlAboveSignal ? 5 : 0;
-      const score = mode === "scalp" ? trend + momentum + liquidity + turnover + flowScore : mode === "swing" ? trend + pullback + (mc && mbb && mc.close >= mbb.mid ? 10 : 0) + turnover + flowScore : trend + momentum + liquidity + pullback + turnover + flowScore;
-      if (mode === "scalp" && liquidity === 0) return null;
-      if (mode === "swing" && !(wc && wbb && mc && mbb && wc.close >= wbb.mid && mc.close >= mbb.mid)) return null;
-
-      return {
-        market: scope.market,
-        code: scope.code,
-        name: scope.name,
-        score,
-        dayTrade,
-        technical,
-        latest: { date: dc.date, updatedAt: dc.updatedAt, close: dc.close, volume: dc.volume },
-        fundamentals: f ? { price: Number(f.price ?? dc.close), tradingValue, marketCap, observedAt: f.observedAt ?? null, fetchedAt: f.fetchedAt ?? null } : null,
-        averages: { volume20: dVol, volumeRatio: volRatio, tradingValueToMarketCap: valuePerCap },
-        trend: { dailyEma9: dE9, dailyEma20: dE20, weeklyEma9: wE9, weeklyEma20: wE20 },
-        bollinger: { daily: dbb, weekly: wbb, monthly: mbb },
-        flow,
-        timeframeMeta: { daily: { date: dc.date, updatedAt: dc.updatedAt }, weekly: wc ? { date: wc.date, updatedAt: wc.updatedAt } : null, monthly: mc ? { date: mc.date, updatedAt: mc.updatedAt } : null },
-        reasons: [trend >= 25 ? "다중 시간봉 상승 추세" : null, mode === "scalp" ? "단타 신호 조건 충족" : null, flowScore >= 5 ? "OBV·ADL 자금 흐름 양호" : null, liquidity >= 8 ? "일봉 거래량 증가" : null, turnover >= 5 ? "시총 대비 거래대금 양호" : null, momentum > 0 ? "일봉 BB 상단 접근" : null, pullback > 0 ? "일봉 눌림목" : null].filter(Boolean),
-      };
-    })
-    .filter(Boolean)
-    .sort((a: any, b: any) => b.score - a.score)
-    .slice(0, dailyCandidateLimit);
+  let dailySignalRejectedCount = 0;
+  let rvolBelowThresholdCount = 0;
+  let analyzedCount = 0;
+  let candidateScanCount = 0;
+  let latestDailyDate = latestDailyDateFromDatabase;
+  const allConfirmedResults: any[] = [];
   let insufficientSixtyMinuteDataCount = 0;
   let rejectedSixtyMinuteCount = 0;
   let staleSixtyMinuteDataCount = 0;
   let sixtyMinuteApiFailureCount = 0;
-  const sixtyMinuteByCode = new Map<string, ReturnType<typeof evaluateSixtyMinuteEma10>>();
-  if (mode === "scalp" && dailyResults.length) {
-    const liveCandles = await Promise.all((dailyResults as any[]).map(async (result) => {
-      try {
-        const candles60m = await fetchKisSixtyMinuteCandles({ market, code: result.code, exchange: result.market, dailyDates: grouped.get(`${result.market}:${result.code}`)?.D.map((bar) => bar.date) ?? [] });
-        return { result, evaluated: evaluateSixtyMinuteEma10(candles60m) };
-      } catch {
-        return { result, error: true as const };
-      }
-    }));
-    for (const item of liveCandles) {
-      const { result } = item;
-      if ("error" in item) {
-        sixtyMinuteApiFailureCount += 1;
-        insufficientSixtyMinuteDataCount += 1;
-        continue;
-      }
-      {
+
+  const candidateBatches = mode === "scalp"
+    ? Array.from({ length: Math.ceil(candidateScopeRows.length / candidateBatchSize) }, (_, index) => candidateScopeRows.slice(index * candidateBatchSize, (index + 1) * candidateBatchSize))
+    : [scopes.rows];
+
+  for (const candidateBatch of candidateBatches) {
+    const candidateScopeFilter = mode === "scalp" && candidateBatch.length
+      ? sql`AND (u.market, u.code) IN (${sql.join(candidateBatch.map((scope) => sql`(${scope.market}, ${scope.code})`), sql`, `)})`
+      : sql.empty();
+    const candles = mode === "scalp" && candidateBatch.length === 0
+      ? { rows: [] as Record<string, unknown>[] }
+      : await db.execute(sql`SELECT c.market, c.code, c.timeframe, c.date, c.open, c.high, c.low, c.close, c.volume, c."updatedAt" FROM ${sql.raw(universeTable)} u CROSS JOIN LATERAL (${sql.raw(dailyCandleSelection)} ${sql.raw(otherCandleSelections)}) c WHERE u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' ${universeEligibilityFilter} ${candidateScopeFilter} ORDER BY c.market, c.code, c.timeframe, c.date`);
+    const grouped = new Map<string, { D: Candle[]; W: Candle[]; M: Candle[] }>();
+    for (const row of candles.rows as any[]) { const key = `${row.market}:${row.code}`; const item = grouped.get(key) ?? { D: [], W: [], M: [] }; item[row.timeframe as "D" | "W" | "M"].push({ date: String(row.date), open: Number(row.open ?? row.close), high: Number(row.high ?? row.close), low: Number(row.low ?? row.close), close: Number(row.close), volume: Number(row.volume ?? 0), updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null }); grouped.set(key, item); }
+    latestDailyDate ??= latestCompletedDailyDate(grouped.values());
+    candidateScanCount += candidateBatch.length;
+
+    const dailyResults = candidateBatch
+      .map((scope) => {
+        const g = grouped.get(`${scope.market}:${scope.code}`);
+        if (!g || g.D.length < (mode === "scalp" ? 21 : 20) || (mode !== "scalp" && (g.W.length < 20 || g.M.length < 20))) { insufficientTimeframeDataCount += 1; return null; }
+        const f = fundamentals.get(`${scope.market}:${scope.code}`);
+        const snapshotCap = market === "KR"
+          ? marketCaps.get(`${scope.market}:${scope.code}`) ?? null
+          : f?.currency === "USD" ? Number(f.marketCap) : null;
+        if (market === "KR" && !meetsKrMarketCapFloorKrw(snapshotCap)) return null;
+        const d = g.D;
+        const w = g.W;
+        const m = g.M;
+        const dc = d.at(-1)!;
+        const wc = w.at(-1) ?? null;
+        const mc = m.at(-1) ?? null;
+        if (!Number.isFinite(dc.volume) || dc.volume <= 0) { invalidLatestVolumeCount += 1; return null; }
+        if (latestDailyDate !== null && dc.date !== latestDailyDate) { staleDailyDateCount += 1; return null; }
+
+        const technical = analyzeTechnicalEntry(d);
+        const dbb = bb(d.map((x) => x.close))!;
+        const wbb = bb(w.map((x) => x.close));
+        const mbb = bb(m.map((x) => x.close));
+        const dE9 = ema(d.map((x) => x.close), 9)!;
+        const dE20 = ema(d.map((x) => x.close), 20)!;
+        const wE9 = w.length ? ema(w.map((x) => x.close), 9)! : null;
+        const wE20 = w.length ? ema(w.map((x) => x.close), 20)! : null;
+        const flow = calculateDayTradeFlowState(d);
+        const dVol = avg(d.slice(-20).map((x) => x.volume)) ?? 0;
+        const volRatio = dVol > 0 ? dc.volume / dVol : 0;
+        const tradingValue = Number(f?.tradingValue ?? 0);
+        const marketCap = Number(snapshotCap ?? f?.marketCap ?? 0);
+        const valuePerCap = marketCap > 0 ? tradingValue / marketCap : 0;
+        const dayTrade = evaluateDayTradeSignal(d, { minCandles: mode === "scalp" ? 21 : 35, minRvol: mode === "scalp" ? minimumDailyRvol : 1, qualificationMode: mode === "scalp" ? "rvol-only" : "full-confirmation" });
+        if (mode === "scalp" && !dayTrade.qualifies) {
+          dailySignalRejectedCount += 1;
+          if (dayTrade.indicators?.rvol != null && dayTrade.indicators.rvol < minimumDailyRvol) rvolBelowThresholdCount += 1;
+          return null;
+        }
+
+        const trend = (dc.close > dE9 ? 10 : 0) + (dE9 > dE20 ? 10 : 0) + (wc && wE9 && wE20 && wc.close > wE9 && wE9 > wE20 ? 15 : 0) + (mc && mbb && mc.close >= mbb.mid ? 10 : 0);
+        const momentum = dc.close >= dbb.mid && dc.close <= dbb.upper ? 10 : dc.close > dbb.upper ? 5 : 0;
+        const liquidity = volRatio >= 1.5 ? 15 : volRatio >= 1 ? 8 : 0;
+        const turnover = valuePerCap >= 0.03 ? 10 : valuePerCap >= 0.01 ? 5 : 0;
+        const pullback = dc.close <= dbb.mid && dc.close >= dbb.lower ? 10 : 0;
+        const flowScore = flow.obvAboveSignal && flow.adlAboveSignal ? 10 : flow.obvAboveSignal || flow.adlAboveSignal ? 5 : 0;
+        const score = mode === "scalp" ? trend + momentum + liquidity + turnover + flowScore : mode === "swing" ? trend + pullback + (mc && mbb && mc.close >= mbb.mid ? 10 : 0) + turnover + flowScore : trend + momentum + liquidity + pullback + turnover + flowScore;
+        if (mode === "scalp" && liquidity === 0) return null;
+        if (mode === "swing" && !(wc && wbb && mc && mbb && wc.close >= wbb.mid && mc.close >= mbb.mid)) return null;
+
+        return {
+          market: scope.market,
+          code: scope.code,
+          name: scope.name,
+          score,
+          dayTrade,
+          technical,
+          latest: { date: dc.date, updatedAt: dc.updatedAt, close: dc.close, volume: dc.volume },
+          fundamentals: f ? { price: Number(f.price ?? dc.close), tradingValue, marketCap, observedAt: f.observedAt ?? null, fetchedAt: f.fetchedAt ?? null } : null,
+          averages: { volume20: dVol, volumeRatio: volRatio, tradingValueToMarketCap: valuePerCap },
+          trend: { dailyEma9: dE9, dailyEma20: dE20, weeklyEma9: wE9, weeklyEma20: wE20 },
+          bollinger: { daily: dbb, weekly: wbb, monthly: mbb },
+          flow,
+          timeframeMeta: { daily: { date: dc.date, updatedAt: dc.updatedAt }, weekly: wc ? { date: wc.date, updatedAt: wc.updatedAt } : null, monthly: mc ? { date: mc.date, updatedAt: mc.updatedAt } : null },
+          reasons: [trend >= 25 ? "다중 시간봉 상승 추세" : null, mode === "scalp" ? "단타 신호 조건 충족" : null, flowScore >= 5 ? "OBV·ADL 자금 흐름 양호" : null, liquidity >= 8 ? "일봉 거래량 증가" : null, turnover >= 5 ? "시총 대비 거래대금 양호" : null, momentum > 0 ? "일봉 BB 상단 접근" : null, pullback > 0 ? "일봉 눌림목" : null].filter(Boolean),
+        };
+      })
+      .filter(Boolean)
+      .sort((a: any, b: any) => b.score - a.score);
+    analyzedCount += dailyResults.length;
+
+    if (mode === "scalp" && dailyResults.length) {
+      const sixtyMinuteByCode = new Map<string, ReturnType<typeof evaluateSixtyMinuteEma10>>();
+      const liveCandles = await Promise.all((dailyResults as any[]).map(async (result) => {
+        try {
+          const candles60m = await fetchKisSixtyMinuteCandles({ market, code: result.code, exchange: result.market, dailyDates: grouped.get(`${result.market}:${result.code}`)?.D.map((bar) => bar.date) ?? [] });
+          return { result, evaluated: evaluateSixtyMinuteEma10(candles60m) };
+        } catch {
+          return { result, error: true as const };
+        }
+      }));
+      for (const item of liveCandles) {
+        const { result } = item;
+        if ("error" in item) {
+          sixtyMinuteApiFailureCount += 1;
+          insufficientSixtyMinuteDataCount += 1;
+          continue;
+        }
         const evaluated = item.evaluated;
         const stale = evaluated.qualifies && evaluated.signalDate != null && evaluated.signalDate < result.latest.date;
         const confirmation = stale ? { ...evaluated, qualifies: false, status: "STALE_DATA" as const } : evaluated;
@@ -191,25 +219,33 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
         else if (confirmation.status === "STALE_DATA") staleSixtyMinuteDataCount += 1;
         else if (!confirmation.qualifies) rejectedSixtyMinuteCount += 1;
       }
+      const confirmedBatch = dailyResults.filter((result: any) => sixtyMinuteByCode.get(`${result.market}:${result.code}`)?.qualifies).map((result: any) => {
+        const confirmation = sixtyMinuteByCode.get(`${result.market}:${result.code}`)!;
+        return {
+          ...result,
+          sixtyMinute: confirmation,
+          timeframeMeta: { ...result.timeframeMeta, sixtyMinute: { source: "KIS", date: confirmation.signalDate, time: confirmation.signalTime, timezone: market === "KR" ? "Asia/Seoul" : "America/New_York", updatedAt: confirmation.dataUpdatedAt, period: 10, averageType: "EMA", intervalMinutes: 60, bars: confirmation.usedBars.map((bar) => ({ date: bar.date, time: bar.time, close: bar.close, updatedAt: bar.updatedAt, observationCount: bar.observationCount })) } },
+          reasons: [...result.reasons, "60분봉 종가가 EMA(10) 이상"],
+        };
+      });
+      allConfirmedResults.push(...confirmedBatch);
+      if (allConfirmedResults.length >= resultLimit) break;
+    } else if (mode !== "scalp") {
+      allConfirmedResults.push(...dailyResults);
     }
   }
-  const confirmedResults = mode === "scalp" ? dailyResults.filter((result: any) => sixtyMinuteByCode.get(`${result.market}:${result.code}`)?.qualifies).map((result: any) => {
-    const confirmation = sixtyMinuteByCode.get(`${result.market}:${result.code}`)!;
-    return {
-      ...result,
-      sixtyMinute: confirmation,
-      timeframeMeta: { ...result.timeframeMeta, sixtyMinute: { source: "KIS", date: confirmation.signalDate, time: confirmation.signalTime, timezone: market === "KR" ? "Asia/Seoul" : "America/New_York", updatedAt: confirmation.dataUpdatedAt, period: 10, averageType: "EMA", intervalMinutes: 60, bars: confirmation.usedBars.map((bar) => ({ date: bar.date, time: bar.time, close: bar.close, updatedAt: bar.updatedAt, observationCount: bar.observationCount })) } },
-      reasons: [...result.reasons, "60분봉 종가가 EMA(10) 이상"],
-    };
-  }) : dailyResults;
-  const results = confirmedResults.slice(0, resultLimit);
+
+  const results = allConfirmedResults.sort((a, b) => b.score - a.score).slice(0, resultLimit);
   const generatedAt = new Date().toISOString();
-  const policy = { source: "DB_DAILY_CACHE+KIS_LIVE_60M", timeframes: mode === "scalp" ? ["D", "60m"] : ["D", "W", "M"], dailyHistoryBars, sixtyMinuteGate: mode === "scalp" ? { condition: "latest completed 60-minute close >= EMA(10)", source: "KIS live per request", minimumBars: 10, emaHistory: "all complete KIS 60-minute bars returned in the 120-row window; KR bars aggregate KIS minute data", failClosed: true } : null, dailyCandidateLimit, candidateSelection: mode === "scalp" ? "eligible COMMON_STOCK candidates ranked by latest completed daily volume; capped at requested limit before daily history and KIS requests" : null, candidateUniverseCount: mode === "scalp" ? candidateUniverseScopes.length : null, candidateScopeCount: mode === "scalp" ? candidateScopeRows.length : null, maxResults: 100, eligibility: "official COMMON_STOCK/product/status filter", marketCapFloorKrw: market === "KR" ? { minimumExclusive: 30_000_000_000, unknownOrStale: "excluded", maxSnapshotAgeHours: KR_MARKET_CAP_MAX_AGE_HOURS } : null, disclaimer: "기술적 조건 기반 후보이며 투자 수익을 보장하지 않음" };
-  const insufficientDataCount = insufficientTimeframeDataCount + staleDailyDateCount + invalidLatestVolumeCount + insufficientSixtyMinuteDataCount + staleSixtyMinuteDataCount;
+  const allCandidatesScanned = mode !== "scalp" || candidateScanCount >= candidateScopeRows.length;
+  const resultLimitReached = mode === "scalp" && allConfirmedResults.length >= resultLimit;
+  const missingDailyCandidateCount = mode === "scalp" ? Math.max(0, candidateUniverseScopes.length - candidateScopeRows.length) : 0;
+  const policy = { source: "DB_DAILY_CACHE+KIS_LIVE_60M", timeframes: mode === "scalp" ? ["D", "60m"] : ["D", "W", "M"], dailyHistoryBars, minimumDailyRvol: mode === "scalp" ? minimumDailyRvol : null, sixtyMinuteGate: mode === "scalp" ? { condition: "latest completed 60-minute close >= EMA(10)", source: "KIS live per request", minimumBars: 10, emaHistory: "all complete KIS 60-minute bars returned in the 120-row window; KR bars aggregate KIS minute data", failClosed: true } : null, requestedResultLimit: resultLimit, candidateBatchSize: mode === "scalp" ? candidateBatchSize : null, candidateSelection: mode === "scalp" ? "eligible COMMON_STOCK candidates ranked by latest completed daily volume; scanned in bounded batches until result limit or candidate exhaustion" : null, candidateUniverseCount: mode === "scalp" ? candidateUniverseScopes.length : null, candidateScopeCount: mode === "scalp" ? candidateScopeRows.length : null, maxResults: 100, eligibility: "official COMMON_STOCK/product/status filter", marketCapFloorKrw: market === "KR" ? { minimumExclusive: 30_000_000_000, unknownOrStale: "excluded", maxSnapshotAgeHours: KR_MARKET_CAP_MAX_AGE_HOURS } : null, disclaimer: "기술적 조건 기반 후보이며 투자 수익을 보장하지 않음" };
+  const insufficientDataCount = missingDailyCandidateCount + insufficientTimeframeDataCount + staleDailyDateCount + invalidLatestVolumeCount + insufficientSixtyMinuteDataCount + staleSixtyMinuteDataCount;
   const eligibleInstrumentCount = scopes.rows.length;
-  const dataComplete = eligibleInstrumentCount > 0 && (mode !== "scalp" || candidateScopeRows.length > 0) && insufficientDataCount === 0;
+  const dataComplete = eligibleInstrumentCount > 0 && (mode !== "scalp" || (candidateScopeRows.length > 0 && (allCandidatesScanned || resultLimitReached))) && insufficientDataCount === 0;
   const status = !eligibleInstrumentCount ? "FAILED" : dataComplete ? "COMPLETED" : "PARTIAL";
-  const output = { ok: dataComplete, status, market, mode, instrumentCount: eligibleInstrumentCount, analyzedCount: dailyResults.length, insufficientDataCount, insufficientTimeframeDataCount, staleDailyDateCount, invalidLatestVolumeCount, insufficientSixtyMinuteDataCount, sixtyMinuteApiFailureCount, staleSixtyMinuteDataCount, rejectedSixtyMinuteCount, qualifiedCount: results.length, latestDailyDate, tickers: results.map((result: any) => result.code).join(","), results, policy, marketCapSnapshotCoverage: krMarketCapSnapshotCoverage, responseMeta: { generatedAt, generatedAtTimeZone: "Asia/Seoul", dataSource: mode === "scalp" ? "DB_DAILY_CACHE+KIS_LIVE_60M" : "DB_CACHE_ONLY", signalBasis: mode === "scalp" ? "latest completed daily signal plus latest completed KIS 60-minute close >= EMA(10); see timeframeMeta.sixtyMinute" : "latest completed daily candle only; next session open required", executionKey: `technical-entry-analysis:${market}:${mode}`, cacheUpdated: dataComplete } };
+  const output = { ok: dataComplete, status, market, mode, instrumentCount: eligibleInstrumentCount, analyzedCount, candidateScanCount, allCandidatesScanned, resultLimitReached, dailySignalRejectedCount, rvolBelowThresholdCount, missingDailyCandidateCount, insufficientDataCount, insufficientTimeframeDataCount, staleDailyDateCount, invalidLatestVolumeCount, insufficientSixtyMinuteDataCount, sixtyMinuteApiFailureCount, staleSixtyMinuteDataCount, rejectedSixtyMinuteCount, qualifiedCount: results.length, latestDailyDate, tickers: results.map((result: any) => result.code).join(","), results, policy, marketCapSnapshotCoverage: krMarketCapSnapshotCoverage, responseMeta: { generatedAt, generatedAtTimeZone: "Asia/Seoul", dataSource: mode === "scalp" ? "DB_DAILY_CACHE+KIS_LIVE_60M" : "DB_CACHE_ONLY", signalBasis: mode === "scalp" ? "latest completed daily signal plus latest completed KIS 60-minute close >= EMA(10); see timeframeMeta.sixtyMinute" : "latest completed daily candle only; next session open required", executionKey: `technical-entry-analysis:${market}:${mode}`, cacheUpdated: dataComplete } };
   if (dataComplete) await writeKisCache(`technical-entry-analysis:${market}:${mode}`, output);
   return output;
 }
