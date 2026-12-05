@@ -18,9 +18,9 @@
 
 ### 커밋·푸시·배포
 - 커밋: `5409df0c` (`feat: add read-only paper trading research`, rebase 후)
-- 푸시: 미실행 (`oci` fast-forward push 대기)
-- 배포: 미실행 (OCI workflow 및 운영 SHA/health 확인 대기)
-- 상태: 검증 완료·배포 대기
+- 푸시: `c097c5dc`를 `origin/oci`에 fast-forward push 완료.
+- 배포: GitHub Actions Deploy OCI #1777 (`47530030315`) 전체 성공 및 release 활성화 완료. 운영 `/health-check` HTTP 200에서 SHA `c097c5dc607617b8b19f952d74f92f03a20382c4` 확인, `/api/health` HTTP 200/status=ok. `/paper-trading` HTTP 200 및 판단 API HTTP 200/`INSUFFICIENT_DATA`/`orderSubmissionEnabled=false` 확인. HTML 정적 응답만으로 client UI 렌더링의 시각 검수는 확인하지 않음.
+- 상태: 코드·운영 배포 확인 완료. 승률 51% 이상 근거는 없으며 validation 승격 후보 0, final holdout 미개봉 상태 유지.
 
 ### 다음 개선
 - [ ] 전체 자동 게이트 통과 후에도 validation 후보 0 원인을 분해하고 사전 고정 feature 후보만 추가한다.
@@ -30,9 +30,9 @@
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-04-013
-- 상태: IMPLEMENTED (최신 upstream 격리 worktree 검증 및 정식 배포 대기)
+- 상태: OBSERVING (운영 배포 확인; validation 승격 후보 0으로 수익성 주장은 보류)
 - 성과 판정: PARTIAL
-- 근거: 코드 통합, 65 focused tests, typecheck, production build, 최신 운영 KR 표본 수집은 완료. 운영 표본에서 validation 후보 0개이므로 51% 목표 달성 증거 없음. full deploy gate는 통과했으나 push/OCI 배포/운영 health는 실행하지 않았다.
+- 근거: 코드 통합, 65 focused tests, typecheck, production build, 최신 운영 KR 표본 수집, full deploy gate, `origin/oci` push, OCI workflow #1777 release activation 및 운영 SHA/health/API smoke 확인 완료. 운영 표본에서 validation 후보 0개이므로 51% 목표 달성 증거 없음.
 - 남은 위험: 시장 체제별 일반화, 생존편향, 종목 동시성/포트폴리오 drawdown, 실제 스프레드/슬리피지, 분봉 history가 미검증이다.
 
 ## [2026-12-04] PARTIAL fundamentals timer 재개 cooldown 제거
