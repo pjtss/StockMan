@@ -516,6 +516,14 @@
       "source": "app/api/local/kis/us-trade-trend/route.ts"
     },
     {
+      "path": "/api/paper-trading/decision",
+      "methods": [
+        "GET"
+      ],
+      "access": "public-read-candidate",
+      "source": "app/api/paper-trading/decision/route.ts"
+    },
+    {
       "path": "/api/public/api-manual",
       "methods": [
         "GET"

@@ -6,6 +6,8 @@ import { withKisRequestThrottle } from "@/lib/kis-request-throttle";
 export type UsMinuteTurnoverRequest = {
   code: string;
   market?: string;
+  maxPages?: number;
+  logDiagnostics?: boolean;
 };
 
 export type UsMinuteTurnoverPoint = {
@@ -145,7 +147,7 @@ export function parseUsMinuteTurnoverPoints(parsed: any): UsMinuteTurnoverPoint[
     .filter((row: UsMinuteTurnoverPoint) => row.price > 0 || row.amount > 0);
 }
 
-export async function fetchUsMinuteTurnover({ code: rawCode, market: rawMarket = "AMS" }: UsMinuteTurnoverRequest): Promise<UsMinuteTurnoverResponse | null> {
+export async function fetchUsMinuteTurnover({ code: rawCode, market: rawMarket = "AMS", maxPages = 10, logDiagnostics = true }: UsMinuteTurnoverRequest): Promise<UsMinuteTurnoverResponse | null> {
   const code = rawCode.trim().toUpperCase();
   const config = await loadKisApiConfig("us_turnover_trend");
   const market = rawMarket.trim().toUpperCase();
@@ -188,7 +190,7 @@ export async function fetchUsMinuteTurnover({ code: rawCode, market: rawMarket =
   let pageCount = 1;
   let cursor = initialResponseOk ? continuation(result.parsed) : { next: "", more: "", hasMore: false };
   let next = cursor.hasMore ? cursor.next : "";
-  while (next && pageCount < 10) {
+  while (next && pageCount < Math.max(1, Math.min(10, Math.floor(maxPages)))) {
     const page = await fetchOnce(token, next);
     const pagePoints = parseUsMinuteTurnoverPoints(page.parsed);
     if (!page.response.ok || page.parsed?.rt_cd !== "0" || pagePoints.length === 0) break;
@@ -197,12 +199,14 @@ export async function fetchUsMinuteTurnover({ code: rawCode, market: rawMarket =
     if (!following.hasMore || !following.next || following.next === next) { next = ""; break; }
     next = following.next;
   }
-  console.info("[US-TURNOVER] request", { url: result.url, market, code, trId, contentType, pageCount });
-  console.info("[US-TURNOVER] response summary", {
-    status: result.response.status,
-    rawBytes: Buffer.byteLength(result.rawText, "utf8"),
-    pointCount: allPoints.length,
-  });
+  if (logDiagnostics) {
+    console.info("[US-TURNOVER] request", { endpoint: new URL(result.url).pathname, market, code, trId, contentType, pageCount });
+    console.info("[US-TURNOVER] response summary", {
+      status: result.response.status,
+      rawBytes: Buffer.byteLength(result.rawText, "utf8"),
+      pointCount: allPoints.length,
+    });
+  }
 
   return {
     ok: initialResponseOk,

@@ -5,7 +5,7 @@ import { getAccessToken } from "@/lib/kis";
 import { kisRequest } from "@/lib/kis-request-framework";
 
 const BASE = process.env.KIS_MODE === "mock" ? "https://openapivts.koreainvestment.com:29443" : "https://openapi.koreainvestment.com:9443";
-export async function fetchKrMinuteCandles(code: string, minutes = 30, market = "KOSPI") {
+export async function fetchKrMinuteCandles(code: string, minutes = 30, market = "KOSPI", options: { persistFetchLog?: boolean } = {}) {
   const token = await getAccessToken(); if (!token) throw new Error("KIS token unavailable");
   const limit = Math.min(1200, Math.max(1, minutes));
   const rows: any[] = [];
@@ -17,7 +17,7 @@ export async function fetchKrMinuteCandles(code: string, minutes = 30, market = 
     const result = await kisRequest<any>({ url, token, trId: "FHKST03010200" });
     const json = result.parsed; const output = Array.isArray(json?.output2) ? json.output2 : [];
     const fetchedAt = new Date();
-    await getDb().insert(krMinuteFetchLogs).values({ market, code, requestDate: fetchedAt.toISOString().slice(0, 10).replace(/-/g, ""), requestTime: fetchedAt.toISOString().slice(11, 19).replace(/:/g, ""), httpStatus: result.response.status, responseCode: json?.rt_cd ?? null, responseMessage: json?.msg1 ?? null, responseCount: output.length, requestUrl: url.toString(), rawPayload: result.rawText, parsedPayload: JSON.stringify(json ?? null), ok: result.response.ok && json?.rt_cd === "0", error: result.response.ok && json?.rt_cd === "0" ? null : `KIS minute API ${result.response.status}: ${json?.msg1 ?? "unknown"}` });
+    if (options.persistFetchLog !== false) await getDb().insert(krMinuteFetchLogs).values({ market, code, requestDate: fetchedAt.toISOString().slice(0, 10).replace(/-/g, ""), requestTime: fetchedAt.toISOString().slice(11, 19).replace(/:/g, ""), httpStatus: result.response.status, responseCode: json?.rt_cd ?? null, responseMessage: json?.msg1 ?? null, responseCount: output.length, requestUrl: url.toString(), rawPayload: result.rawText, parsedPayload: JSON.stringify(json ?? null), ok: result.response.ok && json?.rt_cd === "0", error: result.response.ok && json?.rt_cd === "0" ? null : `KIS minute API ${result.response.status}: ${json?.msg1 ?? "unknown"}` });
     if (!result.response.ok || json?.rt_cd !== "0") throw new Error(`KIS minute API ${result.response.status}: ${json?.msg1 ?? "unknown"}`);
     const pageRows = output.map((r: any) => ({ date: String(r.stck_bsop_date ?? ""), time: String(r.stck_cntg_hour ?? ""), open: Number(r.stck_oprc ?? 0), high: Number(r.stck_hgpr ?? 0), low: Number(r.stck_lwpr ?? 0), close: Number(r.stck_prpr ?? 0), volume: Number(r.cntg_vol ?? 0), cumulativeTradingValue: Number(r.cntg_pbmn ?? r.acml_tr_pbmn ?? 0) || undefined, raw: r })).filter((r: any) => r.date && r.time && r.close > 0);
     const before = rows.length; for (const row of pageRows) { const key = `${row.date}:${row.time}`; if (!seen.has(key)) { seen.add(key); rows.push(row); } }

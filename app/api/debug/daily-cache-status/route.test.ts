@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
+  automationRuns: [] as Array<Record<string, unknown>>,
   connect: vi.fn(),
   readServerJournal: vi.fn(),
   getRecentPublicDailyExportTimings: vi.fn(),
@@ -27,6 +28,7 @@ import { GET } from "./route";
 describe("GET /api/debug/daily-cache-status server journal option", () => {
   beforeEach(() => {
     mocks.query.mockReset();
+    mocks.automationRuns = [];
     mocks.connect.mockReset();
     mocks.readServerJournal.mockReset();
     mocks.getRecentPublicDailyExportTimings.mockReset();
@@ -38,7 +40,7 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
       if (sql.includes("WITH eligible AS")) return { rows: [{ market: "KOSPI", eligible_count: 2, cached_count: 2, latest_date_count: 2, behind_latest_count: 0, latest_market_date: "20261126", latest_fetched_at: "2026-11-26T06:00:00Z", oldest_current_latest_fetched_at: "2026-11-26T05:00:00Z" }] };
       if (sql.includes("instrument_candle_cache_retries")) return { rows: [] };
       if (sql.includes("instrument_candle_cache_failures")) return { rows: [] };
-      if (sql.includes("FROM automation_runs")) return { rows: [] };
+      if (sql.includes("FROM automation_runs")) return { rows: mocks.automationRuns };
       if (sql.includes("FROM pg_locks")) return { rows: [] };
       if (sql.includes("GROUP BY market, candle_date")) return { rows: [] };
       return { rows: [] };
@@ -399,6 +401,32 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(response.status).toBe(200);
     expect(body).not.toHaveProperty("serverLogs");
     expect(mocks.readServerJournal).not.toHaveBeenCalled();
+  });
+
+  it("returns only a safe relation identifier for schema failures", async () => {
+    mocks.automationRuns = [{
+      id: 470765, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",
+      duration_ms: 16_992, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
+      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", table: "instrument_candle_cache_retries", message: "private database detail" } },
+    }];
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING", missingRelation: "instrument_candle_cache_retries" });
+    expect(JSON.stringify(body)).not.toContain("private database detail");
+  });
+
+  it("omits a malformed relation value from schema diagnostics", async () => {
+    mocks.automationRuns = [{
+      id: 470766, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",
+      duration_ms: 16_992, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
+      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", table: "foo; DROP TABLE users" } },
+    }];
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING" });
+    expect(body.recentRuns[0].summary).not.toHaveProperty("missingRelation");
   });
 
 

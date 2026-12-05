@@ -1,3 +1,40 @@
+## [2026-12-04] 모의 매매 판단 MVP 통합 및 공개 일봉 워크포워드
+
+### 목표
+- 주문 제출 없이 현재가·일봉·분봉·거래량 기반 판단 API/UI와 반복 가능한 위험·타점 연구를 최신 기준 브랜치에 통합한다.
+
+### 반영
+- 원인/영향: 기존 작업본이 `origin/oci`보다 408 커밋 뒤였고 기능 파일이 미추적 상태여서 그대로 배포하면 최신 코드와의 상호작용 및 production 적용을 보장할 수 없었다. 별도 최신 worktree `codex/paper-trading-research-20261204`에 범위 파일만 이식했다.
+- 단일 종목 판단 페이지와 무인증 읽기 API는 공식 COMMON_STOCK 적격성, 국내 시총 300억 초과, 일봉/완료 60분봉/현재 관측 freshness를 적용한다. 주문/계좌 API는 호출하지 않는다. 모의 진입 손절·익절은 ATR 연구 시나리오이며 검증된 전략으로 표시하지 않는다.
+- 일봉 연구는 14개 feature profile×위험/거래량/손익비/보유 조합 8,960개를 시간 분할로 비교한다. 캔들 원천 봉의 기본정보 snapshot 최신성·SHA, 수수료, 검증 구간, 미사용 최종 구간, 비용 스트레스를 함께 출력한다.
+- 공식 문서 근거: KIS Developers 공식 포털과 공식 Open Trading API 예제 링크는 설계서에 연결했다. 최신 저장소 기존 KIS request framework/API contract를 재사용했다.
+
+### 검증
+- 최신 upstream 기준 paper-trading/분봉/feature/fill/walk-forward/debug regression 10개 파일, 65 tests 통과; `npm run typecheck` 및 `npm run build` 통과. 전체 `npm run deploy:verify`도 통과: dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/scope/KIS/auth/cron audits, production build, standalone HTTP와 11 JS chunks, Chrome desktop/390px mobile smoke, 319 test files passed/1 skipped, 1,898 tests passed/3 skipped, 별도 Node export 1 passed, typecheck. 문서 로그 반영 후 `npm run docs:check`, `git diff --check` 통과.
+- 운영 공개 GET 기반 KR walk-forward: as-of 2026-12-03, freshness 1일, 공식 universe export에서 최근 KRW 시총 snapshot >₩30B인 2,033종목, 21 batch, 259,650봉, 8,960 configs. 훈련 양의 기대값 후보 899개 중 선택 상위 10개가 검증에서 30건 이상·양의 비용후 평균 조건을 만족하지 못해 최종 holdout 미개봉, 최종 승률/수익 주장은 없음, 승격 false.
+- 편향·한계: 결과는 독립 신호 단위이고 동시 포지션, 자본배분, 최대낙폭/포트폴리오를 모델링하지 않는다. validation candidates 0은 현재 후보군의 실패이지 모든 전략의 불가능 증명이 아니다. 분봉 성과 표본도 여전히 충분하지 않다.
+- 보안 검수: API는 종목/시장 데이터 GET과 저장 캐시 조회, 허용 KIS 공개 시세 GET만 사용한다. 사용자 입력은 ticker 형식검사 및 공식 활성 보통주 마스터 조회 후 처리, 국내 시총 미확인/기준 미달 및 DR은 fail-closed. KIS raw URL/분봉 응답은 저장·응답하지 않고 판단 경로 분봉 fetch logging을 끈다. 주문/계좌·자격증명 노출 경로가 추가되지 않았음을 코드에서 확인했다.
+- 보안 검수: API 입력은 ticker 형식과 공식 활성 COMMON_STOCK master를 확인하고 국내 시총 미확인/기준 미달 및 미국 DR은 fail-closed한다. KIS 공개 시세 GET 및 저장 캐시만 읽으며 분봉 fetch log와 raw URL/secret 기록은 차단되어 있다. 주문/계좌 API는 추가하지 않았다.
+
+### 커밋·푸시·배포
+- 커밋: 미실행 (최신 upstream 격리 feature branch)
+- 푸시: 미실행
+- 배포: 미실행 (전체 배포 게이트 및 production health 검증 전)
+- 상태: 미완료
+
+### 다음 개선
+- [ ] 전체 자동 게이트 통과 후에도 validation 후보 0 원인을 분해하고 사전 고정 feature 후보만 추가한다.
+- [ ] 마지막 holdout은 전략/파라미터 선택에 재사용하지 않는다.
+- [ ] 동시 포지션·위험 예산·비용/슬리피지·최대낙폭을 반영하는 자본배분 평가기와 분봉 최소 20거래일 표본 수집 후 별도 워크포워드를 추가한다.
+- [ ] 검증 없는 `BUY_SETUP`을 사용자에게 관찰 후보/연구 상태로 명확히 표시하고, 승격 기준 통과 전 성과 표현이 나오지 않는지 UX/API를 점검한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-04-013
+- 상태: IMPLEMENTED (최신 upstream 격리 worktree 검증 및 정식 배포 대기)
+- 성과 판정: PARTIAL
+- 근거: 코드 통합, 65 focused tests, typecheck, production build, 최신 운영 KR 표본 수집은 완료. 운영 표본에서 validation 후보 0개이므로 51% 목표 달성 증거 없음. full deploy gate는 통과했으나 push/OCI 배포/운영 health는 실행하지 않았다.
+- 남은 위험: 시장 체제별 일반화, 생존편향, 종목 동시성/포트폴리오 drawdown, 실제 스프레드/슬리피지, 분봉 history가 미검증이다.
+
 ## [2026-12-04] PARTIAL fundamentals timer 재개 cooldown 제거
 
 ### 목표

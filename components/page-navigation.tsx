@@ -7,6 +7,7 @@ import styles from "./page-navigation.module.css";
 type PageKey =
   | "home"
   | "watchlist"
+  | "paper-trading"
   | "notifications"
   | "scanners-us"
   | "charts"
@@ -33,6 +34,9 @@ export function PageNavigation({ current }: { current: PageKey }) {
         </Link>
         <Link aria-current={current === "charts" ? "page" : undefined} className={current === "charts" ? styles.navActive : styles.navLink} href="/charts" prefetch={false}>
           티커 차트
+        </Link>
+        <Link aria-current={current === "paper-trading" ? "page" : undefined} className={current === "paper-trading" ? styles.navActive : styles.navLink} href="/paper-trading" prefetch={false}>
+          모의 매매 판단
         </Link>
         <Link aria-current={current === "watchlist" ? "page" : undefined} className={current === "watchlist" ? styles.navActive : styles.navLink} href="/watchlist" prefetch={false}>
           관심종목

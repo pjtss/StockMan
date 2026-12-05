@@ -76,7 +76,11 @@ function compactRunSummary(value: unknown) {
     if (source[key] !== undefined) result[key] = source[key];
   }
   const diagnostics = source.diagnostics as Record<string, unknown> | undefined;
-  if (diagnostics && typeof diagnostics === "object") result.errorCode = diagnostics.errorCode ?? null;
+  if (diagnostics && typeof diagnostics === "object") {
+    result.errorCode = diagnostics.errorCode ?? null;
+    const relation = diagnostics.table;
+    if (typeof relation === "string" && /^[a-z][a-z0-9_]{0,62}$/.test(relation)) result.missingRelation = relation;
+  }
   const notifications = source.notifications as Record<string, unknown> | undefined;
   const completion = notifications?.completion as Record<string, unknown> | undefined;
   if (completion && typeof completion === "object") result.discordNotification = { sent: completion.sent ?? null, skipped: completion.skipped ?? null, reason: completion.reason ?? null };

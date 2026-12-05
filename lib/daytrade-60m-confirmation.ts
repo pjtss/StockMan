@@ -1,5 +1,5 @@
-export type IntradayPriceObservation = { date: string; localTime: string; price: number; volume?: number | null; updatedAt: string | null };
-export type HourCandle = { date: string; time: string; close: number; observationCount: number; volume?: number | null; updatedAt: string | null };
+export type IntradayPriceObservation = { date: string; localTime: string; price: number; volume?: number | null; sourceAt?: string | null; updatedAt: string | null };
+export type HourCandle = { date: string; time: string; close: number; observationCount: number; volume?: number | null; sourceAt?: string | null; updatedAt: string | null };
 export type StoredHourAggregate = { date: string; time: string; close: number | string; observation_count: number | string; first_minute: number | string; last_minute: number | string; volume: number | string | null; updated_at: Date | string | null };
 export type SixtyMinuteConfirmation = {
   qualifies: boolean;
@@ -61,7 +61,7 @@ export function aggregateSixtyMinuteBars(input: {
     const volume = ordered.every((row) => Number.isFinite(row.volume) && Number(row.volume) >= 0)
       ? ordered.reduce((sum, row) => sum + Number(row.volume), 0)
       : null;
-    return [{ date, time: `${String(Math.floor((bucketStart + 60) / 60)).padStart(2, "0")}${String((bucketStart + 60) % 60).padStart(2, "0")}`, close: ordered.at(-1)!.price, observationCount: ordered.length, ...(volume === null ? {} : { volume }), updatedAt: ordered.at(-1)!.updatedAt ?? null }];
+    return [{ date, time: `${String(Math.floor((bucketStart + 60) / 60)).padStart(2, "0")}${String((bucketStart + 60) % 60).padStart(2, "0")}`, close: ordered.at(-1)!.price, observationCount: ordered.length, ...(volume === null ? {} : { volume }), sourceAt: ordered.at(-1)!.sourceAt ?? null, updatedAt: ordered.at(-1)!.updatedAt ?? null }];
   }).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }
 

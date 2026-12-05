@@ -47,6 +47,21 @@ ID:
 
 ## 현재 백로그
 
+### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
+
+- 발견일: 2026-12-04
+- 영역/API: `/paper-trading`, `/api/paper-trading/decision`, `scripts/walkforward-daytrade.mjs`
+- 문제와 사용자 영향: 현재 판단 MVP의 ATR 손절/2R 목표와 일봉·60분 조건은 수익성이 입증되지 않은 연구 시작값이다. 사용자가 목표로 한 승률 51% 이상을 현재 결과로 주장할 수 없다.
+- 측정 근거: 운영 공개 일봉 2,033종목·259,650봉·2026-12-03 기준, 8,960 configs에서 훈련 양의 기대값 후보 899개, 상위 10개 선정 후 validation 승격 가능 후보 0개. 최종 holdout은 열지 않았다.
+- 근본 원인 가설: 현재 사전 정의한 14개 일봉 profile과 위험 파라미터 후보가 최근 별도 validation 국면에서 비용 후 양의 기대값을 재현하지 못한다. 동시 보유·자본배분과 포트폴리오 drawdown도 runner 범위 밖이다.
+- 우선순위와 이유: 높음. 검증 전 타점을 매수/매도 추천처럼 보이면 판단 기능의 신뢰를 해친다.
+- 수용 기준: 전략 선택은 train/validation에만 한정하고 untouched final holdout을 보존한다. minimum 100 final outcomes, 비용 후 기대값 양수, 승률 Wilson 95% 하한 >51%, 1.5× 비용에서도 양의 기대값을 모두 통과한 경우만 후보 승격한다. 주문 경로는 계속 없어야 한다.
+- 수정할 코드·문서·테스트: paper-trading read-only decision/API, fill simulator, feature profiles, public daily loader, walk-forward runner/tests 및 research design.
+- 재발 자동 감지 방법: 별도 실행에서 dataset SHA/as-of/split/config/validation 후보 수/final holdout 결과를 기록하고 모든 승격 predicate를 테스트한다. 최종 holdout을 본 뒤 파라미터 변경이 발생하면 해당 holdout을 폐기한다.
+- 배포 후 비교할 지표: 최신성, validation/final sample size, hit rate/Wilson lower bound, 비용 후 평균/총 수익, 1.5× 비용 성과, 동시 포지션 반영 최대낙폭, API/UI에서 연구 경고 노출.
+- 상태: IMPLEMENTED (full verification 및 배포 대기)
+- 남은 위험: 최신 운영 데이터 1일 freshness는 확인했으나 표본 밖 승격 증거는 없다. 독립 신호 성과는 실제 포트폴리오 성과와 다르며 생존편향·체결 미끄러짐·장중 표본 부족이 남는다.
+
 개선 과제는 작업 시 이 문서의 템플릿으로 등록하고, 완료 시에도 `OBSERVING` 상태로 남겨 운영 결과를 확인한다. 백로그가 비어 있는 것은 개선할 문제가 없다는 뜻이 아니라 다음 관찰 주기를 기다리는 상태다.
 
 검증 파이프라인의 단계별 병목은 `npm run measure:verify`로 측정한다. 결과 JSON의 `stages[].durationMs`를 이전 실행과 비교해 성능 개선 근거로 사용한다.
