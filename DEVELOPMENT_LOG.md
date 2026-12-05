@@ -10,17 +10,17 @@
 - 공식 문서 근거: KIS Developers 공식 포털과 공식 Open Trading API 예제 링크는 설계서에 연결했다. 최신 저장소 기존 KIS request framework/API contract를 재사용했다.
 
 ### 검증
-- 최신 upstream 기준 paper-trading/분봉/feature/fill/walk-forward/debug regression 10개 파일, 65 tests 통과; `npm run typecheck` 및 `npm run build` 통과. 전체 `npm run deploy:verify`도 통과: dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/scope/KIS/auth/cron audits, production build, standalone HTTP와 11 JS chunks, Chrome desktop/390px mobile smoke, 319 test files passed/1 skipped, 1,898 tests passed/3 skipped, 별도 Node export 1 passed, typecheck. 문서 로그 반영 후 `npm run docs:check`, `git diff --check` 통과.
+- origin/oci 최신 두 커밋을 rebase한 최종 HEAD에서 paper-trading/분봉/feature/fill/walk-forward/debug regression 10개 파일, 65 tests 통과; `npm run typecheck` 및 `npm run build` 통과. 전체 `npm run deploy:verify`도 통과: dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/scope/KIS/auth/cron audits, production build, standalone HTTP와 11 JS chunks, Chrome desktop/390px mobile smoke, 319 test files passed/1 skipped, 1,898 tests passed/3 skipped, 별도 Node export 1 passed, typecheck. 문서 로그 반영 후 `npm run docs:check`, `git diff --check` 통과.
 - 운영 공개 GET 기반 KR walk-forward: as-of 2026-12-03, freshness 1일, 공식 universe export에서 최근 KRW 시총 snapshot >₩30B인 2,033종목, 21 batch, 259,650봉, 8,960 configs. 훈련 양의 기대값 후보 899개 중 선택 상위 10개가 검증에서 30건 이상·양의 비용후 평균 조건을 만족하지 못해 최종 holdout 미개봉, 최종 승률/수익 주장은 없음, 승격 false.
 - 편향·한계: 결과는 독립 신호 단위이고 동시 포지션, 자본배분, 최대낙폭/포트폴리오를 모델링하지 않는다. validation candidates 0은 현재 후보군의 실패이지 모든 전략의 불가능 증명이 아니다. 분봉 성과 표본도 여전히 충분하지 않다.
 - 보안 검수: API는 종목/시장 데이터 GET과 저장 캐시 조회, 허용 KIS 공개 시세 GET만 사용한다. 사용자 입력은 ticker 형식검사 및 공식 활성 보통주 마스터 조회 후 처리, 국내 시총 미확인/기준 미달 및 DR은 fail-closed. KIS raw URL/분봉 응답은 저장·응답하지 않고 판단 경로 분봉 fetch logging을 끈다. 주문/계좌·자격증명 노출 경로가 추가되지 않았음을 코드에서 확인했다.
 - 보안 검수: API 입력은 ticker 형식과 공식 활성 COMMON_STOCK master를 확인하고 국내 시총 미확인/기준 미달 및 미국 DR은 fail-closed한다. KIS 공개 시세 GET 및 저장 캐시만 읽으며 분봉 fetch log와 raw URL/secret 기록은 차단되어 있다. 주문/계좌 API는 추가하지 않았다.
 
 ### 커밋·푸시·배포
-- 커밋: 미실행 (최신 upstream 격리 feature branch)
-- 푸시: 미실행
-- 배포: 미실행 (전체 배포 게이트 및 production health 검증 전)
-- 상태: 미완료
+- 커밋: `5409df0c` (`feat: add read-only paper trading research`, rebase 후)
+- 푸시: 미실행 (`oci` fast-forward push 대기)
+- 배포: 미실행 (OCI workflow 및 운영 SHA/health 확인 대기)
+- 상태: 검증 완료·배포 대기
 
 ### 다음 개선
 - [ ] 전체 자동 게이트 통과 후에도 validation 후보 0 원인을 분해하고 사전 고정 feature 후보만 추가한다.
@@ -57,7 +57,7 @@
 
 ### 커밋·푸시·배포
 - 커밋: `2813bdbf` (`fix: resume partial fundamentals refresh promptly`)
-- 푸시: 미실행
+- 푸시: 미실행 (`oci` fast-forward push 대기)
 - 배포: 미실행
 
 ### 다음 개선
@@ -120,7 +120,7 @@
 
 ### 커밋·푸시·배포
 - 커밋: `66aeb7dc` (`fix: bound fundamentals database writes`)
-- 푸시: 미실행 (`origin/oci` 기준 ahead 1)
+- 푸시: 미실행 (`oci` fast-forward push 대기) (`origin/oci` 기준 ahead 1)
 - 배포: 미실행
 - 상태: 미실행
 
