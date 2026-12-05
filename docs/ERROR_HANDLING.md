@@ -6,7 +6,11 @@
 - **수정 위치**: `lib/multi-timeframe-recommendations.ts`에서 limit를 반환 결과 상한으로 처리하고, 최신 일봉 거래량 순으로 30~100개씩 검사해 상한을 채우거나 후보를 소진한다. 운영 통과 게이트는 일봉 RVOL ≥2와 최신 완료 60분 종가 ≥EMA(10)만 둔다. 일봉 EMA 정렬·양봉·OBV·ADL은 진단용으로 유지하며 탈락 게이트로 쓰지 않는다. RVOL 산출은 최신 완료 일봉 포함 21개가 필요하다. 같은 거래일 일봉은 정규 종가 후 갱신된 경우만 완료봉으로 선택한다. 응답에 후보 검사 수, 전체 검사 여부, 결과 상한 도달 여부와 RVOL 하한 탈락 수를 추가한다. API/OpenAPI 설명과 설계 문서를 동기화한다.
 - **회귀 감지**: `lib/multi-timeframe-recommendations.test.ts`가 거래량 상위 첫 30개가 모두 탈락해도 limit 1 결과가 뒤의 31번째 통과 종목을 찾아 반환하는지, scalp 평가에 `minRvol: 2`, 거래소 현지 종가 및 당일 갱신 완료봉 게이트, 검사 범위 메타데이터를 확인한다.
 - **운영 확인**: 변경 전 운영 limit 1/30/100 결과는 각각 0/3/7이었다. 배포 후 동일 기준 날짜에 limit 1과 100을 다시 요청해 일봉 RVOL≥2 및 각 최신 완성 60분봉 종가≥EMA(10), `candidateScanCount`/coverage, health SHA를 대조한다.
-- **남은 위험**: 요청 결과 상한에 도달하면 그 뒤 순위 후보는 검사하지 않는다. 데이터 오류·KIS 제한이 누적되면 부분 응답으로 표시한다. 단축장 종가는 공식 거래일 캘린더 없이 추론하지 않고 일반 정규 종가 전까지 이전 완료봉을 유지한다.
+- **추가 운영 증상 (2026-12-06)**: 최초 전체검색 구현을 배포해 `limit=1`은 9.6초·HTTP 200으로 결과를 반환했으나, `limit=100`은 약 60초 후 JSON 대신 HTML 프록시 타임아웃을 반환했다. 동기 HTTP 요청 안에서 전체 활성 universe의 일봉과 60분 KIS 조회를 끝내려 해 reverse-proxy read timeout을 초과했다. 조건 계산은 맞아도 요청 결과가 전달되지 않아 사용자 관점에서는 계속 누락이다.
+- **추가 근본 원인·영향**: 전체 검색 종료 시점과 HTTP 응답 수명을 결합해, 적격 후보가 많거나 60분 KIS 응답이 누적되면 반환 상한 100에 도달하기 전 요청이 잘렸다. 내부에서 생성한 `COMPLETED`나 결과는 호출자에게 전달되지 않았다.
+- **추가 수정 위치**: `app/api/scan/daytrade/route.ts`는 빠른 `limit=1`만 동기 처리한다. `limit=2..100`은 Next.js `after()` 작업으로 옮겨 즉시 HTTP 202와 `Retry-After`를 반환하고, 같은 GET을 반복하면 DB `kis_cache`에 저장한 job 상태·완료 결과를 제공한다. 시장·limit별 PostgreSQL advisory lock으로 중복 worker를 막고 실패 코드는 원문/자격정보 없이 상태에 기록한다. API/OpenAPI와 회귀 테스트는 async polling 계약을 명시한다.
+- **추가 회귀 감지**: `app/api/scan/daytrade/route.test.ts`가 limit 1 동기 응답, 2..100의 202·Retry-After·scanId·background lock, fresh 결과 재사용, 같은 job polling, 백그라운드 실패 상태를 검사한다. `npm run deploy:verify` standalone runtime smoke와 운영 `limit=100` 실제 호출에서 60초 전에 202, 이후 완료 JSON, 모든 반환 종목의 RVOL/EMA 기준을 반복 확인한다.
+- **남은 위험**: background scan은 전체 적격 universe를 고갈하거나 결과 상한에 도달할 때까지 다수 KIS 시세 GET을 수행하므로 완료까지 수 분이 걸릴 수 있으며 공급자 제한·서버 재시작 시 재시도할 수 있다. `after()` 작업은 동일 Node 서버 프로세스의 실행 수명에 의존한다. 그 기간에도 advisory lock과 DB job 상태가 중복 실행 및 orphaned 상태를 제한한다. 요청 결과 상한에 도달하면 그 뒤 순위 후보는 검사하지 않는다. 단축장 종가는 공식 거래일 캘린더 없이 추론하지 않는다.
 
 ## 내부 일봉 진단 API가 무인증으로 응답함 (2026-12-04)
 

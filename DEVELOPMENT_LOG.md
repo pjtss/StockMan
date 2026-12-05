@@ -27,6 +27,14 @@
 ### 커밋·푸시·배포
 - 최신 기준 HEAD에서 `npm run deploy:verify` 통과. 운영 루트 `.env.local`의 `CRON_SECRET`은 원문 미출력 상태로 메모리에서 읽어 진단 요청에 사용했다. KR·US refresh/worker lock held=false, coverage 확인 완료. 커밋·푸시와 Deploy OCI workflow 및 운영 health/SHA·limit1/100 검증을 이어간다.
 
+### 2026-12-06 비동기 전체 검색 보완
+- 첫 운영 배포 `0c6f46e6c13f1929f543ce0685486d79f1d099d7`의 limit=1은 HTTP 200으로 RVOL 1102.616 및 60분 종가 5.70≥EMA10 5.4244를 확인했다. limit=100은 약 60초 후 프록시가 HTML timeout을 반환해 큰 결과 상한에서 전체 검색 결과가 호출자에게 전달되지 않는 추가 원인을 확인했다.
+- `limit=1` 이외 요청을 Next.js `after()` 백그라운드 검색으로 전환했다. HTTP 202/Retry-After polling, limit별 결과 캐시, DB job 상태, PostgreSQL advisory lock, 900초 route maxDuration를 추가했다. RVOL≥2 및 최신 완료 60분 close≥EMA10 두 조건 외 일봉 기술지표는 제외 필터가 아니다.
+- 보완 회귀 테스트 20건, `npm run typecheck`, `npm run docs:check`, `git diff --check`, 전체 `npm run deploy:verify`가 통과했다. 전체 검증은 OCI activation preflight, dependency audit(취약점 0), API/docs/KIS/auth/scope/cron 감사, production build, standalone HTTP/11 chunks, Chrome desktop·390px mobile smoke, Vitest 319 files passed/1 skipped·1,906 passed/3 skipped, Node test 1건을 포함한다.
+- 운영 배포 전 인증 read-only debug GET은 정식 호스트 `stockman.r-e.kr`에서 KR/US 모두 HTTP 200, refresh/worker locks 모두 held=false였다. KR 최신 일봉은 20261204이며 2,334/2,334 최신 행, US 세 거래소 최신 일봉은 20261202로 각 4,820/4,820 최신 행이었다. 임시 별칭 `stockman.app`은 현재 API를 제공하지 않아 404를 확인했고 이후 정식 호스트로 바로잡았다. 비밀 원문은 기록/출력하지 않았다.
+- 보안 검토: 공개 GET/응답의 인증 경계는 기존 명세를 유지하고 사용자·계정·주문 API를 추가하지 않았다. limit/market은 기존 경계에서 clamp하며 오류 응답은 안전한 error code만 포함한다. 운영 lock 해제 상태는 배포 직전 확인했다.
+- 배포 상태: 보완분 commit/push 및 OCI 재배포·운영 limit=100 완료 응답 확인 대기.
+
 ## [2026-12-04] 모의 매매 판단 MVP 통합 및 공개 일봉 워크포워드
 
 ### 목표

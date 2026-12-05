@@ -94,9 +94,12 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts` 및 회귀 테스트, API/OpenAPI limit 계약, `docs/DAYTRADE_DETECTION_DESIGN.md`, `docs/ERROR_HANDLING.md`, 최신 `DEVELOPMENT_LOG.md`.
 - 재발 자동 감지 방법: RVOL이 2 이상이면 일봉 EMA/양봉/OBV·ADL이 약해도 일봉 게이트를 통과하는지, 상위 30개가 탈락하면 limit1에서 31번째 통과 후보를 찾는지 Vitest로 검증한다. 60분 EMA10, US/KR 종가 및 당일 fetched_at 필터와 scan coverage metadata도 검사한다. 운영에서 limit1과 100을 조회해 RVOL/60분 EMA/기준시각과 검색 coverage를 대조한다.
 - 배포 후 비교할 지표: universe/후보/검사 수, 전체 검사 여부, limit 도달 여부, RVOL 탈락·일봉 데이터 부족·KIS 실패/거부 카운터, qualifiedCount, 응답시간, latestDailyDate 대 최신 완료 60분 신호일, health SHA.
-- 상태: IMPLEMENTED (검증·배포 대기)
-- 남은 위험: limit에 도달하면 뒤 순위 후보는 의도적으로 검사하지 않는다. RVOL 산출에 필요한 21개 미만 일봉 이력은 fail-closed로 탈락한다. regular-close predicate는 일반 16:00 ET/15:30 KST를 사용하고 조기 종료 캘린더는 추론하지 않는다.
-
+- 최신 운영 관찰: 최초 구현은 limit=1에서 HTTP 200·9.4초·30후보 검사·1개 적격을 확인했으나, limit=100은 약 60초 뒤 프록시가 JSON 대신 HTML timeout을 반환했다. 장시간 동기 요청도 사용자 관점의 누락이었다.
+- 추가 수정: 전체 검색을 HTTP 응답 수명에서 분리했다. limit=1은 동기 처리하고 limit=2..100은 DB job과 advisory lock을 사용하는 Next.js after() 작업으로 수행한다. HTTP 202/Retry-After polling 후 완료 결과는 limit별 DB cache에서 HTTP 200으로 재사용한다. route maxDuration는 900초다.
+- 추가 수용 기준: 운영 limit=100 polling이 202 이후 완료 JSON을 반환하고 모든 종목에서 일봉 RVOL ≥2, 최신 완료 60분 close≥EMA10, 결과 상한·전체검색 metadata가 맞아야 한다.
+- 추가 회귀 감지: route tests가 1 동기/2..100 비동기, polling, fresh cache, lock 및 실패 경로를 검증한다.
+- 상태: IMPLEMENTED (전체 게이트·재배포·운영 완료 검증 대기)
+- 남은 위험: 결과 상한에 도달하면 뒤 순위 후보는 검사하지 않는다. 결과가 limit 미만이면 전체 universe를 검사해 최대 수 분이 걸릴 수 있고 런타임 재시작 시 stale job은 10분 후 재시도한다. KIS 오류와 불충분한 일봉 이력은 fail-closed다. 조기종료 캘린더는 추론하지 않는다.
 ### CI-2026-12-04-003 — 내부 debug API 인증 집행
 
 - 발견일: 2026-12-04

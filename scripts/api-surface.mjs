@@ -188,7 +188,7 @@ function queryParameters(source, path) {
       market: { type: "string", default: "J" },
       mode: { type: "string", enum: ["investor", "estimate", "program"], default: "investor" },
     },
-    "/api/scan/daytrade": { market: { type: "string", enum: ["KR", "US"], default: "US" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 30, description: "최종 반환 후보 상한. 일봉 RVOL≥2 및 최신 완성 60분봉 EMA(10) 이상을 통과한 결과가 상한에 이를 때까지 거래량 순으로 후보 묶음을 계속 검사합니다." } },
+    "/api/scan/daytrade": { market: { type: "string", enum: ["KR", "US"], default: "US" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 30, description: "최종 반환 종목 수 상한. RVOL≥2와 최신 완료 60분봉 종가≥EMA(10)만 통과 조건으로 적용합니다. 2~100은 비동기 전체 후보 스캔이며 HTTP 202 응답의 같은 URL을 다시 호출해 완료 결과를 조회합니다." } },
     "/api/scan/intraday-rvol-ema10": { market: { type: "string", enum: ["ALL", "KR", "US"], default: "ALL", description: "시장 필터. 생략하면 국내·미국을 함께 조회합니다." } },
     "/api/stock/us/mfi-oversold": { period: { type: "integer", minimum: 2, maximum: 200 }, threshold: { type: "number", minimum: 0, maximum: 100 } },
     "/api/stock/us/news": {
@@ -357,7 +357,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/market-impact-events/guide": "공시 영향 이벤트 분석·JSON 갱신 가이드 조회",
     "/api/public/market-intelligence": "티커 통합 시장·공시 정보 조회",
     "/api/public/us-smallcap-shares": "미국 보통주 시총·발행주식 수 조회",
-    "/api/scan/daytrade": "일봉 RVOL 2 이상과 최신 완성 60분봉 종가 EMA(10) 이상을 충족한 활성 보통주 후보 조회. 요청 limit은 결과 상한이며 조건 통과 결과를 채우거나 후보군을 소진할 때까지 묶음 단위로 검색합니다. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
+    "/api/scan/daytrade": "활성 보통주 중 완료 일봉 RVOL≥2 및 최신 완료 60분봉 종가≥EMA(10) 후보 조회. 일봉 EMA·양봉·OBV·ADL은 설명용 진단입니다. limit=1은 동기 조회하고 limit=2..100은 DB job 상태와 advisory lock을 사용하는 백그라운드 전체 검색으로 HTTP 202 SCANNING을 반환할 수 있습니다. 같은 URL을 반복 호출하면 완료 결과를 받습니다. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
     "/api/scan/intraday-rvol-ema10": "국내·미국 활성 보통주 중 일봉 RVOL 2 이상·완성 60분봉 종가 EMA10 이상인 후보를 일봉 RVOL 내림차순으로 조회",
     "/api/scan/kr-accumulation": "국내 매집 후보 조회",
     "/api/scan/kr-bollinger-rebound-ema9-rvol-avg": "국내 EMA9·RVOL 볼린저 반등 후보",
@@ -402,6 +402,7 @@ async function makeOpenApi(allRoutes) {
         "200": route.path.startsWith("/api/public/daily-export/")
           ? { description: "다운로드 가능한 gzip 압축 JSON 파일. 압축 해제 후 각 종목 항목에는 ticker, marketCap, daily만 포함됩니다.", content: { "application/gzip": { schema: { type: "string", format: "binary" } } } }
           : { description: route.path === "/api/public/us-stock-metadata" ? "종목 식별·보통주 분류·회사 연결·저장 시세 스냅샷 및 데이터 신선도 반환." : "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.", content: { "application/json": { schema: responseSchema(route.path) } } },
+        ...(route.path === "/api/scan/daytrade" ? { "202": { description: "limit 2~100 전체 후보 스캔이 백그라운드에서 진행 중입니다. Retry-After 후 같은 URL을 다시 호출하세요.", headers: { "Retry-After": { schema: { type: "integer" }, description: "권장 재조회 대기 초." } }, content: { "application/json": { schema: { type: "object", required: ["status", "market", "scanId", "retryAfterSeconds", "results"], properties: { ok: { type: "boolean", const: false }, status: { type: "string", const: "SCANNING" }, market: { type: "string", enum: ["KR", "US"] }, mode: { type: "string", const: "scalp" }, requestedResultLimit: { type: "integer", minimum: 2, maximum: 100 }, scanId: { type: "string", format: "uuid" }, scanStartedAt: { type: "string", format: "date-time" }, retryAfterSeconds: { type: "integer" }, results: { type: "array", maxItems: 0 } }, additionalProperties: true } } } } } : {}),
         "400": { description: "입력값 검증 실패(해당 endpoint에 한함)." },
         "429": { description: "요청 제한 초과(해당 endpoint에 한함)." },
         "500": { description: "서버 내부 오류." },
