@@ -33,7 +33,7 @@
 - 보완 회귀 테스트 20건, `npm run typecheck`, `npm run docs:check`, `git diff --check`, 전체 `npm run deploy:verify`가 통과했다. 전체 검증은 OCI activation preflight, dependency audit(취약점 0), API/docs/KIS/auth/scope/cron 감사, production build, standalone HTTP/11 chunks, Chrome desktop·390px mobile smoke, Vitest 319 files passed/1 skipped·1,906 passed/3 skipped, Node test 1건을 포함한다.
 - 운영 배포 전 인증 read-only debug GET은 정식 호스트 `stockman.r-e.kr`에서 KR/US 모두 HTTP 200, refresh/worker locks 모두 held=false였다. KR 최신 일봉은 20261204이며 2,334/2,334 최신 행, US 세 거래소 최신 일봉은 20261202로 각 4,820/4,820 최신 행이었다. 임시 별칭 `stockman.app`은 현재 API를 제공하지 않아 404를 확인했고 이후 정식 호스트로 바로잡았다. 비밀 원문은 기록/출력하지 않았다.
 - 보안 검토: 공개 GET/응답의 인증 경계는 기존 명세를 유지하고 사용자·계정·주문 API를 추가하지 않았다. limit/market은 기존 경계에서 clamp하며 오류 응답은 안전한 error code만 포함한다. 운영 lock 해제 상태는 배포 직전 확인했다.
-- 배포 상태: 보완분 commit/push 및 OCI 재배포·운영 limit=100 완료 응답 확인 대기.
+- 배포: 보완 코드 `1b9c70f9b6e6aa4dc0ba558808ed7506c1f37116` push 후 Deploy OCI #1780 (`47539476252`) success 및 Activate release 완료. 운영 `/api/health` HTTP 200/status=ok. 운영 limit=100은 165초 후 HTTP 200, 4,300 후보 검사, 결과 100, `resultLimitReached=true`, KIS 60분 API 실패 0을 반환했다. 반환 100종목 전수 대조에서 RVOL≥2와 `sixtyMinute.qualifies=true`, close≥EMA10 모두 통과(실패 0). 최신 60분 신호일은 `20261204`; EZGO는 RVOL 1102.616, close 5.70, EMA10 5.4244였다. 전체 후보 종료 전 결과 상한에 도달했고 데이터 부족 후보 5개로 응답 status는 `PARTIAL`/ok=false였다. 이들은 fail-closed이며 이미 확보한 100개 결과의 두 필터는 모두 충족한다. 이번 운영 evidence 기록은 follow-up 문서 변경으로 추가 커밋/배포 절차가 진행 중이다.
 
 ## [2026-12-04] 모의 매매 판단 MVP 통합 및 공개 일봉 워크포워드
 

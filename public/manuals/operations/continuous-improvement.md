@@ -98,7 +98,8 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 추가 수정: 전체 검색을 HTTP 응답 수명에서 분리했다. limit=1은 동기 처리하고 limit=2..100은 DB job과 advisory lock을 사용하는 Next.js after() 작업으로 수행한다. HTTP 202/Retry-After polling 후 완료 결과는 limit별 DB cache에서 HTTP 200으로 재사용한다. route maxDuration는 900초다.
 - 추가 수용 기준: 운영 limit=100 polling이 202 이후 완료 JSON을 반환하고 모든 종목에서 일봉 RVOL ≥2, 최신 완료 60분 close≥EMA10, 결과 상한·전체검색 metadata가 맞아야 한다.
 - 추가 회귀 감지: route tests가 1 동기/2..100 비동기, polling, fresh cache, lock 및 실패 경로를 검증한다.
-- 상태: IMPLEMENTED (전체 게이트·재배포·운영 완료 검증 대기)
+- 운영 결과 (2026-12-05): Deploy OCI #1780 성공 후 limit=100은 HTTP 202를 즉시 반환하고 165초에 HTTP 200으로 완료했다. 4,300 후보 검사, qualified 100, resultLimitReached=true, allCandidatesScanned=false, KIS 60분 오류 0, 데이터 부족 5, 반환 결과 필터 불일치 0. 매 종목 RVOL≥2와 최신 완료 60분 종가≥EMA10을 대조했다. status=PARTIAL은 후보 5개의 데이터 부족을 반영하므로 전체 유니버스 전수성 증명으로 해석하지 않는다. 운영 health는 200/status=ok였다.
+- 상태: IMPLEMENTED (배포 및 100개 반환 결과의 필터 확인; 전체 후보는 결과 상한 도달로 미검사)
 - 남은 위험: 결과 상한에 도달하면 뒤 순위 후보는 검사하지 않는다. 결과가 limit 미만이면 전체 universe를 검사해 최대 수 분이 걸릴 수 있고 런타임 재시작 시 stale job은 10분 후 재시도한다. KIS 오류와 불충분한 일봉 이력은 fail-closed다. 조기종료 캘린더는 추론하지 않는다.
 ### CI-2026-12-04-003 — 내부 debug API 인증 집행
 
