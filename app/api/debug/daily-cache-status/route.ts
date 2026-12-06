@@ -75,8 +75,12 @@ function safeRelationIdentifier(value: unknown) {
 
 function relationFromErrorMessage(value: unknown) {
   if (typeof value !== "string") return undefined;
-  const match = value.match(/\brelation\s+["']?([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)["']?\s+does not exist\b/i);
-  return safeRelationIdentifier(match?.[1]);
+  const identifier = String.raw`(?:"([a-zA-Z_][a-zA-Z0-9_$]{0,62})"|([a-zA-Z_][a-zA-Z0-9_$]{0,62}))`;
+  const match = value.match(new RegExp(String.raw`\brelation\s+${identifier}(?:\s*\.\s*${identifier})?\s+does not exist\b`, "i"));
+  if (!match) return undefined;
+  const parts = [match[1] ?? match[2], match[3] ?? match[4]].filter(Boolean);
+  if (parts.some((part) => !/^[a-zA-Z_][a-zA-Z0-9_$]{0,62}$/.test(part))) return undefined;
+  return safeRelationIdentifier(parts.map((part) => part.toLowerCase()).join("."));
 }
 
 function compactRunSummary(value: unknown, errorMessage?: unknown) {
@@ -96,6 +100,8 @@ function compactRunSummary(value: unknown, errorMessage?: unknown) {
     if (isMissingRelation) {
       const relation = safeRelationIdentifier(diagnostics.table) ?? relationFromErrorMessage(errorMessage);
       if (relation) result.missingRelation = relation;
+      if (errorMessage !== undefined && errorMessage !== null) result.errorMessagePresent = true;
+      result.relationIdentified = Boolean(relation);
     }
   }
   const notifications = source.notifications as Record<string, unknown> | undefined;

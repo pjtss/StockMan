@@ -9,7 +9,8 @@
 - 운영 절차 문서와 `CI-2026-12-07-001` 개선 과제를 갱신했다.
 
 ### 검증
-- `npm exec vitest run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일, 24개 테스트 통과.
+- 후속 원인: PostgreSQL의 `"schema"."relation"` 표기를 기존 정규식이 처리하지 못해 이름이 누락됐다. 인증된 요약에 오류 문구 존재 및 relation 식별 여부만 추가하고 개별 인용 식별자를 지원한다. 원문은 계속 숨긴다.
+- `npm exec vitest run app/api/debug/daily-cache-status/route.test.ts`: 후속 파서 회귀 테스트 포함 1개 파일, 25개 테스트 통과.
 - 보안 검토: route는 기존 `x-cron-secret` 인증과 read-only DB 조회를 유지한다. 응답은 제한한 5자리 SQLSTATE와 영문 소문자 relation 식별자만 허용하고, 자유 형식 오류 메시지는 반환하지 않는다.
 - `$env:INTRADAY_DETECTION_ENABLED='false'; npm run deploy:verify` 통과. 의존성 취약점 0, OCI activation recovery 사전검사, 문서/API/catalog/migration/scope/KIS/auth/cron 검사, production build(55개 정적 페이지), standalone HTTP·11개 JS chunk 및 Chrome desktop/390px mobile smoke, Vitest 320 files 중 319 passed/1 skipped·1,910 passed/3 skipped, Node test 1건, TypeScript 통과.
 - 배포 전 진단: `git diff --check` 통과. 운영 배포 직전 market lock/run status를 재확인할 예정이다. 운영 DB에는 아직 변경을 적용하지 않았다.
