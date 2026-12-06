@@ -47,6 +47,20 @@ ID:
 
 ## 현재 백로그
 
+### CI-2026-12-07-001 — 미국 일봉 schema failure의 누락 relation 진단
+
+- 발견일: 2026-12-07
+- 영역/API: `GET /api/debug/daily-cache-status?market=US`, `automation_runs.error_message`
+- 문제와 사용자 영향: 미국 일봉 run `474521`은 `SCHEMA_TABLE_MISSING`으로 실패했지만 기존 상태 API에는 오류 코드만 있어 운영 migration에서 누락된 relation을 특정할 수 없었다. NAS/NYS/AMS 캐시는 2026-12-02에 머물러 있었다.
+- 근본 원인: run 완료 시 `automation_runs.error_message`에 오류 메시지가 보존되지만 진단 API는 `summary.diagnostics`의 안전 필드만 선택하고 저장된 error message를 원인 판별에 사용하지 않았다. journal API도 운영에서 응답하지 않았다.
+- 우선순위와 이유: 높음. relation을 모른 채 migration을 적용하거나 refresh를 반복하면 안 되며, 일봉 최신성 회복이 차단되어 있다.
+- 수용 기준: 인증된 read-only status GET이 schema failure에 대해서만 SQLSTATE와 문법 검증된 누락 relation을 보여 주고 오류 원문·SQL·자격증명을 노출하지 않는다. 배포 후 run `474521`을 재조회해 relation을 식별하고 Flyway 이력과 대조한 다음 D-only refresh를 재실행해 terminal success 및 NAS/NYS/AMS 전수 coverage를 확인한다.
+- 수정할 코드·문서·테스트: `app/api/debug/daily-cache-status/route.ts`가 US/KR 모듈의 최근 automation error_message를 내부에서 읽고 schema 진단 serializer가 안전한 SQLSTATE/relation만 내보내도록 개선한다. `route.test.ts`의 정상·악성 입력 비노출 회귀와 운영 진단 문서를 갱신한다.
+- 재발 자동 감지 방법: route test에서 표준 `relation "name" does not exist` 추출과 악성 identifier/error message 차단을 검증한다. 운영 refresh 점검은 run terminal/status·SQLSTATE·missingRelation·migration 이력·전수 최신일 coverage를 함께 대조한다.
+- 배포 후 비교할 지표: `missingRelation`, SQLSTATE, run terminal/duration, migration floor, 거래소별 eligible/latest-date coverage, saved/failure count.
+- 상태: VERIFIED (전체 `npm run deploy:verify` 통과, OCI 배포 대기)
+- 남은 위험: 실행 환경에서 `error_message`에 표준 PostgreSQL relation 문구가 보존되지 않으면 SQLSTATE만으로 relation은 특정되지 않는다. 원문 오류 노출이나 관계명 추정으로 우회하지 않는다.
+
 ### CI-2026-12-06-002 — 단타 결과 limit 스캔의 DB/KIS 준비 비용 축소
 
 - 발견일: 2026-12-06

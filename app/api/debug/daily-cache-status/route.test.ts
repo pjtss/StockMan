@@ -407,13 +407,15 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     mocks.automationRuns = [{
       id: 470765, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",
       duration_ms: 16_992, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
-      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", table: "instrument_candle_cache_retries", message: "private database detail" } },
+      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01", message: "private database detail" } },
+      error_message: 'relation "instrument_candle_cache_retries" does not exist',
     }];
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING", missingRelation: "instrument_candle_cache_retries" });
+    expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01", missingRelation: "instrument_candle_cache_retries" });
     expect(JSON.stringify(body)).not.toContain("private database detail");
+    expect(JSON.stringify(body)).not.toContain('relation "instrument_candle_cache_retries" does not exist');
   });
 
   it("omits a malformed relation value from schema diagnostics", async () => {
@@ -427,6 +429,23 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(response.status).toBe(200);
     expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING" });
     expect(body.recentRuns[0].summary).not.toHaveProperty("missingRelation");
+  });
+
+  it("does not reflect malformed identifiers from stored error messages", async () => {
+    mocks.automationRuns = [{
+      id: 470767, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",
+      duration_ms: 16_992, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
+      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01" } },
+      error_message: 'relation "foo; DROP TABLE users" does not exist; postgres://secret',
+    }];
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01" });
+    expect(body.recentRuns[0].summary).not.toHaveProperty("missingRelation");
+    expect(JSON.stringify(body)).not.toContain("DROP TABLE");
+    expect(JSON.stringify(body)).not.toContain("secret");
   });
 
 

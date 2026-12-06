@@ -67,7 +67,19 @@ async function readAdvisoryLockStatus(key: string) {
   return { held: holders.some((row) => row.granted), sessions: holders };
 }
 
-function compactRunSummary(value: unknown) {
+function safeRelationIdentifier(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  const relation = value.trim();
+  return /^(?:[a-z][a-z0-9_]{0,62}\.)?[a-z][a-z0-9_]{0,62}$/.test(relation) ? relation : undefined;
+}
+
+function relationFromErrorMessage(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  const match = value.match(/\brelation\s+["']?([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)["']?\s+does not exist\b/i);
+  return safeRelationIdentifier(match?.[1]);
+}
+
+function compactRunSummary(value: unknown, errorMessage?: unknown) {
   const summary = typeof value === "string" ? (() => { try { return JSON.parse(value); } catch { return {}; } })() : value;
   if (!summary || typeof summary !== "object" || Array.isArray(summary)) return {};
   const source = summary as Record<string, unknown>;
@@ -77,9 +89,14 @@ function compactRunSummary(value: unknown) {
   }
   const diagnostics = source.diagnostics as Record<string, unknown> | undefined;
   if (diagnostics && typeof diagnostics === "object") {
-    result.errorCode = diagnostics.errorCode ?? null;
-    const relation = diagnostics.table;
-    if (typeof relation === "string" && /^[a-z][a-z0-9_]{0,62}$/.test(relation)) result.missingRelation = relation;
+    if (typeof diagnostics.errorCode === "string" && /^[A-Z0-9_]{1,64}$/.test(diagnostics.errorCode)) result.errorCode = diagnostics.errorCode;
+    const databaseCode = diagnostics.databaseCode;
+    if (typeof databaseCode === "string" && /^[0-9A-Z]{5}$/.test(databaseCode)) result.databaseCode = databaseCode;
+    const isMissingRelation = diagnostics.errorCode === "SCHEMA_TABLE_MISSING" || databaseCode === "42P01";
+    if (isMissingRelation) {
+      const relation = safeRelationIdentifier(diagnostics.table) ?? relationFromErrorMessage(errorMessage);
+      if (relation) result.missingRelation = relation;
+    }
   }
   const notifications = source.notifications as Record<string, unknown> | undefined;
   const completion = notifications?.completion as Record<string, unknown> | undefined;
@@ -669,7 +686,7 @@ export async function GET(request: Request) {
           AND market IN (${market === "KR" ? "'KOSPI','KOSDAQ'" : "'NAS','NYS','AMS'"})
           AND timeframe = 'D'
         GROUP BY market, timeframe, error_class ORDER BY market, count DESC`),
-      getPool().query(`SELECT id, status, started_at, finished_at, duration_ms, trigger_type, market, timeframe, job_type, retry_count, summary
+      getPool().query(`SELECT id, status, started_at, finished_at, duration_ms, trigger_type, market, timeframe, job_type, retry_count, summary, error_message
         FROM automation_runs WHERE module_key = $1 ORDER BY started_at DESC LIMIT 20`, [config.module]),
       readAdvisoryLockStatus(`public-daily-cache-refresh:${config.module}`),
       readAdvisoryLockStatus(market === "KR" ? "kr-daily-cache-worker" : "us-daily-cache-worker"),
@@ -738,7 +755,7 @@ export async function GET(request: Request) {
         finishedAt: row.finished_at == null ? null : new Date(row.finished_at).toISOString(),
         durationMs: row.duration_ms == null ? null : Number(row.duration_ms), triggerType: String(row.trigger_type),
         market: row.market, timeframe: row.timeframe, jobType: row.job_type, retryCount: Number(row.retry_count ?? 0),
-        summary: compactRunSummary(row.summary),
+        summary: compactRunSummary(row.summary, row.error_message),
       })),
       ...(sourceProbe ? { sourceProbe } : {}),
       ...(serverLogs ? { serverLogs } : {}),

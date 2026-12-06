@@ -1,3 +1,32 @@
+## [2026-12-07] 미국 일봉 run schema 진단 보강
+
+### 목표
+- `ㄷㅊㅇ0 일봉 미국` run `474521`의 `SCHEMA_TABLE_MISSING` 원인을 운영 DB 변경 없이 특정할 수 있도록 인증된 디버그 API를 보강하고 배포 후 일봉 갱신을 완료한다.
+
+### 반영
+- `/api/debug/daily-cache-status?market=US`의 최근 run query가 `automation_runs.error_message`를 서버 내부에서만 읽는다. 요약에 이미 있는 진단과 대조해 PostgreSQL SQLSTATE 및 안전 검증된 누락 relation 이름만 반환하고 오류 원문·SQL·접속 문자열은 내보내지 않는다.
+- 재현 테스트는 JSON summary의 relation이 빠져도 저장 오류 메시지에서 표준 PostgreSQL relation 이름을 찾는 경로와 악성 식별자/비밀 문자열 비노출을 확인한다.
+- 운영 절차 문서와 `CI-2026-12-07-001` 개선 과제를 갱신했다.
+
+### 검증
+- `npm exec vitest run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일, 24개 테스트 통과.
+- 보안 검토: route는 기존 `x-cron-secret` 인증과 read-only DB 조회를 유지한다. 응답은 제한한 5자리 SQLSTATE와 영문 소문자 relation 식별자만 허용하고, 자유 형식 오류 메시지는 반환하지 않는다.
+- `$env:INTRADAY_DETECTION_ENABLED='false'; npm run deploy:verify` 통과. 의존성 취약점 0, OCI activation recovery 사전검사, 문서/API/catalog/migration/scope/KIS/auth/cron 검사, production build(55개 정적 페이지), standalone HTTP·11개 JS chunk 및 Chrome desktop/390px mobile smoke, Vitest 320 files 중 319 passed/1 skipped·1,910 passed/3 skipped, Node test 1건, TypeScript 통과.
+- 배포 전 진단: `git diff --check` 통과. 운영 배포 직전 market lock/run status를 재확인할 예정이다. 운영 DB에는 아직 변경을 적용하지 않았다.
+
+### 다음 개선
+- 전체 배포 검증 통과 후 OCI에 반영하고 run `474521` 진단에서 누락 relation을 확인한다. 운영 Flyway 이력과 비교해 필요한 forward repair를 적용한 뒤 US D-only 갱신을 재실행하고 전수 coverage를 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-07-001
+- 성과 판정: PARTIAL
+- 근거: 기존 운영 debug 응답은 `SCHEMA_TABLE_MISSING`만 보여 run `474521`의 relation을 특정할 수 없었다. 새 serializer와 회귀 테스트는 저장 오류 메시지에서 SQLSTATE와 validated relation만 추출한다. 전체 `npm run deploy:verify`는 통과했으나 아직 배포되지 않았다.
+- 재발 자동 감지: route test는 `error_message`에서의 safe relation extraction, SQLSTATE, 악성 값 비노출을 검증한다. 운영 확인은 terminal run, SQLSTATE/relation, Flyway 적용, 거래소별 최신일 coverage를 대조한다.
+- 남은 위험: relation 이름과 운영 migration 상태 미확인, 미국 일봉 캐시가 원천보다 뒤처진 상태.
+
+### 커밋·푸시·배포
+- 미실행. 전체 배포 검증은 통과했다. OCI commit/push 및 운영 확인은 이 기록 작성 시점에 대기 중이다.
+
 ## [2026-12-06] 단타 스캔 일봉·KIS 배치 조회 성능 개선
 
 ### 목표
