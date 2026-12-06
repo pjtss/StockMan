@@ -52,15 +52,15 @@ ID:
 - 발견일: 2026-12-06
 - 영역/API: `GET /api/scan/daytrade?market=KR|US&limit=1..100`
 - 문제와 사용자 영향: limit=100 운영 스캔은 약 299초가 걸려 호출 완료가 지연된다. 단일 운영 응답에서는 4,300/4,820 후보를 검사해 100개 결과를 찾았고, 결과 자체의 일봉 RVOL≥2와 최신 완성 60분 EMA10 조건은 100/100 확인했지만 전체 `PARTIAL`은 데이터 불충분 5건을 포함했다.
-- 근본 원인: 각 후보 100개 묶음마다 동일 일봉 이력을 반복 DB 조회하고 미국 후보별 KIS API 설정·토큰 준비를 반복한다.
+- 근본 원인: 최초 코드에서는 각 후보 100개 묶음마다 동일 일봉 이력을 반복 조회하고 미국 후보별 KIS 설정·토큰 준비를 반복했다. 후속 운영 계측에서는 단일 bulk query가 전체 후보의 일봉 21봉을 source table에서 전달해 170초를 썼다. 빠른 종목별 최근 일봉 cache helper가 정규 일봉 저장 트랜잭션에서 한 번도 호출되지 않았고, V184 cache는 20봉뿐이라 RVOL에 필요한 21 완료봉(장중 미완성 당일봉 제외)을 담지 못했다.
 - 우선순위와 이유: 높음. 필터 결과를 유지하되 30/100 limit 조회 지연 및 DB 왕복을 줄인다.
-- 수용 기준: 일봉은 후보군 제한을 parameterized로 적용한 단일 bulk query로 로드한다. 미국 분봉 조회는 배치별 공통 설정·토큰만 재사용하고 외부 HTTP 호출은 기존 보수적 공유 throttle을 거친다. RVOL, 최신 완성 60분 EMA10, 후보 정렬·검색·limit, fail-closed, 결과 배열 순서는 바뀌지 않아야 한다. 운영 비교에서 처리시간과 모든 결과 필터를 대조한다.
-- 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, `lib/daytrade-kis-60m.ts`, `lib/kis-us-trade-trend.ts`, 해당 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼 및 `DEVELOPMENT_LOG.md`.
+- 수용 기준: scalp 후보 정렬/일봉 이력은 parameterized candidate pair에 한정한 단일 bulk query로 로드한다. 빠른 daily cache는 RVOL 계산 21봉과 장중 미완성 당일봉 제외를 위해 valid 22봉을 보유하고, 양 시장 정규 일봉 저장 트랜잭션에서 동기 갱신한다. 공개 export summary는 기존 20봉 계약을 유지한다. 미국 분봉 조회는 배치별 공통 설정·토큰만 재사용하고 외부 HTTP 호출은 기존 공유 throttle을 거친다. 필터/정렬/검색/limit/fail-closed/결과순서를 유지하고 운영에서 속도와 필터를 재대조한다.
+- 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, `lib/recent-daily-candle-cache.ts`, KR/US daily persistence, `db/migration/V187__extend_recent_daily_candles_for_rvol.sql`, 해당 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼 및 `DEVELOPMENT_LOG.md`.
 - 재발 자동 감지 방법: focused/full tests가 bulk query 호출 1회, KIS 배치 공통 설정·토큰 1회, 개별/공유 실패 fail-closed와 limit 결과를 고정한다. 운영 scan response의 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`와 0-filter-mismatch를 매 배포 관찰에 기록한다.
 - 배포 후 비교할 지표: 같은 시장·limit의 end-to-end duration, daily DB query count/duration, KIS request candidate count/failure/rate-limit, 검사·일봉통과·60분 부족·qualified counts, 결과 필터 불일치, health/배포 SHA.
 - 운영 관측: 배포 SHA `8fe6b964c5d141b8fcfe87820e416389aa2586e4`, Deploy OCI #1782 success, health HTTP 200/status=ok. 캐시 만료 뒤 limit=100 신규 스캔은 248.5초, 4,300/4,820 후보 검사, 결과 100, 필터 불일치 0, 데이터 불충분 5, KIS 오류 0이었다. 일봉 bulk query 170.0초/1회, 후보선정 5.4초, 60분 fetch 68.5초/263종목. 별도 limit=99는 238.3초, 4,158 후보, 결과 99, mismatch 0이었다. 동일 limit=100 과거 단일 관측 299초 대비 16.9% 감소했지만 양쪽 모두 단일 실행이다.
-- 상태: IMPROVED (초기 운영 관측; 추가 반복 관측 중)
-- 남은 위험: 약 299초와 248.5초 limit=100 측정은 각 1회여서 변동성 범위를 알 수 없다. 일봉 DB 조회가 170.0초로 여전히 지배적이다. 결과 상한 조기 도달로 미검사 후보가 남고 KIS·DB 상태에 따라 개선폭이 달라진다.
+- 상태: IMPLEMENTED (V187 recent-cache 경로 및 트랜잭션 갱신 추가; migration·운영 속도 검증 대기)
+- 남은 위험: 약 299초와 248.5초 limit=100 측정은 각 1회여서 변동성 범위가 없다. 로컬 PostgreSQL/Docker 미실행으로 EXPLAIN/실제 migration을 사전 확인하지 못했고, V187 source backfill 작업량과 새 cache read latency는 운영 배포 후 측정한다. 결과 상한 조기 도달로 미검사 후보가 남고 KIS·DB 상태에 따라 개선폭이 달라진다.
 
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 

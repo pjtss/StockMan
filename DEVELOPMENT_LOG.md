@@ -8,6 +8,11 @@
 - 같은 실행 계열의 기존 limit=100 응답은 약 299초가 걸렸다. 각 100개 후보 묶음마다 같은 일봉 이력을 DB에서 읽던 최대 43회의 왕복과 후보별 미국 KIS config/token 준비가 원인 후보였다. 기존 검색 순서, 일봉 RVOL≥2, 최신 완성 60분 종가≥EMA10, KIS rate limiter는 유지한다.
 - scalp 일봉 이력 조회를 한 번의 parameterized bulk query로 합치고, 국내는 24시간 신선 시총 하한을 이미 통과한 종목 쌍만 조회한다. 미국 60분봉은 묶음 단위로 설정·토큰을 1회 준비한 뒤 기존 공용 throttle을 거쳐 병렬 요청한다. shared KIS 준비 오류와 개별 티커 오류는 모두 fail-closed로 유지한다.
 - 응답에 후보 선정/일봉 DB/60분 API/전체 소요시간을 분리한 계측값을 추가했다. 관련 설계서와 공개 매뉴얼도 갱신했다.
+- 후속 병목 조사에서 `refreshRecentDailyCandleCache` helper는 존재하지만 정규 KR/US 일봉 저장 트랜잭션에서 호출되지 않는 것을 확인했다. 스캐너는 매 요청마다 전체 source candle table에서 적격 후보 이력(21봉)을 bulk로 반환해 운영에서 일봉 조회가 170초였다. 최근 cache는 V184 당시 20봉만 채워 RVOL 21봉에 부족했다.
+- `V187__extend_recent_daily_candles_for_rvol.sql`은 양 시장의 최근 유효 일봉 cache를 22봉까지 갱신한다(장중 미완성 당일봉 하나를 완료봉 계산에서 제외해도 21봉 사용 가능). KR/US 정규 일봉 upsert는 같은 트랜잭션에서 cache를 최신22봉으로 동기 갱신하고 public export summary는 기존 20봉을 유지한다. scalp 후보 정렬과 일봉 이력 bulk read는 이 bounded cache로 전환했다.
+- 검증: cache/일봉 저장/단타 스캐너 집중 회귀 3 files 20 tests 통과, `npm run typecheck` 통과. 전체 `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify`도 dependency audit 취약점 0, OCI activation preflight, docs/API/catalog/migration V187/scope/KIS/auth/cron 감사, production build(정적 55 페이지), standalone HTTP·11 JS chunks 및 Chrome desktop/390px mobile smoke, 전체 319 files passed/1 skipped·1,909 tests passed/3 skipped, Node export test 1건, typecheck 전부 통과했다.
+- 보안 검수: market/table 이름은 고정 코드값, 종목 pair는 Drizzle parameterized SQL, 공식 활성 보통주 universe 범위 및 기존 공개 시세/저장 데이터 경계를 유지한다. 새 API·인증·비밀정보·주문/계좌 경로는 없다.
+- 로컬 `.env.local`의 DB host는 localhost이고 PostgreSQL/Docker daemon이 실행 중이지 않아 EXPLAIN 및 migration 로컬 적용은 못 했다. 운영 배포에서 V187 적용, health, cache read latency와 필터 parity를 확인해야 한다.
 
 ### 검증
 - 필터 재검증: 운영 캐시 응답 100/100, RVOL 실패 0, EMA10 실패 0, EMA 메타데이터 불일치 0. `PARTIAL`은 전체 유니버스의 무결성/전수성을 뜻하지 않으며 데이터 불충분 후보 5건을 나타낸다.
@@ -19,9 +24,8 @@
 - 새 코드 운영 계측: 최초 limit=100 캐시는 생성시각이 06:42 UTC로 55분 유효기간 안에 있어 재사용됐고, 별도 키 limit=99는 238.3초/99개/필터 불일치 0으로 완료했다. 캐시 만료 뒤 limit=100을 새로 실행해 248.5초에 HTTP 200, `PARTIAL`, 100/100 필터 검증 통과, 불일치 0을 확인했다. 4,300/4,820 후보 검사 후 결과 상한, 데이터 불충분 5건, KIS 실패 0건. 총 `durationMs=248,451`, 일봉 bulk query 169,990ms(1회), 후보선정 5,430ms, 60분 fetch 68,506ms/263종목이다. 이전 limit=100 단일 관측치 약 299초보다 16.9% 짧다. 양쪽 모두 단일 실행이라 확정 개선률로 보지 않으며 반복 관측이 필요하다.
 
 ### 다음 개선
-- 운영 일봉 bulk query 163.7초가 가장 큰 병목이므로 DB 실행계획/읽기량을 조사하고, 현재 단일 bulk query라는 불변조건을 유지하면서 후보 한정 전달 비용을 줄인다.
-- 일봉 bulk query 169.99초가 가장 큰 병목이므로 DB 실행계획/읽기량을 조사하고 단일 bulk query 불변조건을 유지하며 전달 비용을 줄인다.
-- 동일 limit=100 1회 비교는 299초→248.5초(16.9% 감소)다. 반복 실행으로 개선률 신뢰도를 높이고 후보 부족·KIS 실패가 계속 fail-closed인지 살핀다.
+- 전체 deploy verification·migration 배포 후 limit=100 신규 실행으로 recent cache read latency, 후보 수와 결과 필터 parity를 측정한다.
+- 동일 limit=100 1회 기준은 299초→248.5초(16.9% 감소)다. 새 cache 경로에서도 반복 관측을 모으고 candidate 부족/KIS 실패가 fail-closed인지 살핀다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-06-002
@@ -31,6 +35,7 @@
 - 남은 위험: 299초 기준은 단일 운영 실행이고 환경/시장 상태가 동일하게 통제되지 않았다. 운영 DB/KIS latency에 따라 예상 개선폭이 달라질 수 있으며, 결과 상한 도달 시 미검사 후보는 남는다.
 
 ### 커밋·푸시·배포
+- 두 번째 cache 기반 속도 개선 변경은 전체 검증 통과, 현재 커밋·push 및 Deploy OCI workflow를 수행할 단계다.
 - 코드 커밋 `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 완료. Deploy OCI #1782 success, 운영 health/SHA와 limit=99 신규 스캔 검증 완료. limit=99 관측과 성능 문서 변경 `cdbada867b2321fa49cebc59add943975a6d40eb`은 Deploy OCI #1783 success. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 SHA 적용을 확인했다. 동일 limit=100 관측을 추가한 현재 문서 변경은 별도 검증·커밋·push·배포한다.
 
 ## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정

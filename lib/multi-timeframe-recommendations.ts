@@ -41,6 +41,8 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   const minimumDailyRvol = 2;
   const dailyHistoryBars = mode === "scalp" ? 21 : 140;
   const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
+  const recentDailyCandlesTable = market === "KR" ? "kr_recent_daily_candles" : "us_recent_daily_candles";
+  const scalpDailyCandlesTable = mode === "scalp" ? recentDailyCandlesTable : candlesTable;
   const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
   const db = getDb();
   const eligibility = await queryEligibleUniverse(db, market);
@@ -83,7 +85,7 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
     candidateScopeRows = [];
     if (candidateUniverseScopes.length) {
       const selectionStartedAt = Date.now();
-      const candidateSelection = await db.execute(sql`WITH eligible (market, code) AS (VALUES ${eligiblePairs}), latest_daily_per_instrument AS MATERIALIZED (SELECT e.market, e.code, latest.candle_date, latest.volume FROM eligible e CROSS JOIN LATERAL (SELECT c.candle_date, c.volume FROM ${sql.raw(candlesTable)} c WHERE c.market = e.market AND c.code = e.code AND c.timeframe = 'D' ${sql.raw(completedDailyFilter)} AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) latest), latest_daily AS (SELECT MAX(candle_date) AS "latestDailyDate" FROM latest_daily_per_instrument), ranked AS (SELECT market, code, volume FROM latest_daily_per_instrument ORDER BY volume DESC NULLS LAST, code ASC) SELECT candidate.market, candidate.code, latest_daily."latestDailyDate", candidate.volume AS "latestDailyVolume" FROM latest_daily LEFT JOIN ranked candidate ON true ORDER BY candidate.volume DESC NULLS LAST, candidate.code ASC`);
+      const candidateSelection = await db.execute(sql`WITH eligible (market, code) AS (VALUES ${eligiblePairs}), latest_daily_per_instrument AS MATERIALIZED (SELECT e.market, e.code, latest.candle_date, latest.volume FROM eligible e CROSS JOIN LATERAL (SELECT c.candle_date, c.volume FROM ${sql.raw(scalpDailyCandlesTable)} c WHERE c.market = e.market AND c.code = e.code AND c.timeframe = 'D' ${sql.raw(completedDailyFilter)} AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) latest), latest_daily AS (SELECT MAX(candle_date) AS "latestDailyDate" FROM latest_daily_per_instrument), ranked AS (SELECT market, code, volume FROM latest_daily_per_instrument ORDER BY volume DESC NULLS LAST, code ASC) SELECT candidate.market, candidate.code, latest_daily."latestDailyDate", candidate.volume AS "latestDailyVolume" FROM latest_daily LEFT JOIN ranked candidate ON true ORDER BY candidate.volume DESC NULLS LAST, candidate.code ASC`);
       candidateSelectionDurationMs += Date.now() - selectionStartedAt;
       const candidateRows = candidateSelection.rows as Array<{ market: string | null; code: string | null; latestDailyDate: string | null }>;
       latestDailyDateFromDatabase = candidateRows.find((row) => row.latestDailyDate != null)?.latestDailyDate ?? null;
@@ -95,7 +97,7 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
       });
     }
   }
-  const dailyCandleSelection = `(SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${candlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D' ${completedDailyFilter} AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT ${dailyHistoryBars})`;
+  const dailyCandleSelection = `(SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${scalpDailyCandlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D' ${completedDailyFilter} AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT ${dailyHistoryBars})`;
   const otherCandleSelections = mode === "scalp" ? "" : `UNION ALL (SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${candlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'W' AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT 30) UNION ALL (SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${candlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'M' AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT 30)`;
   const universeEligibilityFilter = market === "KR"
     ? sql.raw("AND COALESCE(u.is_suspended, false) = false AND COALESCE(u.trading_halt_code, '') NOT IN ('Y','1') AND COALESCE(u.liquidation_code, '') NOT IN ('Y','1') AND COALESCE(u.managed_issue_code, '') <> 'Y'")

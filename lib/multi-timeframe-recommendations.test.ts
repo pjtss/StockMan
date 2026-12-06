@@ -139,10 +139,12 @@ describe("multi-timeframe day-trade flow", () => {
     expect(candidateSql).toContain("c.fetched_at >=");
     expect(candidateSql).not.toContain("LIMIT $3");
     expect(candidateSql).toContain("ORDER BY candidate.volume DESC NULLS LAST");
+    expect(candidateSql).toContain("FROM kr_recent_daily_candles c");
     const dailySql = toPgQuery(mocks.execute.mock.calls[2][0]).sql;
     expect(dailySql).toContain("u.market, u.code) IN (($");
     expect(dailySql).toContain("CROSS JOIN LATERAL");
     expect(dailySql).toContain("LIMIT 21");
+    expect(dailySql).toContain("FROM kr_recent_daily_candles c");
     expect(dailySql).not.toContain("ROW_NUMBER() OVER");
     expect(dailySql).not.toContain("fetched_at DESC");
     expect(mocks.execute).toHaveBeenCalledTimes(3);
@@ -192,10 +194,12 @@ describe("multi-timeframe day-trade flow", () => {
     expect(mocks.fetchKisSixtyMinuteCandlesBatch).toHaveBeenCalledTimes(1);
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledWith(expect.objectContaining({ code: "T031" }));
     const bulkDailySql = toPgQuery(mocks.execute.mock.calls[2][0]).sql;
+    expect(bulkDailySql).toContain("FROM us_recent_daily_candles c");
     expect(bulkDailySql).toContain("LIMIT 21");
     expect(bulkDailySql).toContain("u.market, u.code) IN (");
     expect(bulkDailySql).not.toContain("u.market, u.code) IN (($1, $2))");
     const usCandidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
+    expect(usCandidateSql).toContain("FROM us_recent_daily_candles c");
     expect(usCandidateSql).toContain("TIME '16:00'");
     expect(usCandidateSql).toContain("America/New_York");
     expect(mocks.execute).toHaveBeenCalledTimes(3);

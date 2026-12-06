@@ -65,10 +65,11 @@ describe("KIS candle history persistence", () => {
       .mockResolvedValueOnce([{ candleDate: oldest.date }])
       .mockResolvedValueOnce([{ candleDate: oldest.date }])
       .mockResolvedValueOnce([]);
+    const execute = vi.fn();
     const tx = {
       insert: () => ({ values, onConflictDoUpdate, returning: async () => candles.slice(1).map((candle) => ({ candleDate: candle.date })) }),
       select: () => ({ from: () => ({ where }) }),
-      execute: vi.fn(),
+      execute,
     };
     vi.mocked(getDb).mockReturnValue({
       select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ code: "005930" }] }) }) }),
@@ -79,6 +80,7 @@ describe("KIS candle history persistence", () => {
       ? saveKrDailyCandles("KOSPI", "005930", candles, timeframe, { onRowsWritten })
       : saveUsDailyCandles("NAS", "AAPL", candles, timeframe, { onRowsWritten });
     for (const timeframe of ["D", "W", "M"] as const) {
+      const executeStart = execute.mock.calls.length;
       expect(await save(timeframe)).toBe(25);
       expect(onRowsWritten).toHaveBeenLastCalledWith(24);
       expect(values).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ candleDate: oldest.date, timeframe, source: "KIS" })]));
@@ -86,6 +88,13 @@ describe("KIS candle history persistence", () => {
       const condition = new PgDialect().sqlToQuery(onConflictDoUpdate.mock.lastCall?.[0].setWhere);
       expect(condition.sql).toContain("IS DISTINCT FROM ROW");
       expect(condition.params).toEqual([candles.at(-1)!.date]);
+      const timeframeStatements = execute.mock.calls.slice(executeStart).map(([statement]) => new PgDialect().sqlToQuery(statement).sql);
+      if (timeframe === "D") {
+        expect(timeframeStatements.some((statement) => statement.includes("recent_daily_candles"))).toBe(true);
+        expect(timeframeStatements.some((statement) => statement.includes("public_daily_export_candle_summaries"))).toBe(true);
+      } else {
+        expect(timeframeStatements.some((statement) => statement.includes("recent_daily_candles"))).toBe(false);
+      }
     }
     await expect(save("W")).rejects.toThrow("UPSERT verification mismatch");
     expect(onRowsWritten).toHaveBeenCalledTimes(3);

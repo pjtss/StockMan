@@ -36,7 +36,7 @@ function candleSummarySql(region: Market) {
   };
 }
 
-/** Keep the API's bounded daily read table in the same transaction as a candle upsert. */
+/** Keep the bounded daily read cache and its public 20-candle summary current with a candle upsert. */
 export async function refreshRecentDailyCandleCache(
   execute: SqlExecutor,
   region: Market,
@@ -59,7 +59,9 @@ export async function refreshRecentDailyCandleCache(
          AND c.timeframe = 'D'
          AND ${validCandle}
        ORDER BY c.candle_date DESC
-       LIMIT 20
+       LIMIT 22
+    ), summary_recent AS MATERIALIZED (
+      SELECT * FROM recent ORDER BY candle_date DESC LIMIT 20
     ), upserted AS (
       INSERT INTO ${cacheTable}
         (market, code, timeframe, candle_date, open, high, low, close, volume, trading_value, fetched_at)
@@ -84,7 +86,7 @@ export async function refreshRecentDailyCandleCache(
              ${sql.raw(summaryExpressions.compactColumns)},
              ${sql.raw(summaryExpressions.full)},
              MAX(recent.candle_date), MAX(recent.fetched_at), COUNT(*)::int
-        FROM recent
+        FROM summary_recent recent
        GROUP BY recent.market, recent.code
       ON CONFLICT (market, code) DO UPDATE
         SET compact_candles = EXCLUDED.compact_candles,
