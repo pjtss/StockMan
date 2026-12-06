@@ -39,6 +39,8 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   const resultLimit = Math.max(1, Math.min(Math.trunc(limit) || 30, 100));
   const candidateBatchSize = mode === "scalp" ? Math.min(100, Math.max(30, resultLimit)) : resultLimit;
   const minimumDailyRvol = 2;
+  // Keep a tiny prefilter margin for SQL/JS floating-point differences; JS remains the final gate.
+  const dailyRvolPrefilterThreshold = minimumDailyRvol - 1e-9;
   const dailyHistoryBars = mode === "scalp" ? 21 : 140;
   const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
   const recentDailyCandlesTable = market === "KR" ? "kr_recent_daily_candles" : "us_recent_daily_candles";
@@ -75,26 +77,43 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   const candidateUniverseScopes = mode === "scalp" && market === "KR"
     ? scopes.rows.filter((scope) => meetsKrMarketCapFloorKrw(marketCaps.get(`${scope.market}:${scope.code}`) ?? null))
     : scopes.rows;
-  const eligiblePairs = mode === "scalp" && candidateUniverseScopes.length
-    ? sql.join(candidateUniverseScopes.map((scope) => sql`(${scope.market}, ${scope.code})`), sql`, `)
+  const eligiblePairRows = mode === "scalp" && candidateUniverseScopes.length
+    ? sql`SELECT eligible.market, eligible.code FROM unnest(${sql.param(candidateUniverseScopes.map((scope) => scope.market))}::text[], ${sql.param(candidateUniverseScopes.map((scope) => scope.code))}::text[]) AS eligible(market, code)`
     : null;
   let candidateScopeRows = scopes.rows;
   let latestDailyDateFromDatabase: string | null = null;
+  const candidateDailySignals = new Map<string, { date: string | null; latestVolume: number | null; historyCount: number; rvol: number | null }>();
+  let dailySignalPairRows: typeof eligiblePairRows = null;
   let candidateSelectionDurationMs = 0;
   if (mode === "scalp") {
     candidateScopeRows = [];
     if (candidateUniverseScopes.length) {
       const selectionStartedAt = Date.now();
-      const candidateSelection = await db.execute(sql`WITH eligible (market, code) AS (VALUES ${eligiblePairs}), latest_daily_per_instrument AS MATERIALIZED (SELECT e.market, e.code, latest.candle_date, latest.volume FROM eligible e CROSS JOIN LATERAL (SELECT c.candle_date, c.volume FROM ${sql.raw(scalpDailyCandlesTable)} c WHERE c.market = e.market AND c.code = e.code AND c.timeframe = 'D' ${sql.raw(completedDailyFilter)} AND ${sql.raw(validDailyCandleSql("c"))} ORDER BY c.candle_date DESC LIMIT 1) latest), latest_daily AS (SELECT MAX(candle_date) AS "latestDailyDate" FROM latest_daily_per_instrument), ranked AS (SELECT market, code, volume FROM latest_daily_per_instrument ORDER BY volume DESC NULLS LAST, code ASC) SELECT candidate.market, candidate.code, latest_daily."latestDailyDate", candidate.volume AS "latestDailyVolume" FROM latest_daily LEFT JOIN ranked candidate ON true ORDER BY candidate.volume DESC NULLS LAST, candidate.code ASC`);
+      const candidateSelection = await db.execute(sql`WITH eligible (market, code) AS (${eligiblePairRows}), daily_history_ranked AS MATERIALIZED (SELECT c.market, c.code, c.candle_date, c.volume, ROW_NUMBER() OVER (PARTITION BY c.market, c.code ORDER BY c.candle_date DESC) AS row_number FROM ${sql.raw(scalpDailyCandlesTable)} c JOIN eligible e ON e.market = c.market AND e.code = c.code WHERE c.timeframe = 'D' ${sql.raw(completedDailyFilter)} AND ${sql.raw(validDailyCandleSql("c"))}), daily_metrics AS (SELECT market, code, MAX(candle_date) FILTER (WHERE row_number = 1) AS candle_date, MAX(volume) FILTER (WHERE row_number = 1) AS volume, COUNT(*)::int AS history_count, CASE WHEN COUNT(*) = 21 AND COALESCE(AVG(volume) FILTER (WHERE row_number > 1), 0) > 0 THEN (MAX(volume) FILTER (WHERE row_number = 1)) / (AVG(volume) FILTER (WHERE row_number > 1)) ELSE NULL END AS rvol FROM daily_history_ranked WHERE row_number <= 21 GROUP BY market, code), latest_daily_per_instrument AS MATERIALIZED (SELECT e.market, e.code, daily.candle_date, daily.volume, COALESCE(daily.history_count, 0)::int AS history_count, daily.rvol FROM eligible e LEFT JOIN daily_metrics daily ON daily.market = e.market AND daily.code = e.code), latest_daily AS (SELECT MAX(candle_date) AS "latestDailyDate" FROM latest_daily_per_instrument), ranked AS (SELECT market, code, candle_date, volume, history_count, rvol FROM latest_daily_per_instrument ORDER BY volume DESC NULLS LAST, code ASC) SELECT candidate.market, candidate.code, latest_daily."latestDailyDate", candidate.candle_date AS "candidateDailyDate", candidate.volume AS "latestDailyVolume", candidate.history_count AS "dailyHistoryCount", candidate.rvol AS "dailyRvol" FROM latest_daily LEFT JOIN ranked candidate ON true ORDER BY candidate.volume DESC NULLS LAST, candidate.code ASC`);
       candidateSelectionDurationMs += Date.now() - selectionStartedAt;
-      const candidateRows = candidateSelection.rows as Array<{ market: string | null; code: string | null; latestDailyDate: string | null }>;
+      const candidateRows = candidateSelection.rows as Array<{ market: string | null; code: string | null; latestDailyDate: string | null; candidateDailyDate: string | null; latestDailyVolume: number | string | null; dailyHistoryCount: number | string | null; dailyRvol: number | string | null }>;
       latestDailyDateFromDatabase = candidateRows.find((row) => row.latestDailyDate != null)?.latestDailyDate ?? null;
       const scopesByKey = new Map(candidateUniverseScopes.map((scope) => [`${scope.market}:${scope.code}`, scope]));
       candidateScopeRows = candidateRows.flatMap((row) => {
-        if (row.market == null || row.code == null) return [];
+        if (row.market == null || row.code == null || row.candidateDailyDate == null) return [];
         const scope = scopesByKey.get(`${row.market}:${row.code}`);
-        return scope ? [scope] : [];
+        if (!scope) return [];
+        const key = `${row.market}:${row.code}`;
+        const historyCount = Number(row.dailyHistoryCount ?? 0);
+        const rvolValue = row.dailyRvol == null ? null : Number(row.dailyRvol);
+        candidateDailySignals.set(key, {
+          date: row.candidateDailyDate,
+          latestVolume: row.latestDailyVolume == null ? null : Number(row.latestDailyVolume),
+          historyCount,
+          rvol: rvolValue != null && Number.isFinite(rvolValue) ? rvolValue : null,
+        });
+        return [scope];
       });
+      const dailySignalScopes = candidateScopeRows.filter((scope) => {
+        const candidate = candidateDailySignals.get(`${scope.market}:${scope.code}`);
+        return candidate?.historyCount === 21 && candidate.date === latestDailyDateFromDatabase && candidate.rvol != null && candidate.rvol >= dailyRvolPrefilterThreshold;
+      });
+      dailySignalPairRows = sql`SELECT eligible.market, eligible.code FROM unnest(${sql.param(dailySignalScopes.map((scope) => scope.market))}::text[], ${sql.param(dailySignalScopes.map((scope) => scope.code))}::text[]) AS eligible(market, code)`;
     }
   }
   const dailyCandleSelection = `(SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "updatedAt" FROM ${scalpDailyCandlesTable} c WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D' ${completedDailyFilter} AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT ${dailyHistoryBars})`;
@@ -136,7 +155,7 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   let allScalpCandles = new Map<string, { D: Candle[]; W: Candle[]; M: Candle[] }>();
   if (mode === "scalp" && candidateScopeRows.length) {
     const startedAt = Date.now();
-    const candles = await db.execute(sql`SELECT c.market, c.code, c.timeframe, c.date, c.open, c.high, c.low, c.close, c.volume, c."updatedAt" FROM ${sql.raw(universeTable)} u CROSS JOIN LATERAL (${sql.raw(dailyCandleSelection)}) c WHERE u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' ${universeEligibilityFilter} AND (${eligiblePairs ? sql`(u.market, u.code) IN (${eligiblePairs})` : sql`false`}) ORDER BY c.market, c.code, c.timeframe, c.date`);
+    const candles = await db.execute(sql`SELECT c.market, c.code, c.timeframe, c.date, c.open, c.high, c.low, c.close, c.volume, c."updatedAt" FROM ${sql.raw(universeTable)} u CROSS JOIN LATERAL (${sql.raw(dailyCandleSelection)}) c WHERE u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' ${universeEligibilityFilter} AND (${dailySignalPairRows ? sql`(u.market, u.code) IN (${dailySignalPairRows})` : sql`false`}) ORDER BY c.market, c.code, c.timeframe, c.date`);
     dailyCandlesQueryDurationMs += Date.now() - startedAt;
     allScalpCandles = groupCandleRows(candles.rows as Record<string, unknown>[]);
   }
@@ -166,6 +185,17 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
     const dailyResults = candidateBatch
       .map((scope) => {
         const g = grouped.get(`${scope.market}:${scope.code}`);
+        if (mode === "scalp") {
+          const signal = candidateDailySignals.get(`${scope.market}:${scope.code}`);
+          if (!signal || signal.historyCount < 21) { insufficientTimeframeDataCount += 1; return null; }
+          if (!Number.isFinite(signal.latestVolume) || (signal.latestVolume ?? 0) <= 0) { invalidLatestVolumeCount += 1; return null; }
+          if (latestDailyDate !== null && signal.date !== latestDailyDate) { staleDailyDateCount += 1; return null; }
+          if (signal.rvol == null || signal.rvol < dailyRvolPrefilterThreshold) {
+            dailySignalRejectedCount += 1;
+            if (signal.rvol != null && signal.rvol < minimumDailyRvol) rvolBelowThresholdCount += 1;
+            return null;
+          }
+        }
         if (!g || g.D.length < (mode === "scalp" ? 21 : 20) || (mode !== "scalp" && (g.W.length < 20 || g.M.length < 20))) { insufficientTimeframeDataCount += 1; return null; }
         const f = fundamentals.get(`${scope.market}:${scope.code}`);
         const snapshotCap = market === "KR"

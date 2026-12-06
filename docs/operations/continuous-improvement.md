@@ -52,16 +52,18 @@ ID:
 - 발견일: 2026-12-06
 - 영역/API: `GET /api/scan/daytrade?market=KR|US&limit=1..100`
 - 문제와 사용자 영향: limit=100 운영 스캔은 약 299초가 걸려 호출 완료가 지연된다. 단일 운영 응답에서는 4,300/4,820 후보를 검사해 100개 결과를 찾았고, 결과 자체의 일봉 RVOL≥2와 최신 완성 60분 EMA10 조건은 100/100 확인했지만 전체 `PARTIAL`은 데이터 불충분 5건을 포함했다.
-- 근본 원인: 최초 코드에서는 각 후보 100개 묶음마다 동일 일봉 이력을 반복 조회하고 미국 후보별 KIS 설정·토큰 준비를 반복했다. 후속 운영 계측에서는 단일 bulk query가 전체 후보의 일봉 21봉을 source table에서 전달해 170초를 썼다. 빠른 종목별 최근 일봉 cache helper가 정규 일봉 저장 트랜잭션에서 한 번도 호출되지 않았고, V184 cache는 20봉뿐이라 RVOL에 필요한 21 완료봉(장중 미완성 당일봉 제외)을 담지 못했다.
+- 근본 원인: 최초 코드에서는 각 후보 100개 묶음마다 동일 일봉 이력을 반복 조회하고 미국 후보별 KIS 설정·토큰 준비를 반복했다. 후속 운영 계측에서는 단일 bulk query가 전체 후보의 일봉 21봉을 source table에서 전달해 170초를 썼다. 빠른 종목별 최근 일봉 cache helper가 정규 일봉 저장 트랜잭션에서 한 번도 호출되지 않았고, V184 cache는 20봉뿐이라 RVOL에 필요한 21 완료봉(장중 미완성 당일봉 제외)을 담지 못했다. V187 이후에는 22봉 bounded cache로 바꿨지만 후보 전체(약 4,800종목)의 일봉 이력을 앱으로 가져와 RVOL 탈락 후보 자료를 버렸고, `(market,code)` 쌍을 수천 개 SQL bind placeholder로 펼쳤다.
 - 우선순위와 이유: 높음. 필터 결과를 유지하되 30/100 limit 조회 지연 및 DB 왕복을 줄인다.
-- 수용 기준: scalp 후보 정렬/일봉 이력은 parameterized candidate pair에 한정한 단일 bulk query로 로드한다. 빠른 daily cache는 RVOL 계산 21봉과 장중 미완성 당일봉 제외를 위해 valid 22봉을 보유하고, 양 시장 정규 일봉 저장 트랜잭션에서 동기 갱신한다. 공개 export summary는 기존 20봉 계약을 유지한다. 미국 분봉 조회는 배치별 공통 설정·토큰만 재사용하고 외부 HTTP 호출은 기존 공유 throttle을 거친다. 필터/정렬/검색/limit/fail-closed/결과순서를 유지하고 운영에서 속도와 필터를 재대조한다.
+- 수용 기준: scalp 후보 정렬은 같은 의미를 유지한다. 두 text[] bind를 `unnest`해 candidate pairs를 복원하고, 완료·유효 일봉 21개에서 RVOL을 SQL로 산출한다. SQL/JS 부동소수 차이로 경계 후보가 누락되지 않도록 상세 21봉 query에는 RVOL `2 - 1e-9` 이상 후보를 넣고, 기존 JS evaluator가 최종 RVOL≥2를 판정한다. 최신 시장 날짜 조건도 유지하며, 필터/정렬/검색/limit/fail-closed/결과순서를 보존한다. bounded daily cache 22봉, 동일 트랜잭션 갱신, export summary 20봉 및 미국 KIS batch 준비/공유 throttle 정책을 유지한다. 운영에서 속도와 100개 전체 필터 parity를 재확인한다.
 - 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, `lib/recent-daily-candle-cache.ts`, KR/US daily persistence, `db/migration/V187__extend_recent_daily_candles_for_rvol.sql`, 해당 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼 및 `DEVELOPMENT_LOG.md`.
 - 재발 자동 감지 방법: focused/full tests가 bulk query 호출 1회, KIS 배치 공통 설정·토큰 1회, 개별/공유 실패 fail-closed와 limit 결과를 고정한다. 운영 scan response의 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`와 0-filter-mismatch를 매 배포 관찰에 기록한다.
 - 배포 후 비교할 지표: 같은 시장·limit의 end-to-end duration, daily DB query count/duration, KIS request candidate count/failure/rate-limit, 검사·일봉통과·60분 부족·qualified counts, 결과 필터 불일치, health/배포 SHA.
 - 운영 관측: 최초 개선 SHA `8fe6b964c5d141b8fcfe87820e416389aa2586e4`, Deploy OCI #1782 성공, health HTTP 200/status=ok. 해당 SHA의 cache 만료 뒤 limit=100 신규 스캔은 248.5초, 4,300/4,820 후보 검사, 결과 100, 필터 불일치 0, 데이터 불충분 5, KIS 오류 0이었다. 일봉 bulk query 170.0초/1회, 후보선정 5.4초, 60분 fetch 68.5초/263종목. 별도 limit=99는 238.3초, 4,158 후보, 결과 99, mismatch 0이었다.
-- V187 운영 관측: SHA `a8a07210f013fa2c663e3351dccfa331af303502`, Deploy OCI #1785 성공, health HTTP 200/status=ok, `health-check` 전체 SHA 일치. limit=100 scan은 `DB_DAILY_CACHE+KIS_LIVE_60M` 경로에서 202.1초, 4,300/4,820 후보 검사, 결과 100, RVOL/최신 완료 60분 EMA10 필터 불일치 0, 데이터 불충분 5, KIS 오류 0이었다. 일봉 bulk query 132.5초, 후보선정 18.9초, 60분 fetch 42.8초/263종목. 동일 limit 직전 248.5초 단일 관측보다 18.7% 짧지만 반복 측정이 필요하다.
-- 상태: OBSERVING (V187 운영 적용 및 bounded-cache scan 검증 완료; 추가 반복 측정 중)
-- 남은 위험: 비교한 limit=100 실행은 각 1회이며 DB/KIS/시장 조건이 통제되지 않았다. 로컬 PostgreSQL/Docker 미실행으로 사전 EXPLAIN은 못 했고, 실제 migration과 신규 cache 경로는 운영 scan에서 확인했다. 일봉 bulk query 132.5초가 계속 주요 병목이다. 결과 상한 조기 도달로 미검사 후보가 남고 KIS·DB 상태에 따라 개선폭이 달라진다.
+- V187 운영 관측: SHA `a8a07210f013fa2c663e3351dccfa331af303502`, Deploy OCI #1785 성공, health HTTP 200/status=ok, `health-check` 전체 SHA 일치. limit=100 scan은 `DB_DAILY_CACHE+KIS_LIVE_60M` 경로에서 202.1초, 4,300/4,820 후보 검사, 결과 100, RVOL/최신 완료 60분 EMA10 필터 불일치 0, 데이터 불충분 5, KIS 오류 0이었다. 일봉 bulk query 132.5초, 후보선정 18.9초, 60분 fetch 42.8초/263종목.
+- 같은 V187 SHA 추가 limit=100 scan은 153.3초, 후보 4,300, 결과 100, 동일 필터 카운트·불일치 0, 데이터 부족 5, KIS 오류 0이었다. 일봉 query 70.7초, 후보 선정 8.1초, 60분 fetch 67.1초/263종목. 같은 버전에서 202.1초와 153.3초로 차이가 커 단일 실행 차이를 코드 개선률로 주장하지 않는다.
+- 개선 반영 중: 약 4,800종목 pair를 개별 SQL placeholder로 만들던 것을 두 배열 bind로 줄이고, DB에서 RVOL을 계산해 상세 daily candle bulk query를 `RVOL >= 2 - 1e-9`·최신일 후보로 제한한다. JS evaluator에서 RVOL≥2 최종 판정은 유지한다. 경계 차이 후보를 상세 조회로 넘기는 집중 회귀 테스트는 통과했으며 운영 배포/성능/필터 parity 검증 전이다.
+- 상태: IMPROVING (V187 운영 관측 및 DB 후보 사전 필터 구현; 전체 게이트·운영 비교 대기)
+- 남은 위험: 비교한 limit=100 실행들은 각각 1회이며 DB/KIS/시장 조건이 통제되지 않았다. 로컬 PostgreSQL/Docker 미실행으로 SQL 실행계획을 확인하지 못했다. SQL/JS RVOL 동일성, 상세 봉 query 시간 감소는 배포 후 parity/계측으로 확인해야 한다. 결과 상한 조기 도달로 미검사 후보가 남고 KIS·DB 상태에 따라 개선폭이 달라진다.
 
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 

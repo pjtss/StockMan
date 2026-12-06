@@ -6,7 +6,7 @@ import { validDailyCandleSql } from "./candle-sql-quality";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), queryEligibleUniverse: vi.fn(), loadKrMarketCapSnapshots: vi.fn(), evaluateDayTradeSignal: vi.fn(), fetchKisSixtyMinuteCandles: vi.fn(), fetchKisSixtyMinuteCandlesBatch: vi.fn() }));
 const pgDialect = new PgDialect();
-const toPgQuery = (query: { toQuery: (config: Record<string, unknown>) => { sql: string } }) => query.toQuery({
+const toPgQuery = (query: { toQuery: (config: Record<string, unknown>) => { sql: string; params: unknown[] } }) => query.toQuery({
   casing: new CasingCache(),
   escapeName: pgDialect.escapeName.bind(pgDialect),
   escapeParam: pgDialect.escapeParam.bind(pgDialect),
@@ -99,7 +99,7 @@ describe("multi-timeframe day-trade flow", () => {
       return { market: "KOSPI", code: "005930", date, localTime: `${String(Math.floor(minute / 60)).padStart(2, "0")}${String(minute % 60).padStart(2, "0")}`, price: 100 + index / 1000, updatedAt: new Date("2026-12-02T06:00:00.000Z") };
     }));
     mocks.execute.mockReset()
-      .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", latestDailyDate: "20261202", latestDailyVolume: 100_000 }] })
+      .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", latestDailyDate: "20261202", candidateDailyDate: "20261202", latestDailyVolume: 100_000, dailyHistoryCount: 21, dailyRvol: 2.5 }] })
       .mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", marketCap: "50000000000000", currency: "KRW", fetchedAt: new Date().toISOString() }] })
       .mockResolvedValueOnce({ rows: dailyCandles });
 
@@ -131,17 +131,25 @@ describe("multi-timeframe day-trade flow", () => {
       missingOrStaleCount: 0,
       maxSnapshotAgeHours: 24,
     });
-    const candidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
+    const candidateQuery = toPgQuery(mocks.execute.mock.calls[0][0]);
+    const candidateSql = candidateQuery.sql;
     expect(candidateSql).not.toContain("intraday_turnover_observations");
     expect(candidateSql).toContain("ORDER BY volume DESC NULLS LAST");
-    expect(candidateSql).toContain("ORDER BY c.candle_date DESC LIMIT 1");
+    expect(candidateSql).toContain("ROW_NUMBER() OVER (PARTITION BY c.market, c.code ORDER BY c.candle_date DESC)");
+    expect(candidateSql).toContain("WHERE row_number <= 21");
+    expect(candidateSql).toContain("AVG(volume) FILTER (WHERE row_number > 1)");
+    expect(candidateSql).toContain("COUNT(*) = 21");
     expect(candidateSql).toContain("TIME '15:30'");
     expect(candidateSql).toContain("c.fetched_at >=");
     expect(candidateSql).not.toContain("LIMIT $3");
     expect(candidateSql).toContain("ORDER BY candidate.volume DESC NULLS LAST");
     expect(candidateSql).toContain("FROM kr_recent_daily_candles c");
-    const dailySql = toPgQuery(mocks.execute.mock.calls[2][0]).sql;
-    expect(dailySql).toContain("u.market, u.code) IN (($");
+    expect(candidateSql).toContain("unnest($1::text[], $2::text[]) AS eligible(market, code)");
+    expect(candidateQuery.params).toEqual([["KOSPI"], ["005930"]]);
+    const dailyQuery = toPgQuery(mocks.execute.mock.calls[2][0]);
+    const dailySql = dailyQuery.sql;
+    expect(dailySql).toContain("u.market, u.code) IN (SELECT eligible.market, eligible.code FROM unnest($1::text[], $2::text[]) AS eligible(market, code))");
+    expect(dailyQuery.params).toEqual([["KOSPI"], ["005930"]]);
     expect(dailySql).toContain("CROSS JOIN LATERAL");
     expect(dailySql).toContain("LIMIT 21");
     expect(dailySql).toContain("FROM kr_recent_daily_candles c");
@@ -154,19 +162,20 @@ describe("multi-timeframe day-trade flow", () => {
 
   it("treats limit as the result cap and keeps scanning when the highest-volume batch has no matches", async () => {
     const scopes = Array.from({ length: 31 }, (_, index) => ({ market: "NAS", code: `T${String(index + 1).padStart(3, "0")}`, name: `Candidate ${index + 1}` }));
-    const candidateRows = scopes.map((scope) => ({ market: scope.market, code: scope.code, latestDailyDate: "20261202", latestDailyVolume: 31 - Number(scope.code.slice(1)) }));
-    const candleRows = scopes.flatMap((scope, scopeIndex) => Array.from({ length: 35 }, (_, index) => {
+    const candidateRows = scopes.map((scope, scopeIndex) => ({ market: scope.market, code: scope.code, latestDailyDate: "20261202", candidateDailyDate: "20261202", latestDailyVolume: 32 - Number(scope.code.slice(1)), dailyHistoryCount: 21, dailyRvol: scopeIndex === 29 ? 1.9999999995 : scopeIndex === 30 ? 2.5 : 1.5 }));
+    const candleRows = scopes.filter((_, scopeIndex) => scopeIndex >= 29).flatMap((scope) => Array.from({ length: 21 }, (_, index) => {
       const close = 10 + index;
+      const isLastCandidate = scope.code === "T031";
       return {
         market: scope.market,
         code: scope.code,
         timeframe: "D",
-        date: index === 34 ? "20261202" : new Date(Date.UTC(2026, 9, index + 1)).toISOString().slice(0, 10).replace(/-/g, ""),
+        date: index === 20 ? "20261202" : new Date(Date.UTC(2026, 10, index + 1)).toISOString().slice(0, 10).replace(/-/g, ""),
         open: close - 0.5,
         high: close + 1,
         low: close - 1,
         close,
-        volume: index === 34 && scopeIndex === 30 ? 10_000 : 1_000,
+        volume: index === 20 ? (isLastCandidate ? 1 : 2) : (isLastCandidate ? 0.4 : 1),
         updatedAt: new Date("2026-12-02T07:00:00.000Z"),
       };
     }));
@@ -176,7 +185,7 @@ describe("multi-timeframe day-trade flow", () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: candleRows });
     mocks.evaluateDayTradeSignal.mockImplementation((candles: Array<{ volume: number }>, options: { minRvol: number }) => {
-      const qualifies = candles.at(-1)?.volume === 10_000;
+      const qualifies = candles.at(-1)?.volume === 1;
       return { qualifies, state: qualifies ? "QUALIFIED" : "REJECTED", score: qualifies ? 100 : 40, signalDate: "20261202", indicators: { rvol: qualifies ? 2.5 : 1.5 }, reasons: [], warnings: [] };
     });
 
@@ -188,20 +197,26 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.allCandidatesScanned).toBe(true);
     expect(result.resultLimitReached).toBe(true);
     expect(result.status).toBe("COMPLETED");
-    expect(mocks.evaluateDayTradeSignal).toHaveBeenCalledTimes(31);
-    expect(mocks.evaluateDayTradeSignal).toHaveBeenLastCalledWith(expect.any(Array), { minCandles: 21, minRvol: 2, qualificationMode: "rvol-only" });
+    expect(result.dailySignalRejectedCount).toBe(30);
+    expect(mocks.evaluateDayTradeSignal).toHaveBeenCalledTimes(2);
+    expect(mocks.evaluateDayTradeSignal).toHaveBeenCalledWith(expect.any(Array), { minCandles: 21, minRvol: 2, qualificationMode: "rvol-only" });
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledTimes(1);
     expect(mocks.fetchKisSixtyMinuteCandlesBatch).toHaveBeenCalledTimes(1);
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledWith(expect.objectContaining({ code: "T031" }));
-    const bulkDailySql = toPgQuery(mocks.execute.mock.calls[2][0]).sql;
+    const bulkDailyQuery = toPgQuery(mocks.execute.mock.calls[2][0]);
+    const bulkDailySql = bulkDailyQuery.sql;
     expect(bulkDailySql).toContain("FROM us_recent_daily_candles c");
     expect(bulkDailySql).toContain("LIMIT 21");
-    expect(bulkDailySql).toContain("u.market, u.code) IN (");
-    expect(bulkDailySql).not.toContain("u.market, u.code) IN (($1, $2))");
-    const usCandidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
+    expect(bulkDailySql).toContain("u.market, u.code) IN (SELECT eligible.market, eligible.code FROM unnest($1::text[], $2::text[]) AS eligible(market, code))");
+    expect(bulkDailyQuery.params).toHaveLength(2);
+    expect(bulkDailyQuery.params[0]).toEqual(["NAS", "NAS"]);
+    expect(bulkDailyQuery.params[1]).toEqual(["T030", "T031"]);
+    const usCandidateQuery = toPgQuery(mocks.execute.mock.calls[0][0]);
+    const usCandidateSql = usCandidateQuery.sql;
     expect(usCandidateSql).toContain("FROM us_recent_daily_candles c");
     expect(usCandidateSql).toContain("TIME '16:00'");
     expect(usCandidateSql).toContain("America/New_York");
+    expect(usCandidateQuery.params).toEqual([scopes.map((scope) => scope.market), scopes.map((scope) => scope.code)]);
     expect(mocks.execute).toHaveBeenCalledTimes(3);
   });
 
@@ -234,7 +249,7 @@ describe("multi-timeframe day-trade flow", () => {
 
   it("fails closed and reports live KIS minute-data failures", async () => {
     const dailyCandles = Array.from({ length: 35 }, (_, index) => ({ market: "KOSPI", code: "005930", timeframe: "D", date: index === 34 ? "20261202" : `202610${String(index + 1).padStart(2, "0")}`, open: 99 + index, high: 101 + index, low: 98 + index, close: 100 + index, volume: 100_000, updatedAt: new Date().toISOString() }));
-    mocks.execute.mockReset().mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", latestDailyDate: "20261202", latestDailyVolume: 100_000 }] }).mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", marketCap: "50000000000000", currency: "KRW", fetchedAt: new Date().toISOString() }] }).mockResolvedValueOnce({ rows: dailyCandles });
+    mocks.execute.mockReset().mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", latestDailyDate: "20261202", candidateDailyDate: "20261202", latestDailyVolume: 100_000, dailyHistoryCount: 21, dailyRvol: 2.5 }] }).mockResolvedValueOnce({ rows: [{ market: "KOSPI", code: "005930", marketCap: "50000000000000", currency: "KRW", fetchedAt: new Date().toISOString() }] }).mockResolvedValueOnce({ rows: dailyCandles });
     mocks.fetchKisSixtyMinuteCandles.mockRejectedValueOnce(new Error("provider unavailable"));
     const result = await recommendMultiTimeframe("KR", "scalp", 30);
     expect(result.qualifiedCount).toBe(0);

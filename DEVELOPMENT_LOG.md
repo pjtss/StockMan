@@ -14,7 +14,8 @@
 - 보안 검수: market/table 이름은 고정 코드값, 종목 pair는 Drizzle parameterized SQL, 공식 활성 보통주 universe 범위 및 기존 공개 시세/저장 데이터 경계를 유지한다. 새 API·인증·비밀정보·주문/계좌 경로는 없다.
 - 로컬 `.env.local`의 DB host는 localhost이고 PostgreSQL/Docker daemon이 실행 중이지 않아 EXPLAIN 및 migration 로컬 적용은 못 했다. 운영 배포에서 V187 적용, health, cache read latency와 필터 parity를 확인해야 한다.
 - 운영 배포 확인: commit `a8a07210f013fa2c663e3351dccfa331af303502`, Deploy OCI #1785 성공. `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 전체 SHA 일치. 운영 scan `responseMeta.dataSource=DB_DAILY_CACHE+KIS_LIVE_60M`로 V187 bounded cache 경로를 확인했다.
-- 배포 후 limit=100 scan은 2026-12-06T08:55:50.407Z 생성, 202.1초, HTTP 200/PARTIAL로 완료했다. 100개 전부 RVOL≥2, `sixtyMinute.qualifies=true`, 최신 완료 60분 종가≥EMA10, 메타데이터 EMA/10이며 불일치 0이다. 4,300/4,820 후보 순회 중 263개 60분 요청, KIS 오류 0, 60분 거절 157, 데이터 부족 5 후 결과 상한에 도달했다. `dailyCandlesQueryDurationMs=132,522`, 후보 선정 18,926ms, 60분 조회 42,792ms, 전체 `durationMs=202,093`이다. 같은 limit의 직전 단일 측정 248.5초 대비 18.7% 짧지만 실행별 시장/DB 변동을 통제한 반복 비교는 아니다. 일봉 cache bulk query가 여전히 약 132.5초로 가장 큰 병목이며 후속 최적화 대상으로 남긴다.
+- 같은 V187 SHA의 추가 limit=100 scan은 2026-12-06T08:58:27.100Z 생성, 153.281초, 100개 결과로 완료됐다. 4,300/4,820 후보, 263개 60분 조회, 데이터 부족 5, KIS 실패 0으로 직전 결과와 후보·필터 카운트가 일치했고, 일봉 조회 70,693ms·후보 선정 8,126ms·60분 조회 67,058ms였다. 같은 SHA 안에서도 전체 시간이 202.1초에서 153.3초로 달라져 단일 비교만으로 개선률을 확정하지 않는다.
+- RVOL 상위 결과도 계산 근거를 확인했다. OXBR RVOL 1,357.87은 최신 일봉 거래량 36,516,028을 직전 20개 봉 평균 약 26,895로 나눈 값과 일치한다. 응답의 `averages.volume20=1,852,450.3`은 최신 봉까지 포함하는 별도 점수용 20봉 평균이므로 RVOL 분모와 다르다. 이는 필터 불일치가 아니며 사용자가 지정한 RVOL 하한만 적용하고 상한 조건은 추가하지 않았다.
 
 ### 검증
 - 필터 재검증: 운영 캐시 응답 100/100, RVOL 실패 0, EMA10 실패 0, EMA 메타데이터 불일치 0. `PARTIAL`은 전체 유니버스의 무결성/전수성을 뜻하지 않으며 데이터 불충분 후보 5건을 나타낸다.
@@ -37,8 +38,17 @@
 - 남은 위험: 299초 기준은 단일 운영 실행이고 환경/시장 상태가 동일하게 통제되지 않았다. 운영 DB/KIS latency에 따라 예상 개선폭이 달라질 수 있으며, 결과 상한 도달 시 미검사 후보는 남는다.
 
 ### 커밋·푸시·배포
-- 두 번째 cache 기반 속도 개선 커밋 `a8a07210f013fa2c663e3351dccfa331af303502` push 완료, Deploy OCI #1785 성공. 운영 health/SHA 및 새 cache 경로와 limit=100 신규 scan 완료를 확인했다. 이번 운영 측정 로그/백로그 변경은 별도 전체 검증·커밋·push·배포한다.
-- 코드 커밋 `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 완료. Deploy OCI #1782 success, 운영 health/SHA와 limit=99 신규 스캔 검증 완료. limit=99 관측과 성능 문서 변경 `cdbada867b2321fa49cebc59add943975a6d40eb`은 Deploy OCI #1783 success. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 SHA 적용을 확인했다. 동일 limit=100 관측을 추가한 현재 문서 변경은 별도 검증·커밋·push·배포한다.
+- 두 번째 cache 기반 속도 개선 커밋 `a8a07210f013fa2c663e3351dccfa331af303502` push 완료, Deploy OCI #1785 성공. 운영 health/SHA 및 새 cache 경로와 limit=100 신규 scan 완료를 확인했다.
+- 해당 운영 측정 기록 커밋 `b4f3465ba7c46f707c6952f8cffcd4bcfc063423` push 완료, Deploy OCI #1786 성공. health HTTP 200 및 SHA 반영을 확인했다.
+- 코드 커밋 `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 완료. Deploy OCI #1782 success, 운영 health/SHA와 limit=99 신규 스캔 검증 완료. limit=99 관측과 성능 문서 변경 `cdbada867b2321fa49cebc59add943975a6d40eb`은 Deploy OCI #1783 success. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 SHA 적용을 확인했다.
+
+### [2026-12-06] RVOL 후보 사전 필터 및 일봉 전송량 축소
+- 운영에서 같은 market/limit=100, 같은 V187 SHA여도 신규 scan이 153.3초와 202.1초로 달랐다. 153.3초 실행에서 후보 선정 8.1초, 일봉 bulk query 70.7초, KIS 60분 조회 67.1초였다. 기존 bulk query는 활성 보통주 후보 전체의 21개 일봉(최대 약 10만 행)을 반환해 앱에서 RVOL 하한을 계산한 뒤 탈락 후보 데이터를 버렸다. 또한 4,800여 `(market,code)`를 각 SQL에 개별 placeholder 쌍으로 펼쳐 수천 개의 bind 값을 만들었다.
+- 개선: 후보 쌍을 두 개의 위치 대응 `text[]` bind와 PostgreSQL `unnest`로 전달한다. 후보 조회에서 완료·유효 일봉 최신 21개와 동일한 RVOL 수식을 계산하고, RVOL `2 - 1e-9` 이상이며 최신 시장 일봉인 후보만 상세 일봉 조회에 넣는다. 이 작은 사전 필터 여유는 SQL/JavaScript 부동소수 차이로 경계 종목이 제외되지 않게 하며, 최종 RVOL≥2 여부는 JavaScript `evaluateDayTradeSignal`이 결정한다. 기존 후보 순서, 결과 limit, KIS EMA10 확인, 실패 시 fail-closed는 그대로 유지한다. 공식 PostgreSQL 배열 함수 동작은 [array functions 문서](https://www.postgresql.org/docs/current/functions-array.html)에 맞추고, 같은 입력 목록에서 두 배열을 만드는 테스트로 항목 정렬을 보장한다.
+- 영향과 위험: RVOL 계산은 SQL과 JS 두 곳에서 계산한다. 기준 인접한 소수/부동소수 데이터에서 불일치가 생기지 않도록 운영 일봉 volume 데이터 유형 및 정확한 임계값 회귀 테스트가 필요하다. PostgreSQL/Docker가 로컬에서 실행되지 않아 실행계획·실 DB 비교는 못 하며, 배포 후 SQL별 계측과 100개 전체 결과 조건 parity를 확인해야 한다.
+- 집중 검증: `multi-timeframe-recommendations`, `daytrade-signal`, `recent-daily-candle-cache` 3개 파일 18개 테스트 통과, `npm run typecheck` 통과. 변경 범위에는 새 API·인증·비밀정보·주문/계좌 경로가 없고, 사용자 지정 RVOL≥2·60분 EMA10 조건을 바꾸지 않는다.
+- 전체 납품 검증: `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과. dependency audit 취약점 0, OCI recovery preflight, docs/API/catalog/V187 migration/scope/KIS/auth/cron 감사, production build(55 static pages), standalone HTTP·11 JS chunks·Chrome desktop/390px mobile smoke, Vitest 319 files passed/1 skipped·1,909 tests passed/3 skipped, Node export test 1건 및 typecheck를 확인했다.
+- 배포 전 보안 검수: 변경은 지정 후보 목록의 parameterized text[]와 existing public market daily cache read, read-only KIS GET만 사용한다. 결과 원본·자격증명·새 외부 경로를 추가하지 않고 공식 COMMON_STOCK filter, fail-closed 및 기존 조회 throttle을 유지한다.
 
 ## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정
 
