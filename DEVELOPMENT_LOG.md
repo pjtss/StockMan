@@ -1,5 +1,10 @@
 ## [2026-12-07] 미국 일봉 run schema 진단 보강
 
+### 후속 분류 보강
+- 운영 API는 run `475138`에 `errorMessagePresent=true`, `relationIdentified=false`를 반환했고 42P01 재실행은 9.36초 만에 FAILED였다. refresh/worker lock은 해제였으며 AMS/NAS/NYS 각 유니버스는 `20261202` 기준 봉을 모두 보유했다. journal 조회는 available=false, 0 entries였다.
+- 42P01의 `missing FROM-clause entry for table` 변형을 relation 부재로 오인하지 않도록 인증된 요약에 `schemaErrorKind` 및 검증된 `missingTableReference`를 더했다. 오류 원문은 반환하지 않는다. 회귀 테스트 26개 통과, `git diff --check` 통과. 이 후속 코드는 아직 전체 검증/배포 전이다.
+- DB 직접 SELECT 시도는 실행 정책에 의해 거부되어 실행되지 않았다. 운영 로그만으로는 저장 오류의 구체 종류가 확정되지 않아 migration 적용을 보류한다.
+
 ### 목표
 - `ㄷㅊㅇ0 일봉 미국` run `474521`의 `SCHEMA_TABLE_MISSING` 원인을 운영 DB 변경 없이 특정할 수 있도록 인증된 디버그 API를 보강하고 배포 후 일봉 갱신을 완료한다.
 

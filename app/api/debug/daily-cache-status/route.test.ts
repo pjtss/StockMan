@@ -430,6 +430,20 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(body.recentRuns[0].summary).toMatchObject({ missingRelation: "public.missing_daily_table", relationIdentified: true, errorMessagePresent: true });
   });
 
+  it("classifies a PostgreSQL missing FROM-clause table reference without exposing its message", async () => {
+    mocks.automationRuns = [{
+      id: 470769, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",
+      duration_ms: 16_992, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
+      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01" } },
+      error_message: 'missing FROM-clause entry for table "daily_cache_source"; postgres://private-secret',
+    }];
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+    expect(body.recentRuns[0].summary).toMatchObject({ schemaErrorKind: "MISSING_FROM_CLAUSE_ENTRY", missingTableReference: "daily_cache_source", relationIdentified: false });
+    expect(JSON.stringify(body)).not.toContain("FROM-clause");
+    expect(JSON.stringify(body)).not.toContain("private-secret");
+  });
+
   it("omits a malformed relation value from schema diagnostics", async () => {
     mocks.automationRuns = [{
       id: 470766, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",

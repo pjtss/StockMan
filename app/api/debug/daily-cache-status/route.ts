@@ -83,6 +83,12 @@ function relationFromErrorMessage(value: unknown) {
   return safeRelationIdentifier(parts.map((part) => part.toLowerCase()).join("."));
 }
 
+function tableReferenceFromErrorMessage(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  const match = value.match(/\bmissing\s+FROM-clause\s+entry\s+for\s+table\s+["']?([a-zA-Z_][a-zA-Z0-9_$]{0,62})["']?/i);
+  return safeRelationIdentifier(match?.[1]);
+}
+
 function compactRunSummary(value: unknown, errorMessage?: unknown) {
   const summary = typeof value === "string" ? (() => { try { return JSON.parse(value); } catch { return {}; } })() : value;
   if (!summary || typeof summary !== "object" || Array.isArray(summary)) return {};
@@ -100,6 +106,9 @@ function compactRunSummary(value: unknown, errorMessage?: unknown) {
     if (isMissingRelation) {
       const relation = safeRelationIdentifier(diagnostics.table) ?? relationFromErrorMessage(errorMessage);
       if (relation) result.missingRelation = relation;
+      const tableReference = tableReferenceFromErrorMessage(errorMessage);
+      if (tableReference) result.missingTableReference = tableReference;
+      result.schemaErrorKind = relation ? "RELATION_NOT_FOUND" : tableReference ? "MISSING_FROM_CLAUSE_ENTRY" : "UNCLASSIFIED_42P01";
       if (errorMessage !== undefined && errorMessage !== null) result.errorMessagePresent = true;
       result.relationIdentified = Boolean(relation);
     }
