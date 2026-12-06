@@ -49,6 +49,9 @@ ID:
 
 ### CI-2026-12-07-001 — 미국 일봉 schema failure의 누락 relation 진단
 
+- 후속 관찰(2026-12-07): 첫 보강 API 배포 후 수동 run `475138`도 9.36초 만에 `FAILED`/SQLSTATE `42P01`로 끝났다. API는 오류 원문을 숨기며 `relationIdentified=false`였다. 42P01은 PostgreSQL의 `missing FROM-clause entry for table` 참조 오류에도 사용되므로, 이를 relation 부재와 분리하는 `schemaErrorKind` 및 안전한 `missingTableReference` 필드를 추가한다. 해당 run은 새 필드를 포함하지 않아 재배포 후 재조회가 필요하다.
+- 수용 기준 추가: 실제 운영 run의 `schemaErrorKind`와 (해당 시) 안전한 table reference를 확인하고, 올바른 migration 또는 SQL 참조 수정 후 D-only refresh success 및 세 거래소 coverage가 최신 source 거래일에 도달해야 한다.
+
 - 발견일: 2026-12-07
 - 영역/API: `GET /api/debug/daily-cache-status?market=US`, `automation_runs.error_message`
 - 문제와 사용자 영향: 미국 일봉 run `474521`은 `SCHEMA_TABLE_MISSING`으로 실패했지만 기존 상태 API에는 오류 코드만 있어 운영 migration에서 누락된 relation을 특정할 수 없었다. NAS/NYS/AMS 캐시는 2026-12-02에 머물러 있었다.
