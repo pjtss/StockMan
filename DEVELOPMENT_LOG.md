@@ -49,6 +49,9 @@
 - 집중 검증: `multi-timeframe-recommendations`, `daytrade-signal`, `recent-daily-candle-cache` 3개 파일 18개 테스트 통과, `npm run typecheck` 통과. 변경 범위에는 새 API·인증·비밀정보·주문/계좌 경로가 없고, 사용자 지정 RVOL≥2·60분 EMA10 조건을 바꾸지 않는다.
 - 전체 납품 검증: `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과. dependency audit 취약점 0, OCI recovery preflight, docs/API/catalog/V187 migration/scope/KIS/auth/cron 감사, production build(55 static pages), standalone HTTP·11 JS chunks·Chrome desktop/390px mobile smoke, Vitest 319 files passed/1 skipped·1,909 tests passed/3 skipped, Node export test 1건 및 typecheck를 확인했다.
 - 배포 전 보안 검수: 변경은 지정 후보 목록의 parameterized text[]와 existing public market daily cache read, read-only KIS GET만 사용한다. 결과 원본·자격증명·새 외부 경로를 추가하지 않고 공식 COMMON_STOCK filter, fail-closed 및 기존 조회 throttle을 유지한다.
+- 운영 배포·첫 비교: 코드 커밋 `b006f2640f97b3b845d27b0b408c45870cf83e6d`가 Deploy OCI #1787에서 성공했다. `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 전체 SHA 일치를 확인했다. 배포 후 신규 US limit=100 스캔은 57.209초, HTTP 200 `PARTIAL`, 100개 결과이며 4,300/4,820 후보를 검사했다. 결과 100개 모두 RVOL≥2, 최신 완성 60분 close≥EMA10, EMA/10 메타데이터가 일치했고 mismatch 0이다. 불충분 데이터 5, KIS 오류 0, 60분 조회 263종목. 후보 선정 5.493초, 상세 일봉 query 0.443초, 60분 fetch 49.650초였다.
+- 성능은 같은 V187 코드 직전 관측 153.281초/일봉 query 70.693초/60분 fetch 67.058초보다 이번 단일 실행에서 각각 약 62.7%/99.4%/25.9% 낮았다. 총 두 표본으로는 DB·KIS·부하 조건을 통제할 수 없어 개선률은 잠정이며 반복 실측이 필요하다. 이번 결과에서도 KIS 분봉 조회가 가장 큰 남은 비용이다. 결과 limit 100 도달 전에 모든 4,820 후보를 검사한 것은 아니므로 응답 `PARTIAL`과 미검사 후보를 전수 완료로 해석하지 않는다.
+- 후속: `CI-2026-12-06-002`를 `OBSERVING`으로 갱신했다. 성능 계측과 운영 health/SHA를 기록했으며, 문서 변경분은 docs check·전체 배포 게이트 후 별도 OCI 문서 배포로 검증한다.
 
 ## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정
 
