@@ -1,3 +1,35 @@
+## [2026-12-06] 단타 스캔 일봉·KIS 배치 조회 성능 개선
+
+### 목표
+- `GET /api/scan/daytrade?market=US&limit=100` 결과의 RVOL·60분 EMA 필터 적합성을 재검증하고, 결과 조건·정렬·limit을 유지하면서 전체 응답시간을 낮춘다.
+
+### 반영
+- 운영 기존 결과 `generatedAt=2026-12-06T06:42:41.841Z`를 다시 읽어 100개 전부 `dayTrade.indicators.rvol >= 2`, 최신 완료 60분봉 `close >= ema10`, `averageType=EMA` 및 `period=10`을 독립 대조했다. 불일치 0건이다. 4,300/4,820 후보 검사 후 결과 상한 100에 도달했고, 60분 API 실패 0건·불충분 후보 5건이라 전체 응답은 fail-closed `PARTIAL`이었다.
+- 같은 실행 계열의 기존 limit=100 응답은 약 299초가 걸렸다. 각 100개 후보 묶음마다 같은 일봉 이력을 DB에서 읽던 최대 43회의 왕복과 후보별 미국 KIS config/token 준비가 원인 후보였다. 기존 검색 순서, 일봉 RVOL≥2, 최신 완성 60분 종가≥EMA10, KIS rate limiter는 유지한다.
+- scalp 일봉 이력 조회를 한 번의 parameterized bulk query로 합치고, 국내는 24시간 신선 시총 하한을 이미 통과한 종목 쌍만 조회한다. 미국 60분봉은 묶음 단위로 설정·토큰을 1회 준비한 뒤 기존 공용 throttle을 거쳐 병렬 요청한다. shared KIS 준비 오류와 개별 티커 오류는 모두 fail-closed로 유지한다.
+- 응답에 후보 선정/일봉 DB/60분 API/전체 소요시간을 분리한 계측값을 추가했다. 관련 설계서와 공개 매뉴얼도 갱신했다.
+
+### 검증
+- 필터 재검증: 운영 캐시 응답 100/100, RVOL 실패 0, EMA10 실패 0, EMA 메타데이터 불일치 0. `PARTIAL`은 전체 유니버스의 무결성/전수성을 뜻하지 않으며 데이터 불충분 후보 5건을 나타낸다.
+- 집중 회귀 검증: KIS 분봉·단타 후보·EMA·API route 5개 파일, 29 tests 통과. 타입검사 통과. 배치 config/token 조회 횟수, 실패 시 batch fail-closed, limit=1 후보 추가 탐색, eligible 쌍 bulk query 1회, 시간 계측 출력 필드를 검사한다.
+- 보안 검토: 기존 read-only KIS 공개 시장 GET, 토큰 생성·throttle·응답 파싱 경계만 재사용한다. 새 자격증명 저장·출력이나 인증 변경, 주문·계좌 호출은 없다. 쿼리는 Drizzle parameterized SQL이며 공개 결과에는 계측값과 시장 데이터만 포함한다.
+- `git diff --check`와 전체 `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify`가 통과했다. OCI activation preflight, 문서/API/catalog/migration/scope/KIS/auth/cron 감사, production build(55개 정적 페이지), standalone HTTP 및 11개 JS chunk, Chrome 데스크톱·390px 모바일 smoke, 전체 Vitest 319 files passed/1 skipped·1,908 passed/3 skipped, Node test 1 passed, typecheck를 확인했다.
+- 배포 전 인증 read-only debug GET은 KR·US 모두 HTTP 200, refresh/worker lock held=false였다. KR KOSDAQ 1,586/1,586·KOSPI 748/748, US AMS 223/223·NAS 2,926/2,926·NYS 1,671/1,671이 각각 최신 일봉 행까지 확인됐다. 자격증명 원문은 출력·기록하지 않았다.
+- push 및 OCI workflow/운영 health 적용은 아직 미실행이고 배치 변경 이후 응답시간도 아직 측정하지 않았다. 이번 운영 결과는 배포 전 filter 기준 확인이지 새 코드의 운영 성능 증거가 아니다.
+
+### 다음 개선
+- 전체 검증·배포 후 동일 시장/limit으로 실행해 기존 약 299초 기준 대비 전체 시간, DB 일봉 조회 시간/횟수, KIS 요청·대기 시간과 필터 불일치를 비교한다. 후보 부족·KIS 오류를 성공 결과에 포함하지 않는지 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-06-002
+- 성과 판정: UNMEASURED
+- 근거: 배포 전 운영 결과는 100/100 필터 조건 통과를 확인했지만, 배치 변경 이후의 응답시간은 아직 측정하지 않았다. 기존 약 299초는 단일 운영 관측값이다.
+- 재발 자동 감지: 회귀 테스트에서 eligible scalp 일봉 bulk query가 한 번인지, 배치 미국 KIS 요청이 결과 순서를 보존하는지, setup/API 실패가 pass로 변환되지 않는지 확인한다. 운영 limit=100에서 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`, 후보 검사·통과·불충분 카운터 및 필터 불일치를 비교한다.
+- 남은 위험: 299초 기준은 단일 운영 실행이고 환경/시장 상태가 동일하게 통제되지 않았다. 운영 DB/KIS latency에 따라 예상 개선폭이 달라질 수 있으며, 결과 상한 도달 시 미검사 후보는 남는다.
+
+### 커밋·푸시·배포
+- 미실행. 전체 배포 검증과 배포 직전 lock 검사는 통과했다. 이 작업 트리의 범위 변경 파일만 커밋·push하고 운영 Actions 성공, health 및 적용 SHA를 확인한 뒤 성능 측정치를 후속 기록한다.
+
 ## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정
 
 ### 목표

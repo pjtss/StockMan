@@ -47,6 +47,20 @@ ID:
 
 ## 현재 백로그
 
+### CI-2026-12-06-002 — 단타 결과 limit 스캔의 DB/KIS 준비 비용 축소
+
+- 발견일: 2026-12-06
+- 영역/API: `GET /api/scan/daytrade?market=KR|US&limit=1..100`
+- 문제와 사용자 영향: limit=100 운영 스캔은 약 299초가 걸려 호출 완료가 지연된다. 단일 운영 응답에서는 4,300/4,820 후보를 검사해 100개 결과를 찾았고, 결과 자체의 일봉 RVOL≥2와 최신 완성 60분 EMA10 조건은 100/100 확인했지만 전체 `PARTIAL`은 데이터 불충분 5건을 포함했다.
+- 근본 원인: 각 후보 100개 묶음마다 동일 일봉 이력을 반복 DB 조회하고 미국 후보별 KIS API 설정·토큰 준비를 반복한다.
+- 우선순위와 이유: 높음. 필터 결과를 유지하되 30/100 limit 조회 지연 및 DB 왕복을 줄인다.
+- 수용 기준: 일봉은 후보군 제한을 parameterized로 적용한 단일 bulk query로 로드한다. 미국 분봉 조회는 배치별 공통 설정·토큰만 재사용하고 외부 HTTP 호출은 기존 보수적 공유 throttle을 거친다. RVOL, 최신 완성 60분 EMA10, 후보 정렬·검색·limit, fail-closed, 결과 배열 순서는 바뀌지 않아야 한다. 운영 비교에서 처리시간과 모든 결과 필터를 대조한다.
+- 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, `lib/daytrade-kis-60m.ts`, `lib/kis-us-trade-trend.ts`, 해당 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼 및 `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: focused/full tests가 bulk query 호출 1회, KIS 배치 공통 설정·토큰 1회, 개별/공유 실패 fail-closed와 limit 결과를 고정한다. 운영 scan response의 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`와 0-filter-mismatch를 매 배포 관찰에 기록한다.
+- 배포 후 비교할 지표: 같은 시장·limit의 end-to-end duration, daily DB query count/duration, KIS request candidate count/failure/rate-limit, 검사·일봉통과·60분 부족·qualified counts, 결과 필터 불일치, health/배포 SHA.
+- 상태: IMPLEMENTED (full verification 및 배포 후 성능 대조 대기)
+- 남은 위험: 약 299초는 단일 실행 기준이며 동일 조건 p50/p95가 아니다. 결과 상한 조기 도달로 전체 후보가 검색되지 않을 수 있고 KIS·DB 상태에 따라 절감폭이 달라진다.
+
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 
 - 발견일: 2026-12-04

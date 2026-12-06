@@ -1,6 +1,6 @@
 import { fetchTimeDailyChartPrice } from "@/lib/kis-investor-flow";
 import { getAccessToken } from "@/lib/kis";
-import { fetchKisUsMinuteChart, type KisUsTradeMarket } from "@/lib/kis-us-trade-trend";
+import { fetchKisUsMinuteChart, fetchKisUsMinuteCharts, type KisUsTradeMarket } from "@/lib/kis-us-trade-trend";
 import { aggregateSixtyMinuteBars, type HourCandle, type IntradayPriceObservation } from "@/lib/daytrade-60m-confirmation";
 
 const number = (value: unknown) => {
@@ -85,4 +85,18 @@ export async function fetchKisSixtyMinuteCandles(input: { market: "KR" | "US"; c
   const response = await fetchKisUsMinuteChart({ code: input.code, market: exchange, minute: "60", includePrevious: "1", count: "120" });
   if (!response?.ok) throw new Error(`KIS_US_MINUTE_FAILED:${response?.status ?? 0}:${response?.diagnostics.msg_cd ?? ""}`);
   return parseKisUsSixtyMinuteRows(response.rows, now, new Date().toISOString());
+}
+
+export async function fetchKisSixtyMinuteCandlesBatch(inputs: Array<{ market: "KR" | "US"; code: string; exchange?: string; dailyDates: string[]; now?: Date }>): Promise<Array<{ candles: HourCandle[] | null }>> {
+  if (inputs.length === 0) return [];
+  if (inputs.every((input) => input.market === "US")) {
+    const responses = await fetchKisUsMinuteCharts(inputs.map((input) => ({ code: input.code, market: exchangeForCode(input.exchange ?? "NAS") as KisUsTradeMarket, minute: "60", includePrevious: "1", count: "120" })));
+    return responses.map((response, index) => response?.ok
+      ? { candles: parseKisUsSixtyMinuteRows(response.rows, inputs[index].now ?? new Date(), new Date().toISOString()) }
+      : { candles: null });
+  }
+  return Promise.all(inputs.map(async (input) => {
+    try { return { candles: await fetchKisSixtyMinuteCandles(input) }; }
+    catch { return { candles: null }; }
+  }));
 }

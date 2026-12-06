@@ -37,10 +37,10 @@ export async function fetchKisUsPeriodPrice(input: { code: string; market?: KisU
 
 const num = (v: unknown) => { const n = Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? n : null; };
 
-/** 공식 샘플 [해외주식-030] 해외주식 분봉조회. */
-export async function fetchKisUsMinuteChart(input: { code: string; market?: KisUsTradeMarket; minute?: string; includePrevious?: string; count?: string }): Promise<KisUsMinuteChartResult | null> {
-  const code = input.code.trim().toUpperCase(); if (!code) return null;
-  const config = await loadKisApiConfig("us_trade_trend"); const token = await getAccessToken(); if (!token) return null;
+type KisUsMinuteChartRequest = { code: string; market?: KisUsTradeMarket; minute?: string; includePrevious?: string; count?: string };
+
+async function fetchKisUsMinuteChartWithAuth(input: KisUsMinuteChartRequest, config: Awaited<ReturnType<typeof loadKisApiConfig>>, token: string): Promise<KisUsMinuteChartResult> {
+  const code = input.code.trim().toUpperCase();
   const market = input.market ?? "NAS";
   const headers = { "content-type": config.content_type, Authorization: buildKisAuthorization(token), appkey: process.env.KIS_APPKEY?.trim() || "", appsecret: process.env.KIS_APPSECRET?.trim() || "", tr_id: "HHDFS76950200", custtype: config.custtype || "P", tr_cont: "" };
   const params = new URLSearchParams({ AUTH: config.AUTH ?? "", EXCD: market, SYMB: code, NMIN: input.minute ?? "1", PINC: input.includePrevious ?? "1", NEXT: "", NREC: input.count ?? "120", FILL: "", KEYB: "" });
@@ -48,6 +48,34 @@ export async function fetchKisUsMinuteChart(input: { code: string; market?: KisU
   const rawText = await response.text(); let raw: any = null; try { raw = JSON.parse(rawText); } catch {}
   const rows = [raw?.output1, raw?.output2].flatMap((value) => Array.isArray(value) ? value : value && typeof value === "object" ? [value] : []) as Record<string, unknown>[];
   return { ok: response.ok && raw?.rt_cd === "0", status: response.status, code, market, rows, raw, rawText, diagnostics: { rt_cd: raw?.rt_cd ?? null, msg_cd: raw?.msg_cd ?? null, msg1: raw?.msg1 ?? null } };
+}
+
+/** 공식 샘플 [해외주식-030] 해외주식 분봉조회. */
+export async function fetchKisUsMinuteChart(input: KisUsMinuteChartRequest): Promise<KisUsMinuteChartResult | null> {
+  if (!input.code.trim()) return null;
+  const config = await loadKisApiConfig("us_trade_trend"); const token = await getAccessToken(); if (!token) return null;
+  return fetchKisUsMinuteChartWithAuth(input, config, token);
+}
+
+/** Shares the unchanged KIS config/token lookup across one scanner batch. */
+export async function fetchKisUsMinuteCharts(inputs: KisUsMinuteChartRequest[]): Promise<Array<KisUsMinuteChartResult | null>> {
+  const valid = inputs.map((input, index) => ({ input, index })).filter(({ input }) => input.code.trim().length > 0);
+  if (valid.length === 0) return inputs.map(() => null);
+  let config: Awaited<ReturnType<typeof loadKisApiConfig>>;
+  let token: string | null;
+  try {
+    config = await loadKisApiConfig("us_trade_trend");
+    token = await getAccessToken();
+  } catch {
+    return inputs.map(() => null);
+  }
+  if (!token) return inputs.map(() => null);
+  const results: Array<KisUsMinuteChartResult | null> = inputs.map(() => null);
+  await Promise.all(valid.map(async ({ input, index }) => {
+    try { results[index] = await fetchKisUsMinuteChartWithAuth(input, config, token); }
+    catch { results[index] = null; }
+  }));
+  return results;
 }
 function parse(raw: any): { trades: KisUsTrade[]; outputKey: string | null } {
   const key = Array.isArray(raw?.output2) ? "output2" : Array.isArray(raw?.output1) ? "output1" : null;

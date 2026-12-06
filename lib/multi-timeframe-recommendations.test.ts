@@ -4,7 +4,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { calculateDayTradeFlowState, latestCompletedDailyDate, recommendMultiTimeframe } from "./multi-timeframe-recommendations";
 import { validDailyCandleSql } from "./candle-sql-quality";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn(), queryEligibleUniverse: vi.fn(), loadKrMarketCapSnapshots: vi.fn(), evaluateDayTradeSignal: vi.fn(), fetchKisSixtyMinuteCandles: vi.fn() }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), queryEligibleUniverse: vi.fn(), loadKrMarketCapSnapshots: vi.fn(), evaluateDayTradeSignal: vi.fn(), fetchKisSixtyMinuteCandles: vi.fn(), fetchKisSixtyMinuteCandlesBatch: vi.fn() }));
 const pgDialect = new PgDialect();
 const toPgQuery = (query: { toQuery: (config: Record<string, unknown>) => { sql: string } }) => query.toQuery({
   casing: new CasingCache(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/instrument-eligibility", () => ({ queryEligibleUniverse: mocks.qu
 vi.mock("@/lib/kis-cache", () => ({ writeKisCache: vi.fn() }));
 vi.mock("@/lib/technical-entry-analysis", () => ({ analyzeTechnicalEntry: vi.fn() }));
 vi.mock("@/lib/daytrade-signal", () => ({ evaluateDayTradeSignal: mocks.evaluateDayTradeSignal }));
-vi.mock("@/lib/daytrade-kis-60m", () => ({ fetchKisSixtyMinuteCandles: mocks.fetchKisSixtyMinuteCandles }));
+vi.mock("@/lib/daytrade-kis-60m", () => ({ fetchKisSixtyMinuteCandles: mocks.fetchKisSixtyMinuteCandles, fetchKisSixtyMinuteCandlesBatch: mocks.fetchKisSixtyMinuteCandlesBatch }));
 vi.mock("@/lib/kr-market-cap", () => ({
   KR_MARKET_CAP_MAX_AGE_HOURS: 24,
   loadKrMarketCapSnapshots: mocks.loadKrMarketCapSnapshots,
@@ -31,6 +31,10 @@ beforeEach(() => {
   mocks.loadKrMarketCapSnapshots.mockResolvedValue(new Map([["KOSPI:005930", 50_000_000_000_000]]));
   mocks.evaluateDayTradeSignal.mockReturnValue({ qualifies: true, state: "QUALIFIED", score: 100, signalDate: "20261202" });
   mocks.fetchKisSixtyMinuteCandles.mockResolvedValue(Array.from({ length: 12 }, (_, index) => ({ date: index < 6 ? "20261201" : "20261202", time: `${String(10 + index % 6).padStart(2, "0")}00`, close: 100 + index, observationCount: 1, updatedAt: new Date("2026-12-02T06:00:00.000Z").toISOString() })));
+  mocks.fetchKisSixtyMinuteCandlesBatch.mockImplementation(async (inputs: Array<{ market: "KR" | "US"; code: string; exchange?: string; dailyDates: string[] }>) => Promise.all(inputs.map(async (input) => {
+    try { return { candles: await mocks.fetchKisSixtyMinuteCandles(input) }; }
+    catch { return { candles: null }; }
+  })));
   mocks.execute.mockResolvedValue({ rows: [] });
 });
 
@@ -115,6 +119,11 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.allCandidatesScanned).toBe(true);
     expect(result.policy.candidateUniverseCount).toBe(1);
     expect(result.policy.candidateScopeCount).toBe(1);
+    expect(result.sixtyMinuteCandidateFetchCount).toBe(1);
+    expect(result.dailyCandlesQueryDurationMs).toEqual(expect.any(Number));
+    expect(result.candidateSelectionDurationMs).toEqual(expect.any(Number));
+    expect(result.sixtyMinuteFetchDurationMs).toEqual(expect.any(Number));
+    expect(result.responseMeta.durationMs).toEqual(expect.any(Number));
     expect(result.marketCapSnapshotCoverage).toEqual({
       eligibleCommonStockCount: 1,
       freshAboveFloorCount: 1,
@@ -136,6 +145,7 @@ describe("multi-timeframe day-trade flow", () => {
     expect(dailySql).toContain("LIMIT 21");
     expect(dailySql).not.toContain("ROW_NUMBER() OVER");
     expect(dailySql).not.toContain("fetched_at DESC");
+    expect(mocks.execute).toHaveBeenCalledTimes(3);
     expect(result.responseMeta.dataSource).toBe("DB_DAILY_CACHE+KIS_LIVE_60M");
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledWith(expect.objectContaining({ market: "KR", code: "005930" }));
   });
@@ -162,8 +172,7 @@ describe("multi-timeframe day-trade flow", () => {
     mocks.execute.mockReset()
       .mockResolvedValueOnce({ rows: candidateRows })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: candleRows.slice(0, 30 * 35) })
-      .mockResolvedValueOnce({ rows: candleRows.slice(30 * 35) });
+      .mockResolvedValueOnce({ rows: candleRows });
     mocks.evaluateDayTradeSignal.mockImplementation((candles: Array<{ volume: number }>, options: { minRvol: number }) => {
       const qualifies = candles.at(-1)?.volume === 10_000;
       return { qualifies, state: qualifies ? "QUALIFIED" : "REJECTED", score: qualifies ? 100 : 40, signalDate: "20261202", indicators: { rvol: qualifies ? 2.5 : 1.5 }, reasons: [], warnings: [] };
@@ -180,11 +189,16 @@ describe("multi-timeframe day-trade flow", () => {
     expect(mocks.evaluateDayTradeSignal).toHaveBeenCalledTimes(31);
     expect(mocks.evaluateDayTradeSignal).toHaveBeenLastCalledWith(expect.any(Array), { minCandles: 21, minRvol: 2, qualificationMode: "rvol-only" });
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchKisSixtyMinuteCandlesBatch).toHaveBeenCalledTimes(1);
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledWith(expect.objectContaining({ code: "T031" }));
+    const bulkDailySql = toPgQuery(mocks.execute.mock.calls[2][0]).sql;
+    expect(bulkDailySql).toContain("LIMIT 21");
+    expect(bulkDailySql).toContain("u.market, u.code) IN (");
+    expect(bulkDailySql).not.toContain("u.market, u.code) IN (($1, $2))");
     const usCandidateSql = toPgQuery(mocks.execute.mock.calls[0][0]).sql;
     expect(usCandidateSql).toContain("TIME '16:00'");
     expect(usCandidateSql).toContain("America/New_York");
-    expect(mocks.execute).toHaveBeenCalledTimes(4);
+    expect(mocks.execute).toHaveBeenCalledTimes(3);
   });
 
   it("reports KR market-cap snapshot coverage without relaxing the candidate floor", async () => {
@@ -211,6 +225,7 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.policy.requestedResultLimit).toBe(100);
     expect(result.policy.candidateUniverseCount).toBe(1);
     expect(mocks.fetchKisSixtyMinuteCandles).not.toHaveBeenCalled();
+    expect(mocks.fetchKisSixtyMinuteCandlesBatch).not.toHaveBeenCalled();
   });
 
   it("fails closed and reports live KIS minute-data failures", async () => {
