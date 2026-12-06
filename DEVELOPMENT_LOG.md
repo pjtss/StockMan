@@ -15,20 +15,22 @@
 - 보안 검토: 기존 read-only KIS 공개 시장 GET, 토큰 생성·throttle·응답 파싱 경계만 재사용한다. 새 자격증명 저장·출력이나 인증 변경, 주문·계좌 호출은 없다. 쿼리는 Drizzle parameterized SQL이며 공개 결과에는 계측값과 시장 데이터만 포함한다.
 - `git diff --check`와 전체 `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify`가 통과했다. OCI activation preflight, 문서/API/catalog/migration/scope/KIS/auth/cron 감사, production build(55개 정적 페이지), standalone HTTP 및 11개 JS chunk, Chrome 데스크톱·390px 모바일 smoke, 전체 Vitest 319 files passed/1 skipped·1,908 passed/3 skipped, Node test 1 passed, typecheck를 확인했다.
 - 배포 전 인증 read-only debug GET은 KR·US 모두 HTTP 200, refresh/worker lock held=false였다. KR KOSDAQ 1,586/1,586·KOSPI 748/748, US AMS 223/223·NAS 2,926/2,926·NYS 1,671/1,671이 각각 최신 일봉 행까지 확인됐다. 자격증명 원문은 출력·기록하지 않았다.
-- push 및 OCI workflow/운영 health 적용은 아직 미실행이고 배치 변경 이후 응답시간도 아직 측정하지 않았다. 이번 운영 결과는 배포 전 filter 기준 확인이지 새 코드의 운영 성능 증거가 아니다.
+- 배포: `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 후 Deploy OCI #1782 성공. `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200이며 페이지에서 전체 SHA 확인, 누락 운영 테이블·DB 오류 표시 없음.
+- 새 코드 운영 계측: 기존 limit=100 캐시는 생성시각이 06:42 UTC로 55분 캐시 유효기간 안에 있어 재사용됐다. 별도 키 limit=99 새 스캔은 HTTP 202로 시작해 238.3초 뒤 HTTP 200, `PARTIAL`, 99/99 결과 검증 통과, 필터 불일치 0. 4,158/4,820 후보 검사 후 결과 상한, 데이터 불충분 4건, KIS 실패 0건. 총 `durationMs=228,767`, 일봉 bulk query 163,727ms(1회), 후보선정 7,314ms, 60분 fetch 52,447ms/259종목이다. 과거 limit=100 단일 관측치 약 299초 대비 limit=99는 약 23.5% 짧지만 시장·후보수·캐시 상태가 달라 같은 조건의 확정 개선률로 보지 않는다. 운영 limit=100 새 코드 결과는 캐시 만료 후 별도 확인한다.
 
 ### 다음 개선
-- 전체 검증·배포 후 동일 시장/limit으로 실행해 기존 약 299초 기준 대비 전체 시간, DB 일봉 조회 시간/횟수, KIS 요청·대기 시간과 필터 불일치를 비교한다. 후보 부족·KIS 오류를 성공 결과에 포함하지 않는지 확인한다.
+- 운영 일봉 bulk query 163.7초가 가장 큰 병목이므로 DB 실행계획/읽기량을 조사하고, 현재 단일 bulk query라는 불변조건을 유지하면서 후보 한정 전달 비용을 줄인다.
+- limit=100 결과 캐시 만료 후 새 코드로 100개 필터·후보 계측을 추가 대조한다. 동일 조건 반복 관측으로 개선률 신뢰도를 높인다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-06-002
-- 성과 판정: UNMEASURED
-- 근거: 배포 전 운영 결과는 100/100 필터 조건 통과를 확인했지만, 배치 변경 이후의 응답시간은 아직 측정하지 않았다. 기존 약 299초는 단일 운영 관측값이다.
+- 성과 판정: IMPROVED (초기 운영 관측; 추가 검증 중)
+- 근거: 배포된 코드의 limit=99 운영 스캔은 228.8초, filter mismatch 0, KIS 실패 0이었다. 과거 limit=100 단일 관측 299초 대비 23.5% 짧지만 같은 limit/동일 환경 비교가 아니므로 확정 성능률은 아니다. limit=100 새 코드 재측정과 일봉 bulk query 163.7초 병목 분석이 남았다.
 - 재발 자동 감지: 회귀 테스트에서 eligible scalp 일봉 bulk query가 한 번인지, 배치 미국 KIS 요청이 결과 순서를 보존하는지, setup/API 실패가 pass로 변환되지 않는지 확인한다. 운영 limit=100에서 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`, 후보 검사·통과·불충분 카운터 및 필터 불일치를 비교한다.
 - 남은 위험: 299초 기준은 단일 운영 실행이고 환경/시장 상태가 동일하게 통제되지 않았다. 운영 DB/KIS latency에 따라 예상 개선폭이 달라질 수 있으며, 결과 상한 도달 시 미검사 후보는 남는다.
 
 ### 커밋·푸시·배포
-- 미실행. 전체 배포 검증과 배포 직전 lock 검사는 통과했다. 이 작업 트리의 범위 변경 파일만 커밋·push하고 운영 Actions 성공, health 및 적용 SHA를 확인한 뒤 성능 측정치를 후속 기록한다.
+- 코드 커밋 `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 완료. Deploy OCI #1782 success, 운영 health/SHA와 limit=99 신규 스캔 검증 완료. 이번 성능 관측과 다음 병목 조사를 기록한 문서 변경은 재검증·커밋·push·배포해야 한다.
 
 ## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정
 

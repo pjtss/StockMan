@@ -58,8 +58,9 @@ ID:
 - 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, `lib/daytrade-kis-60m.ts`, `lib/kis-us-trade-trend.ts`, 해당 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼 및 `DEVELOPMENT_LOG.md`.
 - 재발 자동 감지 방법: focused/full tests가 bulk query 호출 1회, KIS 배치 공통 설정·토큰 1회, 개별/공유 실패 fail-closed와 limit 결과를 고정한다. 운영 scan response의 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`와 0-filter-mismatch를 매 배포 관찰에 기록한다.
 - 배포 후 비교할 지표: 같은 시장·limit의 end-to-end duration, daily DB query count/duration, KIS request candidate count/failure/rate-limit, 검사·일봉통과·60분 부족·qualified counts, 결과 필터 불일치, health/배포 SHA.
-- 상태: IMPLEMENTED (full verification 및 배포 후 성능 대조 대기)
-- 남은 위험: 약 299초는 단일 실행 기준이며 동일 조건 p50/p95가 아니다. 결과 상한 조기 도달로 전체 후보가 검색되지 않을 수 있고 KIS·DB 상태에 따라 절감폭이 달라진다.
+- 운영 관측: 배포 SHA `8fe6b964c5d141b8fcfe87820e416389aa2586e4`, Deploy OCI #1782 success, health HTTP 200/status=ok. 캐시 만료 대기 중이라 limit=99 별도 키로 신규 실행했고 238.3초, 4,158/4,820 후보 검사, 결과 99, 필터 불일치 0, 데이터 불충분 4, KIS 오류 0이었다. 일봉 bulk query 163.7초/1회, 후보선정 7.3초, 60분 fetch 52.4초/259종목.
+- 상태: IMPROVED (초기 운영 관측; limit=100 재측정 및 추가 반복 관측 중)
+- 남은 위험: 약 299초 limit=100과 228.8초 limit=99는 단일 실행이며 동일 조건 비교가 아니다. 일봉 DB 조회가 163.7초로 여전히 지배적이다. 결과 상한 조기 도달로 미검사 후보가 남고 KIS·DB 상태에 따라 개선폭이 달라진다.
 
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 
