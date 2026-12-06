@@ -8,6 +8,12 @@ describe("US TOP rising response selection", () => {
       expect(sql).toContain(flag);
     }
   });
+  it("builds an unqualified eligibility predicate for an unaliased Drizzle table", () => {
+    const sql = buildStoredUsEligibilityPredicate("");
+    expect(sql).toContain("enabled = true");
+    expect(sql).toContain("instrument_type = 'COMMON_STOCK'");
+    expect(sql).not.toMatch(/\bu\./);
+  });
   it("preserves missing numeric values as null and honors a provider rank when present", () => {
     expect(parseOptionalKisNumber(undefined)).toBeNull();
     expect(parseOptionalKisNumber("  ")).toBeNull();

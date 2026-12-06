@@ -3,6 +3,7 @@
 ### 후속 분류 보강
 - 운영 API는 run `475138`에 `errorMessagePresent=true`, `relationIdentified=false`를 반환했고 42P01 재실행은 9.36초 만에 FAILED였다. refresh/worker lock은 해제였으며 AMS/NAS/NYS 각 유니버스는 `20261202` 기준 봉을 모두 보유했다. journal 조회는 available=false, 0 entries였다.
 - 42P01의 `missing FROM-clause entry for table` 변형을 relation 부재로 오인하지 않도록 인증된 요약에 `schemaErrorKind` 및 검증된 `missingTableReference`를 더했다. 오류 원문은 반환하지 않는다. 회귀 테스트 26개 통과, `git diff --check` 통과. 이 후속 코드는 아직 전체 검증/배포 전이다.
+- 배포된 진단 API는 run `475138`의 오류 참조가 alias `u`임을 식별했다. 코드 원인: `loadStoredUsInstrumentScopes()`의 unaliased Drizzle select에 기본 `u.*` eligibility predicate를 붙여 발생한 SQL alias scope 오류다. 수정은 이 호출만 무자격 eligibility predicate를 쓰게 하며, 별도 migration은 추가하지 않는다. 회귀 테스트는 무자격 predicate에서 `u.` 참조가 없는지 확인한다.
 - DB 직접 SELECT 시도는 실행 정책에 의해 거부되어 실행되지 않았다. 운영 로그만으로는 저장 오류의 구체 종류가 확정되지 않아 migration 적용을 보류한다.
 
 ### 목표

@@ -234,7 +234,7 @@ export async function loadStoredUsInstrumentScopes(): Promise<StoredUsInstrument
     const db = getDb();
     if (!db) throw new Error("US_INSTRUMENT_UNIVERSE_DATABASE_UNAVAILABLE");
     const rows = await db.select({ market: usCommonStockUniverse.market, code: usCommonStockUniverse.code, name: usCommonStockUniverse.name, englishName: usCommonStockUniverse.englishName })
-      .from(usCommonStockUniverse).where(and(sql.raw(buildStoredUsEligibilityPredicate()), inArray(usCommonStockUniverse.market, [...US_EXCHANGES])));
+      .from(usCommonStockUniverse).where(and(sql.raw(buildStoredUsEligibilityPredicate("")), inArray(usCommonStockUniverse.market, [...US_EXCHANGES])));
     const settings = await loadUsTurnoverFilterSettings();
     // Cache membership is deliberately independent from market-cap, turnover,
     // price and volume policies. Only the official persisted product type is

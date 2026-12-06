@@ -51,6 +51,8 @@ ID:
 
 - 후속 관찰(2026-12-07): 첫 보강 API 배포 후 수동 run `475138`도 9.36초 만에 `FAILED`/SQLSTATE `42P01`로 끝났다. API는 오류 원문을 숨기며 `relationIdentified=false`였다. 42P01은 PostgreSQL의 `missing FROM-clause entry for table` 참조 오류에도 사용되므로, 이를 relation 부재와 분리하는 `schemaErrorKind` 및 안전한 `missingTableReference` 필드를 추가한다. 해당 run은 새 필드를 포함하지 않아 재배포 후 재조회가 필요하다.
 - 수용 기준 추가: 실제 운영 run의 `schemaErrorKind`와 (해당 시) 안전한 table reference를 확인하고, 올바른 migration 또는 SQL 참조 수정 후 D-only refresh success 및 세 거래소 coverage가 최신 source 거래일에 도달해야 한다.
+- 근본 원인 확인: run `475138`의 table reference는 `u`였다. `loadStoredUsInstrumentScopes()`가 `us_common_stock_universe`를 alias 없이 Drizzle 조회하면서 기본 `buildStoredUsEligibilityPredicate()`는 존재하지 않는 `u` alias를 사용했다. DB schema/migration 누락이 아니라 SQL alias scope 오류다. 조회 predicate를 무자격 컬럼으로 만들고 회귀 테스트를 추가한다.
+- 상태 업데이트: 진단 API가 `schemaErrorKind=MISSING_FROM_CLAUSE_ENTRY`, `missingTableReference=u`를 반환해 원인을 특정했다. code fix와 미국 D-only 운영 재실행/전수 coverage 확인은 진행 중이다.
 
 - 발견일: 2026-12-07
 - 영역/API: `GET /api/debug/daily-cache-status?market=US`, `automation_runs.error_message`
