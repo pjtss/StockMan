@@ -5,6 +5,8 @@
 - 42P01의 `missing FROM-clause entry for table` 변형을 relation 부재로 오인하지 않도록 인증된 요약에 `schemaErrorKind` 및 검증된 `missingTableReference`를 더했다. 오류 원문은 반환하지 않는다. 회귀 테스트 26개 통과, `git diff --check` 통과. 이 후속 코드는 아직 전체 검증/배포 전이다.
 - 배포된 진단 API는 run `475138`의 오류 참조가 alias `u`임을 식별했다. 코드 원인: `loadStoredUsInstrumentScopes()`의 unaliased Drizzle select에 기본 `u.*` eligibility predicate를 붙여 발생한 SQL alias scope 오류다. 수정은 이 호출만 무자격 eligibility predicate를 쓰게 하며, 별도 migration은 추가하지 않는다. 회귀 테스트는 무자격 predicate에서 `u.` 참조가 없는지 확인한다.
 - DB 직접 SELECT 시도는 실행 정책에 의해 거부되어 실행되지 않았다. 운영 로그만으로는 저장 오류의 구체 종류가 확정되지 않아 migration 적용을 보류한다.
+- 최종 반영/결과: 진단 분류 commit `d94def4d`(OCI run `47672033620`) 및 문서 동기화 commit `16afb4c7`(run `47672061223`) 후, 원인 수정 commit `85282973`이 OCI run `47674038999` 성공으로 배포됐다. 운영 `/api/health` HTTP 200. 수정 후 수동 run `475203` SUCCESS, duration 2,383,903ms, 4,820/4,820 종목 성공, failure 0, 저장 481,370봉·신규 작성 23,435봉. AMS/NAS/NYS 모두 2026-12-04 최신일 전수 coverage(223/223, 2,926/2,926, 1,671/1,671), locks 해제를 확인했다.
+- 최종 변경 전 `$env:INTRADAY_DETECTION_ENABLED='false'; npm run deploy:verify` 통과: Vitest 319 files passed/1 skipped, 1,913 tests passed/3 skipped; Node test 1 pass, typecheck, docs/API/security/KIS/cron audits, production build와 standalone/browser smoke 성공. `git diff --check` 통과. 이번 작업에서 운영 DB migration은 적용하지 않았다.
 
 ### 목표
 - `ㄷㅊㅇ0 일봉 미국` run `474521`의 `SCHEMA_TABLE_MISSING` 원인을 운영 DB 변경 없이 특정할 수 있도록 인증된 디버그 API를 보강하고 배포 후 일봉 갱신을 완료한다.
