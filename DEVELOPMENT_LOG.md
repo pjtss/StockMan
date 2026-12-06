@@ -16,21 +16,22 @@
 - `git diff --check`와 전체 `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify`가 통과했다. OCI activation preflight, 문서/API/catalog/migration/scope/KIS/auth/cron 감사, production build(55개 정적 페이지), standalone HTTP 및 11개 JS chunk, Chrome 데스크톱·390px 모바일 smoke, 전체 Vitest 319 files passed/1 skipped·1,908 passed/3 skipped, Node test 1 passed, typecheck를 확인했다.
 - 배포 전 인증 read-only debug GET은 KR·US 모두 HTTP 200, refresh/worker lock held=false였다. KR KOSDAQ 1,586/1,586·KOSPI 748/748, US AMS 223/223·NAS 2,926/2,926·NYS 1,671/1,671이 각각 최신 일봉 행까지 확인됐다. 자격증명 원문은 출력·기록하지 않았다.
 - 배포: `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 후 Deploy OCI #1782 성공. `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200이며 페이지에서 전체 SHA 확인, 누락 운영 테이블·DB 오류 표시 없음.
-- 새 코드 운영 계측: 기존 limit=100 캐시는 생성시각이 06:42 UTC로 55분 캐시 유효기간 안에 있어 재사용됐다. 별도 키 limit=99 새 스캔은 HTTP 202로 시작해 238.3초 뒤 HTTP 200, `PARTIAL`, 99/99 결과 검증 통과, 필터 불일치 0. 4,158/4,820 후보 검사 후 결과 상한, 데이터 불충분 4건, KIS 실패 0건. 총 `durationMs=228,767`, 일봉 bulk query 163,727ms(1회), 후보선정 7,314ms, 60분 fetch 52,447ms/259종목이다. 과거 limit=100 단일 관측치 약 299초 대비 limit=99는 약 23.5% 짧지만 시장·후보수·캐시 상태가 달라 같은 조건의 확정 개선률로 보지 않는다. 운영 limit=100 새 코드 결과는 캐시 만료 후 별도 확인한다.
+- 새 코드 운영 계측: 최초 limit=100 캐시는 생성시각이 06:42 UTC로 55분 유효기간 안에 있어 재사용됐고, 별도 키 limit=99는 238.3초/99개/필터 불일치 0으로 완료했다. 캐시 만료 뒤 limit=100을 새로 실행해 248.5초에 HTTP 200, `PARTIAL`, 100/100 필터 검증 통과, 불일치 0을 확인했다. 4,300/4,820 후보 검사 후 결과 상한, 데이터 불충분 5건, KIS 실패 0건. 총 `durationMs=248,451`, 일봉 bulk query 169,990ms(1회), 후보선정 5,430ms, 60분 fetch 68,506ms/263종목이다. 이전 limit=100 단일 관측치 약 299초보다 16.9% 짧다. 양쪽 모두 단일 실행이라 확정 개선률로 보지 않으며 반복 관측이 필요하다.
 
 ### 다음 개선
 - 운영 일봉 bulk query 163.7초가 가장 큰 병목이므로 DB 실행계획/읽기량을 조사하고, 현재 단일 bulk query라는 불변조건을 유지하면서 후보 한정 전달 비용을 줄인다.
-- limit=100 결과 캐시 만료 후 새 코드로 100개 필터·후보 계측을 추가 대조한다. 동일 조건 반복 관측으로 개선률 신뢰도를 높인다.
+- 일봉 bulk query 169.99초가 가장 큰 병목이므로 DB 실행계획/읽기량을 조사하고 단일 bulk query 불변조건을 유지하며 전달 비용을 줄인다.
+- 동일 limit=100 1회 비교는 299초→248.5초(16.9% 감소)다. 반복 실행으로 개선률 신뢰도를 높이고 후보 부족·KIS 실패가 계속 fail-closed인지 살핀다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-06-002
 - 성과 판정: IMPROVED (초기 운영 관측; 추가 검증 중)
-- 근거: 배포된 코드의 limit=99 운영 스캔은 228.8초, filter mismatch 0, KIS 실패 0이었다. 과거 limit=100 단일 관측 299초 대비 23.5% 짧지만 같은 limit/동일 환경 비교가 아니므로 확정 성능률은 아니다. limit=100 새 코드 재측정과 일봉 bulk query 163.7초 병목 분석이 남았다.
+- 근거: 배포된 코드의 limit=100 운영 스캔은 248.5초, 결과 100/100 필터 통과, mismatch 0, KIS 실패 0이었다. 이전 limit=100 단일 관측 299초보다 16.9% 짧다. 별도 limit=99는 228.8초였다. 각 1회 관측이라 확정 개선률은 아니며, 최신 일봉 bulk query도 170.0초를 차지해 추가 개선이 필요하다.
 - 재발 자동 감지: 회귀 테스트에서 eligible scalp 일봉 bulk query가 한 번인지, 배치 미국 KIS 요청이 결과 순서를 보존하는지, setup/API 실패가 pass로 변환되지 않는지 확인한다. 운영 limit=100에서 `dailyCandlesQueryDurationMs`, `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, `responseMeta.durationMs`, 후보 검사·통과·불충분 카운터 및 필터 불일치를 비교한다.
 - 남은 위험: 299초 기준은 단일 운영 실행이고 환경/시장 상태가 동일하게 통제되지 않았다. 운영 DB/KIS latency에 따라 예상 개선폭이 달라질 수 있으며, 결과 상한 도달 시 미검사 후보는 남는다.
 
 ### 커밋·푸시·배포
-- 코드 커밋 `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 완료. Deploy OCI #1782 success, 운영 health/SHA와 limit=99 신규 스캔 검증 완료. 이번 성능 관측과 다음 병목 조사를 기록한 문서 변경은 재검증·커밋·push·배포해야 한다.
+- 코드 커밋 `8fe6b964c5d141b8fcfe87820e416389aa2586e4` push 완료. Deploy OCI #1782 success, 운영 health/SHA와 limit=99 신규 스캔 검증 완료. limit=99 관측과 성능 문서 변경 `cdbada867b2321fa49cebc59add943975a6d40eb`은 Deploy OCI #1783 success. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 SHA 적용을 확인했다. 동일 limit=100 관측을 추가한 현재 문서 변경은 별도 검증·커밋·push·배포한다.
 
 ## [2026-12-06] RVOL·60분 EMA 단타 스캔의 후보 누락 수정
 
