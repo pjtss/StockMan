@@ -160,6 +160,52 @@ describe("multi-timeframe day-trade flow", () => {
     expect(mocks.fetchKisSixtyMinuteCandles).toHaveBeenCalledWith(expect.objectContaining({ market: "KR", code: "005930" }));
   });
 
+  it("stops 60-minute requests once the result limit is reached in score order", async () => {
+    const scopes = ["A", "B", "C"].map((code, index) => ({ market: "NAS", code, name: code, volume: 300 - index }));
+    const candidateRows = scopes.map((scope) => ({ market: scope.market, code: scope.code, latestDailyDate: "20261202", candidateDailyDate: "20261202", latestDailyVolume: scope.volume, dailyHistoryCount: 21, dailyRvol: 2.5 }));
+    const candleRows = scopes.flatMap((scope) => Array.from({ length: 21 }, (_, index) => {
+      const close = 100 + index;
+      return { market: scope.market, code: scope.code, timeframe: "D", date: index === 20 ? "20261202" : new Date(Date.UTC(2026, 10, index + 1)).toISOString().slice(0, 10).replace(/-/g, ""), open: close - 1, high: close + 1, low: close - 2, close, volume: index === 20 ? scope.volume : 100, updatedAt: new Date("2026-12-02T21:00:00.000Z") };
+    }));
+    mocks.queryEligibleUniverse.mockResolvedValueOnce({ rows: scopes, compatibilityFallback: false });
+    mocks.execute.mockReset()
+      .mockResolvedValueOnce({ rows: candidateRows })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: candleRows });
+
+    const result = await recommendMultiTimeframe("US", "scalp", 1);
+
+    expect(result.results.map((item: { code: string }) => item.code)).toEqual(["A"]);
+    expect(result.qualifiedCount).toBe(1);
+    expect(result.resultLimitReached).toBe(true);
+    expect(result.candidateScanCount).toBe(3);
+    expect(result.sixtyMinuteCandidateFetchCount).toBe(1);
+    expect(mocks.fetchKisSixtyMinuteCandlesBatch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchKisSixtyMinuteCandlesBatch.mock.calls[0][0].map((input: { code: string }) => input.code)).toEqual(["A"]);
+  });
+
+  it("continues to the next score-ranked candidate when the first 60-minute signal fails", async () => {
+    const scopes = ["A", "B", "C"].map((code, index) => ({ market: "NAS", code, name: code, volume: 300 - index }));
+    const candidateRows = scopes.map((scope) => ({ market: scope.market, code: scope.code, latestDailyDate: "20261202", candidateDailyDate: "20261202", latestDailyVolume: scope.volume, dailyHistoryCount: 21, dailyRvol: 2.5 }));
+    const candleRows = scopes.flatMap((scope) => Array.from({ length: 21 }, (_, index) => {
+      const close = 100 + index;
+      return { market: scope.market, code: scope.code, timeframe: "D", date: index === 20 ? "20261202" : new Date(Date.UTC(2026, 10, index + 1)).toISOString().slice(0, 10).replace(/-/g, ""), open: close - 1, high: close + 1, low: close - 2, close, volume: index === 20 ? scope.volume : 100, updatedAt: new Date("2026-12-02T21:00:00.000Z") };
+    }));
+    mocks.queryEligibleUniverse.mockResolvedValueOnce({ rows: scopes, compatibilityFallback: false });
+    mocks.execute.mockReset()
+      .mockResolvedValueOnce({ rows: candidateRows })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: candleRows });
+    mocks.fetchKisSixtyMinuteCandlesBatch.mockImplementation(async (inputs: Array<{ code: string }>) => inputs.map((input) => ({ candles: Array.from({ length: 12 }, (_, index) => ({ date: index < 6 ? "20261201" : "20261202", time: `${String(10 + index % 6).padStart(2, "0")}00`, close: input.code === "A" ? 200 - index : 100 + index, observationCount: 1, updatedAt: new Date("2026-12-02T21:00:00.000Z").toISOString() })) })));
+
+    const result = await recommendMultiTimeframe("US", "scalp", 1);
+
+    expect(result.results.map((item: { code: string }) => item.code)).toEqual(["B"]);
+    expect(result.rejectedSixtyMinuteCount).toBe(1);
+    expect(result.sixtyMinuteCandidateFetchCount).toBe(2);
+    expect(mocks.fetchKisSixtyMinuteCandlesBatch.mock.calls.map(([inputs]) => inputs.map((input: { code: string }) => input.code))).toEqual([["A"], ["B"]]);
+  });
+
   it("treats limit as the result cap and keeps scanning when the highest-volume batch has no matches", async () => {
     const scopes = Array.from({ length: 31 }, (_, index) => ({ market: "NAS", code: `T${String(index + 1).padStart(3, "0")}`, name: `Candidate ${index + 1}` }));
     const candidateRows = scopes.map((scope, scopeIndex) => ({ market: scope.market, code: scope.code, latestDailyDate: "20261202", candidateDailyDate: "20261202", latestDailyVolume: 32 - Number(scope.code.slice(1)), dailyHistoryCount: 21, dailyRvol: scopeIndex === 29 ? 1.9999999995 : scopeIndex === 30 ? 2.5 : 1.5 }));

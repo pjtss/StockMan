@@ -147,6 +147,7 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
   let sixtyMinuteCandidateFetchCount = 0;
   let dailyCandlesQueryDurationMs = 0;
   let sixtyMinuteFetchDurationMs = 0;
+  let reachedResultLimitDuringBatch = false;
 
   const candidateBatches = mode === "scalp"
     ? Array.from({ length: Math.ceil(candidateScopeRows.length / candidateBatchSize) }, (_, index) => candidateScopeRows.slice(index * candidateBatchSize, (index + 1) * candidateBatchSize))
@@ -264,42 +265,45 @@ export async function recommendMultiTimeframe(market: "KR" | "US", mode: Mode = 
     analyzedCount += dailyResults.length;
 
     if (mode === "scalp" && dailyResults.length) {
-      const sixtyMinuteByCode = new Map<string, ReturnType<typeof evaluateSixtyMinuteEma10>>();
       const minuteInputs = (dailyResults as any[]).map((result) => ({ market, code: result.code, exchange: result.market, dailyDates: grouped.get(`${result.market}:${result.code}`)?.D.map((bar) => bar.date) ?? [] }));
-      const minuteStartedAt = Date.now();
-      const minuteCandles = await fetchKisSixtyMinuteCandlesBatch(minuteInputs);
-      sixtyMinuteCandidateFetchCount += minuteInputs.length;
-      sixtyMinuteFetchDurationMs += Date.now() - minuteStartedAt;
-      const liveCandles = (dailyResults as any[]).map((result, index) => {
-        const candles60m = minuteCandles[index]?.candles;
-        return candles60m ? { result, evaluated: evaluateSixtyMinuteEma10(candles60m) } : { result, error: true as const };
-      });
-      for (const item of liveCandles) {
-        const { result } = item;
-        if ("error" in item) {
-          sixtyMinuteApiFailureCount += 1;
-          insufficientSixtyMinuteDataCount += 1;
-          continue;
+      for (let offset = 0; offset < minuteInputs.length;) {
+        const remainingResults = resultLimit - allConfirmedResults.length;
+        const fetchCount = Math.min(10, remainingResults, minuteInputs.length - offset);
+        const inputBatch = minuteInputs.slice(offset, offset + fetchCount);
+        const minuteStartedAt = Date.now();
+        const minuteCandles = await fetchKisSixtyMinuteCandlesBatch(inputBatch);
+        sixtyMinuteCandidateFetchCount += inputBatch.length;
+        sixtyMinuteFetchDurationMs += Date.now() - minuteStartedAt;
+        for (let index = 0; index < inputBatch.length; index += 1) {
+          const result = dailyResults[offset + index] as any;
+          const candles60m = minuteCandles[index]?.candles;
+          if (!candles60m) {
+            sixtyMinuteApiFailureCount += 1;
+            insufficientSixtyMinuteDataCount += 1;
+            continue;
+          }
+          const evaluated = evaluateSixtyMinuteEma10(candles60m);
+          const stale = evaluated.qualifies && evaluated.signalDate != null && evaluated.signalDate < result.latest.date;
+          const confirmation = stale ? { ...evaluated, qualifies: false, status: "STALE_DATA" as const } : evaluated;
+          if (confirmation.status === "INSUFFICIENT_HISTORY") insufficientSixtyMinuteDataCount += 1;
+          else if (confirmation.status === "STALE_DATA") staleSixtyMinuteDataCount += 1;
+          else if (!confirmation.qualifies) rejectedSixtyMinuteCount += 1;
+          if (!confirmation.qualifies) continue;
+          allConfirmedResults.push({
+            ...result,
+            sixtyMinute: confirmation,
+            timeframeMeta: { ...result.timeframeMeta, sixtyMinute: { source: "KIS", date: confirmation.signalDate, time: confirmation.signalTime, timezone: market === "KR" ? "Asia/Seoul" : "America/New_York", updatedAt: confirmation.dataUpdatedAt, period: 10, averageType: "EMA", intervalMinutes: 60, bars: confirmation.usedBars.map((bar) => ({ date: bar.date, time: bar.time, close: bar.close, updatedAt: bar.updatedAt, observationCount: bar.observationCount })) } },
+            reasons: [...result.reasons, "60분봉 종가가 EMA(10) 이상"],
+          });
+          if (allConfirmedResults.length >= resultLimit) {
+            reachedResultLimitDuringBatch = true;
+            break;
+          }
         }
-        const evaluated = item.evaluated;
-        const stale = evaluated.qualifies && evaluated.signalDate != null && evaluated.signalDate < result.latest.date;
-        const confirmation = stale ? { ...evaluated, qualifies: false, status: "STALE_DATA" as const } : evaluated;
-        sixtyMinuteByCode.set(`${result.market}:${result.code}`, confirmation);
-        if (confirmation.status === "INSUFFICIENT_HISTORY") insufficientSixtyMinuteDataCount += 1;
-        else if (confirmation.status === "STALE_DATA") staleSixtyMinuteDataCount += 1;
-        else if (!confirmation.qualifies) rejectedSixtyMinuteCount += 1;
+        offset += inputBatch.length;
+        if (reachedResultLimitDuringBatch) break;
       }
-      const confirmedBatch = dailyResults.filter((result: any) => sixtyMinuteByCode.get(`${result.market}:${result.code}`)?.qualifies).map((result: any) => {
-        const confirmation = sixtyMinuteByCode.get(`${result.market}:${result.code}`)!;
-        return {
-          ...result,
-          sixtyMinute: confirmation,
-          timeframeMeta: { ...result.timeframeMeta, sixtyMinute: { source: "KIS", date: confirmation.signalDate, time: confirmation.signalTime, timezone: market === "KR" ? "Asia/Seoul" : "America/New_York", updatedAt: confirmation.dataUpdatedAt, period: 10, averageType: "EMA", intervalMinutes: 60, bars: confirmation.usedBars.map((bar) => ({ date: bar.date, time: bar.time, close: bar.close, updatedAt: bar.updatedAt, observationCount: bar.observationCount })) } },
-          reasons: [...result.reasons, "60분봉 종가가 EMA(10) 이상"],
-        };
-      });
-      allConfirmedResults.push(...confirmedBatch);
-      if (allConfirmedResults.length >= resultLimit) break;
+      if (reachedResultLimitDuringBatch) break;
     } else if (mode !== "scalp") {
       allConfirmedResults.push(...dailyResults);
     }

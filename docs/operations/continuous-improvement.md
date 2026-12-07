@@ -84,8 +84,23 @@ ID:
 - 개선 반영 중: 약 4,800종목 pair를 개별 SQL placeholder로 만들던 것을 두 배열 bind로 줄이고, DB에서 RVOL을 계산해 상세 daily candle bulk query를 `RVOL >= 2 - 1e-9`·최신일 후보로 제한한다. JS evaluator에서 RVOL≥2 최종 판정은 유지한다. 경계 차이 후보를 상세 조회로 넘기는 집중 회귀 테스트는 통과했으며 운영 배포/성능/필터 parity 검증 전이다.
 - RVOL 사전 필터 배포 관측: SHA `b006f2640f97b3b845d27b0b408c45870cf83e6d`, Deploy OCI #1787 성공, `/api/health` HTTP 200/status=ok 및 `/health-check` 전체 SHA 일치. 새 limit=100 운영 스캔은 57.209초, 4,300/4,820 후보 검사 후 결과 100개를 반환했다. 전체 `PARTIAL`, 데이터 불충분 5, KIS 오류 0, 60분 조회 후보 263. 결과 100/100에서 RVOL≥2 및 최신 완료 60분 close≥EMA10/EMA(10) 메타데이터 일치, mismatch 0이었다. 후보선정 5.493초, 상세 일봉 조회 0.443초, 60분 fetch 49.650초였다.
 - 직전 동일 V187 코드 한 건(153.281초, 일봉 query 70.693초, 60분 fetch 67.058초)과 견주면 이번 실행은 총 62.7% 짧고 일봉 query는 99.4% 짧다. 두 실행뿐이고 동시 부하·시장·DB/KIS latency를 통제하지 않아 임시 관측치로만 취급한다. 새 실행에서도 주 병목은 60분 KIS fetch였고, 반복 표본과 p95 확인이 남았다.
+- 후속 개선 구현 중: 이미 limit에 필요한 결과 수를 확보해도 현재 일봉 후보 묶음의 나머지 60분봉 KIS 호출을 전부 완료한 뒤에만 멈췄다. 점수 내림차순 후보를 최대 10건씩 요청하고 limit 도달 즉시 중단하도록 바꿨으며, 필터·점수 순서·fail-closed는 유지한다. limit=1의 첫 후보 통과/실패 후 다음 후보 진행 회귀 테스트와 전체 납품 게이트, 배포 후 호출 수·시간 측정이 필요하다.
 - 상태: OBSERVING (RVOL 후보 사전 필터 배포 및 첫 limit=100 parity/계측 확인; 반복 운영 관측 중)
 - 남은 위험: 현재 새 구현 운영 표본은 1회라 지속 성능 향상을 확정할 수 없다. 로컬 PostgreSQL/Docker 미실행으로 실제 실행계획은 미검증이다. 결과 상한 도달로 미검사 후보가 남으며, `PARTIAL`의 데이터 불충분 5건은 fail-closed로 계속 보고된다. 다음 측정에서 동일 시장·limit 반복값, KIS 오류/지연, query duration 및 결과 필터 불일치를 함께 관찰한다.
+
+### CI-2026-12-07-002 — 결과 limit 달성 후 KIS 60분봉 요청 중단
+
+- 발견일: 2026-12-07
+- 영역/API: `GET /api/scan/daytrade?market=KR|US&limit=1..100`
+- 문제와 사용자 영향: KIS 60분봉 응답을 후보 묶음 단위로 전부 기다린 후에 결과 상한을 확인한다. 묶음 일부로 limit을 달성 가능한 경우에도 남은 read-only API 요청이 전체 지연과 KIS 호출량을 늘릴 수 있다.
+- 근본 원인: score 내림차순으로 정렬된 일봉 후보를 KIS batch 전체에 제출한 뒤 batch 응답을 모두 평가했으며, resultLimit 조건은 batch 처리 후에만 검사했다.
+- 우선순위와 이유: 높음. 외부 API round trip은 현재 스캔의 지배적 지연(기존 limit100에서 49.65초)이며 불필요 호출을 제거하면 응답과 KIS 부하를 함께 줄일 수 있다.
+- 수용 기준: score 내림차순은 보존한다. KIS 60분봉은 최대 10건씩 가져오고 결과 limit을 채우는 첫 조건 통과 시 남은 요청·후속 후보를 건너뛴다. 통과 조건 `daily RVOL >= 2`와 `latest completed 60m close >= EMA(10)`, fail-closed 동작, 결과 limit, 반환 점수 순서를 유지한다. 결과·요청 계측 parity를 운영에서 확인한다.
+- 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, 관련 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼, `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: limit=1 첫 score 후보가 통과하면 KIS GET 한 건만 발생하고, 그 후보가 EMA10 실패 또는 API 실패일 때 다음 score 후보를 계속 평가함을 회귀 검증한다. 운영 `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, 전체 duration 및 반환 결과 조건 mismatch를 확인한다.
+- 배포 후 비교할 지표: 같은 market·limit의 qualified 수와 전체 소요시간, KIS 60분 후보 요청 수·실패·지연, 반환 후보 조건·점수순서, health 및 운영 SHA.
+- 상태: IMPLEMENTED (집중 테스트 통과; 전체 게이트·배포·운영 수치 검증 대기)
+- 남은 위험: limit 도달 이후 생략한 종목의 API 실패/데이터 부족은 카운트하지 않는다. 이는 요청 limit이 충족된 뒤이며 결과 조건에는 영향이 없어야 한다. 단일 실행 시간은 KIS 및 네트워크 부하에 따라 달라질 수 있으므로 요청 건수와 조건 parity를 함께 비교한다.
 
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 

@@ -1,3 +1,29 @@
+## [2026-12-07] 단타 결과 상한 이후 KIS 60분봉 요청 낭비 축소
+
+### 목표
+- 단타 `limit=1..100`에서 반환 상한을 채운 뒤에도 같은 묶음의 남은 KIS 60분봉 요청을 기다리던 낭비를 줄인다. 일봉 RVOL≥2, 최신 완료 60분 종가≥EMA10, 후보 점수 순서를 유지한다.
+
+### 반영
+- 단타 scanner는 일봉 적격 결과를 점수 내림차순으로 정렬하지만, 이를 한 번에 KIS로 보낸 뒤 해당 batch 전체를 처리하고 나서야 결과 limit을 확인했다. 작은 limit 또는 이전 묶음에서 이미 많은 결과가 나온 요청은 limit에 필요한 수보다 불필요한 60분봉 호출을 추가할 수 있었다.
+- KIS 60분봉 입력을 최대 10건씩 가져오고 결과 점수 순서로 즉시 평가한다. limit을 채우는 첫 통과 항목에서 남은 묶음 요청과 다음 후보 묶음을 중단한다. KIS 전역 throttle, 오류 fail-closed, 점수 정렬, 요청 limit은 그대로 둔다.
+- 남은 위험: limit 충족 뒤 생략한 요청의 API 실패·이력 부족은 카운트하지 않는다. limit 전에 처리한 요청의 실패는 기존처럼 fail-closed 집계하며, 실제 운영에서 반환 조건과 호출 수·시간을 대조한다. 10개 chunk는 기존 throttle의 최대 동시 실행값과 맞춘다. 새 API·인증·비밀정보·주문 경로는 없고 read-only KIS GET 경계만 사용한다.
+
+### 검증
+- `multi-timeframe-recommendations`, `daytrade-signal`, `daytrade-kis-60m` 집중 테스트 3 files/20 tests 통과. limit=1 첫 후보 통과 시 1건만 호출, 첫 후보 EMA10 실패 시 다음 후보 진행을 회귀 검증했다. `npm run typecheck`와 `git diff --check` 통과.
+- 최초 `docs:check`에서 이 로그의 필수 섹션 계약 누락이 발견되어 형식에 맞게 보완했다. 후속 `npm run docs:check` 통과. 코드 정리 후 `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify`도 전체 통과: dependency audit 0 취약점, OCI activation recovery smoke, docs/API/catalog/migration/scope/KIS/auth/cron 감사, production build 55개 정적 페이지, standalone HTTP 및 11 JS chunks, Chrome desktop/390px mobile smoke, Vitest 319 files passed/1 skipped·1,911 passed/3 skipped, Node export test 1건, typecheck를 확인했다.
+- KIS 공식 Open Trading API 예제의 해외 분봉 `NREC` 최대 120건과 현행 요청 계약은 유지한다: [해외주식 분봉 조회 예제](https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/overseas_stock/inquire_time_itemchartprice/inquire_time_itemchartprice.py).
+
+### 다음 개선
+- 전체 배포 게이트를 통과시키고 운영 배포 뒤 동일 limit에서 KIS 요청 수·60분 fetch·전체 시간을 기록한다. 필터 parity가 유지되면서 이득이 측정되면 운영 수치로 갱신한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-07-002
+- 성과 판정: UNMEASURED
+- 근거: 집중 회귀 테스트에서 limit 조기 종료 동작은 확인했지만, 변경 후 전체 배포 검증 및 운영 성능은 아직 측정하지 않았다.
+
+### 커밋·푸시·배포
+- 미실행: 전체 검증과 OCI 배포 run 및 운영 health/SHA 확인 후 기록한다.
+
 ## [2026-12-07] 미국 일봉 run schema 진단 보강
 
 ### 후속 분류 보강
