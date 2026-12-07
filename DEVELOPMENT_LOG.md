@@ -11,20 +11,21 @@
 - `npm ci`: 207개 패키지 설치, audit 취약점 0건. `npm run docs:check`: 115 routes/65 public GET, 문서 475개·8개 카테고리, entry point 36개, migration 187개 확인 후 통과.
 - `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: OCI activation recovery smoke, 의존성/API/KIS/auth/cron/docs 감사, production build, standalone HTTP·11 JS chunk 및 Chrome desktop/mobile smoke, Vitest 319 files passed/1 skipped·1,915 passed/3 skipped, Node test 1 passed, typecheck.
 - 로컬 standalone `GET /api/public/api-manual?q=RVOL2` HTTP 200에서 대상 operation 1건을 확인했다. 경로 `/api/scan/intraday-rvol-ema10`, method `GET`, 별칭 summary 포함, `authentication.required=false`였다.
+- 배포 후 운영 `GET /api/health` HTTP 200/status `ok`(795ms), `/health-check` HTTP 200 및 commit SHA `f42012a581f8430656c7f98a01010a7f252519c3`를 확인했다. 운영 `GET /api/public/api-manual?q=RVOL2`는 HTTP 200, 대상 1건·인증 불필요였고 `/api-reference.md`도 HTTP 200 및 별칭 포함을 확인했다.
 - `git diff --check` 통과. 보안 검토: 읽기 전용 공개 GET의 발견용 설명만 수정했다. API 인증·입력·응답 처리·데이터 접근은 바꾸지 않았다.
 
 ### 다음 개선
-- 배포 뒤 운영 `GET /api/public/api-manual?q=RVOL2`와 `/api-reference.md`에서 검색·문서 응답을 확인한다.
+- 검색량·LLM의 실제 별칭 인식률을 관찰해 매뉴얼 표현을 조정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-07-003
 - 성과 판정: UNMEASURED
 - 근거: 공개 OpenAPI discovery summary와 외부 레퍼런스에 별칭을 반영했으나 운영 검색량·사용자 발견률은 아직 측정하지 않았다.
 - 재발 자동 감지: `npm run audit:api-surface`가 OpenAPI 생성물 drift를 검출하고 문서 검증이 공개 참조를 검사한다.
-- 남은 위험: 공개 매뉴얼 검색 결과와 운영 배포 응답은 배포 후 확인해야 한다.
+- 남은 위험: 별칭에 대한 검색량·LLM 인식률은 아직 측정하지 않았다.
 
 ### 커밋·푸시·배포
-- 미완료. 전용 변경만 커밋하고 `oci` push 및 운영 검증을 수행한다.
+- 기능·문서 커밋 `f42012a5`를 `oci`에 push했다. Deploy OCI run [#47773418956/#1800](https://github.com/pjtss/StockMan/actions/runs/47773418956)이 성공했고 운영 health·release SHA·검색 endpoint 확인까지 완료했다.
 
 ## [2026-12-07] 단타 결과 상한 이후 KIS 60분봉 요청 낭비 축소
 
