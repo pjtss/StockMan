@@ -31,7 +31,8 @@
 - 코드 커밋 `cb9ff16f` (`perf(daytrade): stop KIS fetch at result limit`) 및 문서 동기화 커밋 `0c50b157`을 `oci`에 순차 push했다. 작업 전 의존성 감사 0 취약점, `npm run deploy:verify`(319 test files passed/1 skipped, 1,915 tests passed/3 skipped, Node export test 1 pass, typecheck/build/standalone/Chrome/docs/security/API/KIS/auth/cron 게이트) 통과.
 - OCI Deploy run [#47726250346](https://github.com/pjtss/StockMan/actions/runs/47726250346): `success`, 코드 SHA `0c50b157` 활성화. 후속 문서 run [#47726889637](https://github.com/pjtss/StockMan/actions/runs/47726889637): `success`, 운영 `/health-check` SHA `782b1bf074e44d69ac33b19cdba85fb07bdf2fcc` 및 `/api/health` HTTP 200/status `ok` 확인.
 - 이번 운영 기록 추가 변경은 검증된 limit=30 측정값·필터 parity·health 상태만 문서화한다. DB 조회/API·인증·외부 입력·비밀정보 경계 변경은 없으며 `npm run docs:check`, `npm run deploy:verify`, diff 검토 및 `git diff --check`를 통과했다.
-- 이번 기록 변경 배포 상태: 미실행 (측정 결과 반영 뒤 재검증 및 배포 예정).
+- limit=30 계측 결과 커밋 `97d83916`을 `oci`에 push했고 OCI Deploy run [#47735860834/#1798](https://github.com/pjtss/StockMan/actions/runs/47735860834)이 성공했다. 운영 `/api/health` HTTP 200/status `ok`(1,380ms), 단일 MSFT DB read HTTP 200, `/health-check` SHA `97d83916073df88ee07cfbaf9618eb7522b72947`가 배포 커밋과 일치한다.
+- 본 로그 상태 정정 커밋의 배포는 로그 상태: 완료 (커밋 `97d83916`, OCI Deploy #1798 success; 이 정정 기록 자체의 적용은 후속 OCI workflow에서 확인).
 
 ## [2026-12-07] 미국 일봉 run schema 진단 보강
 
