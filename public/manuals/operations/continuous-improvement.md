@@ -101,8 +101,9 @@ ID:
 - 배포 후 비교할 지표: 같은 market·limit의 qualified 수와 전체 소요시간, KIS 60분 후보 요청 수·실패·지연, 반환 후보 조건·점수순서, health 및 운영 SHA.
 - 운영 관측(2026-12-07, US limit=100): OCI run #1795/#1796 성공 및 SHA 적용 후 4,820 후보 전수검사, 238건 KIS fetch, 99개 결과, 두 filter mismatch 0. `resultLimitReached=false`라 조기 중단 효과를 이 실행에서 측정하지 못했다. 총 295.011초(일봉 상세 query 18.282초, 후보 selection SQL 32.304초, KIS fetch 집계 211.929초), `PARTIAL`(60분봉 부족 7, stale 6, KIS 실패 0). 스캔 중 두 번째 activation/cache warm이 겹쳤다.
 - 운영 health 후속: activation Nginx probe는 `canonical_https_health_request_failed` 경고를 남겼다. 이후 `/api/health` 200/583ms와 `/health-check` SHA를 일시 확인했으나, 스캔 뒤 health 및 단일 종목 DB GET이 30~60초 후 504를 반환했다. 배포 window·DB 부하와 스캔 영향을 분리하지 못해 운영 health 원인은 미확정이며 OCI journal 접근이 필요하다.
-- 상태: OBSERVING (코드 배포 및 결과 조건 parity 확인; 조기 중단 성과는 limit 미도달로 미측정)
-- 남은 위험: limit 도달 이후 생략한 종목의 API 실패/데이터 부족은 카운트하지 않는다. 현재 100건 표본은 result limit에 도달하지 않았고 지연이 기존 단일 관측보다 컸으며 작업 중 배포/캐시 warm이 겹쳐 개선률을 주장할 수 없다. 운영 health/DB timeout을 조사하고, 안정된 deployment window에 limit=30/100 비교 및 반복 표본을 확보한다.
+- 운영 관측(2026-12-07, US limit=30, run #1797 배포 완료 후): HTTP 202 이후 19.472초에 30개 결과 완료. 4,820 유니버스 중 690 후보까지 검사, analyzed 75, `resultLimitReached=true`, `allCandidatesScanned=false`. 74건 KIS fetch/11.526초, daily query 1.015초, candidate selection 4.876초, RVOL 미달 615, KIS 오류·60분 stale·부족 0. 반환 30/30 모두 일봉 RVOL≥2 및 최신 완료 60분 close≥EMA10, 점수 역전/mismatch 0. 실행 중 배포 겹침은 없었다. 단일 MSFT DB GET 및 후속 health는 HTTP 200, health 412ms.
+- 상태: OBSERVING (결과 상한 조기 중단·limit=30 필터 parity 운영 확인; 동일 조건 기준선 대비 개선률 미확정)
+- 남은 위험: limit 도달 이후 생략한 종목의 API 실패/데이터 부족은 카운트하지 않는다. limit=100 표본은 상한 미도달 및 배포/cache warm 중첩으로 비교 기준으로 쓰지 않는다. limit=30 반복 측정으로 요청 수·전체 시간 변동 범위를 확인하고, 필요하면 안정된 이전 동일 조건 계측과 비교해 성과를 갱신한다.
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 
 - 발견일: 2026-12-04
