@@ -358,7 +358,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/market-intelligence": "티커 통합 시장·공시 정보 조회",
     "/api/public/us-smallcap-shares": "미국 보통주 시총·발행주식 수 조회",
     "/api/scan/daytrade": "활성 보통주 중 완료 일봉 RVOL≥2 및 최신 완료 60분봉 종가≥EMA(10) 후보 조회. 일봉 EMA·양봉·OBV·ADL은 설명용 진단입니다. limit=1은 동기 조회하고 limit=2..100은 DB job 상태와 advisory lock을 사용하는 백그라운드 전체 검색으로 HTTP 202 SCANNING을 반환할 수 있습니다. 같은 URL을 반복 호출하면 완료 결과를 받습니다. KR 응답은 시총 스냅샷 coverage 진단을 포함합니다.",
-    "/api/scan/intraday-rvol-ema10": "국내·미국 활성 보통주 중 일봉 RVOL 2 이상·완성 60분봉 종가 EMA10 이상인 후보를 일봉 RVOL 내림차순으로 조회",
+    "/api/scan/intraday-rvol-ema10": "별칭: RVOL2 60분 EMA10 스캐너. 일봉 RVOL 2 이상이며 최신 완료 60분봉 종가가 EMA10 이상인 국내·미국 활성 보통주 후보 조회",
     "/api/scan/kr-accumulation": "국내 매집 후보 조회",
     "/api/scan/kr-bollinger-rebound-ema9-rvol-avg": "국내 EMA9·RVOL 볼린저 반등 후보",
     "/api/scan/kr-bollinger-rebound-rvol": "국내 RVOL 볼린저 반등 후보",
