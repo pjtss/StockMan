@@ -14,15 +14,18 @@
 - KIS 공식 Open Trading API 예제의 해외 분봉 `NREC` 최대 120건과 현행 요청 계약은 유지한다: [해외주식 분봉 조회 예제](https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/overseas_stock/inquire_time_itemchartprice/inquire_time_itemchartprice.py).
 
 ### 다음 개선
-- 전체 배포 게이트를 통과시키고 운영 배포 뒤 동일 limit에서 KIS 요청 수·60분 fetch·전체 시간을 기록한다. 필터 parity가 유지되면서 이득이 측정되면 운영 수치로 갱신한다.
+- push된 코드의 OCI Deploy run #47726250346은 조회 시각 2026-12-07 01:06 UTC에도 `Verify deployment` 단계가 `in_progress`로 유지되고, GitHub API의 run `updated_at`은 01:01:31 UTC 이후 바뀌지 않았다. SSH 업로드·Activate 단계에는 진입하지 않아 변경 배포는 아직 확인되지 않았다. 운영 `/api/health`는 HTTP 200/status `ok`였지만 기존 운영 상태의 health이며 신규 SHA 적용 근거로 사용하지 않는다.
+- 운영 공개 API `GET /api/scan/intraday-rvol-ema10?limit=1` 및 `limit=100`은 각각 HTTP 200, 약 21초, 0 결과였다. 두 응답 모두 US coverage 323, KR 0이었고 필터는 일봉 RVOL≥2 및 최신 완료 60분 종가≥EMA10으로 일치했다. 이 endpoint는 KIS 호출 계측치를 공개하지 않아 이번 변경의 KIS fetch 절감/시간 개선은 미측정이다.
+- 후속: Actions run이 종료되면 성공 시 새 SHA와 health를 확인하고, 운영 계측을 확보할 수 있을 때 동일 후보에서 호출 수·시간·결과 parity를 비교한다. 게이트가 계속 정체되거나 실패하면 Actions run 원인과 복구 절차를 별도 기록한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-07-002
 - 성과 판정: UNMEASURED
-- 근거: 집중 회귀 테스트에서 limit 조기 종료 동작은 확인했지만, 변경 후 전체 배포 검증 및 운영 성능은 아직 측정하지 않았다.
+- 근거: 로컬 `npm run deploy:verify`는 통과하고 push했지만 OCI run #47726250346이 Verify deployment에서 장기 실행 상태라 신규 SHA 운영 반영은 확인되지 않았다. 운영 API 호출은 후보 0건이며 호출량 계측이 없어 개선폭을 측정하지 못했다.
 
 ### 커밋·푸시·배포
-- 미실행: 전체 검증과 OCI 배포 run 및 운영 health/SHA 확인 후 기록한다.
+- 코드 커밋 `cb9ff16f` (`perf(daytrade): stop KIS fetch at result limit`) 및 문서 동기화 커밋 `0c50b157`을 `oci`에 순차 push했다. 작업 전 의존성 감사 0 취약점, `npm run deploy:verify`(319 test files passed/1 skipped, 1,915 tests passed/3 skipped, Node export test 1 pass, typecheck/build/standalone/Chrome/docs/security/API/KIS/auth/cron 게이트) 통과.
+- OCI Deploy run [#47726250346](https://github.com/pjtss/StockMan/actions/runs/47726250346): 확인 시점 `in_progress`, `Verify deployment` 단계. 패키징·업로드·Activate 미실행. 로컬 `git diff --check` 통과, push 후 작업트리 clean.
 
 ## [2026-12-07] 미국 일봉 run schema 진단 보강
 
