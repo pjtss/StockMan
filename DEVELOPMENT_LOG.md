@@ -14,18 +14,23 @@
 - KIS 공식 Open Trading API 예제의 해외 분봉 `NREC` 최대 120건과 현행 요청 계약은 유지한다: [해외주식 분봉 조회 예제](https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/overseas_stock/inquire_time_itemchartprice/inquire_time_itemchartprice.py).
 
 ### 다음 개선
-- push된 코드의 OCI Deploy run #47726250346은 조회 시각 2026-12-07 01:06 UTC에도 `Verify deployment` 단계가 `in_progress`로 유지되고, GitHub API의 run `updated_at`은 01:01:31 UTC 이후 바뀌지 않았다. SSH 업로드·Activate 단계에는 진입하지 않아 변경 배포는 아직 확인되지 않았다. 운영 `/api/health`는 HTTP 200/status `ok`였지만 기존 운영 상태의 health이며 신규 SHA 적용 근거로 사용하지 않는다.
-- 운영 공개 API `GET /api/scan/intraday-rvol-ema10?limit=1` 및 `limit=100`은 각각 HTTP 200, 약 21초, 0 결과였다. 두 응답 모두 US coverage 323, KR 0이었고 필터는 일봉 RVOL≥2 및 최신 완료 60분 종가≥EMA10으로 일치했다. 이 endpoint는 KIS 호출 계측치를 공개하지 않아 이번 변경의 KIS fetch 절감/시간 개선은 미측정이다.
-- 후속: Actions run이 종료되면 성공 시 새 SHA와 health를 확인하고, 운영 계측을 확보할 수 있을 때 동일 후보에서 호출 수·시간·결과 parity를 비교한다. 게이트가 계속 정체되거나 실패하면 Actions run 원인과 복구 절차를 별도 기록한다.
-
+- 후속 재확인(2026-12-07 01:57 UTC): GitHub Actions API에서 Deploy OCI run #47726889637/#1796의 `success`를 확인했다. 운영 `/api/health`는 HTTP 200/status `ok`(521ms), `/health-check`는 SHA `782b1bf074e44d69ac33b19cdba85fb07bdf2fcc`를 반환해 `origin/oci`와 일치했다. 로그의 앞선 “Verify deployment 장기 실행/신규 SHA 미확인”은 이 결과로 대체한다.
+- 추가 검토: 현재 문서 diff는 이 단타 실행 관측과 오류·개선 기록 및 생성 매뉴얼 동기화에 한정된다. 사용자 데이터, API 인증 경계, 외부 입력 처리, DB schema와 비밀정보 출력은 바뀌지 않으며 diff에서 비밀값 노출은 발견되지 않았다. 기존 `npm run docs:check` 및 `npm run deploy:verify` 전체 게이트 통과와 이번 `git diff --check`를 확인했다.
+- 이번 운영 health는 회복 상태를 보여 기존 OCI 접근 질문의 후속 조치는 불필요하다. 다음 계측은 별도 배포·cache warm과 겹치지 않는 시점에 limit=30으로 수행한다.
+- OCI Deploy run #47726250346 (1795)은 성공했고 코드 SHA `cb9ff16f`를 포함한 `0c50b157`을 활성화했다. 문서 상태 갱신 commit `782b1bf0`의 run #47726889637 (1796)도 성공했으며 `/health-check`는 SHA `782b1bf074e44d69ac33b19cdba85fb07bdf2fcc`, `/api/health`는 HTTP 200/status `ok`(responseTimeMs 583)를 반환했다.
+- 올바른 기능 경로 `GET /api/scan/daytrade?market=US&limit=100` 운영 실행은 202 비동기 응답 후 완료까지 295,011ms였다. universe/후보 검사 4,820/4,820, analyzed 238, 60분 KIS fetch 238건(집계 211,929ms), 일봉 상세 query 18,282ms, 후보 selection SQL 32,304ms, 결과 99, `allCandidatesScanned=true`, `resultLimitReached=false`, `PARTIAL`; 60분 부족 7, stale 6, KIS 오류 0이었다. 99개 전부 일봉 RVOL≥2 및 최신 완료 60분봉 close≥EMA10이며 두 조건 mismatch 0이다. 결과 상한에 닿지 않아 이번 100건 실행에서 조기 중단으로 절감한 요청은 없다.
+- 100건 실행 전 운영 `/api/scan/intraday-rvol-ema10`은 HTTP 504였으나 별도 API라 단타 성능 측정에는 사용하지 않는다. 단타 실행 중 Deploy OCI #1796의 activation/cache warm이 겹쳤고 Nginx canonical HTTPS health probe도 `canonical_https_health_request_failed` 경고를 남겼다. 배포 후 `/api/health`는 잠시 200이었지만 이후 health와 단일 MSFT 일봉 DB GET은 각각 45~60초/30초 뒤 504, `/`는 200이었다. 서버 journal/DB 로그 접근이 없어 원인은 미확정이며, 동시 배포·캐시 warm 및 DB 부하를 분리할 수 없다. 추가 대량 운영 스캔은 중단했다.
+- 후속: 운영 health/DB read가 안정화되고 읽기 전용 OCI journal 접근이 가능해지면 activation 경고와 DB 응답 지연 원인을 확인한다. 그 뒤 별도 배포 window에서 limit=30을 한 번 계측해 결과 상한 도달 여부·KIS 요청 절감·동일 필터 parity를 비교한다. 현재 100건 결과만으로 조기 중단 성과를 주장하지 않는다.
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-07-002
 - 성과 판정: UNMEASURED
-- 근거: 로컬 `npm run deploy:verify`는 통과하고 push했지만 OCI run #47726250346이 Verify deployment에서 장기 실행 상태라 신규 SHA 운영 반영은 확인되지 않았다. 운영 API 호출은 후보 0건이며 호출량 계측이 없어 개선폭을 측정하지 못했다.
+- 근거: OCI runs #1795/#1796 성공 후 운영 SHA `782b1bf074e44d69ac33b19cdba85fb07bdf2fcc`가 적용됐다. US limit=100 실행은 4,820 후보 전수검사에서 99개 결과로 끝나 result limit에 도달하지 않았다. 반환 필터 mismatch는 0이나 이 실행에서 조기 중단 절감량은 측정되지 않았다.
 
 ### 커밋·푸시·배포
 - 코드 커밋 `cb9ff16f` (`perf(daytrade): stop KIS fetch at result limit`) 및 문서 동기화 커밋 `0c50b157`을 `oci`에 순차 push했다. 작업 전 의존성 감사 0 취약점, `npm run deploy:verify`(319 test files passed/1 skipped, 1,915 tests passed/3 skipped, Node export test 1 pass, typecheck/build/standalone/Chrome/docs/security/API/KIS/auth/cron 게이트) 통과.
-- OCI Deploy run [#47726250346](https://github.com/pjtss/StockMan/actions/runs/47726250346): 확인 시점 `in_progress`, `Verify deployment` 단계. 패키징·업로드·Activate 미실행. 로컬 `git diff --check` 통과, push 후 작업트리 clean.
+- OCI Deploy run [#47726250346](https://github.com/pjtss/StockMan/actions/runs/47726250346): `success`, 코드 SHA `0c50b157` 활성화. 후속 문서 run [#47726889637](https://github.com/pjtss/StockMan/actions/runs/47726889637): `success`, 운영 `/health-check` SHA `782b1bf074e44d69ac33b19cdba85fb07bdf2fcc` 및 `/api/health` HTTP 200/status `ok` 확인.
+- 이번 추가 운영 기록 변경은 검증된 `limit=100` 계측과 health/배포 상태만 문서화한다. `npm run docs:check`, `npm run deploy:verify` 및 diff 보안 영향 검토 결과는 위 로그의 최신 후속 재확인 항목을 참조한다. 문서가 실제 관측을 과장하지 않도록 CI-2026-12-07-002 성과는 `UNMEASURED`로 유지한다.
+- 이번 기록 변경 배포 상태: 미실행 (문서 게이트 재실행 및 변경 파일 커밋 전).
 
 ## [2026-12-07] 미국 일봉 run schema 진단 보강
 

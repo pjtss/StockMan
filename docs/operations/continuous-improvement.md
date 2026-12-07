@@ -94,14 +94,15 @@ ID:
 - 영역/API: `GET /api/scan/daytrade?market=KR|US&limit=1..100`
 - 문제와 사용자 영향: KIS 60분봉 응답을 후보 묶음 단위로 전부 기다린 후에 결과 상한을 확인한다. 묶음 일부로 limit을 달성 가능한 경우에도 남은 read-only API 요청이 전체 지연과 KIS 호출량을 늘릴 수 있다.
 - 근본 원인: score 내림차순으로 정렬된 일봉 후보를 KIS batch 전체에 제출한 뒤 batch 응답을 모두 평가했으며, resultLimit 조건은 batch 처리 후에만 검사했다.
-- 우선순위와 이유: 높음. 외부 API round trip은 현재 스캔의 지배적 지연(기존 limit100에서 49.65초)이며 불필요 호출을 제거하면 응답과 KIS 부하를 함께 줄일 수 있다.
+- 우선순위와 이유: 높음. 외부 API round trip은 기존 단일 limit100 관측에서 지배적 지연(49.65초)이었고, 불필요 호출을 제거하면 결과 상한에 빨리 도달하는 실행에서 응답과 KIS 부하를 함께 줄일 수 있다.
 - 수용 기준: score 내림차순은 보존한다. KIS 60분봉은 최대 10건씩 가져오고 결과 limit을 채우는 첫 조건 통과 시 남은 요청·후속 후보를 건너뛴다. 통과 조건 `daily RVOL >= 2`와 `latest completed 60m close >= EMA(10)`, fail-closed 동작, 결과 limit, 반환 점수 순서를 유지한다. 결과·요청 계측 parity를 운영에서 확인한다.
 - 수정할 코드·문서·테스트: `lib/multi-timeframe-recommendations.ts`, 관련 테스트, `docs/DAYTRADE_DETECTION_DESIGN.md`, 공개 매뉴얼, `DEVELOPMENT_LOG.md`.
-- 재발 자동 감지 방법: limit=1 첫 score 후보가 통과하면 KIS GET 한 건만 발생하고, 그 후보가 EMA10 실패 또는 API 실패일 때 다음 score 후보를 계속 평가함을 회귀 검증한다. 운영 `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, 전체 duration 및 반환 결과 조건 mismatch를 확인한다.
+- 재발 자동 감지 방법: limit=1 첫 score 후보가 통과하면 KIS GET 한 건만 발생하고, 그 후보가 EMA10 실패 또는 API 실패일 때 다음 후보를 계속 평가함을 회귀 검증한다. 운영 `sixtyMinuteCandidateFetchCount`, `sixtyMinuteFetchDurationMs`, 전체 duration 및 반환 결과 조건 mismatch를 확인한다.
 - 배포 후 비교할 지표: 같은 market·limit의 qualified 수와 전체 소요시간, KIS 60분 후보 요청 수·실패·지연, 반환 후보 조건·점수순서, health 및 운영 SHA.
-- 상태: IMPLEMENTED (집중 테스트 통과; 전체 게이트·배포·운영 수치 검증 대기)
-- 남은 위험: limit 도달 이후 생략한 종목의 API 실패/데이터 부족은 카운트하지 않는다. 이는 요청 limit이 충족된 뒤이며 결과 조건에는 영향이 없어야 한다. 단일 실행 시간은 KIS 및 네트워크 부하에 따라 달라질 수 있으므로 요청 건수와 조건 parity를 함께 비교한다.
-
+- 운영 관측(2026-12-07, US limit=100): OCI run #1795/#1796 성공 및 SHA 적용 후 4,820 후보 전수검사, 238건 KIS fetch, 99개 결과, 두 filter mismatch 0. `resultLimitReached=false`라 조기 중단 효과를 이 실행에서 측정하지 못했다. 총 295.011초(일봉 상세 query 18.282초, 후보 selection SQL 32.304초, KIS fetch 집계 211.929초), `PARTIAL`(60분봉 부족 7, stale 6, KIS 실패 0). 스캔 중 두 번째 activation/cache warm이 겹쳤다.
+- 운영 health 후속: activation Nginx probe는 `canonical_https_health_request_failed` 경고를 남겼다. 이후 `/api/health` 200/583ms와 `/health-check` SHA를 일시 확인했으나, 스캔 뒤 health 및 단일 종목 DB GET이 30~60초 후 504를 반환했다. 배포 window·DB 부하와 스캔 영향을 분리하지 못해 운영 health 원인은 미확정이며 OCI journal 접근이 필요하다.
+- 상태: OBSERVING (코드 배포 및 결과 조건 parity 확인; 조기 중단 성과는 limit 미도달로 미측정)
+- 남은 위험: limit 도달 이후 생략한 종목의 API 실패/데이터 부족은 카운트하지 않는다. 현재 100건 표본은 result limit에 도달하지 않았고 지연이 기존 단일 관측보다 컸으며 작업 중 배포/캐시 warm이 겹쳐 개선률을 주장할 수 없다. 운영 health/DB timeout을 조사하고, 안정된 deployment window에 limit=30/100 비교 및 반복 표본을 확보한다.
 ### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
 
 - 발견일: 2026-12-04
