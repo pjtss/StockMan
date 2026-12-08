@@ -7,15 +7,15 @@
 - 발견일: 2026-12-08
 - 영역/API: `lib/us-daily-price-cache-warm.ts`, `lib/us-daily-price-cache.ts`, `/api/debug/us-daily-cache-status`
 - 문제와 사용자 영향: 미국 전수 일봉 캐시 갱신이 약 4,820종목에서 42분 38초 걸려 시간당 cron 주기와 운영 window에 여유가 부족하다.
-- 근본 원인: 기존 기본 worker 4개가 KIS 공통 요청 throttle보다 낮은 병렬도였고, 재시도 row를 종목마다 선형 탐색했다. 저장 경로는 4,820종목 × 최대 100봉 conflict 처리를 실행했으며, 기존 실행에는 구간별 latency 분포가 없어 효과 비교가 제한됐다.
+- 근본 원인: 기준선은 기록된 실행시간만으로 지배 병목이 특정되지 않았다. 기본 worker를 6으로 올린 첫 운영 검증 run `477260`은 2026-12-08 00:44:34Z 시작 후 2시간 동안 완료 요약을 남기지 못하고 `AUTOMATION_RUN_STALE`로 종료됐다. 시장별 최신봉 coverage는 모두 100%였고 마지막 캐시 fetch 갱신은 01:08Z였으나, 종료 summary가 없어 worker 6이 정체를 유발했는지 또는 후속 단계의 독립 장애인지 입증하지 못했다. 진단 로그 API도 timeout됐다.
 - 우선순위와 이유: 높음. 긴 실행은 다음 예약·배포 activation과 겹칠 수 있고, 처리 지연이 누락 복구 시간을 늘린다.
 - 측정 근거: 2026-12-07 운영 run 4,820/4,820 성공, 실패 0, 응답 봉 저장 처리 481,423, 신규/변경 9,945, duration 42분 38초. 기준선 concurrency는 4이며 per-instrument latency 미계측.
 - 목표 및 수용 기준: 같은 규모 전체 일봉 갱신에서 실패 0과 NAS/NYS/AMS 최신일 coverage 각 100%를 유지하며 30분 이내 완료(최소 29.6% 개선). 종목 수·변경 행 수·timeframe이 다른 실행은 동등 비교에서 제외한다.
-- 수정 범위: 기본 worker concurrency를 6으로 조정하고 상한 8 및 KIS 공통 throttle을 보존한다. retry row 조회를 O(1) Map으로 바꾸고, 변경되지 않은 과거 봉의 no-op UPDATE를 억제한다. run summary에 fetch/save p50·p95 duration을 기록한다.
+- 수정 범위: 미계측 상태에서 적용했던 기본 worker 6은 검증 run stale로 baseline 4로 원복한다. 상한 8 및 KIS 공통 throttle은 보존한다. retry row 조회는 O(1) Map으로 유지하고 run summary에 fetch/save p50·p95 duration을 기록해 다음 실행에서 병목을 분리한다.
 - 재발 자동 감지 방법: worker concurrency·run duration·fetch/save p50/p95·success/failure·실제 변경 row·거래소별 latest-date coverage를 다음 전수 실행에서 비교한다. 동일 범위 기준 30분 초과 또는 실패/coverage 저하는 목표 미달로 보고한다.
 - 배포 후 비교할 지표: 전수 run wall duration, 종목 수, timeframe, 신규/변경 rows, fetch/save p50·p95, rate-limit/retry, DB pool 대기, 시장별 latest-date coverage.
 - 상태: OBSERVING
-- 남은 위험: 6 worker 변경과 no-op UPDATE 회피의 실제 production 처리시간은 다음 동일 범위 전수 실행으로 검증해야 한다. concurrency를 더 높이면 KIS rate limit 또는 DB pool 경합이 늘 수 있다. 30분 목표 달성 전에는 목표 미달로 유지한다.
+- 남은 위험: run `477260`은 2시간 후 stale로 종료됐고 latency p50/p95와 실패 summary는 확보되지 않았다. 원인 확인 전 새 수동 전수 실행이나 concurrency 상향은 보류한다. 30분 목표 달성 전에는 목표 미달로 유지한다.
 
 ## 개선 루프
 

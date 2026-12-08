@@ -14,7 +14,7 @@ export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = fals
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
 }
 
-const DEFAULT_US_DAILY_WARM_CONCURRENCY = 6;
+const DEFAULT_US_DAILY_WARM_CONCURRENCY = 4;
 
 export function resolveUsDailyWarmConcurrency(requested?: number) {
   return Math.max(1, Math.min(Math.floor(requested ?? DEFAULT_US_DAILY_WARM_CONCURRENCY), 8));

@@ -14,8 +14,8 @@ describe("US daily cache warm eligibility", () => {
     expect(buildUsWarmEligibilitySql("u", true)).toContain("u.daily_active = true");
   });
 
-  it("defaults to six workers and keeps the configured ceiling at eight", () => {
-    expect(resolveUsDailyWarmConcurrency()).toBe(6);
+  it("defaults to the baseline four workers and keeps the configured ceiling at eight", () => {
+    expect(resolveUsDailyWarmConcurrency()).toBe(4);
     expect(resolveUsDailyWarmConcurrency(10)).toBe(8);
     expect(resolveUsDailyWarmConcurrency(0)).toBe(1);
   });

@@ -57,6 +57,6 @@
 
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
-- **1차 변경**: 기본 worker concurrency를 4에서 6으로 상향한다. KIS 공통 throttle의 요청 시작 간격·10 in-flight 제한은 그대로 두고, worker 상한 8도 유지한다. 현재 retry lookup의 종목별 선형 탐색은 키 Map으로 바꿔 대상 규모가 커져도 반복 비교를 피한다. fetch 및 save 구간 duration의 p50/p95를 automation run 요약에 추가한다. 이 값은 종목별 latency 분포이며 병렬 구간에서는 합계가 실제 경과시간보다 커질 수 있으므로 run `durationMs`와 구별한다. 변경되지 않은 과거 봉은 conflict UPDATE를 생략한다.
+- **1차 변경 및 운영 결과**: 기본 worker concurrency를 4에서 6으로 올렸으나, 첫 운영 수동 run `477260`은 00:44:34Z 시작 후 2시간 동안 완료되지 않아 02:45:01Z `FAILED/AUTOMATION_RUN_STALE`로 종료됐다. AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671의 2026-12-07 최신일 coverage는 확인했지만 completion summary의 종목 수·실패 수·stage p50/p95는 기록되지 않았다. 마지막 시장별 `latestFetchedAt`은 01:07:30–01:08:31Z였고, 원인 확인 전 기본 concurrency는 4로 되돌린다. retry lookup Map과 다음 실행용 fetch/save p50/p95 진단은 유지한다.
 - **판정**: 배포 후 동일한 종목 수와 완료 상태를 갖춘 다음 전수 실행을 측정한다. 30분 이내, 실패 0, 거래소별 eligible 최신일 coverage 100%를 모두 만족해야 목표를 달성한 것으로 본다. 요청량이 다른 실행은 목표 달성 근거로 계산하지 않는다.
-- **후속 조정**: 30분을 넘으면 fetch/save p50·p95와 rate-limit 재시도, DB pool 대기를 대조한다. KIS 오류/재시도가 증가하거나 data coverage가 낮아지면 concurrency를 원복한다. 개선 목표 확인 전 timer 주기와 DB 무결성 검증은 낮추지 않는다.
+- **후속 조정**: production run이 `AUTOMATION_RUN_STALE`로 종료됐지만 원인 로그를 확보하지 못했다. 새 동일 범위 refresh는 이 stale run의 운영 원인을 확인한 뒤 진행한다. 다음 완료 run에서 fetch/save p50·p95와 rate-limit 재시도, DB pool 대기를 대조하고 30분 목표와 비교한다. worker concurrency는 측정 근거 없이는 다시 올리지 않으며 timer 주기와 DB 무결성 검증은 낮추지 않는다.
