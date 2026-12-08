@@ -27,25 +27,51 @@ export function durationPercentile(samples: number[], percentile: number) {
 }
 
 let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
+let activeWarmHeartbeat: ReturnType<typeof setInterval> | null = null;
+let activeWarmReportProgress: (() => void) | null = null;
 
-export type WarmProgress = { stage: "planning" | "fetch_save" | "followups" | "coverage"; processedCount: number; totalCount: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
+export type WarmProgress = { stage: "planning" | "fetch_save" | "followups" | "coverage"; planningPhase?: "scope" | "retries" | "stale_scan" | "underfilled_scan" | "ready"; processedCount: number; totalCount: number; inFlightCount?: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
 type WarmOptions = { concurrency?: number; onProgress?: (progress: WarmProgress) => void; timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean };
 async function executeWarm(options: WarmOptions = {}) {
   const startedAt = new Date().toISOString();
   const progressStarted = Date.now();
-  const reportStage = (stage: WarmProgress["stage"], processedCount = 0, totalCount = 0) => options.onProgress?.({ stage, processedCount, totalCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, elapsedMs: Date.now() - progressStarted, etaMs: processedCount ? Math.round((Date.now() - progressStarted) / processedCount * Math.max(0, totalCount - processedCount)) : null });
+  let currentStage: WarmProgress["stage"] = "planning";
+  let currentPlanningPhase: WarmProgress["planningPhase"] = "scope";
+  let processedCount = 0;
+  let inFlightCount = 0;
+  let currentTotalCount = 0;
+  let fetchSaveStartedAt: number | null = null;
+  const reportStage = (stage: WarmProgress["stage"], processed = processedCount, totalCount = 0, planningPhase = currentPlanningPhase) => {
+    if (stage === "fetch_save" && fetchSaveStartedAt == null) fetchSaveStartedAt = Date.now();
+    currentStage = stage;
+    currentPlanningPhase = planningPhase;
+    const fetchElapsedMs = Date.now() - (fetchSaveStartedAt ?? progressStarted);
+    options.onProgress?.({ stage, planningPhase, processedCount: processed, totalCount, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, elapsedMs: Date.now() - progressStarted, etaMs: processed ? Math.round(fetchElapsedMs / processed * Math.max(0, totalCount - processed)) : null });
+  };
   let successCount = 0;
   let candleCount = 0;
   const failures: Array<{ market: string; code: string; error: string }> = [];
+  activeWarmReportProgress = () => reportStage(currentStage, processedCount, currentTotalCount, currentPlanningPhase);
+  activeWarmHeartbeat = setInterval(() => activeWarmReportProgress?.(), 30_000);
+  activeWarmHeartbeat.unref?.();
   reportStage("planning");
+  const planningStarted = performance.now();
+  const planningDurations: Record<string, number> = {};
+  let phaseStarted = performance.now();
   const universe = await loadStoredUsInstrumentScopes();
   const instruments = universe.scopes;
+  currentTotalCount = instruments.length;
+  planningDurations.scopeLoadDurationMs = Math.round(performance.now() - phaseStarted);
   // The current-day candle is partial during market hours, so refresh it
   // The current-day candle is partial during market hours. Keep the daily
   // lane frequent, while the completed weekly/monthly lanes stay bounded.
   // 주봉은 1일, 월봉은 7일 주기로 KIS 원본을 독립 적재한다.
   const freshness = { D: 60 * 60 * 1000, W: 24 * 60 * 60 * 1000, M: 7 * 24 * 60 * 60 * 1000 } as const;
+  currentPlanningPhase = "retries";
+  reportStage("planning", 0, instruments.length, currentPlanningPhase);
+  phaseStarted = performance.now();
   const retryRows = await loadDueCandleCacheRetries(instruments);
+  planningDurations.retryLookupDurationMs = Math.round(performance.now() - phaseStarted);
   const retryKeys = new Set(retryRows.map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}`));
   const retryRowsByKey = new Map(retryRows.map((row) => [`${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}`, row]));
   const retryTimeframes = new Set(retryRows.map((row) => row.timeframe));
@@ -53,10 +79,13 @@ async function executeWarm(options: WarmOptions = {}) {
   const timeframes = options.timeframes ? allTimeframes.filter((timeframe) => options.timeframes?.includes(timeframe)) : allTimeframes;
   const staleKeysByTimeframe = new Map<keyof typeof freshness, Set<string>>();
   const dailyGapKeys = new Set<string>();
+  currentPlanningPhase = "stale_scan";
+  reportStage("planning", 0, instruments.length, currentPlanningPhase);
+  phaseStarted = performance.now();
   // The refresh indexes support these three bounded scans. Keep the lanes
   // sequential to respect the upstream quota, but determine all due sets in
   // parallel so DB planning does not add latency before the first request.
-  await Promise.all(timeframes.map(async (timeframe) => {
+  await Promise.all((options.force ? [] : timeframes).map(async (timeframe) => {
     const latestTable = timeframe === "D" ? "us_latest_daily_candles" : "us_instrument_universe_candles";
     const timeframeFilter = timeframe === "D" ? "" : ` AND c.timeframe = '${timeframe}'`;
     const stale = await getDb().execute(sql.raw(timeframe === "D" ? `SELECT u.market, u.code,
@@ -87,12 +116,16 @@ async function executeWarm(options: WarmOptions = {}) {
     }
     staleKeysByTimeframe.set(timeframe, keys);
   }));
+  planningDurations.staleScanDurationMs = Math.round(performance.now() - phaseStarted);
   const dueTimeframes = options.force ? [...timeframes] : timeframes.filter((timeframe) => (staleKeysByTimeframe.get(timeframe)?.size ?? 0) > 0 || retryTimeframes.has(timeframe));
   // A global MAX(fetched_at) cannot prove that every ticker has enough
   // history. Backfill only symbols whose daily cache is below the scanner's
   // minimum history, even when the normal daily timeframe is not due yet.
   const underfilledDaily = new Set<string>();
-  const underfilled = timeframes.includes("D") ? await getDb().execute(sql`SELECT u.market, u.code
+  currentPlanningPhase = "underfilled_scan";
+  reportStage("planning", 0, instruments.length, currentPlanningPhase);
+  phaseStarted = performance.now();
+  const underfilled = !options.force && timeframes.includes("D") ? await getDb().execute(sql`SELECT u.market, u.code
     FROM us_common_stock_universe u
     WHERE ${sql.raw(buildUsWarmEligibilitySql("u"))}
       AND (
@@ -113,6 +146,9 @@ async function executeWarm(options: WarmOptions = {}) {
         )
       )`) : { rows: [] };
   for (const row of underfilled.rows as Array<{ market: string; code: string }>) underfilledDaily.add(`${String(row.market).toUpperCase()}:${String(row.code).toUpperCase()}`);
+  planningDurations.underfilledLookupDurationMs = Math.round(performance.now() - phaseStarted);
+  planningDurations.planningDurationMs = Math.round(performance.now() - planningStarted);
+  reportStage("planning", 0, instruments.length, "ready");
   const concurrency = resolveUsDailyWarmConcurrency(options.concurrency);
   if (timeframes.includes("D") && underfilledDaily.size && !dueTimeframes.includes("D")) dueTimeframes.push("D");
   let dailySuccessCount = 0;
@@ -122,7 +158,6 @@ async function executeWarm(options: WarmOptions = {}) {
   let fetchDurationMs = 0;
   const fetchDurationsMs: number[] = [];
   const dbWriteDurationsMs: number[] = [];
-  let processedCount = 0;
   reportStage("fetch_save", 0, instruments.length);
   const laneConcurrency: Record<keyof typeof freshness, number> = {
     D: concurrency,
@@ -148,6 +183,8 @@ async function executeWarm(options: WarmOptions = {}) {
       if (!item) return;
       const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
       const claimedRetry = retryRowsByKey.get(`${key}:${timeframe}`);
+      inFlightCount += 1;
+      reportStage("fetch_save", processedCount, instruments.length);
       try {
         const fetchStartedAt = performance.now();
         const response = await fetchUsDailyPrice({ code: item.code, market: item.market, timeframe })
@@ -198,8 +235,10 @@ async function executeWarm(options: WarmOptions = {}) {
         catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
       }
       processedCount += 1;
+      inFlightCount = Math.max(0, inFlightCount - 1);
       const elapsedMs = Date.now() - progressStarted;
-      options.onProgress?.({ stage: "fetch_save", processedCount, totalCount: instruments.length, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(elapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
+      const fetchElapsedMs = Date.now() - (fetchSaveStartedAt ?? progressStarted);
+      options.onProgress?.({ stage: "fetch_save", processedCount, totalCount: instruments.length, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(fetchElapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
     }
     }
     await Promise.all(Array.from({ length: Math.min(laneConcurrency[timeframe], Math.max(1, laneItems.length)) }, worker));
@@ -264,6 +303,7 @@ async function executeWarm(options: WarmOptions = {}) {
     dbWriteDurationP50Ms: durationPercentile(dbWriteDurationsMs, 0.5),
     dbWriteDurationP95Ms: durationPercentile(dbWriteDurationsMs, 0.95),
     followupDurationMs,
+    ...planningDurations,
   };
   return { ok: universeAvailable && failures.length === 0, status: universeAvailable ? undefined : "FAILED", universeAvailable, universe: universe.universe, dueTimeframes, dailySuccessCount, dailyCoverage, dailyCoverageStatus: dailyCoverage.length ? "AVAILABLE" : "UNAVAILABLE", weeklyDerived, backfillDailyCount: underfilledDaily.size, skippedTimeframes: (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !dueTimeframes.includes(timeframe)), startedAt, completedAt, durationMs, durationSeconds: Number((durationMs / 1000).toFixed(2)), instrumentCount: instruments.length, concurrency, successCount, failureCount: failures.length, savedCandleCount: candleCount, discardedOrDuplicateCandleCount, ...metrics, failures, bollingerCache, goldenCrossCache };
 }
@@ -275,6 +315,11 @@ export function warmUsDailyPriceCache(options: WarmOptions = {}) {
   }).then((result) => {
     if (!result) throw new Error("US candle cache worker is already running");
     return result;
-  }).finally(() => { activeWarm = null; });
+  }).finally(() => {
+    if (activeWarmHeartbeat) clearInterval(activeWarmHeartbeat);
+    activeWarmHeartbeat = null;
+    activeWarmReportProgress = null;
+    activeWarm = null;
+  });
   return activeWarm;
 }

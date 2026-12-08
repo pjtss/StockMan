@@ -102,7 +102,7 @@ HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이�
 | `POST /api/events/collect` | JSON source key(`{source:"SEC_EDGAR", accession}` 또는 `{source:"RSS", provider, externalId}`)로 이미 저장된 원본 1건을 이벤트 ledger에 멱등 반영한다. | 임의 분석·이벤트 입력은 받지 않으며 공유 write rate limit, 최대 본문 4 KiB를 적용한다. |
 | `POST /api/kis/realtime/events` | KIS 실시간 webhook payload의 시장·종목·채널·거래 ID·값을 저장한다. | 인증 헤더는 요구하지 않는다. payload schema 검증, 최대 24 KiB, IP별 rate limit을 적용한다. |
 | `POST /api/public/daily-cache/refresh` | JSON `{market:"KR"|"US", timeframe:"D"|"W"|"M"}`로 국내/미국의 지정 봉 주기 캐시 갱신 작업을 접수한다. | 시장별 최소 1시간 간격, 운영 활성화 및 공용 분산 잠금 적용. HTTP 202의 `statusUrl`로 실행 상태를 확인한다. |
-| `GET /api/public/daily-cache/refresh/status?requestId=<UUID>` | POST로 접수한 작업의 상태를 확인한다. | 응답 요약에는 종목·저장·실패 카운터, 총 소요·fetch/save p50/p95, 제한된 NAS/NYS/AMS 집계 coverage와 진행 단계가 포함될 수 있다. 종목 코드, 오류 원문, 자격증명은 반환하지 않는다. |
+| `GET /api/public/daily-cache/refresh/status?requestId=<UUID>` | POST로 접수한 작업의 상태를 확인한다. | 응답 요약에는 종목·저장·실패 카운터, 총 소요·planning 구간·fetch/save p50/p95, 제한된 NAS/NYS/AMS 집계 coverage와 진행 단계가 포함될 수 있다. 진행 중 종목 수·in-flight 수·허용된 planning phase·heartbeat도 반환한다. 종목 코드, 오류 원문, SQL, 자격증명은 반환하지 않는다. |
 | `POST /api/public/daily-cache/kr/refresh` | 국내 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. 요청 접수는 202. |
 | `POST /api/public/daily-cache/us/refresh` | 미국 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. HTTP 202의 `requestId`·`statusUrl`로 단계·성능·coverage를 확인한다. |
 | `POST /api/screener/run` | 검증된 JSON 스크리너 조건을 실행하고 결과를 반환한다. | 입력 검증과 짧은 기간의 중복 실행/결과 캐시를 적용한다. |

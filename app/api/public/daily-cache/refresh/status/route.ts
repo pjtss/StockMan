@@ -10,7 +10,8 @@ function summaryMetrics(value: unknown) {
     "instrumentCount", "processedCount", "successCount", "failureCount", "dailySuccessCount",
     "dailySavedCandleCount", "savedCandleCount", "writtenCandleCount", "discardedOrDuplicateCandleCount",
     "durationMs", "durationSeconds", "concurrency", "fetchDurationMs", "fetchDurationP50Ms", "fetchDurationP95Ms",
-    "dbWriteDurationMs", "dbWriteDurationP50Ms", "dbWriteDurationP95Ms", "followupDurationMs", "dueTimeframes",
+    "dbWriteDurationMs", "dbWriteDurationP50Ms", "dbWriteDurationP95Ms", "followupDurationMs", "planningDurationMs",
+    "scopeLoadDurationMs", "retryLookupDurationMs", "staleScanDurationMs", "underfilledLookupDurationMs", "dueTimeframes",
   ]) {
     if (typeof source[key] === "number" && Number.isFinite(source[key])) metrics[key] = source[key];
   }
@@ -34,7 +35,8 @@ function summaryMetrics(value: unknown) {
     const item = progress as Record<string, unknown>;
     const safeProgress: Record<string, string | number> = {};
     if (typeof item.stage === "string" && ["starting", "planning", "fetch_save", "followups", "coverage"].includes(item.stage)) safeProgress.stage = item.stage;
-    for (const key of ["processedCount", "totalCount", "successCount", "failureCount", "savedCandleCount", "elapsedMs", "etaMs"]) {
+    if (typeof item.planningPhase === "string" && ["scope", "retries", "stale_scan", "underfilled_scan", "ready"].includes(item.planningPhase)) safeProgress.planningPhase = item.planningPhase;
+    for (const key of ["processedCount", "totalCount", "inFlightCount", "successCount", "failureCount", "savedCandleCount", "elapsedMs", "etaMs"]) {
       if (typeof item[key] === "number" && Number.isFinite(item[key])) safeProgress[key] = item[key] as number;
     }
     if (typeof item.heartbeatAt === "string" && !Number.isNaN(Date.parse(item.heartbeatAt))) safeProgress.heartbeatAt = new Date(item.heartbeatAt).toISOString();

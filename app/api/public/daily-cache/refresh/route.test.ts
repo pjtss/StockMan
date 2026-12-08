@@ -86,6 +86,8 @@ describe("manual candle cache refresh route", () => {
     const requestId = "123e4567-e89b-12d3-a456-426614174000";
     mocks.query.mockResolvedValue({ rows: [{ id: "9", status: "PARTIAL", started_at: "2026-12-01T00:00:00.000Z", finished_at: null, summary: {
       instrumentCount: 4, failureCount: 1, concurrency: 4, fetchDurationP50Ms: 125, dbWriteDurationP95Ms: 440,
+      planningDurationMs: 12_000, scopeLoadDurationMs: 9_000, internalSql: "SECRET SQL",
+      progress: { stage: "planning", planningPhase: "stale_scan", processedCount: 0, totalCount: 4, inFlightCount: 0, heartbeatAt: "2026-12-01T00:00:00.000Z", lastCode: "SECRET" },
       dailyCoverage: [
         { market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z", codes: ["SECRET"] },
         { market: "INVALID", eligibleCount: 1 },
@@ -96,8 +98,11 @@ describe("manual candle cache refresh route", () => {
     const body = await response.json();
     expect(body).toMatchObject({ ok: false, requestId, runId: 9, status: "PARTIAL", metrics: {
       instrumentCount: 4, failureCount: 1, concurrency: 4, fetchDurationP50Ms: 125, dbWriteDurationP95Ms: 440,
+      planningDurationMs: 12_000, scopeLoadDurationMs: 9_000,
+      progress: { stage: "planning", planningPhase: "stale_scan", processedCount: 0, totalCount: 4, inFlightCount: 0, heartbeatAt: "2026-12-01T00:00:00.000Z" },
       dailyCoverage: [{ market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z" }],
     } });
     expect(JSON.stringify(body)).not.toContain("SECRET");
+    expect(JSON.stringify(body)).not.toContain("internalSql");
   });
 });
