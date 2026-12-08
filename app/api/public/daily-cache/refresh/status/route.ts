@@ -16,8 +16,14 @@ function summaryMetrics(value: unknown) {
     if (typeof source[key] === "number" && Number.isFinite(source[key])) metrics[key] = source[key];
   }
   if (Array.isArray(source.dueTimeframes)) metrics.dueTimeframes = source.dueTimeframes.filter((value): value is string => typeof value === "string" && ["D", "W", "M"].includes(value));
-  if (Array.isArray(source.dailyCoverage)) {
-    metrics.dailyCoverage = source.dailyCoverage.slice(0, 3).flatMap((entry) => {
+  const coverageValue = source.dailyCoverage;
+  const coverageEntries = Array.isArray(coverageValue)
+    ? coverageValue
+    : coverageValue && typeof coverageValue === "object" && !Array.isArray(coverageValue) && Array.isArray((coverageValue as Record<string, unknown>).sample)
+      ? (coverageValue as { sample: unknown[] }).sample
+      : null;
+  if (coverageEntries) {
+    metrics.dailyCoverage = coverageEntries.slice(0, 3).flatMap((entry) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
       const item = entry as Record<string, unknown>;
       if (typeof item.market !== "string" || !["NAS", "NYS", "AMS"].includes(item.market)) return [];

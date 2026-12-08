@@ -88,10 +88,11 @@ describe("manual candle cache refresh route", () => {
       instrumentCount: 4, failureCount: 1, concurrency: 4, fetchDurationP50Ms: 125, dbWriteDurationP95Ms: 440,
       planningDurationMs: 12_000, scopeLoadDurationMs: 9_000, internalSql: "SECRET SQL",
       progress: { stage: "planning", planningPhase: "stale_scan", processedCount: 0, totalCount: 4, inFlightCount: 0, heartbeatAt: "2026-12-01T00:00:00.000Z", lastCode: "SECRET" },
-      dailyCoverage: [
+      dailyCoverage: { count: 3, sample: [
         { market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z", codes: ["SECRET"] },
+        { market: "NYS", eligibleCount: 2, cachedCount: 2, latestDateCount: 2, gapCount: 0, latestMarketDate: "20261201" },
         { market: "INVALID", eligibleCount: 1 },
-      ],
+      ] },
       failures: [{ code: "SECRET" }],
     } }] });
     const response = await GET(new Request(`https://example.test/api/public/daily-cache/refresh/status?requestId=${requestId}`));
@@ -100,7 +101,10 @@ describe("manual candle cache refresh route", () => {
       instrumentCount: 4, failureCount: 1, concurrency: 4, fetchDurationP50Ms: 125, dbWriteDurationP95Ms: 440,
       planningDurationMs: 12_000, scopeLoadDurationMs: 9_000,
       progress: { stage: "planning", planningPhase: "stale_scan", processedCount: 0, totalCount: 4, inFlightCount: 0, heartbeatAt: "2026-12-01T00:00:00.000Z" },
-      dailyCoverage: [{ market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z" }],
+      dailyCoverage: [
+        { market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z" },
+        { market: "NYS", eligibleCount: 2, cachedCount: 2, latestDateCount: 2, gapCount: 0, latestMarketDate: "20261201" },
+      ],
     } });
     expect(JSON.stringify(body)).not.toContain("SECRET");
     expect(JSON.stringify(body)).not.toContain("internalSql");
