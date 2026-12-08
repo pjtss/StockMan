@@ -8,20 +8,20 @@
 - 분석 문서는 로컬 RSS 기록 원칙에 따라 source archive에 보관한다. 종목별 warrant 조건, 현금 유입, 최대 기초주식, 승인·행사 조건과 조사 한계를 정규화했다.
 
 ### 검증
-- `npm ci --no-audit --no-fund` 통과(206 packages). `npm.cmd run docs:check` 통과(115 API routes, 65 public GET operations, 475 searchable docs, 36 entry points, 187 migrations). `INTRADAY_DETECTION_ENABLED=false npm.cmd run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, production build(55 static pages), standalone runtime `/charts` 및 참조 JS chunk 11개, Chrome desktop·390px mobile smoke, Vitest 319 files/1,915 passed/3 skipped/1 skipped file, Node test 1 passed, typecheck 및 docs/API/scope/KIS/auth/cron gates. 보안 검토: 보고서는 공개 SEC 문서와 기존 공개 종목 metadata만 참조하며 비밀정보·운영 데이터 변경 없음. `git diff --check` 최종 통과.
+- `npm ci --no-audit --no-fund` 통과(206 packages). `npm.cmd run docs:check` 통과(115 API routes, 65 public GET operations, 475 searchable docs, 36 entry points, 187 migrations). `INTRADAY_DETECTION_ENABLED=false npm.cmd run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, production build(55 static pages), standalone runtime `/charts` 및 참조 JS chunk 11개, Chrome desktop·390px mobile smoke, Vitest 319 files/1,915 passed/3 skipped/1 skipped file, Node test 1 passed, typecheck 및 docs/API/scope/KIS/auth/cron gates. `git diff --check` 통과. 보안 검토: 공개 SEC 자료와 프로젝트 공개 metadata만 참조했으며 secret·운영 데이터 변경 없음.
 
 ### 다음 개선
-- 배포 후 workflow, 운영 health, 적용 commit SHA를 확인한다. 월간 RSS 전수 조회와 공시일 시가총액은 이번 배포 범위에서 미확인이다.
+- 월간 RSS 전체 기간 조회를 재시도하고 공시일 historical market cap 및 IMNN 실제 종결·gross 수령액을 공식 자료로 확인한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-08-001
 - 성과 판정: PARTIAL
-- 근거: 문서 정규화와 최신 원격 기준의 전체 로컬 검증은 완료했으며, 운영 배포는 push-triggered workflow 실행 결과 확인 전이다.
+- 근거: 문서 정규화, 전체 로컬·원격 검증, `oci` 운영 배포 및 health 확인까지 완료했다. 월간 RSS 전수성 등 조사 coverage 한계는 남아 있다.
 - 재발 자동 감지: `docs:check` 문서·카탈로그 검증 및 `deploy:verify` 전체 빌드·테스트·standalone runtime 검증을 실행하고 workflow/health 결과를 대조한다.
-- 남은 위험: push-triggered workflow, 운영 적용 및 health 확인은 미완료다.
+- 남은 위험: 월간 RSS 전수성, 공시일 historical cap, IMNN 실제 종결 및 gross 수령액은 미확인이다.
 
 ### 커밋·푸시·배포
-- 미실행. 로컬 검증은 통과했고 이번 보고서 범위만 commit/push 예정이다. 자동 workflow 및 운영 health 결과 확인이 남아 있다.
+- 완료: report commit `2db48aa6`을 `oci`에 push했다. GitHub Actions Deploy OCI run [#1802](https://github.com/pjtss/StockMan/actions/runs/47951343344)이 성공했고, activation/Nginx probe가 같은 commit SHA를 확인했다. 운영 `/api/health`는 HTTP 200·status=ok(8,120ms), `/health-check`는 HTTP 200이며 배포 SHA를 포함한다. Flyway schema 187은 up-to-date였다.
 
 ## [2026-12-08] 미국 일봉 캐시 갱신 성능 기준 설정 및 개선
 
