@@ -35,8 +35,9 @@
 
 ### 검증
 - `npx.cmd vitest run lib/us-daily-price-cache-warm.test.ts app/api/debug/us-daily-cache-status/route.test.ts lib/instrument-eligibility.test.ts`: 3 files, 12 tests 통과.
-- `npm.cmd test`: 284 files 중 283 files 통과, 1 skipped; 1,644 tests 중 1,641 통과, 3 skipped.
-- `npm.cmd run deploy:verify`: dependency audit 0 vulnerabilities, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, Next production build·typecheck·52 static pages, standalone server와 `/charts`·11 JS chunks·desktop/mobile hydration·API smoke를 통과했다. 내부 전체 테스트도 283 files/1,641 passed/3 skipped 통과.
+- `npm.cmd test` (재기반 전): 284 files 중 283 files 통과, 1 skipped; 1,644 tests 중 1,641 통과, 3 skipped.
+- 최신 원격 `oci` 재기반 후 `npm.cmd run deploy:verify`: dependency audit 0 vulnerabilities, OCI activation smoke, 문서/API/scope/KIS/Bearer/cron audit, Next production build·typecheck, standalone Chrome desktop/mobile·API smoke 및 전체 테스트 319 files/1,917 passed/3 skipped 통과.
+- `npm.cmd run deploy:verify` (재기반 전): dependency audit 0 vulnerabilities, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, Next production build·typecheck·52 static pages, standalone server와 `/charts`·11 JS chunks·desktop/mobile hydration·API smoke를 통과했다. 내부 전체 테스트도 283 files/1,641 passed/3 skipped 통과.
 - 운영 동일 범위 전수 실행은 아직 없어 30분 목표 달성은 미확인이다.
 
 ### 다음 개선
@@ -48,7 +49,8 @@
 - 근거: 코드 구조상 병렬도와 반복 비교 비용을 줄였지만 production full refresh 측정 전까지 개선 효과를 확정하지 않는다.
 
 ### 커밋·푸시·배포
-- 미완료 — 커밋은 `e86ff663`; 원격 `oci` 최신 커밋과 재기반 후 재검증 및 배포가 남아 있다.
+- 전체 `deploy:verify` 통과. push 전 필수 build/test/run 확인 완료. 보안 범위 검토: 변경은 KIS worker 동시성·진단 집계와 문서이며 공개 인증·자격증명 경계를 바꾸지 않았고 비밀값이 diff에 없다.
+- 배포 전 `GET /api/debug/daily-cache-status?market=US` 인증 진단을 2026-12-08T00:25:21Z에 조회했다. refresh/worker lock 모두 `held=false`, 직전 실행은 `SUCCESS`였으며 운영 상태 조회는 read-only였다.
 
 ## [2026-12-07] RVOL2 60분 EMA10 API 별칭 매뉴얼 공개
 
