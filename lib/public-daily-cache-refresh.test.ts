@@ -41,9 +41,13 @@ describe("public full daily cache refresh progress", () => {
 
   it("connects the US worker stage heartbeat to the automation run", async () => {
     const response = await handlePublicDailyCacheRefresh("US");
+    const accepted = await response.json();
     expect(response.status).toBe(202);
+    expect(accepted).toMatchObject({ ok: true, accepted: true, status: "RUNNING", statusUrl: `/api/public/daily-cache/refresh/status?requestId=${accepted.requestId}` });
+    expect(accepted.requestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     await (mocks as unknown as { background: () => Promise<void> }).background();
     expect(mocks.runUs).toHaveBeenCalledWith(expect.objectContaining({ timeframes: ["D"], onProgress: expect.any(Function) }));
+    expect(mocks.runWithAutomation).toHaveBeenCalledWith("us-daily-cache", expect.any(Function), expect.objectContaining({ jobType: `manual-candle-cache:${accepted.requestId}`, market: "US", timeframe: "D" }));
     expect(mocks.release).toHaveBeenCalledOnce();
   });
 });

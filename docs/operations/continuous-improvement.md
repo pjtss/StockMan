@@ -16,7 +16,7 @@
 - 배포 후 비교할 지표: 전수 run wall duration, 종목 수, timeframe, 신규/변경 rows, fetch/save p50·p95, rate-limit/retry, DB pool 대기, 시장별 latest-date coverage.
 - 상태: OBSERVING
 - 개선 반영: US 일봉 worker가 planning/fetch-save/followups/coverage stage와 종목 progress를 내고, 두 public 수동 refresh 경로가 이를 automation history로 전달하도록 보완한다. stage 전환은 heartbeat 30초 rate limit과 무관하게 기록한다.
-- 후속 개선: US cache upsert의 unchanged-date verification round trip 제거 및 public status의 안전한 performance/coverage serializer를 구현·검증한다. 이 변경만으로 벽시계 개선률을 주장하지 않으며 다음 동일 범위 run으로 측정한다.
+- 후속 개선: US cache upsert의 unchanged-date verification round trip 제거 및 public status의 안전한 performance/coverage serializer를 구현·검증했다. Legacy `/api/public/daily-cache/us/refresh`는 아직 UUID/statusUrl을 반환하지 않아 동일 status API의 추적을 제공하도록 개선한다. 이 변경만으로 벽시계 개선률을 주장하지 않으며 다음 동일 범위 forced D run으로 측정한다.
 - 남은 위험: run `477260`은 2시간 후 stale로 종료됐고 latency p50/p95와 실패 summary는 확보되지 않았다. 원인 분석이 가능한 progress 계측을 배포하기 전 새 수동 전수 실행이나 concurrency 상향은 보류한다. 30분 목표 달성 전에는 목표 미달로 유지한다.
 
 ## 개선 루프

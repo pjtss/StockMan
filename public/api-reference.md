@@ -104,7 +104,7 @@ HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이�
 | `POST /api/public/daily-cache/refresh` | JSON `{market:"KR"|"US", timeframe:"D"|"W"|"M"}`로 국내/미국의 지정 봉 주기 캐시 갱신 작업을 접수한다. | 시장별 최소 1시간 간격, 운영 활성화 및 공용 분산 잠금 적용. HTTP 202의 `statusUrl`로 실행 상태를 확인한다. |
 | `GET /api/public/daily-cache/refresh/status?requestId=<UUID>` | POST로 접수한 작업의 상태를 확인한다. | 응답 요약에는 종목·저장·실패 카운터, 총 소요·fetch/save p50/p95, 제한된 NAS/NYS/AMS 집계 coverage와 진행 단계가 포함될 수 있다. 종목 코드, 오류 원문, 자격증명은 반환하지 않는다. |
 | `POST /api/public/daily-cache/kr/refresh` | 국내 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. 요청 접수는 202. |
-| `POST /api/public/daily-cache/us/refresh` | 미국 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. 요청 접수는 202. |
+| `POST /api/public/daily-cache/us/refresh` | 미국 활성 보통주 일봉 캐시 갱신 작업을 접수한다. | 시장별 실행 간격·운영 활성화·분산 잠금 적용. HTTP 202의 `requestId`·`statusUrl`로 단계·성능·coverage를 확인한다. |
 | `POST /api/screener/run` | 검증된 JSON 스크리너 조건을 실행하고 결과를 반환한다. | 입력 검증과 짧은 기간의 중복 실행/결과 캐시를 적용한다. |
 | `POST /api/sec/company-facts` | JSON `{query}`에 ticker 또는 CIK를 넣어 활성 미국 보통주 SEC Company Facts를 수동 조회·갱신한다. | 공개 rate limit 및 입력 크기 제한 적용. 종목 적격성을 확인할 수 없으면 fail-closed 처리한다. |
 | `POST /api/telegram/webhook` | Telegram Bot webhook update를 처리한다. | `TELEGRAM_WEBHOOK_SECRET` 설정 시 `x-telegram-bot-api-secret-token` 검증이 필수다. 미설정 환경에서는 인증 검사가 생략되므로 공개 배포 전에 secret을 설정해야 한다. |

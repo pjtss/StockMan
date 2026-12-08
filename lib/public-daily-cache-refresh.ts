@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { getAutomationRunResultStatus } from "@/lib/automation-run-result-status";
 import { acquireAutomationLock } from "@/lib/automation-lock";
@@ -75,7 +76,9 @@ export async function handlePublicDailyCacheRefresh(market: PublicDailyCacheMark
       );
     }
 
-    const dimensions = { triggerType: "MANUAL", market, timeframe: "D", jobType: "daily-cache" } as const;
+    const requestId = randomUUID();
+    const jobType = `manual-candle-cache:${requestId}`;
+    const dimensions = { triggerType: "MANUAL", market, timeframe: "D", jobType } as const;
     after(async () => {
       try {
         const result = market === "KR"
@@ -92,7 +95,7 @@ export async function handlePublicDailyCacheRefresh(market: PublicDailyCacheMark
     leaseTransferredToBackground = true;
 
     return NextResponse.json(
-      { ok: true, market, accepted: true, status: "RUNNING", requestedAt: new Date().toISOString(), intervalSeconds, completionCheck: "GET /api/public/daily-candles" },
+      { ok: true, market, accepted: true, status: "RUNNING", requestId, statusUrl: `/api/public/daily-cache/refresh/status?requestId=${requestId}`, requestedAt: new Date().toISOString(), intervalSeconds, completionCheck: "GET /api/public/daily-candles" },
       { status: 202, headers: { "cache-control": "no-store", "retry-after": String(intervalSeconds) } },
     );
   } finally {
