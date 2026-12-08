@@ -52,3 +52,11 @@
 - 자동화 완료 Discord는 기존 module debug webhook (`featureSettings.discordFormat.debugWebhookUrl`) 또는 `STOCKMAN_DEBUG_DISCORD_WEBHOOK_URL` fallback을 사용한다. 완료·부분 실패·실패 메시지에 거래소별 최신일·coverage·fetchedAt을 포함하고, 후속 실행에서 `AUTOMATION_RUN_STALE`이 정리될 때 일봉 stale 실패를 같은 디버깅 webhook으로 알린다. webhook 주소와 원문 오류는 메시지에 넣지 않는다.
 - 운영 실행 이력 근거는 US만 얻었다. KR 상태 진단은 새 endpoint 배포 후 조회해야 한다. OCI systemd journal과 cron 요청 HTTP status를 확인하기 전까지 timer 미실행과 인증 실패를 구분할 수 없다. 실제 운영 POST 실행과 배포는 하지 않았다.
 - 운영 공개 US API를 2026-11-25T06:02Z 재조회한 결과 최신 거래일은 세 거래소 모두 2026-11-23, eligible 대비 최신일 coverage는 100%였고, 최신 실행 기록은 2026-11-24T05:04Z `outside_schedule`이었다. 그 앞의 세 run은 `AUTOMATION_RUN_STALE`로 정리됐다. OCI timer/service journal이 없으므로 호출 누락과 인증 실패는 구분하지 않았다. 새 `locks` 진단은 이번 코드 변경 후 배포되어야 사용할 수 있다.
+
+## US 전수 갱신 성능 기준 및 1차 개선
+
+- **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
+- **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
+- **1차 변경**: 기본 worker concurrency를 4에서 6으로 상향한다. KIS 공통 throttle의 요청 시작 간격·10 in-flight 제한은 그대로 두고, worker 상한 8도 유지한다. 현재 retry lookup의 종목별 선형 탐색은 키 Map으로 바꿔 대상 규모가 커져도 반복 비교를 피한다. fetch 및 save 구간 duration의 p50/p95를 automation run 요약에 추가한다. 이 값은 종목별 latency 분포이며 병렬 구간에서는 합계가 실제 경과시간보다 커질 수 있으므로 run `durationMs`와 구별한다. 변경되지 않은 과거 봉은 conflict UPDATE를 생략한다.
+- **판정**: 배포 후 동일한 종목 수와 완료 상태를 갖춘 다음 전수 실행을 측정한다. 30분 이내, 실패 0, 거래소별 eligible 최신일 coverage 100%를 모두 만족해야 목표를 달성한 것으로 본다. 요청량이 다른 실행은 목표 달성 근거로 계산하지 않는다.
+- **후속 조정**: 30분을 넘으면 fetch/save p50·p95와 rate-limit 재시도, DB pool 대기를 대조한다. KIS 오류/재시도가 증가하거나 data coverage가 낮아지면 concurrency를 원복한다. 개선 목표 확인 전 timer 주기와 DB 무결성 검증은 낮추지 않는다.

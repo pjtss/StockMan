@@ -22,6 +22,34 @@
 
 ### 커밋·푸시·배포
 - 미실행. 로컬 검증은 통과했고 이번 보고서 범위만 commit/push 예정이다. 자동 workflow 및 운영 health 결과 확인이 남아 있다.
+
+## [2026-12-08] 미국 일봉 캐시 갱신 성능 기준 설정 및 개선
+
+### 목표
+- 동일 규모의 미국 전수 일봉 cache refresh를 42분 38초에서 30분 이내로 줄이고 실패 0 및 NAS/NYS/AMS별 최신일 coverage 100%를 유지한다.
+
+### 반영
+- 기준선: 2026-12-07 운영 실행 4,820종목, 481,423봉 저장 처리, 9,945행 신규/변경, 실패 0, 42분 38초.
+- 기본 worker concurrency를 4에서 6으로 높이고 KIS 공통 throttle 및 최대 worker 8을 유지한다. 재시도 row의 종목별 선형 탐색을 Map lookup으로 바꿨다.
+- fetch/save 종목별 latency p50·p95 진단을 추가했다. 변경되지 않은 과거 봉의 no-op UPDATE 억제와 market별 daily-gap 우선 처리도 유지한다.
+
+### 검증
+- `npx.cmd vitest run lib/us-daily-price-cache-warm.test.ts app/api/debug/us-daily-cache-status/route.test.ts lib/instrument-eligibility.test.ts`: 3 files, 12 tests 통과.
+- `npm.cmd test`: 284 files 중 283 files 통과, 1 skipped; 1,644 tests 중 1,641 통과, 3 skipped.
+- `npm.cmd run deploy:verify`: dependency audit 0 vulnerabilities, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, Next production build·typecheck·52 static pages, standalone server와 `/charts`·11 JS chunks·desktop/mobile hydration·API smoke를 통과했다. 내부 전체 테스트도 283 files/1,641 passed/3 skipped 통과.
+- 운영 동일 범위 전수 실행은 아직 없어 30분 목표 달성은 미확인이다.
+
+### 다음 개선
+- 배포 후 동일 규모 run의 duration, stage latency p50/p95, KIS retry/rate-limit, 실제 변경 행 수, 거래소별 coverage를 비교하고 필요하면 concurrency를 조정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-08-002
+- 성과 판정: UNMEASURED
+- 근거: 코드 구조상 병렬도와 반복 비교 비용을 줄였지만 production full refresh 측정 전까지 개선 효과를 확정하지 않는다.
+
+### 커밋·푸시·배포
+- 미완료 — 커밋은 `e86ff663`; 원격 `oci` 최신 커밋과 재기반 후 재검증 및 배포가 남아 있다.
+
 ## [2026-12-07] RVOL2 60분 EMA10 API 별칭 매뉴얼 공개
 
 ### 목표

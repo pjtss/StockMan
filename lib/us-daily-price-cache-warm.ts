@@ -14,6 +14,18 @@ export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = fals
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
 }
 
+const DEFAULT_US_DAILY_WARM_CONCURRENCY = 6;
+
+export function resolveUsDailyWarmConcurrency(requested?: number) {
+  return Math.max(1, Math.min(Math.floor(requested ?? DEFAULT_US_DAILY_WARM_CONCURRENCY), 8));
+}
+
+export function durationPercentile(samples: number[], percentile: number) {
+  if (samples.length === 0) return null;
+  const sorted = [...samples].sort((left, right) => left - right);
+  return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(percentile * sorted.length) - 1)]);
+}
+
 let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
 
 export type WarmProgress = { processedCount: number; totalCount: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
@@ -29,6 +41,7 @@ async function executeWarm(options: WarmOptions = {}) {
   const freshness = { D: 60 * 60 * 1000, W: 24 * 60 * 60 * 1000, M: 7 * 24 * 60 * 60 * 1000 } as const;
   const retryRows = await loadDueCandleCacheRetries(instruments);
   const retryKeys = new Set(retryRows.map((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}`));
+  const retryRowsByKey = new Map(retryRows.map((row) => [`${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}`, row]));
   const retryTimeframes = new Set(retryRows.map((row) => row.timeframe));
   const allTimeframes = Object.keys(freshness) as Array<keyof typeof freshness>;
   const timeframes = options.timeframes ? allTimeframes.filter((timeframe) => options.timeframes?.includes(timeframe)) : allTimeframes;
@@ -94,7 +107,7 @@ async function executeWarm(options: WarmOptions = {}) {
         )
       )`) : { rows: [] };
   for (const row of underfilled.rows as Array<{ market: string; code: string }>) underfilledDaily.add(`${String(row.market).toUpperCase()}:${String(row.code).toUpperCase()}`);
-  const concurrency = Math.max(1, Math.min(Math.floor(options.concurrency ?? 4), 8));
+  const concurrency = resolveUsDailyWarmConcurrency(options.concurrency);
   if (timeframes.includes("D") && underfilledDaily.size && !dueTimeframes.includes("D")) dueTimeframes.push("D");
   let successCount = 0;
   let dailySuccessCount = 0;
@@ -103,6 +116,8 @@ async function executeWarm(options: WarmOptions = {}) {
   let discardedOrDuplicateCandleCount = 0;
   let dbWriteDurationMs = 0;
   let fetchDurationMs = 0;
+  const fetchDurationsMs: number[] = [];
+  const dbWriteDurationsMs: number[] = [];
   let processedCount = 0;
   const progressStarted = Date.now();
   const failures: Array<{ market: string; code: string; error: string }> = [];
@@ -129,11 +144,15 @@ async function executeWarm(options: WarmOptions = {}) {
       const item = laneItems[cursor++];
       if (!item) return;
       const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
-      const claimedRetry = retryRows.find((row) => `${row.market.toUpperCase()}:${row.code.toUpperCase()}:${row.timeframe}` === `${key}:${timeframe}`);
+      const claimedRetry = retryRowsByKey.get(`${key}:${timeframe}`);
       try {
         const fetchStartedAt = performance.now();
         const response = await fetchUsDailyPrice({ code: item.code, market: item.market, timeframe })
-          .finally(() => { fetchDurationMs += performance.now() - fetchStartedAt; });
+          .finally(() => {
+            const duration = performance.now() - fetchStartedAt;
+            fetchDurationMs += duration;
+            fetchDurationsMs.push(duration);
+          });
         if (!response?.ok || response.candles.length === 0) {
           const error = `${timeframe}: ${!response ? "KIS access token unavailable" : !response.ok ? `KIS API failed (${response.status})` : "KIS returned no candles"}`;
           const failure = { market: item.market, code: item.code, error, retryQueued: true };
@@ -149,7 +168,9 @@ async function executeWarm(options: WarmOptions = {}) {
             });
             candleCount += savedCount;
           } finally {
-            dbWriteDurationMs += Date.now() - dbWriteStartedAt;
+            const duration = Date.now() - dbWriteStartedAt;
+            dbWriteDurationMs += duration;
+            dbWriteDurationsMs.push(duration);
           }
           response.diagnostics.savedCandleCount = savedCount;
           response.diagnostics.discardedOrDuplicateCandleCount = Math.max(0, response.candles.length - savedCount);
@@ -229,7 +250,16 @@ async function executeWarm(options: WarmOptions = {}) {
   }));
   const completedAt = new Date().toISOString();
   const durationMs = Date.parse(completedAt) - Date.parse(startedAt);
-  const metrics = { writtenCandleCount, fetchDurationMs, dbWriteDurationMs, followupDurationMs };
+  const metrics = {
+    writtenCandleCount,
+    fetchDurationMs,
+    fetchDurationP50Ms: durationPercentile(fetchDurationsMs, 0.5),
+    fetchDurationP95Ms: durationPercentile(fetchDurationsMs, 0.95),
+    dbWriteDurationMs,
+    dbWriteDurationP50Ms: durationPercentile(dbWriteDurationsMs, 0.5),
+    dbWriteDurationP95Ms: durationPercentile(dbWriteDurationsMs, 0.95),
+    followupDurationMs,
+  };
   return { ok: universeAvailable && failures.length === 0, status: universeAvailable ? undefined : "FAILED", universeAvailable, universe: universe.universe, dueTimeframes, dailySuccessCount, dailyCoverage, dailyCoverageStatus: dailyCoverage.length ? "AVAILABLE" : "UNAVAILABLE", weeklyDerived, backfillDailyCount: underfilledDaily.size, skippedTimeframes: (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !dueTimeframes.includes(timeframe)), startedAt, completedAt, durationMs, durationSeconds: Number((durationMs / 1000).toFixed(2)), instrumentCount: instruments.length, concurrency, successCount, failureCount: failures.length, savedCandleCount: candleCount, discardedOrDuplicateCandleCount, ...metrics, failures, bollingerCache, goldenCrossCache };
 }
 
