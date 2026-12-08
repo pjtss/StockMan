@@ -82,12 +82,22 @@ describe("manual candle cache refresh route", () => {
     expect(mocks.runUs).toHaveBeenCalledWith(expect.objectContaining({ timeframes: ["D"], force: true, onProgress: expect.any(Function) }));
   });
 
-  it("returns bounded run status metrics without exposing the stored summary", async () => {
+  it("returns bounded performance and coverage metrics without exposing codes or the stored summary", async () => {
     const requestId = "123e4567-e89b-12d3-a456-426614174000";
-    mocks.query.mockResolvedValue({ rows: [{ id: "9", status: "PARTIAL", started_at: "2026-12-01T00:00:00.000Z", finished_at: null, summary: { instrumentCount: 4, failureCount: 1, failures: [{ code: "SECRET" }] } }] });
+    mocks.query.mockResolvedValue({ rows: [{ id: "9", status: "PARTIAL", started_at: "2026-12-01T00:00:00.000Z", finished_at: null, summary: {
+      instrumentCount: 4, failureCount: 1, concurrency: 4, fetchDurationP50Ms: 125, dbWriteDurationP95Ms: 440,
+      dailyCoverage: [
+        { market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z", codes: ["SECRET"] },
+        { market: "INVALID", eligibleCount: 1 },
+      ],
+      failures: [{ code: "SECRET" }],
+    } }] });
     const response = await GET(new Request(`https://example.test/api/public/daily-cache/refresh/status?requestId=${requestId}`));
     const body = await response.json();
-    expect(body).toMatchObject({ ok: false, requestId, runId: 9, status: "PARTIAL", metrics: { instrumentCount: 4, failureCount: 1 } });
+    expect(body).toMatchObject({ ok: false, requestId, runId: 9, status: "PARTIAL", metrics: {
+      instrumentCount: 4, failureCount: 1, concurrency: 4, fetchDurationP50Ms: 125, dbWriteDurationP95Ms: 440,
+      dailyCoverage: [{ market: "NAS", eligibleCount: 4, cachedCount: 4, latestDateCount: 3, gapCount: 1, latestMarketDate: "20261201", latestFetchedAt: "2026-12-01T00:00:00.000Z" }],
+    } });
     expect(JSON.stringify(body)).not.toContain("SECRET");
   });
 });

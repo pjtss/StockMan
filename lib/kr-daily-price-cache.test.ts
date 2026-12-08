@@ -66,9 +66,10 @@ describe("KIS candle history persistence", () => {
       .mockResolvedValueOnce([{ candleDate: oldest.date }])
       .mockResolvedValueOnce([]);
     const execute = vi.fn();
+    const txSelect = vi.fn(() => ({ from: () => ({ where }) }));
     const tx = {
       insert: () => ({ values, onConflictDoUpdate, returning: async () => candles.slice(1).map((candle) => ({ candleDate: candle.date })) }),
-      select: () => ({ from: () => ({ where }) }),
+      select: txSelect,
       execute,
     };
     vi.mocked(getDb).mockReturnValue({
@@ -96,8 +97,28 @@ describe("KIS candle history persistence", () => {
         expect(timeframeStatements.some((statement) => statement.includes("recent_daily_candles"))).toBe(false);
       }
     }
-    await expect(save("W")).rejects.toThrow("UPSERT verification mismatch");
+    if (market === "KR") await expect(save("W")).rejects.toThrow("UPSERT verification mismatch");
+    else expect(txSelect).not.toHaveBeenCalled();
     expect(onRowsWritten).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not issue a verification SELECT for unchanged US candle rows", async () => {
+    const candles = Array.from({ length: 25 }, (_, index) => ({
+      date: `202611${String(index + 1).padStart(2, "0")}`,
+      open: 100, high: 110, low: 90, close: 105, volume: 1000,
+    }));
+    const onConflictDoUpdate = vi.fn().mockReturnValue({ returning: async () => candles.slice(0, 2).map(({ date }) => ({ candleDate: date })) });
+    const txSelect = vi.fn();
+    const tx = { insert: () => ({ values: () => ({ onConflictDoUpdate }) }), execute: vi.fn(), select: txSelect };
+    vi.mocked(getDb).mockReturnValue({
+      select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ code: "AAPL" }] }) }) }),
+      transaction: async (run: (transaction: typeof tx) => unknown) => run(tx),
+    } as unknown as ReturnType<typeof getDb>);
+
+    const saved = await saveUsDailyCandles("NAS", "AAPL", candles, "W");
+
+    expect(saved).toBe(candles.length);
+    expect(txSelect).not.toHaveBeenCalled();
   });
 
   it("preserves KIS weekly rows during projection and cleanup", async () => {

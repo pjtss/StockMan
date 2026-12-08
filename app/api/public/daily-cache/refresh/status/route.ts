@@ -6,13 +6,39 @@ const NO_STORE = { "cache-control": "no-store" };
 function summaryMetrics(value: unknown) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const metrics: Record<string, unknown> = {};
-  for (const key of ["instrumentCount", "processedCount", "successCount", "failureCount", "dailySavedCandleCount", "savedCandleCount", "durationMs", "dueTimeframes"]) {
-    if (source[key] !== undefined) metrics[key] = source[key];
+  for (const key of [
+    "instrumentCount", "processedCount", "successCount", "failureCount", "dailySuccessCount",
+    "dailySavedCandleCount", "savedCandleCount", "writtenCandleCount", "discardedOrDuplicateCandleCount",
+    "durationMs", "durationSeconds", "concurrency", "fetchDurationMs", "fetchDurationP50Ms", "fetchDurationP95Ms",
+    "dbWriteDurationMs", "dbWriteDurationP50Ms", "dbWriteDurationP95Ms", "followupDurationMs", "dueTimeframes",
+  ]) {
+    if (typeof source[key] === "number" && Number.isFinite(source[key])) metrics[key] = source[key];
+  }
+  if (Array.isArray(source.dueTimeframes)) metrics.dueTimeframes = source.dueTimeframes.filter((value): value is string => typeof value === "string" && ["D", "W", "M"].includes(value));
+  if (Array.isArray(source.dailyCoverage)) {
+    metrics.dailyCoverage = source.dailyCoverage.slice(0, 3).flatMap((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+      const item = entry as Record<string, unknown>;
+      if (typeof item.market !== "string" || !["NAS", "NYS", "AMS"].includes(item.market)) return [];
+      const coverage: Record<string, string | number | null> = { market: item.market };
+      for (const key of ["eligibleCount", "cachedCount", "latestDateCount", "gapCount"]) {
+        if (typeof item[key] === "number" && Number.isFinite(item[key])) coverage[key] = item[key];
+      }
+      if (typeof item.latestMarketDate === "string" && /^\d{8}$/.test(item.latestMarketDate)) coverage.latestMarketDate = item.latestMarketDate;
+      if (typeof item.latestFetchedAt === "string" && !Number.isNaN(Date.parse(item.latestFetchedAt))) coverage.latestFetchedAt = new Date(item.latestFetchedAt).toISOString();
+      return [coverage];
+    });
   }
   const progress = source.progress;
   if (progress && typeof progress === "object" && !Array.isArray(progress)) {
     const item = progress as Record<string, unknown>;
-    metrics.progress = Object.fromEntries(["stage", "processedCount", "totalCount", "successCount", "failureCount", "savedCandleCount", "elapsedMs", "etaMs", "heartbeatAt"].filter((key) => item[key] !== undefined).map((key) => [key, item[key]]));
+    const safeProgress: Record<string, string | number> = {};
+    if (typeof item.stage === "string" && ["starting", "planning", "fetch_save", "followups", "coverage"].includes(item.stage)) safeProgress.stage = item.stage;
+    for (const key of ["processedCount", "totalCount", "successCount", "failureCount", "savedCandleCount", "elapsedMs", "etaMs"]) {
+      if (typeof item[key] === "number" && Number.isFinite(item[key])) safeProgress[key] = item[key] as number;
+    }
+    if (typeof item.heartbeatAt === "string" && !Number.isNaN(Date.parse(item.heartbeatAt))) safeProgress.heartbeatAt = new Date(item.heartbeatAt).toISOString();
+    metrics.progress = safeProgress;
   }
   return metrics;
 }

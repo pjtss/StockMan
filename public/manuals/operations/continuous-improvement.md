@@ -11,11 +11,12 @@
 - 우선순위와 이유: 높음. 긴 실행은 다음 예약·배포 activation과 겹칠 수 있고, 처리 지연이 누락 복구 시간을 늘린다.
 - 측정 근거: 2026-12-07 운영 run 4,820/4,820 성공, 실패 0, 응답 봉 저장 처리 481,423, 신규/변경 9,945, duration 42분 38초. 기준선 concurrency는 4이며 per-instrument latency 미계측.
 - 목표 및 수용 기준: 같은 규모 전체 일봉 갱신에서 실패 0과 NAS/NYS/AMS 최신일 coverage 각 100%를 유지하며 30분 이내 완료(최소 29.6% 개선). 종목 수·변경 행 수·timeframe이 다른 실행은 동등 비교에서 제외한다.
-- 수정 범위: 미계측 상태에서 적용했던 기본 worker 6은 검증 run stale로 baseline 4로 원복한다. 상한 8 및 KIS 공통 throttle은 보존한다. retry row 조회는 O(1) Map으로 유지하고 run summary에 fetch/save p50·p95 duration을 기록해 다음 실행에서 병목을 분리한다.
+- 수정 범위: 미계측 상태에서 적용했던 기본 worker 6은 검증 run stale로 baseline 4로 원복한다. 상한 8 및 KIS 공통 throttle은 보존한다. retry row 조회는 O(1) Map으로 유지하고 run summary에 fetch/save p50·p95 duration을 기록해 다음 실행에서 병목을 분리한다. `saveUsDailyCandles()`는 `ON CONFLICT DO UPDATE ... WHERE`가 변경 없는 충돌 행을 잠그고 RETURNING에서 제외하는 PostgreSQL 보장을 이용해 그 행들을 다시 찾는 종목별 SELECT를 제거한다. 공식 동작 설명: [PostgreSQL 15 INSERT](https://www.postgresql.org/docs/15/sql-insert.html). status API는 기존 무인증 UUID 경로에서 제한된 duration/p50/p95/카운터와 거래소 집계 coverage만 공개하도록 보완한다.
 - 재발 자동 감지 방법: worker concurrency·run duration·fetch/save p50/p95·success/failure·실제 변경 row·거래소별 latest-date coverage를 다음 전수 실행에서 비교한다. 동일 범위 기준 30분 초과 또는 실패/coverage 저하는 목표 미달로 보고한다.
 - 배포 후 비교할 지표: 전수 run wall duration, 종목 수, timeframe, 신규/변경 rows, fetch/save p50·p95, rate-limit/retry, DB pool 대기, 시장별 latest-date coverage.
 - 상태: OBSERVING
 - 개선 반영: US 일봉 worker가 planning/fetch-save/followups/coverage stage와 종목 progress를 내고, 두 public 수동 refresh 경로가 이를 automation history로 전달하도록 보완한다. stage 전환은 heartbeat 30초 rate limit과 무관하게 기록한다.
+- 후속 개선: US cache upsert의 unchanged-date verification round trip 제거 및 public status의 안전한 performance/coverage serializer를 구현·검증한다. 이 변경만으로 벽시계 개선률을 주장하지 않으며 다음 동일 범위 run으로 측정한다.
 - 남은 위험: run `477260`은 2시간 후 stale로 종료됐고 latency p50/p95와 실패 summary는 확보되지 않았다. 원인 분석이 가능한 progress 계측을 배포하기 전 새 수동 전수 실행이나 concurrency 상향은 보류한다. 30분 목표 달성 전에는 목표 미달로 유지한다.
 
 ## 개선 루프

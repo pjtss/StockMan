@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, getPool } from "@/lib/db";
 import { usCommonStockUniverse, usInstrumentUniverseCandles } from "@/lib/schema";
 import type { UsDailyCandle } from "@/lib/kis-us-daily-price";
@@ -179,19 +179,11 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
         ROW(${usInstrumentUniverseCandles.open}, ${usInstrumentUniverseCandles.high}, ${usInstrumentUniverseCandles.low}, ${usInstrumentUniverseCandles.close}, ${usInstrumentUniverseCandles.volume}, ${usInstrumentUniverseCandles.tradingValue}, ${usInstrumentUniverseCandles.rawPayload}, ${usInstrumentUniverseCandles.source}, ${usInstrumentUniverseCandles.periodEndDate}, ${usInstrumentUniverseCandles.priceSign}, ${usInstrumentUniverseCandles.priceDiff}, ${usInstrumentUniverseCandles.changeRate})
         IS DISTINCT FROM ROW(excluded.open, excluded.high, excluded.low, excluded.close, excluded.volume, excluded.trading_value, excluded.raw_payload, excluded.source, excluded.period_end_date, excluded.price_sign, excluded.price_diff, excluded.change_rate)`,
     }).returning({ candleDate: usInstrumentUniverseCandles.candleDate });
-    const savedDates = new Set(savedRows.map((row) => row.candleDate));
-    const unchangedDates = validCandles.filter((candle) => !savedDates.has(candle.date)).map((candle) => candle.date);
-    if (unchangedDates.length) {
-      const existing = await tx.select({ candleDate: usInstrumentUniverseCandles.candleDate }).from(usInstrumentUniverseCandles).where(and(
-        eq(usInstrumentUniverseCandles.market, market),
-        eq(usInstrumentUniverseCandles.code, code),
-        eq(usInstrumentUniverseCandles.timeframe, timeframe),
-        inArray(usInstrumentUniverseCandles.candleDate, unchangedDates),
-      ));
-      if (existing.length !== unchangedDates.length) {
-        throw new Error(`US candle UPSERT verification mismatch: market=${market} code=${code} timeframe=${timeframe}`);
-      }
-    }
+    // PostgreSQL locks a conflicting row even when the ON CONFLICT DO UPDATE
+    // WHERE condition is false. Such an unchanged row is intentionally absent
+    // from RETURNING, so this upsert itself proves it exists; a follow-up SELECT
+    // for those dates only added one round trip per ticker.
+    // https://www.postgresql.org/docs/15/sql-insert.html
     if (timeframe === "D") {
       await tx.execute(sql`DELETE FROM us_latest_daily_candles s WHERE s.market = ${market} AND s.code = ${code} AND NOT ${sql.raw(validDailyCandleSql("s"))}`);
       await tx.execute(sql`INSERT INTO us_latest_daily_candles (market, code, candle_date, open, high, low, close, volume, fetched_at)
