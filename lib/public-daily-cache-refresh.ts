@@ -80,7 +80,7 @@ export async function handlePublicDailyCacheRefresh(market: PublicDailyCacheMark
       try {
         const result = market === "KR"
           ? await withAutomationRun(moduleKey, () => runKrDailyCacheNow({ timeframes: ["D"] }), dimensions)
-          : await withAutomationRun(moduleKey, () => warmUsDailyPriceCache({ timeframes: ["D"] }), dimensions);
+          : await withAutomationRun(moduleKey, (reportProgress) => warmUsDailyPriceCache({ timeframes: ["D"], onProgress: reportProgress as ((progress: import("@/lib/us-daily-price-cache-warm").WarmProgress) => void) | undefined }), dimensions);
         const summary = summarizeResult(market, result as unknown as Record<string, unknown>);
         console.info(`[PublicDailyCacheRefresh] completed market=${market} status=${summary.status} instruments=${summary.instrumentCount ?? 0} success=${summary.successCount ?? 0} failures=${summary.failureCount ?? 0} saved=${summary.savedCandleCount ?? 0}`);
       } catch (error) {

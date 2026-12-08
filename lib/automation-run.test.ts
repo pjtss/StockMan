@@ -24,6 +24,16 @@ describe("automation run result status", () => {
     expect(state.progress.at(-1)).toMatchObject({ id: 1, value: { stage: "processing_instruments", processedCount: 100, totalCount: 200 } });
     expect(state.progress.at(-1)?.value.heartbeatAt).toEqual(expect.any(String));
   });
+  it("persists stage transitions immediately while keeping a stage heartbeat rate limit", async () => {
+    await withAutomationRun("us-daily-cache", async (reportProgress) => {
+      reportProgress?.({ stage: "planning", processedCount: 0, totalCount: 10 });
+      reportProgress?.({ stage: "fetch_save", processedCount: 0, totalCount: 10 });
+      reportProgress?.({ stage: "fetch_save", processedCount: 1, totalCount: 10 });
+      reportProgress?.({ stage: "followups", processedCount: 10, totalCount: 10 });
+      return { ok: true, instrumentCount: 10, successCount: 10, failureCount: 0 };
+    });
+    expect(state.progress.map((entry) => entry.value.stage)).toEqual(["starting", "planning", "fetch_save", "followups"]);
+  });
   it("persists partial provider failures as PARTIAL rather than SUCCESS", async () => {
     await withAutomationRun("instrument-fundamentals", async () => ({ ok: false, instrumentCount: 10, successCount: 9, failureCount: 1 }));
     expect(state.finished.at(-1)?.status).toBe("PARTIAL");

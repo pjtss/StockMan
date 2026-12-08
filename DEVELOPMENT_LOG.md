@@ -34,28 +34,33 @@
 - fetch/save 종목별 latency p50·p95 진단을 추가했다. 변경되지 않은 과거 봉의 no-op UPDATE 억제와 market별 daily-gap 우선 처리도 유지한다.
 - 첫 운영 검증으로 2026-12-08T00:44:34Z 시작한 US run `477260`은 2시간 동안 완료 summary를 남기지 못해 02:45:01Z `FAILED/AUTOMATION_RUN_STALE`로 종료됐다. 마지막 최신봉 fetch 갱신은 01:07:30–01:08:31Z였다. 종료 전 확인한 최신일 coverage는 AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671로 100%였으나 종목별 성공·실패와 p50/p95는 미기록이다. health/debug API는 일시적 502 후 200으로 복구했고, 인증 server journal 조회는 timeout됐다. 원인은 미확정이다.
 - 운영 stale 종료로 인해 검증되지 않은 기본 concurrency 6을 baseline 4로 되돌린다. retry-key Map과 다음 실행의 fetch/save latency p50/p95 계측은 유지해 독립적인 진단을 이어간다.
+- 실행 경로 점검에서 수동 `/api/public/daily-cache/us/refresh`가 worker progress callback을 `withAutomationRun`에 전달하지 않는 사실을 확인했다. 따라서 `477260`의 `progress.stage=starting`은 처리 단계가 정체된 증거가 아니라 progress 연결 누락이었다. 단일-unit·1행·logs-only 운영 journal API 요청도 30초 이상 timeout되어 당시 로그는 확보하지 못했고 실제 stall 단계는 미확정이다.
+- 후속 관측 보완: US worker에 planning/fetch_save/followups/coverage stage와 종목 progress emit을 추가하고 두 public 수동 refresh 경로에서 이를 automation history에 전달한다. 자동화 run은 stage 전환을 즉시 기록하고 같은 단계 heartbeat만 30초 간격으로 제한하도록 바꿨다.
 
 ### 검증
 - `npx.cmd vitest run lib/us-daily-price-cache-warm.test.ts app/api/debug/us-daily-cache-status/route.test.ts lib/instrument-eligibility.test.ts`: 3 files, 12 tests 통과.
+- 관측 보완 집중 검증: `npx.cmd vitest run lib/public-daily-cache-refresh.test.ts lib/automation-run.test.ts lib/us-daily-price-cache-warm.test.ts app/api/public/daily-cache/refresh/route.test.ts`: 4 files, 22 tests 통과. 원래 실행을 시작한 public full-refresh helper가 progress callback을 전달하는 회귀 테스트도 포함한다.
 - `npm.cmd test` (재기반 전): 284 files 중 283 files 통과, 1 skipped; 1,644 tests 중 1,641 통과, 3 skipped.
 - 검증된 성능 변경 배포 전 최신 원격 `oci` 재기반 기준 `npm.cmd run deploy:verify`: dependency audit 0 vulnerabilities, OCI activation smoke, 문서/API/scope/KIS/Bearer/cron audit, Next production build·typecheck, standalone Chrome desktop/mobile·API smoke 및 전체 테스트 319 files/1,917 passed/3 skipped 통과.
-- `npm.cmd run deploy:verify` (재기반 전): dependency audit 0 vulnerabilities, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, Next production build·typecheck·52 static pages, standalone server와 `/charts`·11 JS chunks·desktop/mobile hydration·API smoke를 통과했다. 내부 전체 테스트도 283 files/1,641 passed/3 skipped 통과.
+- `npm.cmd run deploy:verify` (최종 계측 변경 포함): dependency audit 0 vulnerabilities, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, Next production build·typecheck·55 static pages, standalone server와 `/charts`·11 JS chunks·desktop/mobile hydration·API smoke를 통과했다. 내부 전체 테스트 320 files passed/1 skipped, 1,920 tests passed/3 skipped.
 - 운영 동일 범위 전수 run이 stale로 실패해 완료시간 개선 목표는 달성하지 못했다. coverage 100%만 확인됐고 stage latency는 미측정이다.
 
 ### 다음 개선
-- run `477260`이 stale로 종료된 원인을 운영 호스트 journal/프로세스 관찰로 특정한다. 원인 확인 후에만 다음 동일 규모 run을 허용하고 duration, stage latency p50/p95, KIS retry/rate-limit, 실제 변경 행 수, 거래소별 coverage를 대조한다.
+- 계측 보완을 `deploy:verify` 후 배포하고, unlock 및 cooldown 상태를 확인해 다음 동일 규모 run을 실행한다. duration, 단계별 progress/latency p50·p95, KIS retry/rate-limit, 실제 변경 행 수, 거래소별 coverage를 확보해 30분 목표를 판단한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-08-002
 - 성과 판정: PARTIAL
-- 근거: 기본 concurrency 6 배포 후 운영 run `477260`이 2시간 후 `AUTOMATION_RUN_STALE`로 종료되어 30분 목표를 검증하지 못했다. 최신일 coverage는 세 거래소 모두 100%였지만 completion metrics와 stage latency가 없고, 중단 원인을 밝혀내지 못했다.
-- 재발 자동 감지: `daily-cache-status` 진단에서 run 30분 초과, RUNNING 상태 정체, lock/coverage 변동 및 stale 종료를 점검한다. 다음 run에서 summary `durationMs`, success/failure, fetch/save p50/p95 및 거래소 coverage가 누락되면 목표 성공으로 판정하지 않는다.
-- 남은 위험: operation API가 일시 502를 반환했고 server journal 조회가 timeout되어 background run 정체 원인이 미확정이다. 원인 확인 전 concurrency 상향 또는 재실행은 보류한다.
+- 근거: 기본 concurrency 6 배포 후 운영 run `477260`이 2시간 후 `AUTOMATION_RUN_STALE`로 종료되어 30분 목표를 검증하지 못했다. 최신일 coverage는 세 거래소 모두 100%였지만 completion metrics와 stage latency가 없고, journal 진단도 timeout되어 실행 중단 원인은 여전히 미확정이다. 수동 refresh의 progress 연결 누락은 별도 observability 원인으로 확인해 수정했다.
+- 재발 자동 감지: `daily-cache-status` 진단에서 run 30분 초과, RUNNING 상태 정체, lock/coverage 변동 및 stale 종료를 점검한다. 다음 run에서 summary `durationMs`, success/failure, stage progress, fetch/save p50/p95 및 거래소 coverage가 누락되면 목표 성공으로 판정하지 않는다.
+- 남은 위험: operation API와 server journal 조회가 timeout된 이력이 있고 background run 정체 원인은 미확정이다. stage 계측 보완 배포와 실행 전 lock/cooldown 점검 전까지 재실행은 보류하며, 측정 근거 없이 concurrency를 올리지 않는다.
 
 ### 커밋·푸시·배포
 - 전체 `deploy:verify` 통과. push 전 필수 build/test/run 확인 완료. 보안 범위 검토: 변경은 KIS worker 동시성·진단 집계와 문서이며 공개 인증·자격증명 경계를 바꾸지 않았고 비밀값이 diff에 없다.
 - 배포 전 `GET /api/debug/daily-cache-status?market=US` 인증 진단을 2026-12-08T00:25:21Z에 조회했다. refresh/worker lock 모두 `held=false`, 직전 실행은 `SUCCESS`였으며 운영 상태 조회는 read-only였다.
-- GitHub Actions `Deploy OCI` run `47955163847` 성공. 운영 `/api/health` 200/status=ok, `/health-check` 적용 SHA `a06627b9b20ab50af83d6ef40d7bd7ae06197a95`, Flyway V187 정상 확인. 동일 규모 성능 run은 목표 미달/stale 종료라 원인 확인 및 concurrency baseline 복구 배포가 남아 있다.
+- GitHub Actions `Deploy OCI` run `47955163847` 성공. 운영 `/api/health` 200/status=ok, `/health-check` 적용 SHA `a06627b9b20ab50af83d6ef40d7bd7ae06197a95`, Flyway V187 정상 확인. 성능 run은 목표 미달/stale 종료했다.
+- stale 원인 미확정 상태에서 default concurrency 6을 4로 복구해 최신 `oci`에 배포했다. GitHub Actions run [#1805](https://github.com/pjtss/StockMan/actions/runs/47975531707) 성공; 운영 `/api/health` HTTP 200/status=ok, `/health-check` 적용 SHA `866dbf2315fca5b0f9a537984edecfbfac0f1e24`와 Flyway 187 정상 확인. US refresh/worker lock 해제 및 AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 최신일 coverage를 재확인했다. 성능 목표는 여전히 미달이며, 원인 조사 전 새 전수 실행은 보류한다.
+- 최신 follow-up 변경은 progress wiring/stage diagnostics 및 관련 문서·테스트다. 보안 검토: 자격증명, 공개 API 범위, 데이터 접근 권한은 변경하지 않으며 인증된 진단 요약에 stage/count/ticker code metadata만 추가한다. 배포 전 전체 검증과 로그 반영을 수행한다.
 
 ## [2026-12-07] RVOL2 60분 EMA10 API 별칭 매뉴얼 공개
 

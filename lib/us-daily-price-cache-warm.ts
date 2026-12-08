@@ -28,10 +28,16 @@ export function durationPercentile(samples: number[], percentile: number) {
 
 let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
 
-export type WarmProgress = { processedCount: number; totalCount: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
+export type WarmProgress = { stage: "planning" | "fetch_save" | "followups" | "coverage"; processedCount: number; totalCount: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
 type WarmOptions = { concurrency?: number; onProgress?: (progress: WarmProgress) => void; timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean };
 async function executeWarm(options: WarmOptions = {}) {
   const startedAt = new Date().toISOString();
+  const progressStarted = Date.now();
+  const reportStage = (stage: WarmProgress["stage"], processedCount = 0, totalCount = 0) => options.onProgress?.({ stage, processedCount, totalCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, elapsedMs: Date.now() - progressStarted, etaMs: processedCount ? Math.round((Date.now() - progressStarted) / processedCount * Math.max(0, totalCount - processedCount)) : null });
+  let successCount = 0;
+  let candleCount = 0;
+  const failures: Array<{ market: string; code: string; error: string }> = [];
+  reportStage("planning");
   const universe = await loadStoredUsInstrumentScopes();
   const instruments = universe.scopes;
   // The current-day candle is partial during market hours, so refresh it
@@ -109,9 +115,7 @@ async function executeWarm(options: WarmOptions = {}) {
   for (const row of underfilled.rows as Array<{ market: string; code: string }>) underfilledDaily.add(`${String(row.market).toUpperCase()}:${String(row.code).toUpperCase()}`);
   const concurrency = resolveUsDailyWarmConcurrency(options.concurrency);
   if (timeframes.includes("D") && underfilledDaily.size && !dueTimeframes.includes("D")) dueTimeframes.push("D");
-  let successCount = 0;
   let dailySuccessCount = 0;
-  let candleCount = 0;
   let writtenCandleCount = 0;
   let discardedOrDuplicateCandleCount = 0;
   let dbWriteDurationMs = 0;
@@ -119,8 +123,7 @@ async function executeWarm(options: WarmOptions = {}) {
   const fetchDurationsMs: number[] = [];
   const dbWriteDurationsMs: number[] = [];
   let processedCount = 0;
-  const progressStarted = Date.now();
-  const failures: Array<{ market: string; code: string; error: string }> = [];
+  reportStage("fetch_save", 0, instruments.length);
   const laneConcurrency: Record<keyof typeof freshness, number> = {
     D: concurrency,
     W: Math.max(1, Math.min(concurrency, 3)),
@@ -196,7 +199,7 @@ async function executeWarm(options: WarmOptions = {}) {
       }
       processedCount += 1;
       const elapsedMs = Date.now() - progressStarted;
-      options.onProgress?.({ processedCount, totalCount: instruments.length, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(elapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
+      options.onProgress?.({ stage: "fetch_save", processedCount, totalCount: instruments.length, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(elapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
     }
     }
     await Promise.all(Array.from({ length: Math.min(laneConcurrency[timeframe], Math.max(1, laneItems.length)) }, worker));
@@ -211,6 +214,7 @@ async function executeWarm(options: WarmOptions = {}) {
   // and naturally omit the failed instruments.
   // Indicator follow-ups consume the daily candle cache. Weekly/monthly
   // success must not make them run when every daily request failed.
+  reportStage("followups", processedCount, instruments.length);
   const followupBlocked = dailySuccessCount === 0;
   const skippedFollowup = { skipped: true, reason: "no_successful_daily_candles", failureCount: failures.length };
   const followupStartedAt = performance.now();
@@ -218,6 +222,7 @@ async function executeWarm(options: WarmOptions = {}) {
     ? [skippedFollowup, skippedFollowup]
     : await Promise.all([refreshDailyBollingerCaches("US"), refreshDailyGoldenCrossCache("US")]);
   const followupDurationMs = performance.now() - followupStartedAt;
+  reportStage("coverage", processedCount, instruments.length);
   const coverageResult = await getDb().execute(sql.raw(`WITH eligible AS (
     SELECT market, code FROM us_common_stock_universe
      WHERE enabled = true AND daily_active = true AND instrument_type = 'COMMON_STOCK'

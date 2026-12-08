@@ -52,11 +52,14 @@ export async function withAutomationRun<T>(moduleKey: FeatureModuleKey, task: (r
     catch (error) { console.warn(`[Automation] unable to finalize run history for ${moduleKey}:`, error instanceof Error ? error.message : error); }
   };
   let lastProgressAt = 0;
+  let lastProgressStage: string | null = null;
   let progressWrite: Promise<void> = Promise.resolve();
   const reportProgress = (progress: Record<string, unknown>) => {
     const now = Date.now();
-    if (!runId || (lastProgressAt && now - lastProgressAt < 30_000)) return;
-    if (progress.stage !== "starting") lastProgressAt = now;
+    const stage = typeof progress.stage === "string" ? progress.stage : null;
+    if (!runId || (lastProgressAt && now - lastProgressAt < 30_000 && (stage == null || stage === lastProgressStage))) return;
+    if (stage != null) lastProgressStage = stage;
+    lastProgressAt = now;
     progressWrite = progressWrite.then(() => updateAutomationRunProgress(runId, progress)).catch((error) => {
       console.warn(`[Automation] progress history unavailable for ${moduleKey}:`, error instanceof Error ? error.message : error);
     });

@@ -74,6 +74,14 @@ describe("manual candle cache refresh route", () => {
     expect(mocks.release).toHaveBeenCalledOnce();
   });
 
+  it("connects US worker progress to the automation run", async () => {
+    mocks.runWithAutomation.mockImplementation(async (_key: string, task: (reportProgress: (progress: Record<string, unknown>) => void) => Promise<unknown>) => task(vi.fn()));
+    const response = await POST(jsonRequest({ market: "US", timeframe: "D" }));
+    expect(response.status).toBe(202);
+    await (mocks as unknown as { background: () => Promise<void> }).background();
+    expect(mocks.runUs).toHaveBeenCalledWith(expect.objectContaining({ timeframes: ["D"], force: true, onProgress: expect.any(Function) }));
+  });
+
   it("returns bounded run status metrics without exposing the stored summary", async () => {
     const requestId = "123e4567-e89b-12d3-a456-426614174000";
     mocks.query.mockResolvedValue({ rows: [{ id: "9", status: "PARTIAL", started_at: "2026-12-01T00:00:00.000Z", finished_at: null, summary: { instrumentCount: 4, failureCount: 1, failures: [{ code: "SECRET" }] } }] });

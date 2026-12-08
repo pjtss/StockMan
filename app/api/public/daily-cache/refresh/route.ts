@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         const dimensions = { triggerType: "MANUAL", market: input.market, timeframe: input.timeframe, jobType } as const;
         const result = input.market === "KR"
           ? await withAutomationRun(key, () => runKrDailyCacheNow({ timeframes: [input.timeframe], force: true }), dimensions)
-          : await withAutomationRun(key, () => warmUsDailyPriceCache({ timeframes: [input.timeframe], force: true }), dimensions);
+          : await withAutomationRun(key, (reportProgress) => warmUsDailyPriceCache({ timeframes: [input.timeframe], force: true, onProgress: reportProgress as ((progress: import("@/lib/us-daily-price-cache-warm").WarmProgress) => void) | undefined }), dimensions);
         console.info(`[ManualCandleCache] requestId=${requestId} market=${input.market} timeframe=${input.timeframe} instruments=${result.instrumentCount} success=${result.successCount} failures=${result.failureCount} saved=${result.savedCandleCount}`);
       } catch (error) {
         console.error(`[ManualCandleCache] requestId=${requestId} failed:`, error instanceof Error ? error.name : "unknown error");
