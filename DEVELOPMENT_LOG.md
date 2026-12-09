@@ -12,21 +12,24 @@
 - 제거 기능은 공개 읽기 전용 시세 조회였고 계좌·주문 API를 호출하지 않았다. 삭제로 인증·비밀정보 경계를 넓히지 않았다. API surface 감사와 잔존 경로 검색으로 route/API 명세 제거를 확인한다.
 
 ### 검증
-- 원격 최신 `de7c5922`의 기존 Deploy OCI #1812는 당시 DEVELOPMENT_LOG 배포 상태가 정규화되지 않아 `docs:check`에서 실패했고 activation은 실행되지 않았다. base `41717ef0` 전용 worktree에서 로그 계약을 수정한 뒤 `npm ci --no-audit --no-fund`(206 packages), `npm run docs:check`(36 entry points, 187 migrations/V187, 31 tables/2 views), API audit(114 routes/64 public GET), 잔존 검색 0건을 확인했다.
-- base `41717ef0`의 `npm run deploy:verify`는 통과했다: dependency audit 0 vulnerabilities, OCI recovery smoke, docs/API/catalog/scope/KIS/auth/cron gates, production build(54 static pages), standalone `/charts` HTTP 200 및 참조 JavaScript chunk 11개, Chrome desktop·390px mobile smoke, Vitest 318 files(317 passed/1 skipped), 1,914 tests(1,911 passed/3 skipped), Node export test 1 passed, typecheck. 원격이 검증 중 `de7c5922`로 전진해 이 결과는 배포 게이트로 사용하지 않으며, 현재 worktree를 최신 SHA에 맞춘 뒤 전체 검증을 재실행한다.
+- `npm run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, production build(54 static pages), standalone `/charts` HTTP 200 및 참조 JS chunk 11개, Chrome desktop·390px mobile smoke, Vitest 318 files(317 통과/1 건너뜀), 1,914 tests(1,911 통과/3 건너뜀), Node export test 1 통과, typecheck 및 docs/API/scope/KIS/auth/cron 게이트 통과.
+- 최종 원격 기준 `npm run docs:check` 통과: API 114 routes/64 public GET, 문서 474개, 36 entry points, Flyway migration 187개/V187, 운영 schema 31 tables/2 views. `git diff --check` 통과.
+- 배포 직전 운영 KR·US daily-cache refresh/worker locks 모두 미점유. Deploy OCI 로그에서 Flyway schema 187 up-to-date 확인.
+- Deploy OCI #1815 ([workflow](https://github.com/pjtss/StockMan/actions/runs/48238926456)) 성공. 운영 `/health-check` HTTP 200에서 commit `7fb3dced9ba46b8a97c2448eb9b2241b222bf700` 확인, `/api/health` HTTP 200/status=ok, 제거한 `/paper-trading` 및 `/api/paper-trading/decision` 모두 HTTP 404.
+- workflow 내부 Nginx localhost HTTPS route probe는 `canonical_https_health_request_failed` 경고를 냈다. Workflow는 성공으로 끝나 릴리스를 활성화했고, 외부 HTTPS health·commit·삭제 route 확인은 통과했다. 내부 probe와 외부 probe 차이는 후속 점검으로 남긴다.
 
 ### 다음 개선
-- 배포 후 `/health-check` 및 `/api/health` SHA/health, `/paper-trading`과 삭제된 판단 API의 404 응답을 확인한다.
+- `scripts/oci-nginx-route-probe.mjs`의 내부 HTTPS localhost probe 실패 원인을 확인하고, 운영 Nginx/인증서 경로에서 재현 가능한 자동 감지를 보강한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-09-001
-- 성과 판정: PARTIAL
-- 근거: 최신 원격 코드 변경과 전체 로컬 배포 검증은 통과했다. commit/push와 운영 적용은 대기 상태다.
+- 성과 판정: IMPROVED
+- 근거: 전용 모의투자 기능·UI·테스트 제거, 전체 로컬 게이트, OCI workflow와 운영 health/Flyway/삭제 경로 확인을 완료했다.
 - 재발 자동 감지: API surface audit, `docs:check`, 전체 `deploy:verify`, 운영 page/API route 확인.
-- 남은 위험: 운영 배포 전에는 기존 운영 인스턴스에서 UI/API가 계속 응답할 수 있다.
+- 남은 위험: 내부 Nginx HTTPS route probe 실패 원인은 미확인이다. 현재 외부 health·배포 SHA는 정상이다.
 
 ### 커밋·푸시·배포
-- 미실행: 로컬 전체 검증은 통과했다. 최신 remote SHA 동기화 후 변경 commit/push, Deploy OCI workflow, 운영 health/Flyway 및 제거 route 404를 확인한다.
+- 완료: `7fb3dced` (`Remove paper trading decision feature and UI`) 원격 `oci` 반영. Deploy OCI #1815 성공, Flyway schema 187 up-to-date, 운영 health/SHA 및 삭제 route 확인 완료.
 
 ## [2026-12-08] 미국 소형주 워런트 분석 문서 배포
 
