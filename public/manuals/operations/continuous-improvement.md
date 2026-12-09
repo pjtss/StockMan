@@ -121,19 +121,19 @@ ID:
 - 운영 관측(2026-12-07, US limit=30, run #1797 배포 완료 후): HTTP 202 이후 19.472초에 30개 결과 완료. 4,820 유니버스 중 690 후보까지 검사, analyzed 75, `resultLimitReached=true`, `allCandidatesScanned=false`. 74건 KIS fetch/11.526초, daily query 1.015초, candidate selection 4.876초, RVOL 미달 615, KIS 오류·60분 stale·부족 0. 반환 30/30 모두 일봉 RVOL≥2 및 최신 완료 60분 close≥EMA10, 점수 역전/mismatch 0. 실행 중 배포 겹침은 없었다. 단일 MSFT DB GET 및 후속 health는 HTTP 200, health 412ms.
 - 상태: OBSERVING (결과 상한 조기 중단·limit=30 필터 parity 운영 확인; 동일 조건 기준선 대비 개선률 미확정)
 - 남은 위험: limit 도달 이후 생략한 종목의 API 실패/데이터 부족은 카운트하지 않는다. limit=100 표본은 상한 미도달 및 배포/cache warm 중첩으로 비교 기준으로 쓰지 않는다. limit=30 반복 측정으로 요청 수·전체 시간 변동 범위를 확인하고, 필요하면 안정된 이전 동일 조건 계측과 비교해 성과를 갱신한다.
-### CI-2026-12-04-013 — 판단 전용 모의 매매 연구의 표본 밖 검증
+### CI-2026-12-04-013 — 판단 연구의 표본 밖 검증 (2026-12-09 폐기)
 
 - 발견일: 2026-12-04
-- 영역/API: `/paper-trading`, `/api/paper-trading/decision`, `scripts/walkforward-daytrade.mjs`
+- 영역/API: 역사적 판단 연구와 `scripts/walkforward-daytrade.mjs` (관련 UI/API는 2026-12-09 제거)
 - 문제와 사용자 영향: 현재 판단 MVP의 ATR 손절/2R 목표와 일봉·60분 조건은 수익성이 입증되지 않은 연구 시작값이다. 사용자가 목표로 한 승률 51% 이상을 현재 결과로 주장할 수 없다.
 - 측정 근거: 운영 공개 일봉 2,033종목·259,650봉·2026-12-03 기준, 8,960 configs에서 훈련 양의 기대값 후보 899개, 상위 10개 선정 후 validation 승격 가능 후보 0개. 최종 holdout은 열지 않았다.
 - 근본 원인 가설: 현재 사전 정의한 14개 일봉 profile과 위험 파라미터 후보가 최근 별도 validation 국면에서 비용 후 양의 기대값을 재현하지 못한다. 동시 보유·자본배분과 포트폴리오 drawdown도 runner 범위 밖이다.
 - 우선순위와 이유: 높음. 검증 전 타점을 매수/매도 추천처럼 보이면 판단 기능의 신뢰를 해친다.
 - 수용 기준: 전략 선택은 train/validation에만 한정하고 untouched final holdout을 보존한다. minimum 100 final outcomes, 비용 후 기대값 양수, 승률 Wilson 95% 하한 >51%, 1.5× 비용에서도 양의 기대값을 모두 통과한 경우만 후보 승격한다. 주문 경로는 계속 없어야 한다.
-- 수정할 코드·문서·테스트: paper-trading read-only decision/API, fill simulator, feature profiles, public daily loader, walk-forward runner/tests 및 research design.
+- 과거 수정 범위: read-only decision/API, fill simulator, feature profiles, public daily loader, walk-forward runner/tests 및 research design. 2026-12-09 UI/API와 해당 설계 문서를 폐기했다.
 - 재발 자동 감지 방법: 별도 실행에서 dataset SHA/as-of/split/config/validation 후보 수/final holdout 결과를 기록하고 모든 승격 predicate를 테스트한다. 최종 holdout을 본 뒤 파라미터 변경이 발생하면 해당 holdout을 폐기한다.
-- 배포 후 비교할 지표: 최신성, validation/final sample size, hit rate/Wilson lower bound, 비용 후 평균/총 수익, 1.5× 비용 성과, 동시 포지션 반영 최대낙폭, API/UI에서 연구 경고 노출.
-- 상태: IMPLEMENTED (full verification 및 배포 대기)
+- 배포 후 비교할 지표: 해당 UI/API는 폐기되어 운영 지표 비교 대상이 아니다. walk-forward research 도구의 데이터 최신성 및 split·비용 조건은 독립 유지한다.
+- 상태: RETIRED (2026-12-09 UI/API 및 관련 테스트 코드 제거)
 - 남은 위험: 최신 운영 데이터 1일 freshness는 확인했으나 표본 밖 승격 증거는 없다. 독립 신호 성과는 실제 포트폴리오 성과와 다르며 생존편향·체결 미끄러짐·장중 표본 부족이 남는다.
 
 개선 과제는 작업 시 이 문서의 템플릿으로 등록하고, 완료 시에도 `OBSERVING` 상태로 남겨 운영 결과를 확인한다. 백로그가 비어 있는 것은 개선할 문제가 없다는 뜻이 아니라 다음 관찰 주기를 기다리는 상태다.

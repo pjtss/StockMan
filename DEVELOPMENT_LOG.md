@@ -1,3 +1,33 @@
+## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
+
+### 목표
+- 원격 `oci`에 배포된 모의투자 판단 페이지·API·전용 구현·UI 테스트를 완전히 제거하고 최신 원격 코드에서 검증·배포한다.
+
+### 반영
+- 전용 `/paper-trading` page와 `/api/paper-trading/decision` route, workbench UI/CSS, 판단·시세·분봉 모듈과 테스트 파일 4개를 삭제했다.
+- 내비게이션 진입점, 연구 설계 문서와 CI 기록의 미완료 구현 범위를 제거/폐기 표시했다. API inventory·OpenAPI 및 문서 카탈로그를 다시 생성한다.
+- walk-forward 데이터 연구·일반 fill simulation 유틸리티는 이 UI/API와 독립된 연구 도구여서 보존한다. 과거 배포 기록은 변경 이력으로 보존한다.
+
+### 보안 검토
+- 제거 기능은 공개 읽기 전용 시세 조회였고 계좌·주문 API를 호출하지 않았다. 삭제로 인증·비밀정보 경계를 넓히지 않았다. API surface 감사와 잔존 경로 검색으로 route/API 명세 제거를 확인한다.
+
+### 검증
+- 원격 최신 `de7c5922`의 기존 Deploy OCI #1812는 당시 DEVELOPMENT_LOG 배포 상태가 정규화되지 않아 `docs:check`에서 실패했고 activation은 실행되지 않았다. base `41717ef0` 전용 worktree에서 로그 계약을 수정한 뒤 `npm ci --no-audit --no-fund`(206 packages), `npm run docs:check`(36 entry points, 187 migrations/V187, 31 tables/2 views), API audit(114 routes/64 public GET), 잔존 검색 0건을 확인했다.
+- base `41717ef0`의 `npm run deploy:verify`는 통과했다: dependency audit 0 vulnerabilities, OCI recovery smoke, docs/API/catalog/scope/KIS/auth/cron gates, production build(54 static pages), standalone `/charts` HTTP 200 및 참조 JavaScript chunk 11개, Chrome desktop·390px mobile smoke, Vitest 318 files(317 passed/1 skipped), 1,914 tests(1,911 passed/3 skipped), Node export test 1 passed, typecheck. 원격이 검증 중 `de7c5922`로 전진해 이 결과는 배포 게이트로 사용하지 않으며, 현재 worktree를 최신 SHA에 맞춘 뒤 전체 검증을 재실행한다.
+
+### 다음 개선
+- 배포 후 `/health-check` 및 `/api/health` SHA/health, `/paper-trading`과 삭제된 판단 API의 404 응답을 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-09-001
+- 성과 판정: PARTIAL
+- 근거: 최신 원격 코드 변경과 전체 로컬 배포 검증은 통과했다. commit/push와 운영 적용은 대기 상태다.
+- 재발 자동 감지: API surface audit, `docs:check`, 전체 `deploy:verify`, 운영 page/API route 확인.
+- 남은 위험: 운영 배포 전에는 기존 운영 인스턴스에서 UI/API가 계속 응답할 수 있다.
+
+### 커밋·푸시·배포
+- 미실행: 로컬 전체 검증은 통과했다. 최신 remote SHA 동기화 후 변경 commit/push, Deploy OCI workflow, 운영 health/Flyway 및 제거 route 404를 확인한다.
+
 ## [2026-12-08] 미국 소형주 워런트 분석 문서 배포
 
 ### 목표
