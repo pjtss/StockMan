@@ -1,3 +1,36 @@
+## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
+
+### 목표
+- 원격 `oci`에 배포된 모의투자 판단 페이지·API·전용 구현·UI 테스트를 완전히 제거하고 최신 원격 코드에서 검증·배포한다.
+
+### 반영
+- 전용 `/paper-trading` page와 `/api/paper-trading/decision` route, workbench UI/CSS, 판단·시세·분봉 모듈과 테스트 파일 4개를 삭제했다.
+- 내비게이션 진입점, 연구 설계 문서와 CI 기록의 미완료 구현 범위를 제거/폐기 표시했다. API inventory·OpenAPI 및 문서 카탈로그를 다시 생성한다.
+- walk-forward 데이터 연구·일반 fill simulation 유틸리티는 이 UI/API와 독립된 연구 도구여서 보존한다. 과거 배포 기록은 변경 이력으로 보존한다.
+
+### 보안 검토
+- 제거 기능은 공개 읽기 전용 시세 조회였고 계좌·주문 API를 호출하지 않았다. 삭제로 인증·비밀정보 경계를 넓히지 않았다. API surface 감사와 잔존 경로 검색으로 route/API 명세 제거를 확인한다.
+
+### 검증
+- `npm run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, production build(54 static pages), standalone `/charts` HTTP 200 및 참조 JS chunk 11개, Chrome desktop·390px mobile smoke, Vitest 318 files(317 통과/1 건너뜀), 1,914 tests(1,911 통과/3 건너뜀), Node export test 1 통과, typecheck 및 docs/API/scope/KIS/auth/cron 게이트 통과.
+- 최종 원격 기준 `npm run docs:check` 통과: API 114 routes/64 public GET, 문서 474개, 36 entry points, Flyway migration 187개/V187, 운영 schema 31 tables/2 views. `git diff --check` 통과.
+- 배포 직전 운영 KR·US daily-cache refresh/worker locks 모두 미점유. Deploy OCI 로그에서 Flyway schema 187 up-to-date 확인.
+- Deploy OCI #1815 ([workflow](https://github.com/pjtss/StockMan/actions/runs/48238926456)) 성공. 운영 `/health-check` HTTP 200에서 commit `7fb3dced9ba46b8a97c2448eb9b2241b222bf700` 확인, `/api/health` HTTP 200/status=ok, 제거한 `/paper-trading` 및 `/api/paper-trading/decision` 모두 HTTP 404.
+- workflow 내부 Nginx localhost HTTPS route probe는 `canonical_https_health_request_failed` 경고를 냈다. Workflow는 성공으로 끝나 릴리스를 활성화했고, 외부 HTTPS health·commit·삭제 route 확인은 통과했다. 내부 probe와 외부 probe 차이는 후속 점검으로 남긴다.
+
+### 다음 개선
+- `scripts/oci-nginx-route-probe.mjs`의 내부 HTTPS localhost probe 실패 원인을 확인하고, 운영 Nginx/인증서 경로에서 재현 가능한 자동 감지를 보강한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-09-001
+- 성과 판정: IMPROVED
+- 근거: 전용 모의투자 기능·UI·테스트 제거, 전체 로컬 게이트, OCI workflow와 운영 health/Flyway/삭제 경로 확인을 완료했다.
+- 재발 자동 감지: API surface audit, `docs:check`, 전체 `deploy:verify`, 운영 page/API route 확인.
+- 남은 위험: 내부 Nginx HTTPS route probe 실패 원인은 미확인이다. 현재 외부 health·배포 SHA는 정상이다.
+
+### 커밋·푸시·배포
+- 완료: `7fb3dced` (`Remove paper trading decision feature and UI`) 원격 `oci` 반영. Deploy OCI #1815 성공, Flyway schema 187 up-to-date, 운영 health/SHA 및 삭제 route 확인 완료.
+
 ## [2026-12-08] 미국 소형주 워런트 분석 문서 배포
 
 ### 목표
@@ -21,7 +54,7 @@
 - 남은 위험: 월간 RSS 전수성, 공시일 historical cap, IMNN 실제 종결 및 gross 수령액은 미확인이다.
 
 ### 커밋·푸시·배포
-- 미실행: RSS 변경의 운영 적용과 health 확인은 deploy verify 실패 때문에 보류 중이다. 현재 RSS 기능 커밋은 `de7c5922`로 `oci`에 push했으며 해당 workflow는 로그 상태 표기가 정규화되지 않아 실패해 수정 커밋과 재배포가 필요하다. 별도 선행 report commit `2db48aa6`은 `oci`에 push했다. GitHub Actions Deploy OCI run [#1802](https://github.com/pjtss/StockMan/actions/runs/47951343344)이 성공했고, activation/Nginx probe가 같은 commit SHA를 확인했다. 운영 `/api/health`는 HTTP 200·status=ok(8,120ms), `/health-check`는 HTTP 200이며 배포 SHA를 포함한다. Flyway schema 187은 up-to-date였다.
+- 완료: RSS 기능 커밋 `de7c5922` 및 로그 정규화 `30bbe564`를 `oci`에 push했다. Deploy OCI run [#1813](https://github.com/pjtss/StockMan/actions/runs/48236022981)이 성공했다. 운영 Flyway schema 187 up-to-date, Nginx route probe가 commit `30bbe564f94986e93beeb79420b374713a67fe86` 적용을 확인했다. 배포 후 `/api/health` HTTP 200·status=ok(343ms), `/health-check` HTTP 200. 별도 선행 report commit `2db48aa6`은 `oci`에 push했다. GitHub Actions Deploy OCI run [#1802](https://github.com/pjtss/StockMan/actions/runs/47951343344)이 성공했고, activation/Nginx probe가 같은 commit SHA를 확인했다. 운영 `/api/health`는 HTTP 200·status=ok(8,120ms), `/health-check`는 HTTP 200이며 배포 SHA를 포함한다. Flyway schema 187은 up-to-date였다.
 
 ## [2026-12-08] 미국 일봉 캐시 갱신 성능 기준 설정 및 개선
 
