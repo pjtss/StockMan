@@ -57,11 +57,12 @@ describe("DailyDisclosuresPage recent-hour filter", () => {
     expect(screen.getByLabelText("기준일")).toBeInTheDocument();
   });
 
-  it("copies only original links from US RSS sources", async () => {
+  it("copies every matching US RSS link across the full result set", async () => {
     const usItem = { id: 1, source: "NASDAQ", title: "US story", link: "https://example.com/us" };
     const domesticItem = { id: 2, source: "NEWSIS", title: "KR story", link: "https://example.com/kr" };
     const dartItem = { id: 3, source: "DART", title: "Disclosure", link: "https://example.com/dart" };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => disclosureResponse([usItem, domesticItem, dartItem]) }));
+    const fetcher = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => disclosureResponse([usItem, domesticItem, dartItem]) }).mockResolvedValueOnce({ ok: true, json: async () => ({ items: [usItem, domesticItem, dartItem, { id: 4, source: "STOCKTITAN", link: "https://example.com/us-101" }] }) });
+    vi.stubGlobal("fetch", fetcher);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<DailyDisclosuresPage />);
@@ -70,17 +71,18 @@ describe("DailyDisclosuresPage recent-hour filter", () => {
     fireEvent.click(screen.getByRole("button", { name: "미국 RSS 원문 링크 복사" }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0][0]).toBe("https://example.com/us");
+    expect(writeText.mock.calls[0][0]).toBe("https://example.com/us\nhttps://example.com/us-101");
+    expect(fetcher).toHaveBeenLastCalledWith(expect.stringContaining("source=all"), { cache: "no-store" });
     expect(writeText.mock.calls[0][0]).not.toContain("US story");
   });
 
-  it("copies only newline-separated URLs for all selected disclosures", async () => {
+  it("copies all newline-separated URLs for the complete selected disclosure query", async () => {
     const rows = [
       { id: 1, source: "NASDAQ", title: "Story", link: "https://example.com/story" },
       { id: 2, source: "DART", title: "Filing", link: "https://example.com/filing" },
       { id: 3, source: "NEWSIS", title: "Missing link" },
     ];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => disclosureResponse(rows) }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({ ok: true, json: async () => disclosureResponse(rows) }).mockResolvedValueOnce({ ok: true, json: async () => ({ items: [...rows, { id: 4, source: "NEWSIS", link: "https://example.com/additional" }] }) }));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<DailyDisclosuresPage />);
@@ -88,6 +90,6 @@ describe("DailyDisclosuresPage recent-hour filter", () => {
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3));
     fireEvent.click(screen.getByRole("button", { name: "원문 링크 복사" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0][0]).toBe("https://example.com/story\nhttps://example.com/filing");
+    expect(writeText.mock.calls[0][0]).toBe("https://example.com/story\nhttps://example.com/filing\nhttps://example.com/additional");
   });
 });
