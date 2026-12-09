@@ -21,7 +21,7 @@
 - 남은 위험: 월간 RSS 전수성, 공시일 historical cap, IMNN 실제 종결 및 gross 수령액은 미확인이다.
 
 ### 커밋·푸시·배포
-- RSS 변경은 현재 검증 worktree에서 배포 commit 전이며 `oci` push와 운영 적용/health 확인은 아직 실행하지 않았다. 별도 선행 report commit `2db48aa6`은 `oci`에 push했다. GitHub Actions Deploy OCI run [#1802](https://github.com/pjtss/StockMan/actions/runs/47951343344)이 성공했고, activation/Nginx probe가 같은 commit SHA를 확인했다. 운영 `/api/health`는 HTTP 200·status=ok(8,120ms), `/health-check`는 HTTP 200이며 배포 SHA를 포함한다. Flyway schema 187은 up-to-date였다.
+- 미실행: RSS 변경의 운영 적용과 health 확인은 deploy verify 실패 때문에 보류 중이다. 현재 RSS 기능 커밋은 `de7c5922`로 `oci`에 push했으며 해당 workflow는 로그 상태 표기가 정규화되지 않아 실패해 수정 커밋과 재배포가 필요하다. 별도 선행 report commit `2db48aa6`은 `oci`에 push했다. GitHub Actions Deploy OCI run [#1802](https://github.com/pjtss/StockMan/actions/runs/47951343344)이 성공했고, activation/Nginx probe가 같은 commit SHA를 확인했다. 운영 `/api/health`는 HTTP 200·status=ok(8,120ms), `/health-check`는 HTTP 200이며 배포 SHA를 포함한다. Flyway schema 187은 up-to-date였다.
 
 ## [2026-12-08] 미국 일봉 캐시 갱신 성능 기준 설정 및 개선
 
