@@ -21,6 +21,11 @@ run_cron_endpoint() {
   local label="$1"
   local timeout="$2"
   local path="$3"
+  local auth_mode="${4:-none}"
+  local curl_config=""
+  local curl_args=(--fail-with-body --silent --show-error --max-time "$timeout"
+    -H "x-request-id: ${CRON_RUN_ID}:${label}"
+    -H "x-cron-run-id: ${CRON_RUN_ID}")
   local output
   local exit_code
   local request_id="${CRON_RUN_ID}:${label}"
@@ -29,10 +34,28 @@ run_cron_endpoint() {
   TOTAL_COUNT=$((TOTAL_COUNT + 1))
   endpoint_start_ms="$(date +%s%3N)"
 
-  if output=$(curl --fail-with-body --silent --show-error --max-time "$timeout" \
-    -H "x-request-id: ${request_id}" \
-    -H "x-cron-run-id: ${CRON_RUN_ID}" \
-    -X POST "${BASE_URL}${path}" 2>&1); then
+  if [[ "$auth_mode" == "cron-secret" ]]; then
+    if [[ -z "${CRON_SECRET:-}" ]]; then
+      duration_ms=$(( $(date +%s%3N) - endpoint_start_ms ))
+      FAILED_COUNT=$((FAILED_COUNT + 1))
+      printf '[Cron] %s failed requestId=%s durationMs=%s error=CRON_SECRET_NOT_CONFIGURED\n' "$label" "$request_id" "$duration_ms" >&2
+      return
+    fi
+    curl_config="header = \"x-cron-secret: ${CRON_SECRET}\""
+  fi
+
+  if [[ -n "$curl_config" ]]; then
+    if output=$(printf '%s\n' "$curl_config" | curl --config - "${curl_args[@]}" -X POST "${BASE_URL}${path}" 2>&1); then
+      :
+    else
+      exit_code=$?
+    fi
+  elif output=$(curl "${curl_args[@]}" -X POST "${BASE_URL}${path}" 2>&1); then
+    :
+  else
+    exit_code=$?
+  fi
+  if [[ ${exit_code:-0} -eq 0 ]]; then
     duration_ms=$(( $(date +%s%3N) - endpoint_start_ms ))
     # A few cron routes intentionally return HTTP 2xx for a controlled
     # no-op, while other routes may expose an application-level failure in a
@@ -61,7 +84,6 @@ run_cron_endpoint() {
       printf '[Cron] %s success requestId=%s durationMs=%s %s\n' "$label" "$request_id" "$duration_ms" "$output"
     fi
   else
-    exit_code=$?
     duration_ms=$(( $(date +%s%3N) - endpoint_start_ms ))
     FAILED_COUNT=$((FAILED_COUNT + 1))
     track_cron_deferred_response "$output"
@@ -75,7 +97,7 @@ run_cron_endpoint() {
 
 if [[ "${CRON_SCRIPT_SOURCE_ONLY:-0}" != "1" ]]; then
 # Start each cycle with health and retention checks before time-sensitive work.
-run_cron_endpoint "health-probe-snapshot" 20 "/api/cron/health-probe-snapshot"
+run_cron_endpoint "health-probe-snapshot" 20 "/api/cron/health-probe-snapshot" "cron-secret"
 # Run daily candle jobs before long-running maintenance and news tasks. Their
 # API routes enforce market-specific KST windows, so late calls can miss the
 # only hourly invocation that falls inside the configured window.
@@ -106,7 +128,7 @@ US_OBV_REFRESH_WEEKDAY="$(TZ=America/New_York date +%u)"
 US_OBV_REFRESH_HHMM="$(TZ=America/New_York date +%H%M)"
 US_OBV_REFRESH_MINUTES=$((10#${US_OBV_REFRESH_HHMM:0:2} * 60 + 10#${US_OBV_REFRESH_HHMM:2:2}))
 if (( US_OBV_REFRESH_WEEKDAY <= 5 && US_OBV_REFRESH_MINUTES >= 18 * 60 + 10 )); then
-  run_cron_endpoint "us-obv-divergence-snapshot" 600 "/api/cron/us-obv-divergence-snapshot"
+  run_cron_endpoint "us-obv-divergence-snapshot" 600 "/api/cron/us-obv-divergence-snapshot" "cron-secret"
 fi
 run_cron_endpoint "us-bollinger-band" 180 "/api/cron/us-bollinger-band"
 run_cron_endpoint "us-bollinger-middle-lower" 180 "/api/cron/us-bollinger-middle-lower"

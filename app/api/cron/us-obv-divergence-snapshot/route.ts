@@ -4,11 +4,14 @@ import { withAutomationRun } from "@/lib/automation-run";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { loadLatestExecutedAutomationRun } from "@/lib/automation-run-repository";
 import { refreshUsObvDivergenceSnapshot } from "@/lib/us-obv-divergence-snapshot";
+import { isCronRequestAuthorized } from "@/lib/cron-auth";
 
 export const maxDuration = 1_200;
 
 export async function POST(request: Request) {
-
+  if (!isCronRequestAuthorized(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
+  }
   try {
     const settings = await loadFeatureModuleSettings("us-obv-divergence-snapshot");
     if (!settings.enabled) return NextResponse.json({ ok: true, skipped: true, reason: "disabled" });

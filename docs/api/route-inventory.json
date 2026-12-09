@@ -79,7 +79,7 @@
       "methods": [
         "POST"
       ],
-      "access": "internal-or-operator",
+      "access": "cron-guarded",
       "source": "app/api/cron/health-probe-snapshot/route.ts"
     },
     {
@@ -263,7 +263,7 @@
       "methods": [
         "POST"
       ],
-      "access": "internal-or-operator",
+      "access": "cron-guarded",
       "source": "app/api/cron/us-obv-divergence-snapshot/route.ts"
     },
     {

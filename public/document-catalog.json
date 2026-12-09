@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 474,
+  "documentCount": 477,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -7778,6 +7778,64 @@
       "relatedPaths": [],
       "sourcePath": "docs/operations/us-smallcap-shares-public-api.md",
       "related": []
+    },
+    {
+      "id": "operations-us-top100-gainers-warrants-20261207",
+      "title": "미국 상승률 상위 100 활성 보통주 워런트 조사 (2026-12-07)",
+      "category": "operations",
+      "format": "md",
+      "description": "다음은 SEC 색인/검색에서 warrant 문맥이 발견됐지만, 이번 자료만으로는 현재 유효 잔량 또는 보통주 대상 여부를 충분히 확정하지 못했다. 확인 목록을 부재 판정으로 읽으면 안 된다: AZI, CENN, SERA, ENHA, ROMA, IPDN, GVH, ZBAO, QNC, TOPP, SPIR 등.",
+      "url": "/manuals/operations/us-top100-gainers-warrants-20261207.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [],
+      "sourcePath": "docs/operations/us-top100-gainers-warrants-20261207.md",
+      "related": []
+    },
+    {
+      "id": "operations-us-under-100m-warrant-disclosures-20261207",
+      "title": "미국 보통주 시총 $100M 이하 워런트 공시·잔량 조사 (2026-12-07)",
+      "category": "operations",
+      "format": "md",
+      "description": "현재까지 수량·행사가를 개별 SEC 원문으로 정리해 온 상세표는 2026-11-04 기준 상세 잔량 보고서에 있습니다. 본 조사에서 해당 자료의 89개 티커를 최신 시총 기준과 대조했습니다. 그 보고서 본문은 당시 잔량 날짜·행사가·잠재 총액·행사 조항·개별 SEC 출처를 제공합니다. 현재 날짜 기준으로 전량 재검증된 확정 잔량 목록은 아직 아닙니다.",
+      "url": "/manuals/operations/us-under-100m-warrant-disclosures-20261207.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [
+        "docs/operations/us-common-stock-remaining-warrants-under-100m-20261104.md"
+      ],
+      "sourcePath": "docs/operations/us-under-100m-warrant-disclosures-20261207.md",
+      "related": [
+        {
+          "title": "미국 보통주 시총 1억 달러 이하 · 잔존 워런트 공시 검토 (2026-11-04)",
+          "url": "/manuals/operations/us-common-stock-remaining-warrants-under-100m-20261104.md",
+          "sourcePath": "docs/operations/us-common-stock-remaining-warrants-under-100m-20261104.md"
+        }
+      ]
+    },
+    {
+      "id": "operations-us-under-10m-recent-warrant-filings-20261207",
+      "title": "미국 시총 $10M 이하 최근 워런트 공시 요약 (2026-12-07)",
+      "category": "operations",
+      "format": "md",
+      "description": "기준일 2026-12-07, 최근 1개월은 2026-11-07~12-07 제출 SEC 문서로 정의했다. 프로젝트의 활성 미국 COMMONSTOCK 및 시총 snapshot에서 $10M 이하인 종목을 대상으로 기존 $100M 조사 결과 중 해당 기간 원문 확인분을 추렸다. 이는 전수 후보 검색에서 선별한 원문 확인분이며, 이 기간 모든 공시의 수동 검토 완료나 현재 미행사 잔량 총계를 뜻하지 않는다. 아래 AMIX, FCUV, INBS, SNOA, SNGX 행은 최근 제출된 정기보고서가 2026-09-30 등 과거 기준일의 잔량을 보고한 내용이다. 이들 행은 최근 한 달 신규 warrant 발행 목록이 아니며, 12/07 현재 잔량으로도 ",
+      "url": "/manuals/operations/us-under-10m-recent-warrant-filings-20261207.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [
+        "docs/operations/us-under-100m-warrant-disclosures-20261207.md",
+        "docs/operations/us-common-stock-remaining-warrants-under-100m-20261104.md"
+      ],
+      "sourcePath": "docs/operations/us-under-10m-recent-warrant-filings-20261207.md",
+      "related": [
+        {
+          "title": "미국 보통주 시총 $100M 이하 워런트 공시·잔량 조사 (2026-12-07)",
+          "url": "/manuals/operations/us-under-100m-warrant-disclosures-20261207.md",
+          "sourcePath": "docs/operations/us-under-100m-warrant-disclosures-20261207.md"
+        },
+        {
+          "title": "미국 보통주 시총 1억 달러 이하 · 잔존 워런트 공시 검토 (2026-11-04)",
+          "url": "/manuals/operations/us-common-stock-remaining-warrants-under-100m-20261104.md",
+          "sourcePath": "docs/operations/us-common-stock-remaining-warrants-under-100m-20261104.md"
+        }
+      ]
     },
     {
       "id": "sec-risk-local-refresh-pipeline",

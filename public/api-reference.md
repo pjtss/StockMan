@@ -139,6 +139,14 @@ market은 KR(기본) 또는 US, codes는 쉼표 구분 코드 최대 100개. 응
 
 code는 종목코드, market은 시장, exchange는 미국 거래소, timeframe은 D/W/M 봉 주기, company는 선택 표시명 힌트다. 상세 제약 및 응답은 OpenAPI parameters와 app/api/stock/chart/route.ts를 기준으로 한다. 응답의 실제 봉 거래일·갱신 시각과 source metadata를 사용한다. 일·주·월봉 기반 분석에서 거래일시, 갱신일시, 종목명·코드 metadata를 함께 보존한다.
 
+### 60분 RVOL2 EMA10 스캐너 — GET /api/scan/intraday-rvol-ema10
+
+LLM이나 사용자가 “60분 RVOL2 EMA10 스캐너”, “RVOL 2 이상 60분봉 10일 EMA 위 종목”이라고 요청할 때 이 API를 사용한다. 인증 없이 조회할 수 있다. `market=KR`은 국내, `market=US`는 미국, 생략 또는 `market=ALL`은 두 시장을 조회한다. 완료된 60분봉의 거래량이 직전 완료 60분봉 10개 평균의 2배 이상이고, 최신 완료 60분봉 종가가 EMA10 이상인 활성 보통주 후보를 RVOL 내림차순으로 반환한다. 국내 후보에는 최신 24시간 이내 시총 스냅샷 기준 300억 원 초과 조건도 적용한다. 데이터가 충분하지 않거나 오래되었으면 후보에서 제외한다.
+
+```sh
+curl 'https://<host>/api/scan/intraday-rvol-ema10?market=KR'
+```
+
 ### 전체 국내 보통주 데이터 내보내기 — GET /api/domestic-financial-export
 
 전체 국내 보통주 대상이라 응답이 크다. format 생략 시 normalized, format=raw는 원본 payload 중심, format=llm은 재무·일/주/월봉을 technical 아래에 묶는 형식이다. 응답에는 exportedAt, count, items와 다운로드 content-disposition이 포함된다. 페이지네이션은 없으므로 반복 호출하지 말고 필요한 경우에만 요청한다.

@@ -10,10 +10,16 @@ export function findDoubleEscapedBearerParsers(files) {
     .map(({ file }) => file);
 }
 
-export function findCronRoutesStillRequiringAuthentication(files) {
+const REQUIRED_CRON_AUTH_ROUTES = new Set([
+  "health-probe-snapshot/route.ts",
+  "us-obv-divergence-snapshot/route.ts",
+]);
+
+export function findRequiredCronRoutesMissingAuthentication(files) {
   return files
-    .filter(({ file, content }) => /(?:^|[/\\])cron(?:[/\\]|$)/i.test(file)
-      && /CRON_SECRET|isCronRequestAuthorized|x-cron-secret|authorization/i.test(content))
+    .filter(({ file, content }) => /(?:^|[/\\])cron[/\\](.+)$/i.test(file)
+      && REQUIRED_CRON_AUTH_ROUTES.has(file.replaceAll("\\", "/").split("cron/").at(-1))
+      && !/isCronRequestAuthorized/.test(content))
     .map(({ file }) => file);
 }
 
@@ -36,21 +42,21 @@ function collectApiRoutes(directory, root = directory) {
 export function auditBearerAuth(root = process.cwd()) {
   const routes = collectApiRoutes(path.join(root, "app", "api"));
   const invalid = findDoubleEscapedBearerParsers(routes);
-  const authenticatedCronRoutes = findCronRoutesStillRequiringAuthentication(routes);
+  const cronRoutesMissingAuthentication = findRequiredCronRoutesMissingAuthentication(routes);
   const unauthenticatedDebugRoutes = findDebugRoutesMissingAuthentication(routes);
   if (invalid.length) {
     console.error(`Invalid double-escaped Bearer whitespace parser:\n${invalid.map((file) => `- ${file}`).join("\n")}`);
     return false;
   }
-  if (authenticatedCronRoutes.length) {
-    console.error(`Cron routes must not require caller authentication:\n${authenticatedCronRoutes.map((file) => `- ${file}`).join("\n")}`);
+  if (cronRoutesMissingAuthentication.length) {
+    console.error(`Internal cron write/refresh routes must require cron authentication:\n${cronRoutesMissingAuthentication.map((file) => `- ${file}`).join("\n")}`);
     return false;
   }
   if (unauthenticatedDebugRoutes.length) {
     console.error(`Debug routes must require cron authentication or an admin session:\n${unauthenticatedDebugRoutes.map((file) => `- ${file}`).join("\n")}`);
     return false;
   }
-  console.log(`Auth source audit OK (${routes.length} API routes; cron actions remain unauthenticated and debug routes are protected).`);
+  console.log(`Auth source audit OK (${routes.length} API routes; required cron write/refresh routes and debug routes are protected).`);
   return true;
 }
 

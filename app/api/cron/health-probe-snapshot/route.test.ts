@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ query: vi.fn(), clientQuery: vi.fn(), release: vi.fn() }));
+const state = vi.hoisted(() => ({ query: vi.fn(), clientQuery: vi.fn(), release: vi.fn(), isAuthorized: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getPool: () => ({ query: state.query, connect: async () => ({ query: state.clientQuery, release: state.release }) }) }));
+vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: state.isAuthorized }));
 
 import { POST } from "./route";
 
@@ -10,9 +11,19 @@ describe("health probe snapshot cron", () => {
     state.query.mockReset();
     state.clientQuery.mockReset();
     state.release.mockReset();
+    state.isAuthorized.mockReset();
+    state.isAuthorized.mockReturnValue(false);
   });
 
-  it("runs without caller authentication", async () => {
+  it("rejects unauthenticated requests before touching the database", async () => {
+    const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", { method: "POST" }));
+    expect(response.status).toBe(401);
+    expect(state.query).not.toHaveBeenCalled();
+    expect(state.clientQuery).not.toHaveBeenCalled();
+  });
+
+  it("runs authenticated probes and records the result", async () => {
+    state.isAuthorized.mockReturnValue(true);
     state.query.mockResolvedValue({ rows: [], rowCount: 0 });
     state.clientQuery.mockImplementation(async (input: string) => {
       if (input === "SELECT to_regclass('public.health_probe_history') IS NOT NULL AS ready") return { rows: [{ ready: true }], rowCount: 1 };
@@ -20,8 +31,7 @@ describe("health probe snapshot cron", () => {
     });
 
     const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", {
-      method: "POST",
-
+      method: "POST", headers: { "x-cron-secret": "test-secret" },
     }));
 
     expect(response.status).toBe(200);
@@ -29,6 +39,7 @@ describe("health probe snapshot cron", () => {
   });
 
   it("records measured probes and returns degraded when a probe fails", async () => {
+    state.isAuthorized.mockReturnValue(true);
     state.query.mockResolvedValue({ rows: [], rowCount: 0 });
     state.clientQuery.mockImplementation(async (input: string) => {
       if (input === "SELECT to_regclass('public.health_probe_history') IS NOT NULL AS ready") return { rows: [{ ready: true }], rowCount: 1 };
@@ -36,7 +47,7 @@ describe("health probe snapshot cron", () => {
       return { rows: [{ value: 1 }], rowCount: 1 };
     });
 
-    const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", { method: "POST", headers: { "x-request-id": "test-run" } }));
+    const response = await POST(new Request("http://localhost/api/cron/health-probe-snapshot", { method: "POST", headers: { "x-request-id": "test-run", "x-cron-secret": "test-secret" } }));
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ ok: false, recorded: 3, probes: [{ name: "db_connection", ok: true }, { name: "automation_history_latest", ok: false, errorCode: "57014" }, { name: "health_schema", ok: true }] });
     expect(state.query).toHaveBeenCalledTimes(2);

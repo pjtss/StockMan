@@ -30,6 +30,33 @@
 
 ### 커밋·푸시·배포
 - 완료: `7fb3dced` (`Remove paper trading decision feature and UI`) 원격 `oci` 반영. Deploy OCI #1815 성공, Flyway schema 187 up-to-date, 운영 health/SHA 및 삭제 route 확인 완료.
+## [2026-12-09] 원격 기능 보존 기준으로 미커밋 변경 통합 및 배포 검증
+
+### 목표
+- `oci` 원격 최신 기준에 로컬 미커밋 중 아직 반영되지 않은 프로젝트 변경을 통합하고 안전하게 검증·배포한다.
+
+### 반영
+- 원격 `oci` 최신 SHA `7218da91` (검토 중 `30bbe564`에서 전진, 페이퍼 트레이딩 제거 포함)을 별도 검토 worktree에 통합해 로컬 변경을 재검토했다. 원래 워크스페이스는 변경하지 않았다.
+- 원격에 이미 반영된 변경은 중복하지 않았다. 충돌이 난 과거 캐시·automation·배포 파일은 최신 원격 구현을 우선 보존한다. `.pnpm-store`, `scratch`, credential/temp/index/backup, Python bytecode 및 기타 로컬 실행 산출물은 후보에서 제외했다.
+- 남은 변경 후보: 명시적 `entities` 직접 의존성, 연구 데이터 readiness read-only 보고서와 회귀 테스트, 2026-12-07 미국 워런트 조사 문서/TSV.
+- 배포 runtime smoke에서 무인증 `POST /api/cron/health-probe-snapshot`이 DB 기록 경로까지, `POST /api/cron/us-obv-divergence-snapshot`이 스냅샷 실행 경로까지 도달함을 확인했다. 두 handler에 `CRON_SECRET` 인증을 적용하고 OCI shared cron runner에서 해당 요청만 `x-cron-secret`을 전달하도록 보강했다. 검증 smoke는 두 익명 POST가 401로 차단되는지 확인하고 `audit:bearer-auth`와 `cron:check`가 보호된 route 및 runner 설정을 감시한다.
+
+### 검증
+- `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, production build(54 static pages), standalone `/charts` HTTP 200·JS chunk 11개·Chrome desktop/390px mobile smoke, 익명 cron POST 2개 401, Vitest 319 files(318 passed/1 skipped), 1,918 passed/3 skipped, Node test 1 passed, typecheck 및 docs/API/scope/KIS/auth/cron gates. `npm run docs:check` 통과(API 114 routes/64 public GET, 문서 477개, 36 entry points, migration 187/V187, 31 tables/2 views). `git diff --check` 통과.
+- 보안 검토: 원인은 두 내부 cron POST가 인증 없이 DB 기록/스냅샷 갱신 handler에 도달한 것이며, 잠재 영향은 내부 자동화 실행 및 health 진단 이력의 무단 변경이다. 두 handler는 `CRON_SECRET` 없이는 DB/automation 작업 전에 401을 반환하고 OCI runner는 선택된 두 호출에만 secret header를 curl stdin 설정으로 전달한다. 환경변수 원문은 로그·응답·프로세스 인자에 출력하지 않는다. 회귀 자동 탐지는 `audit:bearer-auth`, `cron:check`, `deploy:verify`의 401 smoke와 route 단위 테스트다. 새 DB 연구 진단은 `BEGIN READ ONLY` 트랜잭션과 rollback을 사용하며 새 공개 실행 API, 계정·주문 경로는 없다.
+
+### 다음 개선
+- 보안 영향: cron secret 누락 시 두 예약 작업이 401 실패하므로 workflow 후 cron 성공 기록을 확인한다. 충돌 난 과거 캐시·automation·deployment 코드는 최신 원격 구현이 동등 또는 대체 상태임을 비교했고 원격본을 보존했다. 조사 산출물·새 read-only 품질 보고서 및 직접 `entities` 의존성 변경만 추가했다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-09-004
+- 성과 판정: PARTIAL
+- 근거: 전진한 원격 기능을 보존하고 미커밋 변경을 통합했다. 전체 검증은 통과했으며 commit/push 및 운영 배포 확인은 미완료다.
+- 재발 자동 감지: `npm run docs:check`, `npm run deploy:verify`, OCI workflow, `/api/health` SHA/status 및 Flyway version을 순서대로 확인한다.
+- 남은 위험: OCI 환경의 `CRON_SECRET` 누락/불일치는 두 예약 호출을 401로 실패시킨다. 배포 후 cron 실행 기록으로 확인한다.
+
+### 커밋·푸시·배포
+- 미실행: 전체 검증과 충돌 범위 검토 후 OCI workflow 및 운영 health/Flyway 확인 전이다.
 
 ## [2026-12-08] 미국 소형주 워런트 분석 문서 배포
 

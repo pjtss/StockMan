@@ -335,10 +335,10 @@ async function verifyRuntime() {
         await waitForJson(`http://127.0.0.1:${port}/api/scan/us-obv-divergence?page=0`, 30_000, 400);
         await waitForJson(`http://127.0.0.1:${port}/api/public/market-impact-events?market=INVALID`, 30_000, 400);
         await waitForJson(`http://127.0.0.1:${port}/api/public/us-stock-metadata?ticker=INVALID%21`, 30_000, 400);
-        await waitForJson(`http://127.0.0.1:${port}/api/cron/us-obv-divergence-snapshot`, 30_000, "not-401", { method: "POST" });
+        await waitForJson(`http://127.0.0.1:${port}/api/cron/us-obv-divergence-snapshot`, 30_000, 401, { method: "POST" });
         await waitForJson(`http://127.0.0.1:${port}/api/stock/us/top-rising-chart`);
         await waitForJson(`http://127.0.0.1:${port}/api/stock/kr/top-rising-chart`);
-        await waitForJson(`http://127.0.0.1:${port}/api/cron/health-probe-snapshot`, 30_000, "not-401", { method: "POST" });
+        await waitForJson(`http://127.0.0.1:${port}/api/cron/health-probe-snapshot`, 30_000, 401, { method: "POST" });
       })(),
       childExit,
     ]);

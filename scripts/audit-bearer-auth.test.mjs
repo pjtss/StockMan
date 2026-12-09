@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDoubleEscapedBearerParsers, findCronRoutesStillRequiringAuthentication, findDebugRoutesMissingAuthentication } from "./audit-bearer-auth.mjs";
+import { findDoubleEscapedBearerParsers, findRequiredCronRoutesMissingAuthentication, findDebugRoutesMissingAuthentication } from "./audit-bearer-auth.mjs";
 
 describe("Bearer parser source audit", () => {
   it("flags a regex that matches a literal backslash-s instead of whitespace", () => {
@@ -14,13 +14,14 @@ describe("Bearer parser source audit", () => {
     ])).toEqual([]);
   });
 
-  it("rejects caller authentication in cron endpoints", () => {
-    expect(findCronRoutesStillRequiringAuthentication([
-      { file: "cron/new/route.ts", content: 'if (request.headers.get("x-cron-secret") === process.env.CRON_SECRET) {}' },
-      { file: "cron/old/route.ts", content: 'if (isCronRequestAuthorized(request)) {}' },
-      { file: "cron/open/route.ts", content: "export async function POST() {}" },
-      { file: "public/route.ts", content: 'request.headers.get("authorization")' },
-    ])).toEqual(["cron/new/route.ts", "cron/old/route.ts"]);
+  it("requires cron authentication on internal write and refresh actions", () => {
+    expect(findRequiredCronRoutesMissingAuthentication([
+      { file: "cron/health-probe-snapshot/route.ts", content: "export async function POST() {}" },
+      { file: "cron/us-obv-divergence-snapshot/route.ts", content: "export async function POST() {}" },
+      { file: "cron/health-probe-snapshot/route.ts", content: "if (isCronRequestAuthorized(request)) {}" },
+      { file: "cron/us-daily-cache/route.ts", content: "export async function POST() {}" },
+      { file: "public/data/route.ts", content: "export async function GET() {}" },
+    ])).toEqual(["cron/health-probe-snapshot/route.ts", "cron/us-obv-divergence-snapshot/route.ts"]);
   });
 
   it("requires authentication in internal debug endpoints", () => {

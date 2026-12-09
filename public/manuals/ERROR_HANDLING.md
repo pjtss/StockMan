@@ -735,6 +735,8 @@ fundamentals snapshot의 nullable double precision 필드(`price`, `changeRate`,
 
 - 애플리케이션에서 임의 DDL을 실행하지 않는다.
 - `npm run docs:check`와 스키마 상태를 확인하고, Flyway migration을 프로젝트 배포 절차에 따라 적용한다.
+- 미국 일봉 `SCHEMA_TABLE_MISSING`은 해당 run을 실패로 처리하고 기존 캐시를 유지한다. 인증된 `GET /api/debug/daily-cache-status?market=US`의 `recentRuns[].summary`와 `GET /api/debug/us-daily-cache-status`의 coverage를 대조한다. 배포 코드가 `missingRelation`을 반환하면 그 identifier만 Flyway 성공 이력과 대조한다. 응답에 relation이 없으면 `includeServerLogs=true`의 제한된 `stockman.service` 로그를 확인한다. journal 조회 timeout이면 relation을 추측하거나 DDL을 직접 실행하지 말고, 진단 응답을 안전하게 보강한 뒤 forward migration으로 복구한다.
+- 재발 감지: run `FAILED`/`SCHEMA_TABLE_MISSING` 및 거래소별 latest date·coverage가 이전 실행 뒤 그대로인지 함께 확인한다. HTTP 202 refresh 접수는 데이터 갱신 완료를 뜻하지 않는다.
 
 ## 예약 작업 오류
 

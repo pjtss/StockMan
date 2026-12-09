@@ -477,8 +477,13 @@ if (!/^SupplementaryGroups=systemd-journal$/m.test(stockmanService)
   || !activationScript.includes('install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman.service" /etc/systemd/system/stockman.service')) {
   throw new Error("Authenticated server journal diagnostics require the app unit to receive read-only systemd-journal access on deployment");
 }
-const obvSnapshotCall = 'run_cron_endpoint "us-obv-divergence-snapshot" 600 "/api/cron/us-obv-divergence-snapshot"';
-const healthProbeCall = 'run_cron_endpoint "health-probe-snapshot" 20 "/api/cron/health-probe-snapshot"';
+const obvSnapshotCall = 'run_cron_endpoint "us-obv-divergence-snapshot" 600 "/api/cron/us-obv-divergence-snapshot" "cron-secret"';
+const healthProbeCall = 'run_cron_endpoint "health-probe-snapshot" 20 "/api/cron/health-probe-snapshot" "cron-secret"';
+if (!source.includes('local auth_mode="${4:-none}"')
+  || !source.includes('curl_config="header = \\"x-cron-secret: ${CRON_SECRET}\\""')
+  || !source.includes("curl --config -")) {
+  throw new Error("Authenticated OCI cron actions must pass CRON_SECRET through curl's stdin config without logging its value");
+}
 const krDailyCacheCall = 'run_cron_endpoint "kr-daily-cache" 3600 "/api/cron/kr-daily-cache"';
 const usDailyCacheCall = 'run_cron_endpoint "us-daily-cache" 3600 "/api/cron/us-daily-cache"';
 const dbRetentionCall = 'run_cron_endpoint "db-retention" 60 "/api/cron/db-retention"';
