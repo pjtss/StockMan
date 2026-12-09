@@ -46,17 +46,17 @@
 - 보안 검토: 원인은 두 내부 cron POST가 인증 없이 DB 기록/스냅샷 갱신 handler에 도달한 것이며, 잠재 영향은 내부 자동화 실행 및 health 진단 이력의 무단 변경이다. 두 handler는 `CRON_SECRET` 없이는 DB/automation 작업 전에 401을 반환하고 OCI runner는 선택된 두 호출에만 secret header를 curl stdin 설정으로 전달한다. 환경변수 원문은 로그·응답·프로세스 인자에 출력하지 않는다. 회귀 자동 탐지는 `audit:bearer-auth`, `cron:check`, `deploy:verify`의 401 smoke와 route 단위 테스트다. 새 DB 연구 진단은 `BEGIN READ ONLY` 트랜잭션과 rollback을 사용하며 새 공개 실행 API, 계정·주문 경로는 없다.
 
 ### 다음 개선
-- 보안 영향: cron secret 누락 시 두 예약 작업이 401 실패하므로 workflow 후 cron 성공 기록을 확인한다. 충돌 난 과거 캐시·automation·deployment 코드는 최신 원격 구현이 동등 또는 대체 상태임을 비교했고 원격본을 보존했다. 조사 산출물·새 read-only 품질 보고서 및 직접 `entities` 의존성 변경만 추가했다.
+- cron secret 누락/불일치 시 보호한 두 예약 작업이 401 실패하므로 운영 automation run 기록을 지속 확인한다. 충돌 난 과거 캐시·automation·deployment 코드는 최신 원격 구현을 보존했고, 조사 산출물·read-only 품질 보고서 및 직접 `entities` 의존성 변경을 통합했다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-09-004
-- 성과 판정: PARTIAL
-- 근거: 전진한 원격 기능을 보존하고 미커밋 변경을 통합했다. 전체 검증은 통과했으며 commit/push 및 운영 배포 확인은 미완료다.
+- 성과 판정: IMPROVED
+- 근거: 최신 원격 기능을 보존해 통합하고 전체 로컬 게이트 및 OCI 배포/운영 SHA/health/Flyway 검증을 마쳤다.
 - 재발 자동 감지: `npm run docs:check`, `npm run deploy:verify`, OCI workflow, `/api/health` SHA/status 및 Flyway version을 순서대로 확인한다.
-- 남은 위험: OCI 환경의 `CRON_SECRET` 누락/불일치는 두 예약 호출을 401로 실패시킨다. 배포 후 cron 실행 기록으로 확인한다.
+- 남은 위험: OCI 환경의 `CRON_SECRET` 누락/불일치는 두 예약 호출을 401로 실패시킬 수 있다. 예약 실행 이력으로 secret 전달 성공을 이어서 확인한다.
 
 ### 커밋·푸시·배포
-- 미실행: 전체 검증과 충돌 범위 검토 후 OCI workflow 및 운영 health/Flyway 확인 전이다.
+- 완료: `a96b3552ab58789088b0c5bb925a183e69c20464` (`Integrate reviewed local changes for OCI deploy`)를 `oci`에 push했다. Deploy OCI #1817 성공; Flyway 187 migrations validated, schema up-to-date; Nginx probe와 `/health-check`에서 동일 SHA 확인, `/api/health` HTTP 200/status=ok.
 
 ## [2026-12-08] 미국 소형주 워런트 분석 문서 배포
 
