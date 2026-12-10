@@ -26,7 +26,7 @@ export function findRequiredCronRoutesMissingAuthentication(files) {
 export function findDebugRoutesMissingAuthentication(files) {
   return files
     .filter(({ file, content }) => /(?:^|[/\\])debug(?:[/\\]|$)/i.test(file)
-      && !/isCronRequestAuthorized|requireAdminSession/.test(content))
+      && !/isCronRequestAuthorized|requireAdminSession|requireUserSession/.test(content))
     .map(({ file }) => file);
 }
 

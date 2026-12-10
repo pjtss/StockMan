@@ -1436,7 +1436,7 @@
       "title": "TOP100 장중 거래대금 탐지 설정",
       "category": "architecture",
       "format": "md",
-      "description": "관리자 모듈 intraday-mvp에서 다음 조합을 선택한다.",
+      "description": "관리자 모듈 intraday-mvp의 기본 알림 기준은 다음과 같다. 기존 정책 선택 기능에서는 5분·5% 조합도 계속 설정할 수 있다.",
       "url": "/manuals/INTRADAY_MVP_SETTINGS.md",
       "indexUrl": "/manuals/design/README.md",
       "relatedPaths": [],

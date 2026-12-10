@@ -2,9 +2,8 @@
 
 ## 정책
 
-관리자 모듈 `intraday-mvp`에서 다음 조합을 선택한다.
+관리자 모듈 `intraday-mvp`의 기본 알림 기준은 다음과 같다. 기존 정책 선택 기능에서는 5분·5% 조합도 계속 설정할 수 있다.
 
-- 최근 5분·시가총액 대비 거래대금 5%
 - 최근 1분·시가총액 대비 거래대금 1%
 
 거래대금은 국내 원화·해외 달러 기준으로 동일 통화의 시가총액과 비교한다. 매 1분 관측값은 메모리의 분 단위 버킷에 저장하고, 설정된 구간의 합계와 KIS 고정 시가총액을 비교한다.
@@ -12,6 +11,8 @@
 ## 설정 저장과 캐시
 
 설정은 기존 `feature_module_settings`의 `intraday-mvp` 모듈에 저장한다. 워커·사용자 상태 API·관리자 디버깅 API는 `loadIntradayMvpPolicy()`를 공통으로 사용한다.
+
+내부 진단 경로 `GET /api/debug/intraday-mvp-settings`는 사용자 세션 인증 후 저장된 기준과 워커 유효 기준, worker 상태, Discord webhook 설정 여부를 조회한다. webhook URL과 상세 오류는 반환하지 않으며 public OpenAPI에는 싣지 않는다. 같은 경로의 `POST`도 로그인한 사용자 세션이 필요하고 `{ "windowMinutes": 1, "thresholdPercent": 1 }` 형태로 기준을 저장한 뒤 프로세스 정책 캐시를 무효화한다. `CRON_SECRET`은 사용하지 않는다.
 
 단일 인스턴스 운영을 전제로 정책은 프로세스 메모리에 10분간 캐시한다. 관리자 저장 성공 시 `invalidateIntradayMvpPolicyCache()`를 호출해 즉시 새 정책을 사용한다. 단일 인스턴스 불변조건이 깨지면 공유 캐시 또는 설정 변경 브로드캐스트가 필요하다.
 

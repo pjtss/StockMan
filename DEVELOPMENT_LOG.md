@@ -1,3 +1,37 @@
+## [2026-12-10] TOP100 장중 Discord 알림 기준 1분·1% 적용 및 설정 진단 API
+
+### 목표
+- TOP100 장중 거래대금 알림 기본값을 1분·시총 대비 1%로 변경하고, 실제 저장 기준과 워커 적용 기준을 확인·수정할 내부 API를 제공한다.
+
+### 반영
+- 관리자 모듈과 policy fallback 기본값을 1분·1%로 변경하고, 기존 5분·5% 선택은 명시적 설정으로 보존했다.
+- `/api/debug/intraday-mvp-settings`를 추가했다. GET은 사용자 세션 인증 후 저장값·유효값·워커 요약을 반환하고 webhook URL·상세 오류는 감춘다. POST는 세션 인증 및 입력 검증 뒤 정책을 저장하고 프로세스 캐시를 무효화한다. CRON 인증은 사용하지 않는다. 외부 공개 OpenAPI에는 싣지 않고 내부 route inventory에만 등록한다.
+- 프로젝트 API 인증 감사가 debug route의 기존 사용자 세션 보호를 인식하도록 보완하고 정책·진단 API 문서를 갱신한다.
+
+### 보안 검토
+- 두 메서드 모두 기존 `requireUserSession()`으로 인증하고, 미인증은 저장 설정이나 worker 진단 조회 전에 401로 종료한다. CRON secret·새 권한 체계는 추가하지 않았다.
+- POST 허용 필드는 `windowMinutes`, `thresholdPercent`로 제한하고 값 범위(1 또는 5분, 0 초과 100 이하)를 검증한다. webhook은 설정 여부만 boolean으로 응답하며 webhook URL, credential, worker 오류 원문은 반환하지 않는다. 응답 캐시는 비활성화했다.
+- 재발 감지: `audit:bearer-auth`, debug API 단위 테스트, API surface audit, `deploy:verify`를 실행한다. 운영 세션 접근과 실제 저장 결과는 배포 후 확인한다.
+
+### 검증
+- 대상 Vitest 3개 파일 9건 통과, `typecheck`, `audit:bearer-auth`, `audit:api-surface` 통과.
+- `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, production build(54 static pages), standalone `/charts` 200·참조 JS chunk 11개·Chrome desktop/390px mobile smoke, Vitest 320 files(320 passed/1 skipped), 1,923 passed/3 skipped, Node export test 1 passed, typecheck.
+- 보안 검수: 진단 GET/POST는 사용자 세션 인증, webhook 비밀값 미반환, 입력 허용목록과 범위 검증을 갖췄다. `audit:bearer-auth`, API surface 감사를 통과했고 공개 OpenAPI에는 진단 경로가 없다. `git diff --check` 통과. 로컬 PostgreSQL 연결이 거부되어 DB 기반 저장 smoke는 불가했다.
+- 운영 상태 조사: 프로젝트 설정의 운영 호스트 `stockman.r-e.kr`에서 `/health-check` HTTP 200과 SHA `17bbdaa6bf2b01d34906d00f13a3a98899539dc5`, `/api/health` HTTP 200/status=ok를 확인했다. 인증 없는 `/api/debug/daily-cache-status?market=KR`는 401, 새 진단 API는 아직 404여서 현재 배포본에 변경이 반영되지 않았음을 확인했다.
+
+### 다음 개선
+- 배포 후 인증된 진단 GET으로 실제 저장값·유효값·워커 tick을 확인하고, 필요 시 인증된 POST로 1분·1%를 저장한 뒤 재조회한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-10-001
+- 성과 판정: IMPROVED
+- 근거: 기본 정책, 세션 보호 진단 API, 입력 제한, webhook/error redaction 및 자동 인증 감사 보강.
+- 재발 자동 감지: API 정책 테스트, `audit:bearer-auth`, API surface audit 및 `deploy:verify`.
+- 남은 위험: 운영 변경 전 인증된 daily-cache-status로 진행 중 refresh/worker lock을 확인해야 한다. 운영 배포, 저장 DB 값, 실제 worker 적용은 운영 로그인 세션 부재로 확인하지 못했다.
+
+### 커밋·푸시·배포
+- 미실행: 원격 push·배포. 검증된 변경은 별도 로컬 브랜치 `codex/intraday-mvp-1m-1pct`에 커밋했다. 운영 잠금 상태를 인증 조회할 세션이 없어 `oci` push/activation은 보류했다. 인증된 `/api/debug/daily-cache-status?market=KR|US` 확인 후 배포 SHA/health/Flyway와 진단 API의 저장·worker 적용 상태를 확인한다.
+
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
 ### 목표

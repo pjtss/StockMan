@@ -307,6 +307,15 @@
       "source": "app/api/debug/daily-cache-status/route.ts"
     },
     {
+      "path": "/api/debug/intraday-mvp-settings",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "internal-or-operator",
+      "source": "app/api/debug/intraday-mvp-settings/route.ts"
+    },
+    {
       "path": "/api/debug/us-daily-cache-status",
       "methods": [
         "GET"
