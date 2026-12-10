@@ -30,7 +30,8 @@
 - 남은 위험: 운영 변경 전 인증된 daily-cache-status로 진행 중 refresh/worker lock을 확인해야 한다. 운영 배포, 저장 DB 값, 실제 worker 적용은 운영 로그인 세션 부재로 확인하지 못했다.
 
 ### 커밋·푸시·배포
-- 미실행: 원격 push·배포. 검증된 변경은 별도 로컬 브랜치 `codex/intraday-mvp-1m-1pct`에 커밋했다. 운영 잠금 상태를 인증 조회할 세션이 없어 `oci` push/activation은 보류했다. 인증된 `/api/debug/daily-cache-status?market=KR|US` 확인 후 배포 SHA/health/Flyway와 진단 API의 저장·worker 적용 상태를 확인한다.
+- 완료: 검증한 커밋 `1ae5f6db`를 원격 feature 브랜치 `codex/intraday-mvp-1m-1pct`에 push했다.
+- 미실행: `oci` 배포 push/activation. 운영 잠금 상태를 인증 조회할 세션이 없어 배포를 보류했다. 인증된 `/api/debug/daily-cache-status?market=KR|US` 확인 후 `oci` 반영, 배포 SHA/health/Flyway와 진단 API의 저장·worker 적용 상태를 확인한다.
 
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
