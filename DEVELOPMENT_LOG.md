@@ -33,7 +33,7 @@
 ### 커밋·푸시·배포
 - `6f1459de9bdfcc3dc0817185d48fcf7cb9e6de16`을 `oci`에 push했다. Deploy OCI #1822 (`48696801396`) 성공, 운영 health/status와 적용 SHA 일치, schema 187 up-to-date.
 - 배포 전 cache lock 점검은 미실행이며 배포 후 KR·US lock 해제 상태를 확인했다. 위 절차 편차를 닫는 workflow 보강은 후속 개선 과제다.
-- 후속 변경은 아직 검증·배포되지 않았다. 활성화 스크립트의 CRON_SECRET 비노출 read-only 진단, 30분 drain/fail-closed 경로와 체크리스트를 보강했다. `test-oci-activation-preflight.mjs`, `cron:check`, `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과(1,923 passed/3 skipped, 320 test files plus 1 skipped file, build 54 static pages, standalone/Chrome smoke, typecheck, 문서/API/auth/security gates). 후속 OCI 배포 및 runtime 확인이 남아 있다.
+- 후속 commit `583014750f8ae9aef34ba72e48999b593be42a71`의 OCI Deploy #1824에서 새 activation preflight가 실제 운영 KR·US lock을 확인했다. 2026-12-11 03:48:08 UTC 로그에 양 시장 refresh/worker lock clear를 출력한 뒤 activation을 진행했다. Flyway V187 up-to-date, Nginx probe와 post-deploy SHA 일치, health 200/status=ok를 확인했다.
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
 ### 목표
