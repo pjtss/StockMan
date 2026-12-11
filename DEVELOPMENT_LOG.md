@@ -1,3 +1,32 @@
+## [2026-12-11] 미국 일봉 캐시 운영 성능 재측정
+
+### 목표
+- 미국 전수 일봉 캐시 갱신의 실제 시간을 재측정하고 30분 목표·실패·거래소별 최신일 coverage를 검증한다.
+
+### 반영
+- 운영 US 일봉 갱신 시간을 재측정하고 단계별 병목·coverage·health를 확인했다. 기존 성능·계측 코드 HEAD는 이미 `origin/oci`에 포함되어 있었고, 현재 주 worktree의 미커밋 변경에는 worker concurrency를 6으로 높이며 progress tracking과 US recent daily cache refresh를 제거하는 회귀 위험이 있어 배포 대상에서 제외했다.
+- 2026-12-11 00:26:05Z에 공개 수동 갱신을 요청해 run `480185`를 추적했다. 4,820/4,820 성공, 실패 0, D-only, concurrency 4, 27분 53초(1,673.3초)로 종료했다. 기준선 2026-12-07의 42분 38초 대비 34.6% 단축되어 30분 목표를 충족했다. 저장 처리 481,573봉, 실제 변경 7,282행이었다.
+- 단계별 계측: planning 293.280초, 그중 underfilled 이력 조회 287.175초가 가장 큰 잔여 병목이다. fetch 누적 종목시간 3,951.5초(p50 840ms, p95 1,077ms), DB write 누적 1,544.9초(p50 91ms, p95 1,017ms), follow-up 5.175초였다. 누적 fetch/write 시간은 병렬 합산이므로 wall time으로 해석하지 않는다.
+- 운영 종료 확인: AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 모두 2026-12-10 최신일 coverage 100%; KIS 표본도 세 거래소 모두 HTTP 200 및 최신일 일치. refresh/worker lock 해제, 24시간 오류 0, `/api/health` HTTP 200/status=ok.
+
+### 검증
+- `npm ci --no-audit --no-fund` 통과. `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: 의존성 감사 0 취약점, OCI activation smoke, docs/API/scope/KIS/Bearer/cron 감사, 프로덕션 빌드 54 static pages, standalone `/charts`·11 JS chunks·Chrome 데스크톱/390px 모바일, 전체 320 test files(1 skipped)·1,923 tests 통과/3 skipped, Node test 1개, typecheck.
+- 운영 run `480185` 성공과 `/api/health` 200/status=ok, 거래소 coverage 및 lock 해제를 확인했다. `git diff --check`도 통과했다.
+- 보안 검토: 운영 상태·KIS 원천 검사는 인증 read-only GET, 갱신은 사용자 요청 범위의 공개 POST 한 번만 수행했다. 자격증명 원문은 출력하지 않았다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-11-001
+- 성과 판정: IMPROVED (동일 규모 D-only run에서 시간 목표 달성; 반복 run으로 지속성 관찰)
+- 근거: 운영 run `480185` 4,820종목, 실패 0, 1,673.3초, 최신일 coverage 100%; 기존 동등 규모 2,558초 대비 34.6% 개선. 단계 계측상 underfilled lookup 287.175초.
+- 재발 자동 감지: `/api/public/daily-cache/refresh/status`에서 duration, concurrency, planning/underfilled latency, fetch/save p50·p95, 실제 변경행과 거래소별 coverage를 기록한다. 30분 초과·실패·coverage gap은 목표 미달이다.
+- 남은 위험: underfilled lookup이 지배 병목으로 남았다. 실행계획과 인덱스 근거 없이 쿼리 의미 변경이나 concurrency 상향을 하지 않는다.
+
+### 다음 개선
+- underfilled lookup의 운영 실행계획과 인덱스를 확인해 의미를 보존하는 최적화 후보를 설계하고, 다음 동일 규모 D-only run에서 시간·coverage·실패를 재검증한다.
+
+### 커밋·푸시·배포
+- 검증 완료; 커밋·푸시·배포는 미실행. 성능 코드는 이미 운영 브랜치에 포함되어 있으며, 이번 문서 결과를 `origin/oci`에 반영한 뒤 OCI workflow와 health/SHA를 확인한다.
+
 ## [2026-12-10] TOP100 장중 Discord 알림 기준 1분·1% 적용 및 설정 진단 API
 
 ### 목표

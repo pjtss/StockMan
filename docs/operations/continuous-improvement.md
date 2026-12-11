@@ -18,6 +18,8 @@
 - 개선 반영: US 일봉 worker가 planning/fetch-save/followups/coverage stage와 종목 progress를 내고, 두 public 수동 refresh 경로가 이를 automation history로 전달하도록 보완한다. stage 전환은 heartbeat 30초 rate limit과 무관하게 기록한다.
 - 후속 개선: US cache upsert의 unchanged-date verification round trip 제거 및 public status의 안전한 performance/coverage serializer를 구현·검증했다. Legacy `/api/public/daily-cache/us/refresh`는 아직 UUID/statusUrl을 반환하지 않아 동일 status API의 추적을 제공하도록 개선한다. 이 변경만으로 벽시계 개선률을 주장하지 않으며 다음 동일 범위 forced D run으로 측정한다.
 - 남은 위험: run `477260`은 2시간 후 stale로 종료됐고 latency p50/p95와 실패 summary는 확보되지 않았다. 원인 분석이 가능한 progress 계측을 배포하기 전 새 수동 전수 실행이나 concurrency 상향은 보류한다. 30분 목표 달성 전에는 목표 미달로 유지한다.
+- 2026-12-11 재측정: 운영 run `480185`는 4,820종목 D-only, concurrency 4, 실패 0, 481,573봉 저장 처리·7,282행 실제 변경, 27분 53초(1,673.3초)로 완료했다. 2026-12-07의 동등 규모 42분 38초 기준선보다 34.6% 짧아 30분 목표를 충족했다. planning 293.280초 중 underfilled lookup이 287.175초로 잔여 지배 병목이다. fetch p50/p95 840/1,077ms, DB write p50/p95 91/1,017ms이며 이 값들은 종목별 구간값이고 누적 fetch/write는 병렬 시간 합계다. AMS/NAS/NYS 최신일 coverage 100%, 실패 0, health 200, lock 해제를 확인했다. 이 결과는 1회 재측정이므로 지속성은 후속 동등 run에서 관찰한다.
+- 상태 업데이트: 30분 수용 기준은 한 번 달성했다. 성과 판정 IMPROVED (반복 관찰 중)로 변경하며, underfilled lookup 계획·인덱스와 처리시간 재현성은 계속 확인한다.
 
 ## 개선 루프
 
