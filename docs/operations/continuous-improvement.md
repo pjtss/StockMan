@@ -68,6 +68,21 @@ ID:
 
 ### CI-2026-12-07-001 — 미국 일봉 schema failure의 누락 relation 진단
 
+- 발견일: 2026-12-07
+- 영역/API: US 일봉 캐시 planning query와 인증된 `GET /api/debug/daily-cache-status?market=US`
+- 문제와 사용자 영향: 일봉 갱신이 일시적으로 schema SQL 오류로 실패하여 캐시 최신성이 멈출 수 있었다. 이어서 stale-run 기록이 남아 실패 원인을 schema 오류와 혼동할 수 있었다.
+- 근본 원인: stored scope query가 alias 없는 `us_common_stock_universe` 조회에 `u`-qualified eligibility predicate를 사용했다. 진단 API는 원문을 노출하지 않으면서 오류 코드 및 허용된 SQLSTATE/table reference를 요약한다. 과거의 SCHEMA_TABLE_MISSING/stale 기록은 수정 전 이력이다.
+- 수용 기준: 잘못된 alias predicate 회귀 테스트 통과, 전수 D-only refresh 성공, 운영 schema·stale 오류와 거래소별 최신일 coverage 확인.
+- 수정할 코드·문서·테스트: `85282973`에 query alias fix와 회귀 테스트 반영. 이후 진단 보강 및 운영 run 이력은 하단 작업 로그에서 유지한다.
+- 재발 자동 감지 방법: eligibility query unit/integration tests와 운영 refresh `failureCount`, schema diagnostics, stale status 및 exchange coverage를 함께 확인한다.
+- 배포 후 비교할 지표: run duration/terminal status, SQLSTATE/error code, eligible/latest-date coverage, failed/stale run count.
+- 상태: VERIFIED
+- 남은 위험: stale 진단은 automation run 만료/복구 경로에 따라 일정 시간 성공 run 이후에도 과거 stale event를 포함할 수 있다. 최근 terminal run과 현재 coverage/lock을 함께 보고 현재 장애 여부를 판정한다.
+
+- 상태: VERIFIED
+- 완료 근거: run `475138`의 `missingTableReference=u`를 확인한 뒤 원인은 migration 부족이 아니라 alias 없이 실행한 eligibility query의 잘못된 `u` qualifier로 좁혀졌다. commit `85282973`의 alias fix 이후 run `475203`(2026-12-07)과 `480185`(2026-12-11)가 모두 D-only 4,820/4,820 성공, 실패 0으로 종료했다. 최신 run에서는 AMS/NAS/NYS 모두 `20261210` 100% coverage였고 refresh/worker lock이 해제됐다.
+- 회고 정리: 아래의 과거 진단 API/SQLSTATE 보강 내용은 이 root-cause 과제의 이력이다. 현재 배포 진단은 최근 오류 필드도 요약하므로 이를 별도 미해결 백로그로 추적하지 않는다.
+
 - 후속 관찰(2026-12-07): 첫 보강 API 배포 후 수동 run `475138`도 9.36초 만에 `FAILED`/SQLSTATE `42P01`로 끝났다. API는 오류 원문을 숨기며 `relationIdentified=false`였다. 42P01은 PostgreSQL의 `missing FROM-clause entry for table` 참조 오류에도 사용되므로, 이를 relation 부재와 분리하는 `schemaErrorKind` 및 안전한 `missingTableReference` 필드를 추가한다. 해당 run은 새 필드를 포함하지 않아 재배포 후 재조회가 필요하다.
 - 수용 기준 추가: 실제 운영 run의 `schemaErrorKind`와 (해당 시) 안전한 table reference를 확인하고, 올바른 migration 또는 SQL 참조 수정 후 D-only refresh success 및 세 거래소 coverage가 최신 source 거래일에 도달해야 한다.
 - 근본 원인 확인: run `475138`의 table reference는 `u`였다. `loadStoredUsInstrumentScopes()`가 `us_common_stock_universe`를 alias 없이 Drizzle 조회하면서 기본 `buildStoredUsEligibilityPredicate()`는 존재하지 않는 `u` alias를 사용했다. DB schema/migration 누락이 아니라 SQL alias scope 오류다. 조회 predicate를 무자격 컬럼으로 만들고 회귀 테스트를 추가한다.
@@ -83,8 +98,8 @@ ID:
 - 수정할 코드·문서·테스트: `app/api/debug/daily-cache-status/route.ts`가 US/KR 모듈의 최근 automation error_message를 내부에서 읽고 schema 진단 serializer가 안전한 SQLSTATE/relation만 내보내도록 개선한다. `route.test.ts`의 정상·악성 입력 비노출 회귀와 운영 진단 문서를 갱신한다.
 - 재발 자동 감지 방법: route test에서 표준 `relation "name" does not exist` 추출과 악성 identifier/error message 차단을 검증한다. 운영 refresh 점검은 run terminal/status·SQLSTATE·missingRelation·migration 이력·전수 최신일 coverage를 함께 대조한다.
 - 배포 후 비교할 지표: `missingRelation`, SQLSTATE, run terminal/duration, migration floor, 거래소별 eligible/latest-date coverage, saved/failure count.
-- 상태: VERIFIED (전체 `npm run deploy:verify` 통과, OCI 배포 대기)
-- 남은 위험: 실행 환경에서 `error_message`에 표준 PostgreSQL relation 문구가 보존되지 않으면 SQLSTATE만으로 relation은 특정되지 않는다. 원문 오류 노출이나 관계명 추정으로 우회하지 않는다.
+- 상태: VERIFIED (alias 오류의 수정 후 성공 run 및 최신 운영 진단 확인)
+- 남은 위험: 운영 과거 기록에는 수정 전 SCHEMA_TABLE_MISSING 및 stale 실패가 남아 있다. 이는 현재 장애를 뜻하지 않는다. 새 실패는 최신 run의 schemaErrorKind/missingTableReference, SQLSTATE 및 coverage로 판정한다. 원문 오류 노출이나 관계명 추정은 하지 않는다.
 
 ### CI-2026-12-06-002 — 단타 결과 limit 스캔의 DB/KIS 준비 비용 축소
 

@@ -25,7 +25,9 @@
 - underfilled lookup의 운영 실행계획과 인덱스를 확인해 의미를 보존하는 최적화 후보를 설계하고, 다음 동일 규모 D-only run에서 시간·coverage·실패를 재검증한다.
 
 ### 커밋·푸시·배포
-- 검증 완료; 커밋·푸시·배포는 미실행. 성능 코드는 이미 운영 브랜치에 포함되어 있으며, 이번 문서 결과를 `origin/oci`에 반영한 뒤 OCI workflow와 health/SHA를 확인한다.
+- 상태: 완료
+- 운영 측정 기록 commit `122780ddcbb463e6be6b886b166d07f3c9d13c2a`를 `origin/oci`에 push했다. OCI Deploy OCI workflow run [48689651272](https://github.com/pjtss/StockMan/actions/runs/48689651272)는 Verify, Package, Upload, Activate 모두 성공했다.
+- 배포 후 `/api/health` HTTP 200/status=ok, `/health-check` 적용 SHA `122780ddcbb463e6be6b886b166d07f3c9d13c2a` 일치, 인증 진단에서 run `480185` 성공·전 거래소 최신일 coverage·refresh/worker lock 해제를 확인했다. `npm run docs:check`와 최종 문서 수정 후 `npm run deploy:verify`도 통과했다. 최종 로그 정정은 기존 배포에 반영되어 있다.
 
 ## [2026-12-10] TOP100 장중 Discord 알림 기준 1분·1% 적용 및 설정 진단 API
 
