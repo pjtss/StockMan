@@ -1,3 +1,32 @@
+## [2026-12-11] TOP100 장중 정책 배포 후 운영 확인
+
+### 목표
+- 검증한 TOP100 장중 정책·세션 보호 설정 진단 API를 운영에 배포하고 적용 SHA, core health, Flyway, effective policy를 확인한다.
+
+### 반영
+- 배포 전 US D-only run `480185` 완료와 KR·US daily refresh/worker lock 해제를 확인한 뒤 commit `438017f1288d722984f7697372d056c08f8baf9c`를 `oci`에 fast-forward 반영했다.
+- GitHub Actions `Deploy OCI` run `1819`가 verify, standalone package, upload, activation을 모두 성공했다.
+- `/api/kis/intraday-mvp`는 effective 1분·시총 대비 1% 기준으로 응답했다. 워커는 RUNNING이었지만 확인 시점에 후보 0건(`NO_TOP100`)이라 실제 후보 알림은 검증되지 않았다.
+
+### 검증
+- `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify`: 보안 audit 0 vulnerability, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, production build, standalone runtime smoke, 320 test files 통과(1 skipped), 1,923 tests 통과(3 skipped), Node export test 1건, typecheck 통과.
+- 운영 `/health-check`: HTTP 200, 적용 SHA 일치, DB 연결·스키마·Flyway 정상(V187). `/api/health`: HTTP 200/status `ok`.
+- 보호된 KR·US daily cache 진단에서 run `480185` 성공(4,820/4,820, 실패 0, NAS/NYS/AMS 최신일 coverage 100%)과 배포 직전 모든 관련 lock free를 확인했다.
+- 운영 `/api/kis/intraday-mvp`: HTTP 200, `windowMinutes=1`, `minTurnoverToMarketCapPercent=1`, worker RUNNING·tick 진행·lastError 없음·TOP100 candidate 0. 익명 `/api/debug/intraday-mvp-settings`는 의도된 HTTP 401이어서 저장 정책 및 webhook 구성은 확인하지 않았다.
+
+### 다음 개선
+- 다음 KST 정규장 구간에 `/api/kis/intraday-mvp`를 재조회해 TOP100 후보 유입, worker tick 및 실제 effective policy를 확인한다. 사용자 세션으로 debug settings GET을 조회해 DB 저장값과 webhook 설정 여부를 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-11-001
+- 성과 판정: PARTIAL
+- 근거: 배포 SHA·CI·health·DB/Flyway·effective 1분/1% policy는 확인됐으나, 운영 worker의 TOP100 후보가 0건이라 실제 후보 알림 경로는 검증되지 않았다. debug settings의 저장값은 사용자 인증 세션 부재로 미확인이다.
+- 재발 자동 감지 방법: 운영 API 확인에서 worker 상태/tick timestamp, TOP100/tracked/qualified count, effective policy와 debug route 인증 응답을 함께 확인한다. 후보 0건이면 운영 알림 검증 완료로 표시하지 않는다.
+- 남은 위험: TOP100 후보 유입과 실제 alert delivery는 미검증이다. webhook URL·환경변수 등 비밀값은 진단/기록하지 않는다.
+
+### 커밋·푸시·배포
+- 완료: `438017f1288d722984f7697372d056c08f8baf9c`를 `oci`에 fast-forward push했고 Deploy OCI run `1819` 및 production activation이 성공했다. 적용 SHA와 health/Flyway를 확인했다.
+
 ## [2026-12-10] TOP100 장중 Discord 알림 기준 1분·1% 적용 및 설정 진단 API
 
 ### 목표
@@ -31,7 +60,7 @@
 
 ### 커밋·푸시·배포
 - 완료: 검증한 커밋 `1ae5f6db`를 원격 feature 브랜치 `codex/intraday-mvp-1m-1pct`에 push했다.
-- 미실행: `oci` 배포 push/activation. 운영 잠금 상태를 인증 조회할 세션이 없어 배포를 보류했다. 인증된 `/api/debug/daily-cache-status?market=KR|US` 확인 후 `oci` 반영, 배포 SHA/health/Flyway와 진단 API의 저장·worker 적용 상태를 확인한다.
+- 최초 기록 시 미실행: 당시 운영 작업 잠금 조회 인증을 확보하지 못해 `oci` 배포 push/activation을 보류했다. 이후 보호된 진단 API의 인증 방식을 확인하고 배포 전 재조회했다.
 
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
