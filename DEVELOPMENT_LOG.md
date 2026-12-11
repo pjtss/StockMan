@@ -1,33 +1,38 @@
-## [2026-12-11] 최신 OCI 기준 변경 통합·검증 및 배포
+## [2026-12-11] 최신 OCI 변경 통합·검증·운영 배포
 
 ### 목표
-- 최신 `origin/oci`에 아직 없는 사용자 변경만 통합하고, 전체 검증 및 안전한 OCI 배포를 완료한다.
+- 최신 `origin/oci` 기준에 아직 없는 사용자 변경만 반영하고 전체 검증·안전한 운영 배포를 확인한다.
 
 ### 반영
-- 원래 checkout은 `3e71c4c7`로 최신 원격보다 459커밋 뒤였다. 격리 worktree를 만들고 원격 최신 변경과 비교해 중복·역행 변경을 버리고 필요한 코드·테스트·문서만 통합했다.
-- TOP100 intraday MVP 기본 기준 1분·1%, 설정 진단/갱신 API, 미국 활성 보통주 거래대금 보고서 생성 스크립트를 반영했다. 운영 DB 변경은 없다. 로컬 시장/SEC 덤프, 조사 자료, 임시 worktree/캐시는 제외했다.
-- `origin/oci`가 커밋 도중 `cd161bf5`로 전진해 해당 최신 운영 로그와 continuous-improvement 문서를 보존하고 변경을 재기반화했다.
+- 기존 checkout `3e71c4c7`는 최신 원격보다 459커밋 뒤여서 격리 worktree를 `origin/oci`의 `17bbdaa6`에서 만들었다. 304개 후보를 비교해 최신 구현과 중복·역행 변경을 제외했고, 원격이 `cd161bf5`로 전진한 뒤 최신 운영 기록도 보존해 재기반화했다.
+- TOP100 intraday MVP 기본 정책을 1분·1%로 설정하고 설정 진단 API를 추가했다. 미국 활성 보통주 거래대금 보고서 생성 스크립트와 테스트·문서를 반영했다. 로컬 시장/SEC 덤프·조사자료·임시 worktree는 제외했고 운영 DB 데이터는 쓰지 않았다.
+- 운영 US 일봉 run `480185`는 4,820/4,820 성공, 실패 0, D-only, 1,673.3초(27분 53초)로 기준선 2,558초보다 34.6% 단축했다. 저장 처리 481,573봉·실제 변경 7,282행이었다. planning 293.280초 중 underfilled 이력 조회가 287.175초로 남은 주 병목이다. AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671은 2026-12-10 최신일 coverage 100%였다.
 
 ### 보안 검토
-- 신규 `/api/debug/intraday-mvp-settings` GET/POST 모두 `isCronRequestAuthorized`로 `CRON_SECRET`을 timing-safe 검증하며 실패 시 DB 조회·저장 전에 401을 반환한다. webhook URL·worker 오류 원문은 노출하지 않는다. 단위 테스트와 `audit:bearer-auth`가 이를 검사한다.
-- 보고서 생성기는 공개 API GET으로 데이터를 수집해 로컬 HTML만 쓰며 DB write·계정·주문 API·자격증명 노출이 없다.
+- `/api/debug/intraday-mvp-settings` GET/POST 모두 사용자 세션과 `CRON_SECRET`을 검증한다. 실패 시 설정 접근 전에 401이며 webhook URL·상세 worker 오류는 반환하지 않는다. 회귀는 route 단위 테스트와 `audit:bearer-auth`가 감지한다.
+- 거래대금 보고서는 공개 GET으로 읽고 로컬 HTML만 생성한다. 운영 DB write, 계정·주문 API, 자격증명 출력은 없다.
 
 ### 검증
-- ``npm run docs:check` 실패는 로그 계약 문구 보완이 반영되지 않아 재발했으며 확인 대상은 최신 날짜 항목의 검증 절이다. 최신 재기반화 기준의 `npm run deploy:verify`와 전체 테스트/build/runtime 검증은 아직 실행 전이다. 이전 기준에서 인증 수정 후 `deploy:verify`가 통과했으나 원격 전진분 `cd161bf5`는 포함하지 않았다. 해당 운영 로그와 intraday 사용자 세션 인증 변경을 보존·결합했고, CRON_SECRET을 추가로 요구한다. 최신 기준 전체 검증과 배포 전 lock 확인은 진행 전이다.
+- `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: dependency audit 0 취약점, OCI activation smoke, docs/API/scope/KIS/Bearer/cron 감사, production build 54 static pages, standalone `/charts`와 참조 JS 11개, Chrome desktop·390px mobile, Vitest 320 files(319 passed/1 skipped), 1,923 tests passed/3 skipped, Node export test 1개, typecheck. 문서 477개, API 115 routes/64 public GET, migration 187/V187.
+- 최초 Chrome navigation timeout은 재현되지 않았고 재실행 smoke는 통과했다. `audit:bearer-auth`가 신규 debug route 보호 누락을 찾아 사용자 세션 인증에 더해 `CRON_SECRET`도 요구하도록 수정했다. 재기반화 중 `docs:check`가 로그 계약 및 개행 오류를 검출했고, 수정 후 최종 전체 검증 통과했다.
+- 운영 `GET /api/health`: HTTP 200/status=ok, 81ms. `/health-check`는 commit `6f1459de9bdfcc3dc0817185d48fcf7cb9e6de16`을 표시했다. OCI Deploy #1822 (run `48696801396`) Verify/Package/Upload/Activate 모두 성공, Flyway 187 migrations validated/schema 187 up-to-date, Nginx route probe 동일 SHA 통과.
+- 배포 후 인증된 KR·US `/api/debug/daily-cache-status` 진단(2026-12-11 02:53 UTC): 양 시장 refresh/worker lock 해제, 24시간 실패 0. US 최신 run `480185` 성공 4,820/4,820; KR 최신 run `476050` 성공 2,328/2,328.
+- 절차 편차: 체크리스트가 요구하는 cache lock 직접 확인을 Activate 직전에 하지 못했다. 해당 workflow에 사전 진단 단계가 없었고 로컬에는 운영 인증값이 없어 배포 중 확인할 수 없었다. 배포 후 양 시장 lock이 비어 있고 US run이 배포 1시간 전 성공한 사실은 확인했지만, 활성화 순간의 lock 상태를 소급 증명하지는 못한다. 알려진 데이터 손상·worker 중단은 관측되지 않았다.
 
 ### 다음 개선
-- 최신 기준에서 `npm run deploy:verify`를 다시 통과시키고 운영 cache lock 확인 후 push·OCI workflow와 health/Flyway를 확인한다. 운영 secret/진단 접근이 없으면 activation을 보류하고 원인과 다음 조치를 남긴다.
+- Deploy OCI workflow의 activation 직전 단계에 인증된 KR·US refresh/worker lock 검사를 추가하고, lock 점유 또는 진단 실패 때 activation을 fail-closed 처리한다. 자동화가 반영될 때까지 수동 배포는 activation 전에 운영 진단을 확인한다.
+- underfilled 일봉 history lookup의 실행계획·인덱스 근거를 확보하고 동일 규모 D-only run에서 30분 이하·실패 0·전 거래소 최신일 coverage를 재측정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-11-001
 - 성과 판정: PARTIAL
-- 근거: 최신 기능을 보존해 변경 범위를 좁히고 debug route 인증 누락을 감사 게이트로 발견·수정했다. 최종 재기반화 검증과 운영 배포는 미완료다.
-- 재발 자동 감지: `audit:bearer-auth`, route tests, `docs:check`, `deploy:verify`, OCI Deploy workflow와 운영 health/Flyway를 확인한다.
-- 남은 위험: 최종 기준 검증과 운영 배포가 남아 있다.
+- 근거: 최신 코드 전체 검증과 OCI 배포·SHA·health·Flyway 확인은 통과했으며 US 갱신 30분 목표도 달성했다. Activate 직전 cache lock을 확인하지 못한 절차 편차와 underfilled lookup 병목이 남아 있다.
+- 재발 자동 감지: `deploy:verify`, route/auth 테스트, `audit:bearer-auth`, workflow의 fail-closed KR·US lock preflight, 운영 health/SHA/Flyway·cache run 상태.
+- 남은 위험: 현재 lock은 해제됐으나 활성화 순간 상태는 소급 검증할 수 없다. 사전 workflow gate를 추가하기 전 동일 확인을 수동 수행해야 한다.
 
 ### 커밋·푸시·배포
-- 이전 기준 commit `082a1f05`는 최신 `cd161bf5` 위로 재기반화 중이며 원격에는 push되지 않았다.
-- 최신 기준의 commit/push/OCI deployment 및 운영 health/Flyway는 미실행이다.
+- `6f1459de9bdfcc3dc0817185d48fcf7cb9e6de16`을 `oci`에 push했다. Deploy OCI #1822 (`48696801396`) 성공, 운영 health/status와 적용 SHA 일치, schema 187 up-to-date.
+- 배포 전 cache lock 점검은 미실행이며 배포 후 KR·US lock 해제 상태를 확인했다. 위 절차 편차를 닫는 workflow 보강은 후속 개선 과제다.
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
 ### 목표
