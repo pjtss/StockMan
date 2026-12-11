@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { loadFeatureModuleSettings, saveFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { loadIntradayMvpPolicy, invalidateIntradayMvpPolicyCache } from "@/lib/intraday-mvp-policy";
 import { getIntradayWorkerSnapshot } from "@/lib/intraday-detection-worker";
+import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import { requireUserSession } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +12,8 @@ function json(body: Record<string, unknown>, status = 200) {
   return NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-export async function GET() {
-  if (!(await requireUserSession())) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
+export async function GET(request: Request) {
+  if (!(await requireUserSession()) || !isCronRequestAuthorized(request)) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
   try {
     const [settings, effectivePolicy] = await Promise.all([
       loadFeatureModuleSettings("intraday-mvp"),
@@ -39,7 +40,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!(await requireUserSession())) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
+  if (!(await requireUserSession()) || !isCronRequestAuthorized(request)) return json({ ok: false, error: "UNAUTHORIZED" }, 401);
   let body: unknown;
   try { body = await request.json(); } catch { return json({ ok: false, error: "INVALID_JSON" }, 400); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "INVALID_POLICY" }, 400);

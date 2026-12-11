@@ -1,69 +1,33 @@
-## [2026-12-11] 미국 일봉 캐시 운영 성능 재측정
+## [2026-12-11] 최신 OCI 기준 변경 통합·검증 및 배포
 
 ### 목표
-- 미국 전수 일봉 캐시 갱신의 실제 시간을 재측정하고 30분 목표·실패·거래소별 최신일 coverage를 검증한다.
+- 최신 `origin/oci`에 아직 없는 사용자 변경만 통합하고, 전체 검증 및 안전한 OCI 배포를 완료한다.
 
 ### 반영
-- 운영 US 일봉 갱신 시간을 재측정하고 단계별 병목·coverage·health를 확인했다. 기존 성능·계측 코드 HEAD는 이미 `origin/oci`에 포함되어 있었고, 현재 주 worktree의 미커밋 변경에는 worker concurrency를 6으로 높이며 progress tracking과 US recent daily cache refresh를 제거하는 회귀 위험이 있어 배포 대상에서 제외했다.
-- 2026-12-11 00:26:05Z에 공개 수동 갱신을 요청해 run `480185`를 추적했다. 4,820/4,820 성공, 실패 0, D-only, concurrency 4, 27분 53초(1,673.3초)로 종료했다. 기준선 2026-12-07의 42분 38초 대비 34.6% 단축되어 30분 목표를 충족했다. 저장 처리 481,573봉, 실제 변경 7,282행이었다.
-- 단계별 계측: planning 293.280초, 그중 underfilled 이력 조회 287.175초가 가장 큰 잔여 병목이다. fetch 누적 종목시간 3,951.5초(p50 840ms, p95 1,077ms), DB write 누적 1,544.9초(p50 91ms, p95 1,017ms), follow-up 5.175초였다. 누적 fetch/write 시간은 병렬 합산이므로 wall time으로 해석하지 않는다.
-- 운영 종료 확인: AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 모두 2026-12-10 최신일 coverage 100%; KIS 표본도 세 거래소 모두 HTTP 200 및 최신일 일치. refresh/worker lock 해제, 24시간 오류 0, `/api/health` HTTP 200/status=ok.
+- 원래 checkout은 `3e71c4c7`로 최신 원격보다 459커밋 뒤였다. 격리 worktree를 만들고 원격 최신 변경과 비교해 중복·역행 변경을 버리고 필요한 코드·테스트·문서만 통합했다.
+- TOP100 intraday MVP 기본 기준 1분·1%, 설정 진단/갱신 API, 미국 활성 보통주 거래대금 보고서 생성 스크립트를 반영했다. 운영 DB 변경은 없다. 로컬 시장/SEC 덤프, 조사 자료, 임시 worktree/캐시는 제외했다.
+- `origin/oci`가 커밋 도중 `cd161bf5`로 전진해 해당 최신 운영 로그와 continuous-improvement 문서를 보존하고 변경을 재기반화했다.
+
+### 보안 검토
+- 신규 `/api/debug/intraday-mvp-settings` GET/POST 모두 `isCronRequestAuthorized`로 `CRON_SECRET`을 timing-safe 검증하며 실패 시 DB 조회·저장 전에 401을 반환한다. webhook URL·worker 오류 원문은 노출하지 않는다. 단위 테스트와 `audit:bearer-auth`가 이를 검사한다.
+- 보고서 생성기는 공개 API GET으로 데이터를 수집해 로컬 HTML만 쓰며 DB write·계정·주문 API·자격증명 노출이 없다.
 
 ### 검증
-- `npm ci --no-audit --no-fund` 통과. `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: 의존성 감사 0 취약점, OCI activation smoke, docs/API/scope/KIS/Bearer/cron 감사, 프로덕션 빌드 54 static pages, standalone `/charts`·11 JS chunks·Chrome 데스크톱/390px 모바일, 전체 320 test files(1 skipped)·1,923 tests 통과/3 skipped, Node test 1개, typecheck.
-- 운영 run `480185` 성공과 `/api/health` 200/status=ok, 거래소 coverage 및 lock 해제를 확인했다. `git diff --check`도 통과했다.
-- 보안 검토: 운영 상태·KIS 원천 검사는 인증 read-only GET, 갱신은 사용자 요청 범위의 공개 POST 한 번만 수행했다. 자격증명 원문은 출력하지 않았다.
+- ``npm run docs:check` 실패는 로그 계약 문구 보완이 반영되지 않아 재발했으며 확인 대상은 최신 날짜 항목의 검증 절이다. 최신 재기반화 기준의 `npm run deploy:verify`와 전체 테스트/build/runtime 검증은 아직 실행 전이다. 이전 기준에서 인증 수정 후 `deploy:verify`가 통과했으나 원격 전진분 `cd161bf5`는 포함하지 않았다. 해당 운영 로그와 intraday 사용자 세션 인증 변경을 보존·결합했고, CRON_SECRET을 추가로 요구한다. 최신 기준 전체 검증과 배포 전 lock 확인은 진행 전이다.
+
+### 다음 개선
+- 최신 기준에서 `npm run deploy:verify`를 다시 통과시키고 운영 cache lock 확인 후 push·OCI workflow와 health/Flyway를 확인한다. 운영 secret/진단 접근이 없으면 activation을 보류하고 원인과 다음 조치를 남긴다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-11-001
-- 성과 판정: IMPROVED (동일 규모 D-only run에서 시간 목표 달성; 반복 run으로 지속성 관찰)
-- 근거: 운영 run `480185` 4,820종목, 실패 0, 1,673.3초, 최신일 coverage 100%; 기존 동등 규모 2,558초 대비 34.6% 개선. 단계 계측상 underfilled lookup 287.175초.
-- 재발 자동 감지: `/api/public/daily-cache/refresh/status`에서 duration, concurrency, planning/underfilled latency, fetch/save p50·p95, 실제 변경행과 거래소별 coverage를 기록한다. 30분 초과·실패·coverage gap은 목표 미달이다.
-- 남은 위험: underfilled lookup이 지배 병목으로 남았다. 실행계획과 인덱스 근거 없이 쿼리 의미 변경이나 concurrency 상향을 하지 않는다.
-
-### 다음 개선
-- underfilled lookup의 운영 실행계획과 인덱스를 확인해 의미를 보존하는 최적화 후보를 설계하고, 다음 동일 규모 D-only run에서 시간·coverage·실패를 재검증한다.
+- 성과 판정: PARTIAL
+- 근거: 최신 기능을 보존해 변경 범위를 좁히고 debug route 인증 누락을 감사 게이트로 발견·수정했다. 최종 재기반화 검증과 운영 배포는 미완료다.
+- 재발 자동 감지: `audit:bearer-auth`, route tests, `docs:check`, `deploy:verify`, OCI Deploy workflow와 운영 health/Flyway를 확인한다.
+- 남은 위험: 최종 기준 검증과 운영 배포가 남아 있다.
 
 ### 커밋·푸시·배포
-- 상태: 완료
-- 운영 측정 기록 commit `122780ddcbb463e6be6b886b166d07f3c9d13c2a`를 `origin/oci`에 push했다. OCI Deploy OCI workflow run [48689651272](https://github.com/pjtss/StockMan/actions/runs/48689651272)는 Verify, Package, Upload, Activate 모두 성공했다.
-- 배포 후 `/api/health` HTTP 200/status=ok, `/health-check` 적용 SHA `122780ddcbb463e6be6b886b166d07f3c9d13c2a` 일치, 인증 진단에서 run `480185` 성공·전 거래소 최신일 coverage·refresh/worker lock 해제를 확인했다. `npm run docs:check`와 최종 문서 수정 후 `npm run deploy:verify`도 통과했다. 최종 로그 정정은 기존 배포에 반영되어 있다.
-
-## [2026-12-10] TOP100 장중 Discord 알림 기준 1분·1% 적용 및 설정 진단 API
-
-### 목표
-- TOP100 장중 거래대금 알림 기본값을 1분·시총 대비 1%로 변경하고, 실제 저장 기준과 워커 적용 기준을 확인·수정할 내부 API를 제공한다.
-
-### 반영
-- 관리자 모듈과 policy fallback 기본값을 1분·1%로 변경하고, 기존 5분·5% 선택은 명시적 설정으로 보존했다.
-- `/api/debug/intraday-mvp-settings`를 추가했다. GET은 사용자 세션 인증 후 저장값·유효값·워커 요약을 반환하고 webhook URL·상세 오류는 감춘다. POST는 세션 인증 및 입력 검증 뒤 정책을 저장하고 프로세스 캐시를 무효화한다. CRON 인증은 사용하지 않는다. 외부 공개 OpenAPI에는 싣지 않고 내부 route inventory에만 등록한다.
-- 프로젝트 API 인증 감사가 debug route의 기존 사용자 세션 보호를 인식하도록 보완하고 정책·진단 API 문서를 갱신한다.
-
-### 보안 검토
-- 두 메서드 모두 기존 `requireUserSession()`으로 인증하고, 미인증은 저장 설정이나 worker 진단 조회 전에 401로 종료한다. CRON secret·새 권한 체계는 추가하지 않았다.
-- POST 허용 필드는 `windowMinutes`, `thresholdPercent`로 제한하고 값 범위(1 또는 5분, 0 초과 100 이하)를 검증한다. webhook은 설정 여부만 boolean으로 응답하며 webhook URL, credential, worker 오류 원문은 반환하지 않는다. 응답 캐시는 비활성화했다.
-- 재발 감지: `audit:bearer-auth`, debug API 단위 테스트, API surface audit, `deploy:verify`를 실행한다. 운영 세션 접근과 실제 저장 결과는 배포 후 확인한다.
-
-### 검증
-- 대상 Vitest 3개 파일 9건 통과, `typecheck`, `audit:bearer-auth`, `audit:api-surface` 통과.
-- `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과: dependency audit 취약점 0, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron gates, production build(54 static pages), standalone `/charts` 200·참조 JS chunk 11개·Chrome desktop/390px mobile smoke, Vitest 320 files(320 passed/1 skipped), 1,923 passed/3 skipped, Node export test 1 passed, typecheck.
-- 보안 검수: 진단 GET/POST는 사용자 세션 인증, webhook 비밀값 미반환, 입력 허용목록과 범위 검증을 갖췄다. `audit:bearer-auth`, API surface 감사를 통과했고 공개 OpenAPI에는 진단 경로가 없다. `git diff --check` 통과. 로컬 PostgreSQL 연결이 거부되어 DB 기반 저장 smoke는 불가했다.
-- 운영 상태 조사: 프로젝트 설정의 운영 호스트 `stockman.r-e.kr`에서 `/health-check` HTTP 200과 SHA `17bbdaa6bf2b01d34906d00f13a3a98899539dc5`, `/api/health` HTTP 200/status=ok를 확인했다. 인증 없는 `/api/debug/daily-cache-status?market=KR`는 401, 새 진단 API는 아직 404여서 현재 배포본에 변경이 반영되지 않았음을 확인했다.
-
-### 다음 개선
-- 배포 후 인증된 진단 GET으로 실제 저장값·유효값·워커 tick을 확인하고, 필요 시 인증된 POST로 1분·1%를 저장한 뒤 재조회한다.
-
-### 개선 과제
-- 개선 과제 ID: CI-2026-12-10-001
-- 성과 판정: IMPROVED
-- 근거: 기본 정책, 세션 보호 진단 API, 입력 제한, webhook/error redaction 및 자동 인증 감사 보강.
-- 재발 자동 감지: API 정책 테스트, `audit:bearer-auth`, API surface audit 및 `deploy:verify`.
-- 남은 위험: 운영 변경 전 인증된 daily-cache-status로 진행 중 refresh/worker lock을 확인해야 한다. 운영 배포, 저장 DB 값, 실제 worker 적용은 운영 로그인 세션 부재로 확인하지 못했다.
-
-### 커밋·푸시·배포
-- 완료: 검증한 커밋 `1ae5f6db`를 원격 feature 브랜치 `codex/intraday-mvp-1m-1pct`에 push했다.
-- 미실행: `oci` 배포 push/activation. 운영 잠금 상태를 인증 조회할 세션이 없어 배포를 보류했다. 인증된 `/api/debug/daily-cache-status?market=KR|US` 확인 후 `oci` 반영, 배포 SHA/health/Flyway와 진단 API의 저장·worker 적용 상태를 확인한다.
-
+- 이전 기준 commit `082a1f05`는 최신 `cd161bf5` 위로 재기반화 중이며 원격에는 push되지 않았다.
+- 최신 기준의 commit/push/OCI deployment 및 운영 health/Flyway는 미실행이다.
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
 ### 목표

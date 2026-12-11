@@ -12,7 +12,7 @@
 
 설정은 기존 `feature_module_settings`의 `intraday-mvp` 모듈에 저장한다. 워커·사용자 상태 API·관리자 디버깅 API는 `loadIntradayMvpPolicy()`를 공통으로 사용한다.
 
-내부 진단 경로 `GET /api/debug/intraday-mvp-settings`는 사용자 세션 인증 후 저장된 기준과 워커 유효 기준, worker 상태, Discord webhook 설정 여부를 조회한다. webhook URL과 상세 오류는 반환하지 않으며 public OpenAPI에는 싣지 않는다. 같은 경로의 `POST`도 로그인한 사용자 세션이 필요하고 `{ "windowMinutes": 1, "thresholdPercent": 1 }` 형태로 기준을 저장한 뒤 프로세스 정책 캐시를 무효화한다. `CRON_SECRET`은 사용하지 않는다.
+`GET /api/debug/intraday-mvp-settings`는 사용자 세션과 `CRON_SECRET` 인증 후 저장된 기준과 워커 유효 기준, worker 상태, Discord webhook 설정 여부를 조회한다. webhook URL과 상세 오류는 반환하지 않는다. 같은 경로의 `POST`도 사용자 세션과 `x-cron-secret` 헤더 인증을 요구하며 `{ "windowMinutes": 1, "thresholdPercent": 1 }` 형태로 기준을 저장한 뒤 프로세스 정책 캐시를 무효화한다.
 
 단일 인스턴스 운영을 전제로 정책은 프로세스 메모리에 10분간 캐시한다. 관리자 저장 성공 시 `invalidateIntradayMvpPolicyCache()`를 호출해 즉시 새 정책을 사용한다. 단일 인스턴스 불변조건이 깨지면 공유 캐시 또는 설정 변경 브로드캐스트가 필요하다.
 

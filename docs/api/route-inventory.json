@@ -312,7 +312,7 @@
         "GET",
         "POST"
       ],
-      "access": "internal-or-operator",
+      "access": "cron-guarded",
       "source": "app/api/debug/intraday-mvp-settings/route.ts"
     },
     {
