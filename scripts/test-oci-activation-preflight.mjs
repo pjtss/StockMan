@@ -213,7 +213,7 @@ try {
   }
   const quiesceCapturePath = path.join(tempRootResolved, "activation-quiesce.txt");
   const quiesceHarness = path.join(tempRootResolved, "activation-quiesce-harness.sh");
-  writeFileSync(quiesceHarness, `set -euo pipefail\nDIAGNOSTIC_CAPTURE='${shellPath(quiesceCapturePath)}'\nsystemctl() { printf 'systemctl %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; if [ "$1" = "is-active" ] && [ "$3" = "stockman-public-daily-export-warm.timer" ]; then return 5; fi; if [ "$1" = "is-active" ]; then return 0; fi; }\ntimeout() { printf 'timeout %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; }\n${quiesceBlock}\n`, "utf8");
+  writeFileSync(quiesceHarness, `set -euo pipefail\nDIAGNOSTIC_CAPTURE='${shellPath(quiesceCapturePath)}'\nCRON_SECRET=test-secret\nsystemctl() { printf 'systemctl %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; if [ "$1" = "is-active" ] && [ "$3" = "stockman-public-daily-export-warm.timer" ]; then return 5; fi; if [ "$1" = "is-active" ]; then return 0; fi; }\ncurl() { local url market; for url in "$@"; do :; done; market="\${url##*=}"; printf '{"ok":true,"market":"%s","locks":{"refresh":{"held":false},"worker":{"held":false}}}' "$market"; }\ntimeout() { printf 'timeout %s\\n' "$*" >> "$DIAGNOSTIC_CAPTURE"; }\n${quiesceBlock}\n`, "utf8");
   const quiesceResult = runBash(["-lc", `bash '${shellPath(quiesceHarness)}'`]);
   const quiesceCapture = readFileSync(quiesceCapturePath, "utf8");
   if (quiesceResult.status !== 0 || quiesceCapture.includes("systemctl stop stockman-public-daily-export-warm.timer") || !quiesceCapture.includes("systemctl stop stockman.service")) {

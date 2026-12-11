@@ -18,21 +18,22 @@
 - 운영 `GET /api/health`: HTTP 200/status=ok, 81ms. `/health-check`는 commit `6f1459de9bdfcc3dc0817185d48fcf7cb9e6de16`을 표시했다. OCI Deploy #1822 (run `48696801396`) Verify/Package/Upload/Activate 모두 성공, Flyway 187 migrations validated/schema 187 up-to-date, Nginx route probe 동일 SHA 통과.
 - 배포 후 인증된 KR·US `/api/debug/daily-cache-status` 진단(2026-12-11 02:53 UTC): 양 시장 refresh/worker lock 해제, 24시간 실패 0. US 최신 run `480185` 성공 4,820/4,820; KR 최신 run `476050` 성공 2,328/2,328.
 - 절차 편차: 체크리스트가 요구하는 cache lock 직접 확인을 Activate 직전에 하지 못했다. 해당 workflow에 사전 진단 단계가 없었고 로컬에는 운영 인증값이 없어 배포 중 확인할 수 없었다. 배포 후 양 시장 lock이 비어 있고 US run이 배포 1시간 전 성공한 사실은 확인했지만, 활성화 순간의 lock 상태를 소급 증명하지는 못한다. 알려진 데이터 손상·worker 중단은 관측되지 않았다.
+- 후속 개선: 위 편차를 반복하지 않도록 `stockman-activate`가 예약 timer 중지 후 앱을 유지한 채 인증된 KR·US refresh/worker lock을 30초 간격으로 최대 30분 확인하도록 했다. 양쪽이 해제되면 교체를 진행하고, secret/HTTP/응답 검증 실패 또는 timeout이면 fail-closed한다. `test-oci-activation-preflight.mjs`는 mock된 인증 조회가 양 시장 clear 응답을 받을 때까지 서비스를 중지하지 않는 경로를 실행하며, `cron:check`는 preflight가 앱 중지 전에 존재함을 고정한다. 체크리스트와 공개 운영 매뉴얼도 갱신했다.
 
 ### 다음 개선
-- Deploy OCI workflow의 activation 직전 단계에 인증된 KR·US refresh/worker lock 검사를 추가하고, lock 점유 또는 진단 실패 때 activation을 fail-closed 처리한다. 자동화가 반영될 때까지 수동 배포는 activation 전에 운영 진단을 확인한다.
 - underfilled 일봉 history lookup의 실행계획·인덱스 근거를 확보하고 동일 규모 D-only run에서 30분 이하·실패 0·전 거래소 최신일 coverage를 재측정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-11-001
 - 성과 판정: PARTIAL
 - 근거: 최신 코드 전체 검증과 OCI 배포·SHA·health·Flyway 확인은 통과했으며 US 갱신 30분 목표도 달성했다. Activate 직전 cache lock을 확인하지 못한 절차 편차와 underfilled lookup 병목이 남아 있다.
-- 재발 자동 감지: `deploy:verify`, route/auth 테스트, `audit:bearer-auth`, workflow의 fail-closed KR·US lock preflight, 운영 health/SHA/Flyway·cache run 상태.
-- 남은 위험: 현재 lock은 해제됐으나 활성화 순간 상태는 소급 검증할 수 없다. 사전 workflow gate를 추가하기 전 동일 확인을 수동 수행해야 한다.
+- 재발 자동 감지: `deploy:verify`, route/auth 테스트, `audit:bearer-auth`, activation fail-closed KR·US lock preflight, 운영 health/SHA/Flyway·cache run 상태.
+- 남은 위험: #1822 활성화 순간의 lock 상태는 소급 검증할 수 없다. 이후 배포부터는 activation 내부 preflight가 이를 확인한다. underfilled lookup 병목은 별도 성능 개선으로 남아 있다.
 
 ### 커밋·푸시·배포
 - `6f1459de9bdfcc3dc0817185d48fcf7cb9e6de16`을 `oci`에 push했다. Deploy OCI #1822 (`48696801396`) 성공, 운영 health/status와 적용 SHA 일치, schema 187 up-to-date.
 - 배포 전 cache lock 점검은 미실행이며 배포 후 KR·US lock 해제 상태를 확인했다. 위 절차 편차를 닫는 workflow 보강은 후속 개선 과제다.
+- 후속 변경은 아직 검증·배포되지 않았다. 활성화 스크립트의 CRON_SECRET 비노출 read-only 진단, 30분 drain/fail-closed 경로와 체크리스트를 보강했다. `test-oci-activation-preflight.mjs`, `cron:check`, `INTRADAY_DETECTION_ENABLED=false npm run deploy:verify` 통과(1,923 passed/3 skipped, 320 test files plus 1 skipped file, build 54 static pages, standalone/Chrome smoke, typecheck, 문서/API/auth/security gates). 후속 OCI 배포 및 runtime 확인이 남아 있다.
 ## [2026-12-09] 모의투자 판단 기능·UI·테스트 제거 및 운영 배포
 
 ### 목표

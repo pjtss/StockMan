@@ -187,6 +187,55 @@ for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer s
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
   fi
 done
+# Stopping stockman.service can interrupt a Next.js after() candle refresh.
+# Keep the app available while draining existing KR/US cache work, and fail
+# closed if the authenticated read-only diagnostics are unavailable or invalid.
+: "${CRON_SECRET:?stage=quiesce-services CRON_SECRET is required for cache-lock preflight}"
+cache_lock_wait_seconds=1800
+cache_lock_poll_seconds=30
+cache_lock_deadline=$((SECONDS + cache_lock_wait_seconds))
+while true; do
+  held_markets=()
+  for market in KR US; do
+    cache_status="$(
+      curl --config - --fail --silent --show-error --max-time 15 \
+        "http://127.0.0.1:3000/api/debug/daily-cache-status?market=${market}" <<EOF | node -e '
+        let raw = "";
+        process.stdin.setEncoding("utf8");
+        process.stdin.on("data", (chunk) => { raw += chunk; });
+        process.stdin.on("end", () => {
+          try {
+            const body = JSON.parse(raw);
+            if (body.ok !== true || !body.locks || typeof body.locks.refresh?.held !== "boolean" || typeof body.locks.worker?.held !== "boolean") throw new Error("invalid diagnostic response");
+            if (body.market !== process.argv[1]) throw new Error("market mismatch");
+            process.stdout.write(body.locks.refresh.held === true || body.locks.worker.held === true ? "LOCKED" : "CLEAR");
+          } catch {
+            console.error("cache-lock diagnostic response invalid");
+            process.exitCode = 1;
+          }
+        });
+      ' "$market"
+header = "x-cron-secret: ${CRON_SECRET}"
+EOF
+    )"
+    if [ "$cache_status" = "LOCKED" ]; then
+      held_markets+=("$market")
+    elif [ "$cache_status" != "CLEAR" ]; then
+      echo "cache-lock preflight failed: invalid status for market=$market" >&2
+      exit 1
+    fi
+  done
+  if [ "${#held_markets[@]}" -eq 0 ]; then
+    echo "Cache refresh/worker locks are clear for KR and US"
+    break
+  fi
+  if [ "$SECONDS" -ge "$cache_lock_deadline" ]; then
+    echo "cache-lock preflight timed out after ${cache_lock_wait_seconds}s; held markets=${held_markets[*]}" >&2
+    exit 1
+  fi
+  echo "Waiting for daily-cache work to finish; held markets=${held_markets[*]}"
+  sleep "$cache_lock_poll_seconds"
+done
 for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman.service; do
   if systemctl is-active --quiet "$unit"; then
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"

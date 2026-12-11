@@ -619,6 +619,12 @@ if (!deploymentVerifierSource.includes('scripts/test-oci-activation-preflight.mj
 }
 if (!workflow.includes("terminate-approved-oci-snapshot-holders.mjs")
   || !activation.includes('stage="quiesce-services"')
+  || !activation.includes('CRON_SECRET:?stage=quiesce-services CRON_SECRET is required for cache-lock preflight')
+  || !activation.includes('/api/debug/daily-cache-status?market=${market}')
+  || !activation.includes('body.locks.refresh.held === true || body.locks.worker.held === true')
+  || !activation.includes('cache_lock_wait_seconds=1800')
+  || !activation.includes('cache-lock preflight timed out')
+  || activation.indexOf('for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
   || !activation.includes('systemctl stop "$unit"')
   || !activation.includes('preflight_attempt" -ge 20')
   || !activation.includes('sleep 30')
