@@ -39,6 +39,7 @@ export const FEATURE_MODULES: FeatureModuleDefinition[] = [
   { key: "us-scanners", label: "미국 스캐너", description: "미국 상승률·체결강도 스캐너", scheduler: "NOT_SCHEDULED" },
   { key: "domestic-trade-intensity", label: "국내 체결강도", description: "국내 주식 체결강도 스캐너", scheduler: "NOT_SCHEDULED" },
   { key: "intraday-mvp", label: "TOP100 장중 거래대금 탐지", description: "국내·미국 상승률 TOP100의 시총 대비 단기 거래대금 탐지·Discord 알림", scheduler: "NOT_SCHEDULED" },
+  { key: "price-detection", label: "공용 가격 감지", description: "공용 가격 조건을 정규장 시세로 감지하고 Discord로 알림", scheduler: "OCI_CRON" },
   { key: "us-bollinger-band", label: "일봉 볼린저밴드 하단 이탈", description: "해외 유니버스의 최신 저장 일봉(당일 포함) 저가가 볼린저밴드 하단 이하인 종목 탐지", scheduler: "OCI_CRON" },
   { key: "us-bollinger-middle-lower", label: "일봉 볼린저밴드 중단선~하단선", description: "해외 유니버스의 최신 저장 일봉 종가가 중단선과 하단선 사이인 종목 탐지", scheduler: "OCI_CRON" },
   { key: "us-golden-cross", label: "해외 일봉 골든크로스", description: "해외 보통주의 일봉 9일 EMA가 20일 EMA를 상향 돌파하는 종목 탐지", scheduler: "OCI_CRON" },

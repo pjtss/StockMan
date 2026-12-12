@@ -11,7 +11,7 @@ export async function enqueueDiscordDelivery(input: { externalId: string; channe
   return rows[0]?.id ?? null;
 }
 
-export async function claimDueDiscordDeliveries(limit = 50) {
+export async function claimDueDiscordDeliveries(limit = 50, channelKey?: string) {
   const db = getDb();
   const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
   // Claim in the database, atomically.  The previous select-then-update flow
@@ -24,6 +24,7 @@ export async function claimDueDiscordDeliveries(limit = 50) {
         next_attempt_at = NOW(),
         updated_at = NOW()
     WHERE status = 'PROCESSING'
+      AND (${channelKey ?? null}::text IS NULL OR channel_key = ${channelKey ?? null})
       AND updated_at < NOW() - INTERVAL '10 minutes'
     RETURNING id
   `);
@@ -35,6 +36,7 @@ export async function claimDueDiscordDeliveries(limit = 50) {
         last_error = COALESCE(last_error, 'stale_sending_outcome_unknown'),
         updated_at = NOW()
     WHERE status = 'SENDING'
+      AND (${channelKey ?? null}::text IS NULL OR channel_key = ${channelKey ?? null})
       AND updated_at < NOW() - INTERVAL '10 minutes'
     RETURNING id
   `);
@@ -43,6 +45,7 @@ export async function claimDueDiscordDeliveries(limit = 50) {
       SELECT id
       FROM discord_delivery_queue
       WHERE status = 'PENDING'
+        AND (${channelKey ?? null}::text IS NULL OR channel_key = ${channelKey ?? null})
         AND next_attempt_at <= NOW()
       ORDER BY next_attempt_at, id
       LIMIT ${safeLimit}

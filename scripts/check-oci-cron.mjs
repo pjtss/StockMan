@@ -524,7 +524,10 @@ const workflow = fs.readFileSync(path.resolve(".github/workflows/deploy-oci.yml"
 const flywayPreflight = fs.readFileSync(path.resolve("scripts/oci-flyway-v168-preflight.mjs"), "utf8");
 const automationRuns = fs.readFileSync(path.resolve("lib/automation-run-repository.ts"), "utf8");
 const rssTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-rss.timer"), "utf8");
+const rssService = fs.readFileSync(path.resolve("deploy/oci/stockman-rss.service"), "utf8");
+const rssScript = fs.readFileSync(path.resolve("scripts/oci-rss-cron.sh"), "utf8");
 const rssRoute = fs.readFileSync(path.resolve("app/api/cron/market-rss/route.ts"), "utf8");
+const priceDetectionRoute = fs.readFileSync(path.resolve("app/api/cron/price-detection/route.ts"), "utf8");
 const rssDiscordPolicy = fs.readFileSync(path.resolve("lib/market-rss-discord-policy.ts"), "utf8");
 const rssTranslationGate = fs.readFileSync(path.resolve("lib/market-rss-notification-translation-gate.ts"), "utf8");
 const secRssSource = fs.readFileSync(path.resolve("lib/sec-edgar-rss.ts"), "utf8");
@@ -650,6 +653,13 @@ if (!automationRuns.includes("FUNDAMENTALS_STALE_RUN_AFTER_SECONDS = 5 * 60 * 60
 }
 if (!/OnUnitActiveSec=1min/.test(rssTimer) || !/Persistent=true/.test(rssTimer)) {
   throw new Error("RSS timer must poll every minute and catch up after downtime");
+}
+if (!rssScript.includes("/api/cron/price-detection")
+  || !rssScript.includes('"x-cron-secret: ${CRON_SECRET}"')
+  || !priceDetectionRoute.includes("isCronRequestAuthorized")
+  || !priceDetectionRoute.includes('withExclusiveAutomationRun("price-detection"')
+  || !/TimeoutStartSec=360s/.test(rssService)) {
+  throw new Error("Price detection must run from the minute OCI scheduler with cron authentication and a bounded service timeout");
 }
 if (!/const MARKET_RSS_BATCH_SIZE = 20/.test(rssRoute)) {
   throw new Error("RSS application route must bound each translation and notification batch at 20 candidates");

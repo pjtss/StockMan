@@ -14,6 +14,10 @@ const publicDailyCacheActionPaths = new Set([
   "/api/public/daily-cache/kr/refresh",
   "/api/public/daily-cache/us/refresh",
 ]);
+const publicPriceRuleWritePaths = new Map([
+  ["/api/public/price-detection/rules/write", ["POST"]],
+  ["/api/public/price-detection/rules/{id}", ["DELETE", "PATCH"]],
+]);
 const publicKisDataPaths = new Set([
   "/api/kis/detection-candidates", "/api/kis/detection-scan", "/api/kis/financial-ratios",
   "/api/kis/investment-opinion", "/api/kis/market-flow", "/api/kis/market-funds",
@@ -51,6 +55,7 @@ function apiPath(file) {
 }
 
 function accessFor(path, source, methods) {
+  if (publicPriceRuleWritePaths.has(path)) return "public-price-rule-write";
   if (publicDailyCacheActionPaths.has(path)) return "public-action";
   if (publicKisDataPaths.has(path)) return "public-kis-data";
   if (path === "/api/events/collect") return requestAuthenticationPattern.test(source) ? "internal-or-operator" : "public-write-source-materialization";
@@ -84,6 +89,7 @@ function queryParameters(source, path) {
       timeframe: { type: "string", enum: ["D", "W", "M"], default: "D" },
       limit: { type: "integer", minimum: 1, maximum: 300, default: 120 },
     },
+    "/api/public/price-detection/rules": {},
     "/api/public/instrument-fundamentals": {
       market: { type: "string", enum: ["KR", "US", "KOSPI", "KOSDAQ", "NAS", "NASDAQ", "NYS", "NYSE", "AMS", "AMEX"] },
       codes: { type: "string", description: "쉼표 구분 1~100개 종목 코드." },
@@ -350,6 +356,7 @@ async function makeOpenApi(allRoutes) {
     "/api/public/daily-export/kr": "국내 활성 보통주 티커·시가총액·최근 20일봉 gzip 다운로드",
     "/api/public/daily-export/us": "미국 활성 보통주 티커·시가총액·최근 20일봉 gzip 다운로드",
     "/api/public/instrument-fundamentals": "종목 기본정보 스냅샷 조회",
+    "/api/public/price-detection/rules": "공용 국내·미국 가격 감지 조건 조회",
     "/api/public/instrument-fundamentals-coverage": "공식 보통주 기본정보 신선도·커버리지 집계",
     "/api/public/us-stock-metadata": "미국 보통주 티커 기본정보 조회",
     "/api/public/market-impact-events": "공시 기반 일별 주가 영향 이벤트 조회",
@@ -461,6 +468,20 @@ for (const file of await routeFiles(apiRoot)) {
   });
 }
 routes.sort((a, b) => a.path.localeCompare(b.path, "en"));
+
+for (const [path, expectedMethods] of publicPriceRuleWritePaths) {
+  const route = routes.find((item) => item.path === path);
+  if (!route || JSON.stringify(route.methods) !== JSON.stringify(expectedMethods) || route.access !== "public-price-rule-write") {
+    routePolicyFailures.push(`Public price-rule write exception must remain narrowly scoped: ${path}`);
+    continue;
+  }
+  const source = await readFile(join(root, route.source), "utf8");
+  for (const required of ["hasSameOrigin", "consumePriceDetectionPublicLimit", "readBoundedJson", "parsePriceRuleInput"]) {
+    if (!source.includes(required)) routePolicyFailures.push(`Public price-rule write must retain ${required}: ${path}`);
+  }
+  if (requestAuthenticationPattern.test(source)) routePolicyFailures.push(`Public price-rule write must not inspect account authentication: ${path}`);
+}
+
 
 for (const path of publicDailyCacheActionPaths) {
   const route = routes.find((item) => item.path === path);

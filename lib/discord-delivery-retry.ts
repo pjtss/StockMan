@@ -5,6 +5,7 @@ import { toTextWebhookPayload } from "@/lib/discord-text";
 import { isMarketRssNotificationSnapshot, matchesMarketRssNotificationSnapshot } from "@/lib/market-rss-notification-snapshot";
 import { DISCORD_SUPPRESS_EMBEDS_FLAG } from "@/lib/market-rss-notification-message";
 import { isMarketRssDiscordSourceAllowed } from "@/lib/market-rss-discord-policy";
+import { isOfficialPriceDetectionDiscordWebhook } from "@/lib/price-detection-discord";
 
 async function webhookFor(channelKey: string) {
   const map: Record<string, { module: Parameters<typeof loadFeatureDiscordWebhook>[0]; env: string[] }> = {
@@ -12,13 +13,17 @@ async function webhookFor(channelKey: string) {
     NEWS_RADAR: { module: "us-news-radar", env: ["NEWS_RADAR_DISCORD_WEBHOOK_URL"] },
     BREAKING_NEWS: { module: "us-breaking-news-forwarder", env: ["KIS_BREAKING_NEWS_DISCORD_WEBHOOK_URL"] },
     MARKET_RSS: { module: "market-rss", env: ["MARKET_RSS_DISCORD_WEBHOOK_URL"] },
+    PRICE_DETECTION: { module: "price-detection", env: ["PRICE_DETECTION_DISCORD_WEBHOOK_URL"] },
   };
   const target = map[channelKey];
-  return target ? loadFeatureDiscordWebhook(target.module, target.env) : "";
+  if (!target) return "";
+  const webhook = await loadFeatureDiscordWebhook(target.module, target.env);
+  if (channelKey !== "PRICE_DETECTION") return webhook;
+  return isOfficialPriceDetectionDiscordWebhook(webhook) ? webhook : "";
 }
 
-export async function retryDiscordDeliveries(limit = 50) {
-  const claim = await claimDueDiscordDeliveries(limit);
+export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
+  const claim = await claimDueDiscordDeliveries(limit, channelKey);
   const deliveries = claim.deliveries;
   const results = { claimed: deliveries.length, staleRecovered: claim.staleRecovered, uncertain: claim.uncertain, superseded: 0, sent: 0, failed: 0, permanentFailed: 0, persistenceFailed: 0, recovered: 0, repeatedFailure: 0, attempts: 0 };
   for (const delivery of deliveries) {

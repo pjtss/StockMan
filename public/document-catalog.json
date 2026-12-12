@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 477,
+  "documentCount": 478,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -786,6 +786,38 @@
       "relatedPaths": [],
       "sourcePath": "docs/architecture/periodic-candle-cache.md",
       "related": []
+    },
+    {
+      "id": "architecture-price-movement-detection-design",
+      "title": "국내·미국 가격 조건 탐지 및 Discord 알림 설계안",
+      "category": "architecture",
+      "format": "md",
+      "description": "누구나 로그인 없이 웹에서 국내·미국 종목별 공용 가격 조건을 추가·조회·수정·삭제할 수 있게 한다. 조건은 PostgreSQL에 전역 목록으로 저장하고 API 조회 시 프로세스 메모리에서 30초 재사용하며 쓰기 직후 같은 인스턴스 캐시를 무효화한다. 목록이 공개되고 모든 방문자가 수정·삭제할 수 있다는 점을 UI에서 고지한다. OCI 1분 cron은 정규장 가격을 조회하고 조건의 충족 전이만 Discord delivery queue에 기록·전송한다.",
+      "url": "/manuals/architecture/price-movement-detection-design.md",
+      "indexUrl": "/manuals/architecture/README.md",
+      "relatedPaths": [
+        "docs/architecture/periodic-candle-cache.md",
+        "docs/architecture/external-request-boundaries.md",
+        "docs/architecture/database-schema.md"
+      ],
+      "sourcePath": "docs/architecture/price-movement-detection-design.md",
+      "related": [
+        {
+          "title": "국내·해외 일·주·월봉 캐시 운영 설계",
+          "url": "/manuals/architecture/periodic-candle-cache.md",
+          "sourcePath": "docs/architecture/periodic-candle-cache.md"
+        },
+        {
+          "title": "외부 요청 경계",
+          "url": "/manuals/architecture/external-request-boundaries.md",
+          "sourcePath": "docs/architecture/external-request-boundaries.md"
+        },
+        {
+          "title": "데이터베이스 구조",
+          "url": "/manuals/architecture/database-schema.md",
+          "sourcePath": "docs/architecture/database-schema.md"
+        }
+      ]
     },
     {
       "id": "architecture-project-architecture",

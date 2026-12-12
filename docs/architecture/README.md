@@ -19,6 +19,7 @@
 
 - **공시·이벤트·투자 기록**: [국내 공시 이벤트 아키텍처](./kr-disclosure-event-architecture.md), [공시 기능 기획 현황](./disclosure-feature-planning-current.md), [투자 기획 인덱스](./kr-disclosure-investment-planning-index.md), [일별 공시 피드](./daily-disclosure-feed-design.md), [통합 공시·RSS 수집](./unified-disclosure-rss-ingestion-design.md), [시장 영향 이벤트](./market-impact-events-design.md), [시장 이벤트 캘린더](./market-event-calendar-design.md), [투자 thesis journal](./investment-thesis-journal-design.md)
 - **종목·시장 데이터**: [종목 유니버스 동기화](./instrument-universe-sync.md), [상장 주식수 자료 정책](./listed-shares-source-policy.md), [주기별 봉 캐시](./periodic-candle-cache.md), [원격 일봉 비동기 동기화](./remote-daily-cache-async-sync.md), [미국 업종 분류](./us-industry-classification-data-design.md)
+- **가격감지**: [가격 조건 및 공용 관리 화면](./price-movement-detection-design.md)
 - **분석·화면 기능**: [기술적 진입 분석](./technical-entry-analysis.md), [시장 자금 흐름 기획](./market-money-flow-feature-plan.md), [미국 OBV 다이버전스 API](./us-obv-divergence-api-design.md), [미국 거래 추세 모듈](./us-trade-trend-module-design.md)
 - **RSS·외부 콘텐츠**: [미국 로컬 RSS 분석·알림](./local-us-rss-llm-alert-design.md), [StockTitan 번역](./stocktitan-translation.md), [SEC 티커 공시 분석](./sec-ticker-disclosure-analysis-design.md)
 - **SEC·RSS 이벤트 저장**: [현황·구현 분석](../stockman-events-current-analysis.md), [이벤트 아키텍처](../stockman-events-architecture.md), [이벤트 데이터 모델](../stockman-events-data-model.md)

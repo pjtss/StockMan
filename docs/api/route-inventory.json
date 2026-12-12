@@ -131,6 +131,23 @@
       "source": "app/api/cron/market-rss/route.ts"
     },
     {
+      "path": "/api/cron/price-detection",
+      "methods": [
+        "POST"
+      ],
+      "access": "cron-guarded",
+      "source": "app/api/cron/price-detection/route.ts"
+    },
+    {
+      "path": "/api/cron/price-detection/configure-discord",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "cron-guarded",
+      "source": "app/api/cron/price-detection/configure-discord/route.ts"
+    },
+    {
       "path": "/api/cron/sec-company-facts",
       "methods": [
         "POST"
@@ -643,6 +660,31 @@
       ],
       "access": "public-read-candidate",
       "source": "app/api/public/market-intelligence/route.ts"
+    },
+    {
+      "path": "/api/public/price-detection/rules",
+      "methods": [
+        "GET"
+      ],
+      "access": "public-read-candidate",
+      "source": "app/api/public/price-detection/rules/route.ts"
+    },
+    {
+      "path": "/api/public/price-detection/rules/{id}",
+      "methods": [
+        "DELETE",
+        "PATCH"
+      ],
+      "access": "public-price-rule-write",
+      "source": "app/api/public/price-detection/rules/[id]/route.ts"
+    },
+    {
+      "path": "/api/public/price-detection/rules/write",
+      "methods": [
+        "POST"
+      ],
+      "access": "public-price-rule-write",
+      "source": "app/api/public/price-detection/rules/write/route.ts"
     },
     {
       "path": "/api/public/us-smallcap-shares",

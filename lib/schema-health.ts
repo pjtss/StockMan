@@ -38,6 +38,8 @@ export const OPERATIONAL_SCHEMA_TABLES = [
   "debug_kis_calls",
   "kis_rate_limit_events",
   "user_watchlist",
+  "price_detection_rules",
+  "price_detection_rule_states",
 ] as const;
 
 /** Compatibility views retained for legacy read paths. */

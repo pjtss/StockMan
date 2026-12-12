@@ -33,6 +33,7 @@ scanner·API·알림·관리자 화면
 | `push_subscriptions` | `id`, `endpoint`, `p256dh`, `auth`, `user_agent`, `enabled`, `dart_enabled`, `intensity_enabled`, `rising_enabled`, `preview_mode`, `preference_revision`, `created_at`, `updated_at` | Web Push 구독·선호도 세대. `endpoint` 유일; 기본 opt-in은 비활성 |
 | `telegram_subscribers` | `id`, `chat_id`, `enabled`, `created_at`, `updated_at` | Telegram 구독. `chat_id` 유일 |
 | `feature_module_settings` | `module_key`, `settings`, `updated_at` | 기능 모듈 JSON 설정. `module_key` PK |
+| `price_detection_rules` | `id`, `market`, `exchange`, `code`, `name`, `rule_type`, `threshold`, `enabled`, `created_at`, `updated_at` | 공개 공용 가격 조건. `(market, exchange, code, rule_type, threshold)` 유일; V188 |
 | `kis_api_configs` | `key`, `config`, `updated_at` | 관리자 KIS API 설정. `key` PK |
 | `automation_notification_deliveries` | `module_key`, `delivery_date`, `status`, `attempts`, `sent_at`, `last_error`, `updated_at` | 자동화 일별 알림 중복 방지. `(module_key, delivery_date)` 유일 |
 
@@ -75,6 +76,8 @@ scanner·API·알림·관리자 화면
 | `instrument_candle_cache_retries` | `id`, `market`, `code`, `timeframe`, `status`, `attempts`, `next_attempt_at`, `last_error`, `last_attempt_at`, `succeeded_at`, `created_at`, `updated_at` | 캔들 재시도 큐. `(market, code, timeframe)` 유일 |
 | `daily_bollinger_cache_retries` | `id`, `scope`, `zone`, `status`, `attempts`, `next_attempt_at`, `last_error`, `last_attempt_at`, `succeeded_at`, `created_at`, `updated_at` | BB 후속 캐시 재시도. `(scope, zone)` 유일; scope/zone/status/attempts 허용값은 V177 CHECK 제약으로 제한 |
 | `us_news_radar_events` | `external_id`, `ticker`, `market`, `instrument_id`, `title`, `status`, `attempts`, `last_error`, `sent_at`, `updated_at` | 미국 뉴스 레이더 이벤트. `external_id` PK |
+| `price_detection_rules` | `id`, `market`, `exchange`, `code`, `name`, `rule_type`, `threshold`, `enabled`, `created_at`, `updated_at` | 공용 가격 감지 조건. 종목·조건·기준값 unique; V188 |
+| `price_detection_rule_states` | `rule_id`, `last_value`, `is_matched`, `last_observed_at`, `updated_at` | 조건별 crossing/재알림 전이 상태. `price_detection_rules` cascade FK; V189 |
 
 ### RSS·SEC 원문 및 분석
 

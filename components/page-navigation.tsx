@@ -7,6 +7,7 @@ import styles from "./page-navigation.module.css";
 type PageKey =
   | "home"
   | "watchlist"
+  | "price-detection"
   | "notifications"
   | "scanners-us"
   | "charts"
@@ -36,6 +37,9 @@ export function PageNavigation({ current }: { current: PageKey }) {
         </Link>
         <Link aria-current={current === "watchlist" ? "page" : undefined} className={current === "watchlist" ? styles.navActive : styles.navLink} href="/watchlist" prefetch={false}>
           관심종목
+        </Link>
+        <Link aria-current={current === "price-detection" ? "page" : undefined} className={current === "price-detection" ? styles.navActive : styles.navLink} href="/price-detection" prefetch={false}>
+          가격 감지
         </Link>
         <Link aria-current={current === "other" ? "page" : undefined} className={current === "other" ? styles.navActive : styles.navLink} href="/other" prefetch={false}>
           기타

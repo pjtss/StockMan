@@ -9,5 +9,5 @@ User=stockman
 WorkingDirectory=/opt/stockman/current
 EnvironmentFile=/etc/stockman/stockman.env
 ExecStart=/opt/stockman/current/scripts/oci-rss-cron.sh
-TimeoutStartSec=240s
+TimeoutStartSec=360s
 TimeoutStopSec=30s
