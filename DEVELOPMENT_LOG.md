@@ -7,14 +7,14 @@
 - `/price-detection` 공용 화면과 CRUD API를 추가했다. 설정은 DB 원본, 30초 메모리 캐시이며 same-origin·rate limit·4KiB body·500건 제한과 활성 COMMON_STOCK 검증을 적용했다. 국내 종목은 최신 시총 300억 원 초과만 허용한다.
 - V188 가격 규칙과 V189 전이 상태 migration을 추가했다. OCI 기존 분당 timer에서 보호된 cron을 호출하고, 국내/미국 정규장에 조건 등록 종목 시세를 조회해 조건 전이별 Discord outbox에 저장하고 재시도한다. 기존 RSS 호출과 실패를 분리하고 systemd 실행 timeout을 늘렸다.
 - CRON_SECRET으로 보호되는 `/api/cron/price-detection/configure-discord` POST를 추가해 공식 Discord webhook URL을 기존 `feature_module_settings`에 저장한다. GET은 저장된 공식 webhook 유무만 반환한다. 요청 URL은 정확한 HTTPS `discord.com` host와 표준 webhook 경로만 허용한다.
-- 사용자 제공 webhook은 기존 로컬 `.env.local`의 `PRICE_DETECTION_DISCORD_WEBHOOK_URL` 값에서 읽어 배포 후 API로 설정한다. 응답·로그·공개 UI에는 원문을 기록하지 않는다. 설정 API 호출은 아직 미실행이며 배포 뒤 운영 DB에서 configured 상태를 확인한다.
+- 사용자 제공 공식 webhook은 로컬 `.env.local`에서 비밀값을 출력하지 않고 읽어 보호 구성 API로 전송했다. 운영 DB에 저장한 뒤 보호 상태 조회가 `configured: true`, `storage: database`를 반환했다.
 - 보안 검토: 공개 쓰기는 공용 조건 데이터 세 경로만 예외 허용하며 계정 인증 데이터·Discord URL은 공개 응답에 포함하지 않는다. 구성 및 scan route 모두 CRON_SECRET을 검증하고 webhook payload는 mentions를 비활성화한다.
 
 ### 검증
 - `npm ci`: 0 vulnerabilities.
 - `npm run deploy:verify`: 통과. Vitest 323 files passed/1 skipped; 1,933 tests passed/3 skipped, export test 1 passed, typecheck, docs/API/auth/KIS/cron 감사, production build(56 pages), standalone 및 Chrome desktop/390px mobile smoke 통과.
 - `git diff --check`: 통과. `docs:check`: 120 routes, 65 public GET operations, 문서 478건, migrations 189/V189 확인.
-- 운영 DB migration 적용, webhook API 설정, 실제 Discord 전송, production health 및 적용 SHA는 배포 후 확인한다. OCI activation recovery smoke는 약 92초 후 통과했다.
+- `npm run deploy:verify` 통과 후 commit `cb8a85ba`를 `oci`에 push했다. Deploy OCI workflow `48935611539` 성공(Verify/Package/Upload/Activate), 운영 `/api/health` HTTP 200/status=ok, `/health-check` SHA `cb8a85ba38cbe62dca12ab94ca94535885076add`, V188/V189 적용 확인을 기록했다. `/price-detection` 및 공용 규칙 GET은 HTTP 200이다. 운영 구성 API POST/GET HTTP 200이며 DB 저장 상태 `configured: true`다. 설정 종목이 없어 실제 Discord 알림 전송은 발생시키지 않았다. OCI activation recovery smoke는 약 92초 후 통과했다.
 
 ### 다음 개선
 - 전체 검증 후 OCI 배포를 실행하고 기존 로컬 환경에서 공식 webhook을 보호 API로 설정한다. 설정 상태, V188/V189, `/api/health`, 적용 SHA를 확인한다.
@@ -23,12 +23,12 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-12-001
 - 성과 판정: PARTIAL
-- 근거: 보호 구성 API 포함 `npm run deploy:verify` 통과 (323 files, 1,933 tests); 운영 배포와 DB 저장 확인은 남았다.
+- 근거: 전체 검증(323 files, 1,933 tests), OCI Deploy `48935611539`, 활성 commit SHA·health·V188/V189, webhook DB 저장 상태 확인을 완료했다. 등록 규칙이 없어 실제 Discord 메시지 전달만 미측정이다.
 - 재발 자동 감지: docs/API/auth/cron audit, deploy:verify, webhook URL validator 테스트, 보호 구성 API의 인증/응답 비노출 테스트, 배포 후 health/Flyway/SHA 확인.
 - 남은 위험: 분당 REST 감지 특성상 최대 수 분 지연될 수 있으며 공식 휴장일과 운영 호출량은 별도 계측 대상이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (전체 사전 검증 통과, 커밋·푸시·OCI 배포 대기).
+- 배포 상태: 완료 (commit `cb8a85ba`, push `oci`, OCI Deploy `48935611539` 성공).
 
 ## [2026-12-11] 최신 OCI 변경 통합·검증·운영 배포
 
