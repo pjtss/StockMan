@@ -12,7 +12,7 @@
 - 수정 범위: 응답 HTTP/KIS 오류를 봉 부족과 분리하고, KIS timeout/request/token class, per-request duration, fetch total/p50/p95, whole-run duration을 수집한다. raw provider/error message는 반환하지 않고 안전한 code 집계만 health에 허용한다.
 - 재발 자동 감지 방법: OBV/ADL scanner 및 health serializer tests가 오류 분류, 봉 부족 구분, 예외 원문 제거와 allowlisted metric serialization을 검사한다. 배포 후 failureCodeCounts/providerMessageCodeCounts와 latency summary를 비교한다.
 - 배포 후 비교할 지표: instrument success/failure, 각 failure code count, safe provider code count, fetch p50/p95, total duration.
-- 상태: PARTIAL — 코드/회귀 테스트는 준비됐으며 전체 배포 게이트, 운영 반영, 활성 스케줄 계측은 대기.
+- 상태: PARTIAL — 전체 게이트와 운영 배포/health SHA 확인 완료. 다음 활성 스케줄의 실패 category·지연 관측과 원인별 개선 효과 검증은 대기.
 - 남은 위험: journal timeout이 계속되면 개별 실패 로그의 원인 분석은 막힌다. 기록된 원인이 실제 공급자/네트워크 문제라면 계측 변경은 실패율 자체를 개선하지 않는다.
 - 후속 개선: 전체 deploy verify와 정식 배포 뒤 다음 활성 스케줄에서 안전 metric을 수집한다. 주된 원인을 확인한 뒤 운영 조건을 맞춰 다시 측정한다.
 
