@@ -436,8 +436,13 @@ export async function GET(request: Request) {
         }),
         pgStatStatements: { status: statementStatsStatus, statements: statementStats },
       }, { headers: { "cache-control": "no-store" } });
-    } catch {
-      return NextResponse.json({ ok: false, market, error: "EXPORT_STORAGE_DIAGNOSTICS_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      const rawCode = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;
+      const diagnosticErrorCode = typeof rawCode === "string" && /^[A-Z0-9_]{1,12}$/.test(rawCode) ? rawCode : undefined;
+      const rawPosition = typeof error === "object" && error !== null && "position" in error ? Number((error as { position?: unknown }).position) : undefined;
+      const diagnosticErrorPosition = rawPosition != null && Number.isSafeInteger(rawPosition) && rawPosition > 0 ? rawPosition : undefined;
+      console.error(`[API /debug/daily-cache-status] market=${market} storage diagnostics failed:`, error instanceof Error ? error.name : "unknown error", diagnosticErrorCode ?? "NO_SQLSTATE");
+      return NextResponse.json({ ok: false, market, error: "EXPORT_STORAGE_DIAGNOSTICS_UNAVAILABLE", ...(diagnosticErrorCode ? { diagnosticErrorCode } : {}), ...(diagnosticErrorPosition ? { diagnosticErrorPosition } : {}) }, { status: 503, headers: { "cache-control": "no-store" } });
     }
   }
   if (searchParams.get("exportUniverseAnalyzeOnly") === "true") {

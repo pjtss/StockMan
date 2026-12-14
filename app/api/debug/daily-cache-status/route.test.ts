@@ -205,6 +205,17 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[1]?.[1]).toEqual(["us_instrument_universe_candles"]);
   });
 
+  it("returns only a safe PostgreSQL error code when storage statistics fail", async () => {
+    mocks.query.mockRejectedValueOnce(Object.assign(new Error("sensitive database message"), { code: "42883", position: "456" }));
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&exportStorageOnly=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body).toMatchObject({ ok: false, market: "US", error: "EXPORT_STORAGE_DIAGNOSTICS_UNAVAILABLE", diagnosticErrorCode: "42883", diagnosticErrorPosition: 456 });
+    expect(JSON.stringify(body)).not.toMatch(/sensitive|SELECT|FROM/i);
+  });
+
   it("returns a bounded non-executing plan without ticker or SQL disclosure", async () => {
     mocks.query
       .mockResolvedValueOnce({ rows: [{ market: "NAS", code: "TEST", name: "Private Name", has_trading_value: true }] })
