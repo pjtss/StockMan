@@ -265,6 +265,13 @@ export async function GET(request: Request) {
                    pg_relation_size(c.oid)::bigint AS heap_bytes,
                    pg_indexes_size(c.oid)::bigint AS index_bytes,
                    COALESCE(s.n_live_tup, c.reltuples)::bigint AS estimated_live_rows,
+                   s.n_live_tup::bigint AS live_rows_estimate,
+                   c.reltuples::bigint AS catalog_rows_estimate,
+                   s.last_analyze,
+                   s.last_autoanalyze,
+                   s.n_mod_since_analyze::bigint AS modifications_since_analyze,
+                   s.analyze_count,
+                   s.autoanalyze_count,
                    c.relpages::bigint AS heap_pages,
                    c.relallvisible::bigint AS all_visible_pages,
                    COALESCE(io.heap_blks_read, 0)::bigint AS heap_blocks_read,
@@ -295,6 +302,28 @@ export async function GET(request: Request) {
               JOIN pg_namespace n ON n.oid = ct.relnamespace
              WHERE n.nspname = 'public' AND ct.relname = $1
              ORDER BY pg_relation_size(ci.oid) DESC`, [candleTable]);
+      const columnStatisticsResult = await pool.query<{
+        column_name: string;
+        statistics_target: number;
+        null_fraction: number;
+        distinct_estimate: number;
+        average_width: number;
+        correlation: number;
+        most_common_value_count: number;
+        histogram_bound_count: number;
+      }>(`SELECT s.attname AS column_name,
+                   a.attstattarget AS statistics_target,
+                   s.null_frac::float8 AS null_fraction,
+                   s.n_distinct::float8 AS distinct_estimate,
+                   s.avg_width AS average_width,
+                   s.correlation::float8 AS correlation,
+                   COALESCE(array_length(s.most_common_vals, 1), 0)::int AS most_common_value_count,
+                   COALESCE(array_length(s.histogram_bounds, 1), 0)::int AS histogram_bound_count
+              FROM pg_stats s
+              JOIN pg_attribute a ON a.attrelid = to_regclass('public.' || $1) AND a.attname = s.attname
+             WHERE s.schemaname = 'public' AND s.tablename = $1
+               AND s.attname::text = ANY($2::text[])
+             ORDER BY array_position($2::text[], s.attname::text)`, [candleTable, ["market", "code", "timeframe", "candle_date"]]);
       const extensionResult = await pool.query<{ available: boolean }>(`SELECT to_regclass('pg_stat_statements') IS NOT NULL AS available`);
       let statementStatsStatus: "available" | "unavailable" | "permission_denied" = "unavailable";
       let statementStats: Array<Record<string, unknown>> = [];
@@ -336,6 +365,13 @@ export async function GET(request: Request) {
           heapBytes: Number(row.heap_bytes),
           indexBytes: Number(row.index_bytes),
           estimatedLiveRows: Number(row.estimated_live_rows),
+          liveRowsEstimate: row.live_rows_estimate == null ? null : Number(row.live_rows_estimate),
+          catalogRowsEstimate: row.catalog_rows_estimate == null ? null : Number(row.catalog_rows_estimate),
+          lastAnalyzeAt: row.last_analyze ?? null,
+          lastAutoAnalyzeAt: row.last_autoanalyze ?? null,
+          modificationsSinceAnalyze: row.modifications_since_analyze == null ? null : Number(row.modifications_since_analyze),
+          analyzeCount: row.analyze_count == null ? null : Number(row.analyze_count),
+          autoAnalyzeCount: row.autoanalyze_count == null ? null : Number(row.autoanalyze_count),
           heapPages,
           allVisiblePages,
           allVisiblePercent: heapPages > 0 ? Number((allVisiblePages * 100 / heapPages).toFixed(2)) : null,
@@ -351,6 +387,16 @@ export async function GET(request: Request) {
           ready: index.is_ready,
           definition: index.definition,
           predicate: index.predicate,
+        })),
+        columnStatistics: columnStatisticsResult.rows.map((stat) => ({
+          column: stat.column_name,
+          statisticsTarget: Number(stat.statistics_target),
+          nullFraction: Number(stat.null_fraction),
+          distinctEstimate: Number(stat.distinct_estimate),
+          averageWidth: Number(stat.average_width),
+          correlation: Number(stat.correlation),
+          mostCommonValueCount: Number(stat.most_common_value_count),
+          histogramBoundCount: Number(stat.histogram_bound_count),
         })),
         pgStatStatements: { status: statementStatsStatus, statements: statementStats },
       }, { headers: { "cache-control": "no-store" } });
