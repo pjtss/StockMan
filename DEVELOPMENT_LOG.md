@@ -7,6 +7,8 @@
 - Deploy #1849 live (`79f4cdd06fef8bc21aded6589850d7f20634e447`)에서 public D-only request `0b558b88-0aaa-491d-b34a-f395d142d21f`, run `489098`을 요청·terminal까지 추적했다. 4,820/4,820 success, failure 0, 481,661봉 처리, 9,473행 변경, concurrency 4, 3,486.82s(58:06.82). Planning 957.949s 중 underfilled lookup 943.467s(98.5%)였다. AMS/NAS/NYS 최신일은 모두 `20261214`, coverage 각 100%, gap 0; refresh/worker locks 해제를 확인했다.
 - 이전 run `488049`는 4,623 success·4,625 writes·1,971.38s로 성공/변경량이 달라 전체 wall time은 직접 성능 비교에 사용하지 않는다. V190 batch 상태 기록 뒤 같은 deterministic 25-stock profile의 empty-payload match는 24/25에서 1/25로 줄었다. post-state combined runtime 80.3ms, short-history 311.2ms는 sample 결과다.
 - protected plan-only cost는 correlated 1,881,936.93/71 estimated rows, grouped 321,159.14/63 rows였다. grouped plan은 candle relation Seq Scan/aggregation을 사용하며 planner row estimate는 실제 relation selectivity를 대표하지 못할 수 있어 cost로 실행시간을 추론하지 않는다.
+- Deploy #1850 SHA `e424c976c14ea7d23a4daf95b3bd396f418a33f0` live에서 public D-only request `423ed7cc-3372-4e28-88ea-4f9959df5574`, run `489304`를 완료까지 추적했다. 4,820 universe 중 3,946 due/성공, failure 0, 394,600봉 처리, 6,907행 변경, 2,170.311초(36:10.31)였다. Planning 66.430초, underfilled lookup 53.215초. 직전 489098 대비 이 두 단계는 각각 약 93.1%, 94.4% 감소했으나 due/변경량이 달라 전체 runtime 비교는 하지 않는다. 30분 목표는 미달이다. AMS/NAS/NYS 모두 최신일 `20261214`, 각 coverage 100%, gap 0, worker/refresh lock 해제 및 health `ok`를 확인했다. Discord 알림은 run summary에서 sent=true다.
+- grouped-vs-correlated 동일 25종목 EXPLAIN ANALYZE에서 첫 cold pair는 correlated 202.724ms, grouped 1,934.024ms였다. 반복 warm pair의 correlated는 95.305/27.195ms, grouped는 115.254/204.630ms였다. warm runs temp IO 0; grouped candle lookup은 180 rows×25, correlated short-history lookup은 35 rows×25 및 payload 단건 lookup이었다. 표본/캐시 상태 한계가 있지만 이 측정에서는 grouped가 일관되게 불리하므로 production worker query로 채택하지 않는다.
 
 ### 반영
 - grouped candidate query에 V190 eligibility fingerprint join을 추가해 worker의 empty-payload suppression semantics와 일치시켰다.
@@ -19,20 +21,20 @@
 ### 검증
 - targeted warm/debug route tests 41/41, typecheck, `git diff --check` 통과.
 - 최초 `npm run docs:check`는 새 날짜 항목이 프로젝트 delivery-log 계약의 표준 절을 누락해 실패했다. 계약에 맞게 항목을 보완했고 재실행은 통과했다(36 entry points, V190 migration 확인). 전체 `npm run deploy:verify` 및 deploy는 아직 미실행이다.
-- 최종 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,945 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke.
+- 최종 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,945 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. Deploy OCI #1850 성공, live SHA가 `e424c976c14ea7d23a4daf95b3bd396f418a33f0`와 일치하며 health `ok`임을 확인했다.
 
 ### 다음 개선
-- deploy 후 동일 표본에서 correlated/grouped 실행시간·actual rows·loops·buffers·temp IO를 비교한다. grouped candidate가 이겨도 bounded sample은 전체 4,820종목 worker를 증명하지 않으므로 worker SQL 교체 전에 전체 D-only 안전성, coverage 및 full runtime을 검증해야 한다. 현재 30분 목표는 미충족이다.
+- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이며, 추가 개선은 state-table 적중률과 fetch/DB-write 지표를 먼저 분해해 진행한다. 현재 full-universe 기준 30분 이내 목표는 미충족이다. 후속 full run에서 due/변경량이 비교 가능한지 확인하고, underfilled lookup 60초 이내 및 failure 0/coverage 완전성을 자동 비교한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-15-001
 - 성과 판정: PARTIAL
-- 근거: V190 state 적재 후 empty-payload sample match가 24/25에서 1/25로 줄었지만 run `489098`의 underfilled lookup은 943.467초였고 전체 run은 3,486.82초였다. grouped plan estimate는 correlated보다 낮지만 actual runtime이 없어 worker query 개선은 아직 입증되지 않았다.
+- 근거: state 적재 후 planning/underfilled는 run `489098`의 957.949/943.467초에서 `489304`의 66.430/53.215초로 감소했다. 하지만 489304 전체는 2,170.311초로 30분 목표를 넘었다. grouped 후보는 bounded 실측에서 correlated보다 느려 적용하지 않았다. run 간 due/변경량이 달라 total runtime 개선율은 주장하지 않는다.
 - 재발 자동 감지: builder/route test가 both query semantics, 25-symbol cap, READ ONLY/15s timeout을 검증한다. 운영 full run은 underfilled/total duration, failures, changed rows 및 market coverage를 비교한다.
-- 남은 위험: grouped candidate는 full candle Seq Scan/aggregate를 포함하며 plan estimates는 실제 row count를 과소 추정할 수 있다. bounded result를 전체 performance claim으로 쓰지 않는다.
+- 남은 위험: 489304는 universe 전체가 아닌 3,946 due 종목 실행이라 4,820종목 전체의 목표 달성을 입증하지 않는다. fetch 및 DB write aggregate duration sums는 wall time보다 크고 병렬 구간이므로 병목 분리를 위해 per-phase/per-symbol 분포 추가가 필요하다. bounded sample은 전체 실행 성능을 증명하지 않는다.
 
 ### 커밋·푸시·배포
-- 상태: 미완료 (전체 검증 통과, 커밋·푸시·운영 반영 대기)
+- 상태: 완료 (커밋 `e424c976c14ea7d23a4daf95b3bd396f418a33f0`, OCI push 및 Deploy #1850 성공, live SHA/health 확인)
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 
