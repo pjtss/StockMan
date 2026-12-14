@@ -8,6 +8,9 @@
 - 이전 run `488049`는 4,623 success·4,625 writes·1,971.38s로 성공/변경량이 달라 전체 wall time은 직접 성능 비교에 사용하지 않는다. V190 batch 상태 기록 뒤 같은 deterministic 25-stock profile의 empty-payload match는 24/25에서 1/25로 줄었다. post-state combined runtime 80.3ms, short-history 311.2ms는 sample 결과다.
 - protected plan-only cost는 correlated 1,881,936.93/71 estimated rows, grouped 321,159.14/63 rows였다. grouped plan은 candle relation Seq Scan/aggregation을 사용하며 planner row estimate는 실제 relation selectivity를 대표하지 못할 수 있어 cost로 실행시간을 추론하지 않는다.
 - Deploy #1850 SHA `e424c976c14ea7d23a4daf95b3bd396f418a33f0` live에서 public D-only request `423ed7cc-3372-4e28-88ea-4f9959df5574`, run `489304`를 완료까지 추적했다. 4,820 universe 중 3,946 due/성공, failure 0, 394,600봉 처리, 6,907행 변경, 2,170.311초(36:10.31)였다. Planning 66.430초, underfilled lookup 53.215초. 직전 489098 대비 이 두 단계는 각각 약 93.1%, 94.4% 감소했으나 due/변경량이 달라 전체 runtime 비교는 하지 않는다. 30분 목표는 미달이다. AMS/NAS/NYS 모두 최신일 `20261214`, 각 coverage 100%, gap 0, worker/refresh lock 해제 및 health `ok`를 확인했다. Discord 알림은 run summary에서 sent=true다.
+- Deploy #1852 SHA `fe7c9d641e4e16cc9f942212a2da908d7cae9819` 성공 뒤 public D-only request `909f566a-db0d-4627-994c-08b430de5adb`, run `489460`을 완료까지 추적했다. 전체 universe 4,820 중 4,046 due/성공, failure 0, 처리 404,261봉, 8,185행 변경, concurrency 4, 1,565.900초(26:05.9)였다. AMS/NAS/NYS coverage 각 100%, gap 0, 최신일 `20261214`; refresh/worker lock 해제 및 `/api/health=ok`를 확인했다.
+- 동일 `saveUsDailyCandles` 계측의 직전 run `489304` 대비 성공 종목은 3,946→4,046(+100), 변경 행은 6,907→8,185(+1,278)였다. DB write p50은 933→325ms, p95는 4,592→2,644ms, 누적 write time은 5,720,053→3,004,410ms였다. 전체 duration도 2,170.311→1,565.900초로 감소했으나 run 사이 due/변경량·시세/DB 상태가 통제되지 않은 운영 전후 비교이므로 인과 효과나 full-universe 성능으로 일반화하지 않는다. 현재 write 최적화와 일치하는 개선 신호다.
+- 같은 실행에서 fetch p50/p95는 516/1,428→699/1,179ms, planning/underfilled는 66.430/53.215→83.184/60.300초였다. DB write가 개선된 뒤에도 fetch p50 및 planning 일부가 변동하며, underfilled 60초 목표는 0.3초 초과했다. 25종목 protected post-run profile은 empty-payload 871.9ms(read 1,436/hit 37), short-history 506.3ms(read 149/hit 1,682), combined 108.7ms(read 0/hit 1,963)였으며 cache-state 차이가 큰 표본 결과로만 취급한다.
 - grouped-vs-correlated 동일 25종목 EXPLAIN ANALYZE에서 첫 cold pair는 correlated 202.724ms, grouped 1,934.024ms였다. 반복 warm pair의 correlated는 95.305/27.195ms, grouped는 115.254/204.630ms였다. warm runs temp IO 0; grouped candle lookup은 180 rows×25, correlated short-history lookup은 35 rows×25 및 payload 단건 lookup이었다. 표본/캐시 상태 한계가 있지만 이 측정에서는 grouped가 일관되게 불리하므로 production worker query로 채택하지 않는다.
 
 ### 반영
@@ -23,22 +26,22 @@
 ### 검증
 - targeted warm/debug route tests 41/41, typecheck, `git diff --check` 통과.
 - 최초 `npm run docs:check`는 새 날짜 항목이 프로젝트 delivery-log 계약의 표준 절을 누락해 실패했다. 계약에 맞게 항목을 보완했고 재실행은 통과했다(36 entry points, V190 migration 확인). 전체 `npm run deploy:verify` 및 deploy는 아직 미실행이다.
-- 최종 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,945 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. Deploy OCI #1850 성공, live SHA가 `e424c976c14ea7d23a4daf95b3bd396f418a33f0`와 일치하며 health `ok`임을 확인했다.
-- 로그 보정 PR #5가 merge commit `829fe92cba19a7a27d2af3f10b0df889fad7690f`로 병합됐고 Deploy OCI #1851 성공을 확인했다. 운영 `/api/health`는 `ok`이며 직전 D-only run은 `489304`로 failure 0, locks 해제 상태다.
+- `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,946 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. PR #5 merge commit `829fe92cba19a7a27d2af3f10b0df889fad7690f`의 Deploy OCI #1851 성공 및 health `ok` 확인.
 - write eligibility check 병합 후 targeted daily-cache tests 18/18, 전체 Vitest 323 files passed/1 skipped·1,946 tests passed/3 skipped, typecheck, `git diff --check` 및 전체 `npm run deploy:verify` 통과. verify에는 dependency audit 0 vulnerabilities, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke가 포함된다.
+- PR #6 merge commit `fe7c9d641e4e16cc9f942212a2da908d7cae9819`의 Deploy OCI #1852 성공과 운영 health `ok`를 확인했다. 이후 run `489460`은 failure 0, 모든 market coverage/gap 및 lock 조건을 만족했다.
 
 ### 다음 개선
-- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이다. write 쿼리 병합은 종목당 eligibility 왕복 제거만으로 production worker query를 바꾸지 않고, 배포 후 dbWrite p50/p95와 처리량을 비교한다. 현재 full-universe 기준 30분 이내 목표는 미충족이다. 후속 full run에서 due/변경량이 비교 가능한지 확인하고, underfilled lookup 60초 이내 및 failure 0/coverage 완전성을 자동 비교한다.
+- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이다. eligibility check 병합 후 DB write p50/p95가 개선된 신호를 얻었으나, run 비교는 통제 실험이 아니다. 4,820 전체 중 4,046 due 실행이 26:05.9였으므로 full-universe all-due 30분 목표는 아직 입증되지 않았다. underfilled 조회도 60.3초로 60초 기준을 근소하게 초과했다. 다음에는 fetch+write 병렬 파이프라인과 잔여 종목 DB write 분포를 검토하되 KIS quota와 DB load를 함께 계측한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-15-001
 - 성과 판정: PARTIAL
-- 근거: state 적재 후 planning/underfilled는 run `489098`의 957.949/943.467초에서 `489304`의 66.430/53.215초로 감소했다. 하지만 489304 전체는 2,170.311초로 30분 목표를 넘었다. grouped 후보는 bounded 실측에서 correlated보다 느려 적용하지 않았다. run 간 due/변경량이 달라 total runtime 개선율은 주장하지 않는다.
+- 근거: state 적재로 초기에 확인한 planning 병목은 489098의 957.949/943.467초에서 489304의 66.430/53.215초로 줄었다. 이후 eligibility-query 병합을 배포한 489460에서 write p50/p95가 325/2,644ms로 관측되어 직전 933/4,592ms보다 낮았다. 489460의 26:05.9 wall time은 4,046 due 종목만 처리한 수치라 전체 4,820 due 기준 30분 목표 성과로 인정하지 않는다. grouped 후보는 bounded 실측에서 correlated보다 느려 적용하지 않았다.
 - 재발 자동 감지: builder/route test가 both query semantics, 25-symbol cap, READ ONLY/15s timeout을 검증한다. 운영 full run은 underfilled/total duration, failures, changed rows 및 market coverage를 비교한다.
-- 남은 위험: 489304는 universe 전체가 아닌 3,946 due 종목 실행이라 4,820종목 전체의 목표 달성을 입증하지 않는다. fetch 및 DB write aggregate duration sums는 wall time보다 크고 병렬 구간이므로 병목 분리를 위해 per-phase/per-symbol 분포 추가가 필요하다. query 병합의 실제 latency 이득, DB load 및 malformed/ineligible stock 차단은 배포 후 운용 지표와 테스트로 계속 검증한다. bounded sample은 전체 실행 성능을 증명하지 않는다.
+- 남은 위험: run `489460`은 4,820 universe 중 4,046 due 성공이므로 all-due full workload를 증명하지 않는다. 비교 run은 시세·due universe·DB cache state를 통제하지 않았고 fetch p50/planning 시간이 오히려 증가했다. underfilled 조회 60초 기준을 0.3초 넘었으며 cold 25-stock empty-payload/short-history 표본도 느려 재측정이 필요하다. fetch/write 병렬화를 도입할 경우 KIS quota, DB connection pressure와 부분 실패 처리에 대한 회귀 검증이 필요하다.
 
 ### 커밋·푸시·배포
-- 상태: 미완료 (로그 보정 PR #5 merge commit `829fe92cba19a7a27d2af3f10b0df889fad7690f`, Deploy #1851 성공·운영 health `ok`; 후속 write 최적화 전체 검증은 통과했으며 커밋·배포 및 production latency A/B 확인 대기)
+- 상태: 미완료 (write 최적화 PR #6 merge commit `fe7c9d641e4e16cc9f942212a2da908d7cae9819`, Deploy #1852 성공·운영 health `ok`; run `489460` 사후 측정 완료. 이번 성과 로그 보정은 전체 검증·커밋·배포 대기)
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 
