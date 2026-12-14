@@ -55,6 +55,14 @@
 
 ## 개선 루프
 
+### 미국 일봉 fetch/save bounded pipeline 관찰
+
+- 발견: US warm worker의 각 제한된 worker가 KIS fetch 뒤 해당 ticker의 DB save를 기다린 다음 다음 fetch를 시작해 두 단계의 latency가 겹치지 않았다.
+- 변경: 제한된 producer/consumer pipeline으로 시세 fetch와 candle 저장을 overlap한다. 각 stage의 동시성은 기존 timeframe concurrency 이하, queue capacity는 동일 concurrency 이하로 제한한다. default 4에서 fetch 최대 4, DB save 최대 4, queued results 최대 4다. retry/status/progress 및 저장 semantics는 유지한다.
+- 자동 검증: `lib/bounded-producer-consumer.test.ts`가 producer/consumer concurrency, queue cap, 모든 result drain 및 producer의 null skip을 확인한다. 전체 API 표면과 DB schema에는 변경이 없다.
+- 성과 상태: 아직 운영 배포 전이므로 속도 개선 주장은 하지 않는다. 동등한 D-only all-due workload에서 wall duration, fetch/save p50/p95, failure/retry, DB connection 오류, changed rows와 AMS/NAS/NYS coverage를 대조한다.
+- 남은 위험: 동시에 진행 중인 KIS와 DB 작업이 합쳐져 process total I/O가 기존보다 높아질 수 있다. upstream rate limit/retry 및 DB pool timeout을 살피고 성능·정합성 기준을 모두 충족하기 전까지 성과는 PARTIAL이다.
+
 ```text
 운영 지표 수집 → 이상·반복 패턴 탐지 → 개선 과제 등록 → 영향·우선순위 평가
 → 설계 변경 → 구현·회귀 테스트 → 배포 게이트 → 운영 결과 비교 → 과제 갱신
