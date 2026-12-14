@@ -214,7 +214,7 @@ export async function GET(request: Request) {
           const item = node[key];
           if (typeof item === "string" && /^[A-Za-z0-9_ -]{1,100}$/.test(item)) summary[key.replaceAll(" ", "")] = item;
         }
-        for (const [source, target] of [["Plan Rows", "estimatedRows"], ["Actual Rows", "actualRows"], ["Actual Loops", "actualLoops"], ["Shared Hit Blocks", "sharedHitBlocks"], ["Shared Read Blocks", "sharedReadBlocks"], ["Temp Read Blocks", "tempReadBlocks"], ["Temp Written Blocks", "tempWrittenBlocks"], ["Actual Total Time", "actualTotalTimeMs"]] as const) {
+        for (const [source, target] of [["Plan Rows", "estimatedRows"], ["Actual Rows", "actualRows"], ["Actual Loops", "actualLoops"], ["Rows Removed by Filter", "rowsRemovedByFilter"], ["Shared Hit Blocks", "sharedHitBlocks"], ["Shared Read Blocks", "sharedReadBlocks"], ["Temp Read Blocks", "tempReadBlocks"], ["Temp Written Blocks", "tempWrittenBlocks"], ["Actual Total Time", "actualTotalTimeMs"]] as const) {
           const item = node[source];
           if (typeof item === "number" && Number.isFinite(item)) summary[target] = item;
         }

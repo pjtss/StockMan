@@ -106,7 +106,7 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     const clientQuery = vi.fn()
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ "Planning Time": 2, "Execution Time": 31, Plan: { "Node Type": "CTE Scan", "Actual Rows": 2, "Actual Loops": 1, "Shared Hit Blocks": 70, "Plans": [{ "Node Type": "Index Only Scan", "Relation Name": "us_instrument_universe_candles", "Index Name": "us_daily_weekly_derivation_idx", "Plan Rows": 35, "Actual Rows": 35, "Actual Loops": 25, "Shared Hit Blocks": 60, "Shared Read Blocks": 3, Output: ["PRIVATE_TICKER"] }] } }] }] })
+      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ "Planning Time": 2, "Execution Time": 31, Plan: { "Node Type": "CTE Scan", "Actual Rows": 2, "Actual Loops": 1, "Shared Hit Blocks": 70, "Plans": [{ "Node Type": "Index Only Scan", "Relation Name": "us_instrument_universe_candles", "Index Name": "us_daily_weekly_derivation_idx", "Plan Rows": 35, "Actual Rows": 35, "Actual Loops": 25, "Shared Hit Blocks": 60, "Shared Read Blocks": 3, "Rows Removed by Filter": 11, Output: ["PRIVATE_TICKER"] }] } }] }] })
       .mockResolvedValueOnce({ rows: [] });
     const release = vi.fn();
     mocks.connect.mockResolvedValueOnce({ query: clientQuery, release });
@@ -116,7 +116,7 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
 
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ ok: true, market: "US", executed: true, sampleSize: 25, statementTimeoutMs: 15000, executionTimeMs: 31 });
-    expect(body.nodes).toContainEqual(expect.objectContaining({ RelationName: "us_instrument_universe_candles", IndexName: "us_daily_weekly_derivation_idx", estimatedRows: 35, actualRows: 35, actualLoops: 25, sharedReadBlocks: 3 }));
+    expect(body.nodes).toContainEqual(expect.objectContaining({ RelationName: "us_instrument_universe_candles", IndexName: "us_daily_weekly_derivation_idx", estimatedRows: 35, actualRows: 35, actualLoops: 25, rowsRemovedByFilter: 11, sharedReadBlocks: 3 }));
     expect(JSON.stringify(body)).not.toMatch(/PRIVATE_TICKER|Output|Index Cond|Query Text|SELECT/i);
     expect(clientQuery.mock.calls[0]?.[0]).toBe("BEGIN READ ONLY");
     expect(clientQuery.mock.calls[1]?.[0]).toContain("SET LOCAL statement_timeout = '15000ms'");
