@@ -17,8 +17,9 @@
 
 ### 검증
 - `npx vitest run lib/us-minute-obv-adl.test.ts lib/health-check.test.ts`: 2 files, 10 tests 통과.
-- `git diff --check`: 통과. 전체 `npm run deploy:verify`는 다음 단계에서 실행한다.
-- 운영 원인 검증은 다음 활성 스케줄의 health metric을 기다려야 한다. 현재 원문 journal timeout으로 개별 실패 범주는 미확정이다.
+- `git diff --check`, `npm run docs:check`: 통과.
+- `npm run deploy:verify`: 통과. 의존성 취약점 0, Vitest 324 files/1,954 tests 통과·3 skipped, 별도 Node test 1 통과, typecheck, docs/API/scope/KIS/auth/cron 감사, production build 56 pages, standalone HTTP 및 Chrome desktop/mobile smoke 통과.
+- 운영 배포 run `49387579913` 성공, merge SHA `68d4b6ea483f1ad54be1659958926af113ed7021`. `/api/health` HTTP 200/status `ok`, 응답 185ms; `/health-check`에 신규 SHA가 있고 이전 SHA는 없다. 배포된 코드의 실제 failure category와 개선 효과는 다음 활성 스케줄에서 확인해야 한다.
 
 ### 다음 개선
 - `npm run deploy:verify` 전체 게이트를 통과시키고 정식 배포 뒤 health SHA와 상태를 확인한다.
@@ -35,7 +36,7 @@
 - 남은 위험: journal 진단 timeout이 지속될 수 있고, KIS provider 또는 네트워크 실패 자체는 계측만으로 줄어들지 않는다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 — 전체 검증 이후 진행.
+- 배포 상태: 완료 — PR #11, 코드 commit `1e3ec55b5652fe661060becaffaed7478e125486`, merge/deployed SHA `68d4b6ea483f1ad54be1659958926af113ed7021`, OCI workflow `49387579913` 성공. live health 및 SHA 확인 완료.
 
 ## [2026-12-15] V190 상태 적재 후 underfilled scan 최적화 조사
 
