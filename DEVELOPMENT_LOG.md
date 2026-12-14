@@ -6,6 +6,7 @@
 ### 근거
 - 운영 `/api/health`에는 instrument 118개 중 success 28, failure 90으로 기록됐다. 보호된 read-only journal 조회는 대상 두 service에서 `JOURNAL_READ_TIMEOUT`을 반환해 개별 원문 원인을 확인하지 못했다.
 - 코드 확인 결과 `scanUsMinuteObvAdl()`은 `fetchUsMinuteTurnover()` 응답의 HTTP/provider 상태를 검사하지 않은 채 빈 봉을 “유효 1분봉 부족”으로 판정했고, catch의 원문 오류도 결과에 포함할 수 있었다. 이는 진단 오류의 원인이며 운영 90건의 실제 provider 원인을 입증하지 않는다.
+- 과거 사용자 요청 범위도 재확인했다. 2026-12-12 기록에 무인증 `/price-detection` UI 및 public CRUD, DB 원본+30초 메모리 cache, CRON_SECRET 보호 webhook 구성 API, 사용자 제공 webhook의 운영 DB 저장(`configured: true`)과 deploy SHA/health 확인이 기록돼 있다. 감지 규칙이 없어 당시 실제 Discord 전송은 발생시키지 않았다. 이번 진단 변경은 해당 기능 설정이나 webhook을 수정하지 않았다.
 
 ### 반영
 - KIS 응답 실패, provider 오류, timeout, 요청 오류, 토큰 부재, 실제 봉 부족을 고정 코드로 나누고 응답당/전체 fetch 시간 및 p50/p95를 수집한다.
