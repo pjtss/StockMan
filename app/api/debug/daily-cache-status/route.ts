@@ -13,7 +13,7 @@ import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
 import { parseServerJournalOptions, readServerJournal } from "@/lib/server-journal";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
-import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery } from "@/lib/us-daily-price-cache-warm";
+import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsGroupedUnderfilledDailyWarmSampleQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery } from "@/lib/us-daily-price-cache-warm";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -194,6 +194,7 @@ export async function GET(request: Request) {
     const sampleSize = 25;
     const requestedPart = searchParams.get("underfilledSamplePart");
     const samplePart = requestedPart === "short_history" || requestedPart === "empty_payload" ? requestedPart : "combined";
+    const sampleCandidate = searchParams.get("underfilledSampleCandidate") === "grouped" ? "grouped" : "correlated";
     let client: import("pg").PoolClient | null = null;
     let transactionOpen = false;
     try {
@@ -202,7 +203,9 @@ export async function GET(request: Request) {
       transactionOpen = true;
       await client.query("SET LOCAL statement_timeout = '15000ms'");
       const result = await client.query<{ "QUERY PLAN": unknown }>(`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)
-        ${buildUsUnderfilledDailyWarmSampleQuery(sampleSize, samplePart)}`);
+        ${sampleCandidate === "grouped"
+          ? buildUsGroupedUnderfilledDailyWarmSampleQuery(sampleSize, samplePart)
+          : buildUsUnderfilledDailyWarmSampleQuery(sampleSize, samplePart)}`);
       const raw = result.rows[0]?.["QUERY PLAN"];
       const document = typeof raw === "string" ? JSON.parse(raw) : raw;
       const entry = Array.isArray(document) ? document[0] as Record<string, unknown> | undefined : undefined;
@@ -227,7 +230,7 @@ export async function GET(request: Request) {
       const executionTimeMs = typeof entry?.["Execution Time"] === "number" && Number.isFinite(entry["Execution Time"]) ? entry["Execution Time"] : null;
       await client.query("COMMIT");
       transactionOpen = false;
-      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: true, sampleSize, samplePart, statementTimeoutMs: 15000, executionTimeMs, nodes }, { headers: { "cache-control": "no-store" } });
+      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: true, sampleSize, samplePart, sampleCandidate, statementTimeoutMs: 15000, executionTimeMs, nodes }, { headers: { "cache-control": "no-store" } });
     } catch (error) {
       if (transactionOpen && client) await client.query("ROLLBACK").catch(() => undefined);
       const rawCode = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;

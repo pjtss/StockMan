@@ -14,6 +14,12 @@ export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = fals
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
 }
 
+function usDailyPayloadEligibilityFingerprintSql(alias: "u") {
+  return `md5(jsonb_build_array(${alias}.name, ${alias}.english_name,
+    ${alias}.instrument_type, ${alias}.security_type, ${alias}.etp_type, ${alias}.is_etf,
+    ${alias}.is_leveraged, ${alias}.is_inverse, ${alias}.is_warrant, ${alias}.is_derivative, ${alias}.is_dr)::text)`;
+}
+
 function buildUsUnderfilledClauses(alias: "u") {
   const candleEligibility = `c.market = ${alias}.market AND c.code = ${alias}.code AND c.timeframe = 'D'
             AND ${validDailyCandleSql("c")}`;
@@ -30,9 +36,7 @@ function buildUsUnderfilledClauses(alias: "u") {
             AND NOT EXISTS (
               SELECT 1 FROM us_daily_payload_backfill_state s
               WHERE s.market = u.market AND s.code = u.code
-                AND s.eligibility_fingerprint = md5(jsonb_build_array(u.name, u.english_name,
-                  u.instrument_type, u.security_type, u.etp_type, u.is_etf,
-                  u.is_leveraged, u.is_inverse, u.is_warrant, u.is_derivative, u.is_dr)::text)
+                AND s.eligibility_fingerprint = ${usDailyPayloadEligibilityFingerprintSql("u")}
             )
           LIMIT 1
         )`,
@@ -64,8 +68,44 @@ export function buildUsGroupedUnderfilledDailyWarmQuery() {
   SELECT u.market, u.code
     FROM us_common_stock_universe u
     LEFT JOIN daily_history h ON h.market = u.market AND h.code = u.code
+    LEFT JOIN us_daily_payload_backfill_state s
+      ON s.market = u.market AND s.code = u.code
+     AND s.eligibility_fingerprint = ${usDailyPayloadEligibilityFingerprintSql("u")}
    WHERE ${buildUsWarmEligibilitySql("u")}
-     AND (COALESCE(h.valid_count, 0) < 35 OR COALESCE(h.has_empty_raw, false))`;
+     AND (COALESCE(h.valid_count, 0) < 35 OR (COALESCE(h.has_empty_raw, false) AND s.code IS NULL))`;
+}
+
+/** Same deterministic sample as the correlated query, aggregated once for a bounded plan/runtime comparison. */
+export function buildUsGroupedUnderfilledDailyWarmSampleQuery(sampleSize = 25, part: "combined" | "short_history" | "empty_payload" = "combined") {
+  if (!Number.isInteger(sampleSize) || sampleSize < 1 || sampleSize > 50) throw new Error("INVALID_UNDERFILLED_SAMPLE_SIZE");
+  if (!( ["combined", "short_history", "empty_payload"] as const).includes(part)) throw new Error("INVALID_UNDERFILLED_SAMPLE_PART");
+  const shortHistory = "COALESCE(h.valid_count, 0) < 35";
+  const emptyRawPayload = "(COALESCE(h.has_empty_raw, false) AND s.code IS NULL)";
+  const predicate = part === "short_history" ? shortHistory : part === "empty_payload" ? emptyRawPayload : `(${shortHistory} OR ${emptyRawPayload})`;
+  const hasEmptyRawExpression = part === "short_history" ? "false" : "BOOL_OR(COALESCE(c.raw_payload, '') = '')";
+  return `WITH sample_universe AS MATERIALIZED (
+    SELECT u.market, u.code, u.name, u.english_name, u.instrument_type,
+           u.security_type, u.etp_type, u.is_etf, u.is_leveraged, u.is_inverse,
+           u.is_warrant, u.is_derivative, u.is_dr
+      FROM us_common_stock_universe u
+     WHERE ${buildUsWarmEligibilitySql("u")}
+     ORDER BY md5(u.market || ':' || u.code)
+     LIMIT ${sampleSize}
+  ), daily_history AS MATERIALIZED (
+    SELECT c.market, c.code, COUNT(*)::int AS valid_count,
+           ${hasEmptyRawExpression} AS has_empty_raw
+      FROM sample_universe u
+      JOIN us_instrument_universe_candles c ON c.market = u.market AND c.code = u.code
+     WHERE c.timeframe = 'D' AND ${validDailyCandleSql("c")}
+     GROUP BY c.market, c.code
+  )
+  SELECT u.market, u.code
+    FROM sample_universe u
+    LEFT JOIN daily_history h ON h.market = u.market AND h.code = u.code
+    LEFT JOIN us_daily_payload_backfill_state s
+      ON s.market = u.market AND s.code = u.code
+     AND s.eligibility_fingerprint = ${usDailyPayloadEligibilityFingerprintSql("u")}
+   WHERE ${predicate}`;
 }
 
 /** Bounded execution sample of the exact worker predicate for protected low-impact profiling. */

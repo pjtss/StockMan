@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery, buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
+import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsGroupedUnderfilledDailyWarmSampleQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery, buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
 
 describe("US daily cache warm eligibility", () => {
   it("builds the underfilled history predicate once for worker and EXPLAIN diagnostics", () => {
@@ -20,8 +20,33 @@ describe("US daily cache warm eligibility", () => {
     expect(query).toContain("BOOL_OR(COALESCE(c.raw_payload, '') = '')");
     expect(query).toContain("LEFT JOIN daily_history h ON h.market = u.market AND h.code = u.code");
     expect(query).toContain("COALESCE(h.valid_count, 0) < 35");
-    expect(query).toContain("COALESCE(h.has_empty_raw, false)");
+    expect(query).toContain("COALESCE(h.has_empty_raw, false) AND s.code IS NULL");
+    expect(query).toContain("us_daily_payload_backfill_state");
+    expect(query).toContain("s.eligibility_fingerprint = md5(jsonb_build_array");
     expect(query).toContain("COMMON_STOCK");
+  });
+
+  it("builds a bounded grouped sample with the deterministic universe and payload-state semantics", () => {
+    const sample = buildUsGroupedUnderfilledDailyWarmSampleQuery(25);
+    expect(sample).toContain("WITH sample_universe AS MATERIALIZED");
+    expect(sample).toContain("ORDER BY md5(u.market || ':' || u.code)");
+    expect(sample).toContain("LIMIT 25");
+    expect(sample).toContain("daily_history AS MATERIALIZED");
+    expect(sample).toContain("COUNT(*)::int AS valid_count");
+    expect(sample).toContain("BOOL_OR(COALESCE(c.raw_payload, '') = '')");
+    expect(sample).toContain("LEFT JOIN us_daily_payload_backfill_state s");
+    expect(sample).toContain("s.eligibility_fingerprint = md5(jsonb_build_array");
+    expect(sample).toContain("COALESCE(h.valid_count, 0) < 35");
+    expect(sample).toContain("COALESCE(h.has_empty_raw, false) AND s.code IS NULL");
+    expect(sample).toContain("COMMON_STOCK");
+    const shortHistory = buildUsGroupedUnderfilledDailyWarmSampleQuery(25, "short_history");
+    expect(shortHistory).toContain("COALESCE(h.valid_count, 0) < 35");
+    expect(shortHistory).not.toContain("raw_payload");
+    const emptyPayload = buildUsGroupedUnderfilledDailyWarmSampleQuery(25, "empty_payload");
+    expect(emptyPayload).toContain("COALESCE(h.has_empty_raw, false) AND s.code IS NULL");
+    expect(emptyPayload).toContain("eligibility_fingerprint");
+    expect(() => buildUsGroupedUnderfilledDailyWarmSampleQuery(0)).toThrow("INVALID_UNDERFILLED_SAMPLE_SIZE");
+    expect(() => buildUsGroupedUnderfilledDailyWarmSampleQuery(51)).toThrow("INVALID_UNDERFILLED_SAMPLE_SIZE");
   });
 
   it("builds a deterministic bounded sample with the worker underfilled predicate", () => {

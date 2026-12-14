@@ -1,3 +1,39 @@
+## [2026-12-15] V190 상태 적재 후 underfilled scan 최적화 조사
+
+### 목표
+- V190 raw-payload backfill state 적재 뒤 US D-only planning이 빨라지는지 전수 운영 실행으로 확인하고, 남은 underfilled scan 병목을 안전하게 비교한다.
+
+### 근거
+- Deploy #1849 live (`79f4cdd06fef8bc21aded6589850d7f20634e447`)에서 public D-only request `0b558b88-0aaa-491d-b34a-f395d142d21f`, run `489098`을 요청·terminal까지 추적했다. 4,820/4,820 success, failure 0, 481,661봉 처리, 9,473행 변경, concurrency 4, 3,486.82s(58:06.82). Planning 957.949s 중 underfilled lookup 943.467s(98.5%)였다. AMS/NAS/NYS 최신일은 모두 `20261214`, coverage 각 100%, gap 0; refresh/worker locks 해제를 확인했다.
+- 이전 run `488049`는 4,623 success·4,625 writes·1,971.38s로 성공/변경량이 달라 전체 wall time은 직접 성능 비교에 사용하지 않는다. V190 batch 상태 기록 뒤 같은 deterministic 25-stock profile의 empty-payload match는 24/25에서 1/25로 줄었다. post-state combined runtime 80.3ms, short-history 311.2ms는 sample 결과다.
+- protected plan-only cost는 correlated 1,881,936.93/71 estimated rows, grouped 321,159.14/63 rows였다. grouped plan은 candle relation Seq Scan/aggregation을 사용하며 planner row estimate는 실제 relation selectivity를 대표하지 못할 수 있어 cost로 실행시간을 추론하지 않는다.
+
+### 반영
+- grouped candidate query에 V190 eligibility fingerprint join을 추가해 worker의 empty-payload suppression semantics와 일치시켰다.
+- 동일 25종목 deterministic universe에서 grouped candidate의 aggregate query를 비교하는 protected `underfilledSampleCandidate=grouped` diagnostic을 추가했다. 기존 15초 statement timeout/read-only transaction/ticker-hidden output을 유지하며 worker SQL 자체는 바꾸지 않았다.
+- 관련 builder/route 회귀 테스트와 운영 진단·개선 문서를 갱신했다.
+
+### 보안 검토
+- 진단은 기존 `CRON_SECRET` 보호 GET 아래에 있다. EXPLAIN ANALYZE는 최대 25종목 표본과 15초 transaction-local timeout으로 제한하고 `BEGIN READ ONLY` 안에서 실행한다. 응답은 node type, relation/index allowlist, row/loop/buffer/duration 숫자로 제한하며 ticker, SQL, predicate, 원문 오류는 출력하지 않는다. production worker query, concurrency, index 및 public API 표면은 변경하지 않았다.
+
+### 검증
+- targeted warm/debug route tests 41/41, typecheck, `git diff --check` 통과.
+- 최초 `npm run docs:check`는 새 날짜 항목이 프로젝트 delivery-log 계약의 표준 절을 누락해 실패했다. 계약에 맞게 항목을 보완했고 재실행은 통과했다(36 entry points, V190 migration 확인). 전체 `npm run deploy:verify` 및 deploy는 아직 미실행이다.
+- 최종 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,945 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke.
+
+### 다음 개선
+- deploy 후 동일 표본에서 correlated/grouped 실행시간·actual rows·loops·buffers·temp IO를 비교한다. grouped candidate가 이겨도 bounded sample은 전체 4,820종목 worker를 증명하지 않으므로 worker SQL 교체 전에 전체 D-only 안전성, coverage 및 full runtime을 검증해야 한다. 현재 30분 목표는 미충족이다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-001
+- 성과 판정: PARTIAL
+- 근거: V190 state 적재 후 empty-payload sample match가 24/25에서 1/25로 줄었지만 run `489098`의 underfilled lookup은 943.467초였고 전체 run은 3,486.82초였다. grouped plan estimate는 correlated보다 낮지만 actual runtime이 없어 worker query 개선은 아직 입증되지 않았다.
+- 재발 자동 감지: builder/route test가 both query semantics, 25-symbol cap, READ ONLY/15s timeout을 검증한다. 운영 full run은 underfilled/total duration, failures, changed rows 및 market coverage를 비교한다.
+- 남은 위험: grouped candidate는 full candle Seq Scan/aggregate를 포함하며 plan estimates는 실제 row count를 과소 추정할 수 있다. bounded result를 전체 performance claim으로 쓰지 않는다.
+
+### 커밋·푸시·배포
+- 상태: 미완료 (전체 검증 통과, 커밋·푸시·운영 반영 대기)
+
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 
 ### 목표
@@ -28,10 +64,11 @@
 - 보안 검수: 신규 데이터는 market/code 및 eligibility fingerprint MD5와 시각만 저장하며 외부 응답/인증/비밀정보 경계를 변경하지 않는다. 공식 종목 적격성 SQL은 기존 eligibility를 보존한다. DB state는 공개 API에 노출되지 않는다.
 - 검증: targeted warm/debug route tests 39/39, typecheck, docs:check, `git diff --check` 통과. 전체 `npm run deploy:verify` 통과: dependency audit 0 vulnerability, Vitest 323 files passed/1 skipped·1,943 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, 56-page production build, standalone HTTP 및 Chrome desktop/390px mobile smoke.
 - 배포/운영: commit `b918c92196b11c8ea6a4bb03e7f0b2e1c00d9366`을 `oci`에 push했고 OCI Deploy #1846 / workflow `49286764888`이 성공했다. `/api/health` HTTP 200/status=ok, `/health-check` SHA가 commit과 일치한다. 보호된 US `underfilledPlanOnly=true`는 HTTP 200, `executed=false`, `explainAnalyze=false`로 성공해 새 worker SQL과 V190 상태 relation을 운영에서 읽기 전용으로 확인했다. 인증 진단의 refresh/worker locks는 모두 false다.
-- 남은 검증: 새 V190 상태는 다음 정상 US D worker 성공 실행 때 batch upsert로 채워진다. 동일 규모 D-only 실행 전에는 상태 기반 반복 스캔 절감과 전체 run 속도를 검증할 수 없으며 성능 목표는 미확인 상태로 둔다.
+- 당시 남은 검증(이후 run `489098`에서 확인): 새 V190 상태는 정상 US D worker 성공 후 batch upsert로 채워진다. 후속 측정은 아래 run 기록을 참조한다.
 - 추가 오류 진단/수정 및 배포: Deploy #1847 후 authenticated `underfilledSampleAnalyzeOnly=true&underfilledSamplePart=empty_payload`가 SQLSTATE `42703`으로 실패했다. 실제 worker relation은 문제없이 계획됐고 diagnostic sample의 `sample_universe` CTE가 fingerprint 분류 컬럼을 projection하지 않은 것이 원인이었다. CTE에 name/상품분류/eligibility 컬럼을 추가하고 회귀 테스트로 고정했다. targeted 39/39, 전체 `npm run deploy:verify`(테스트 1,943 passed/3 skipped, 빌드, 실행 스모크, typecheck, 문서·보안 감사)가 통과했고 commit `c08b5c74125bdc8c034315f74fcf482b7ed5e8b2`의 Deploy OCI #1848 (`49297240262`) 성공. `/api/health` 200/status=ok, `/health-check` SHA 일치. 운영 read-only 25-stock `empty_payload` profile은 cold 첫 실행 11,622ms(24 matches; shared read 3,695 blocks), 바로 반복한 warm 실행 150.7ms(24 matches; root shared read 1,414 blocks); `short_history`는 2,298ms·0/25. cache warming 영향으로 편차가 커서 시간 비교는 참고치로만 본다.
-- 남은 검증: `us_daily_payload_backfill_state`에는 아직 0행이며 다음 정상 US D lane 전이라 상태 fingerprint의 반복 조회 제거 효과 및 전체 run 시간은 미측정이다. 동일 규모 D-only 실행에서 underfilled/total duration, failure, changed rows, NAS/NYS/AMS 최신일 coverage를 확인해야 한다.
+- 당시 남은 검증(이후 run `489098`에서 확인): 해당 시점 state table은 0행이었다. 이후 첫 성공 D lane과 25종목 post-state profile은 아래 운영 측정 기록에 남겼다. full correlated scan은 여전히 느려 grouped-versus-correlated bounded runtime 비교가 다음 단계다.
 - 남은 위험/다음 개선: deterministic 25종목 sample은 전체 지연 개선을 보장하지 않는다. 검증 후 배포하고 migration/lock을 확인한 뒤 동일 universe run에서 underfilled/total duration, failure 0, changed rows, NAS/NYS/AMS coverage를 확인한다.
+- V190 첫 전체 D-only 운영 측정 및 다음 최적화 조사: #1849 SHA `79f4cdd06fef8bc21aded6589850d7f20634e447` 운영 상태에서 public D-only request `0b558b88-0aaa-491d-b34a-f395d142d21f` / run `489098`을 실행했다. 4,820/4,820 성공, 실패 0, 처리 481,661봉·변경 9,473행, concurrency 4, 3,486.82초(58:06.82)였다. planning 957.949초 중 underfilled lookup 943.467초로 98.5%를 차지한다. AMS/NAS/NYS 각 전체 최신일 coverage `20261214`, gap 0, 후속 lock 해제를 확인했다. 비교 run `488049`는 4,623 성공·4,625행 변경·1,971.38초였으므로 변경량/성공량 차이를 고려해 전체 wall time 개선율은 산출하지 않는다. batch state 기록 후 동일 25종목 profile은 empty-payload 결과 24/25에서 1/25로 줄었고 combined 80.3ms; short-history 311.2ms였다. 표본은 full scan runtime을 증명하지 않는다. authenticated plan-only에서 correlated cost 1,881,936.93(71 estimated rows) 대 grouped 후보 cost 321,159.14(63 rows)였지만 grouped는 full relation seq scan/aggregation이며 planner estimates가 actual row selectivity를 과소평가할 수 있어 실행비용 증거가 아니다. grouped candidate의 V190 fingerprint semantics를 worker와 일치시키고 동일 deterministic 25종목 read-only EXPLAIN ANALYZE 비교를 추가한다. worker SQL/동시성/인덱스는 아직 바꾸지 않는다.
 
 ### 다음 개선
 - `OTHER` 한 건의 안전한 근본 원인을 확인할 수 있도록 보호 진단에 failure class 집계/유형 분류를 보강하고, 비실행 EXPLAIN으로 underfilled query 계획을 분석해 쿼리/인덱스를 개선한다. 같은 범위·변경 행 규모를 맞춰 속도, 실패 0, 전 시장 coverage 100%를 재측정한다.

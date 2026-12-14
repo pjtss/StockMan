@@ -128,6 +128,33 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
+  it("profiles the grouped alternative only for the deterministic sample inside the read-only timed transaction", async () => {
+    const clientQuery = vi.fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ "Execution Time": 8, Plan: { "Node Type": "Aggregate", "Actual Rows": 0, "Actual Loops": 1, Plans: [{ "Node Type": "Index Scan", "Relation Name": "us_instrument_universe_candles", "Actual Rows": 200, "Actual Loops": 25 }] } }] }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const release = vi.fn();
+    mocks.connect.mockResolvedValueOnce({ query: clientQuery, release });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledSampleAnalyzeOnly=true&underfilledSampleCandidate=grouped"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", executed: true, sampleSize: 25, samplePart: "combined", sampleCandidate: "grouped", statementTimeoutMs: 15000, executionTimeMs: 8 });
+    expect(clientQuery.mock.calls[0]?.[0]).toBe("BEGIN READ ONLY");
+    expect(clientQuery.mock.calls[1]?.[0]).toContain("SET LOCAL statement_timeout = '15000ms'");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("WITH sample_universe AS MATERIALIZED");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("daily_history AS MATERIALIZED");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("us_daily_payload_backfill_state");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("LIMIT 25");
+    expect(clientQuery.mock.calls[2]?.[0]).not.toMatch(/INSERT|UPDATE|DELETE/i);
+    expect(clientQuery.mock.calls[3]?.[0]).toBe("COMMIT");
+    expect(release).toHaveBeenCalledOnce();
+    expect(JSON.stringify(body)).not.toMatch(/PRIVATE_TICKER|Output|Index Cond|Query Text|SELECT/i);
+  });
+
   it("explains the grouped candidate without executing it", async () => {
     mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Hash Join", "Total Cost": 900, "Plan Rows": 100 } }] }] });
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledPlanOnly=true&underfilledPlanCandidate=grouped"));
