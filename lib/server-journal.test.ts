@@ -6,6 +6,9 @@ describe("systemd server journal diagnostics", () => {
     expect(parseServerJournalOptions(new URLSearchParams("logUnit=stockman.service&logUnit=nginx.service&logMinutes=45&logLimit=20"))).toEqual({
       units: ["stockman.service", "nginx.service"], minutes: 45, limit: 20,
     });
+    expect(parseServerJournalOptions(new URLSearchParams("logUnit=stockman-us-minute-obv-adl.service&logMinutes=15&logLimit=100"))).toEqual({
+      units: ["stockman-us-minute-obv-adl.service"], minutes: 15, limit: 100,
+    });
     expect(parseServerJournalOptions(new URLSearchParams("logUnit=../etc/passwd"))).toBeNull();
     expect(parseServerJournalOptions(new URLSearchParams("logMinutes=1441"))).toBeNull();
     expect(parseServerJournalOptions(new URLSearchParams("logLimit=101"))).toBeNull();

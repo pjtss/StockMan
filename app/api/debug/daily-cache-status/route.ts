@@ -10,7 +10,7 @@ import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL, US_MASTER_NOT_DEPOSITARY_RECEIPT_
 import { loadFeatureDiscordDebugWebhook } from "@/lib/discord-config";
 import { fetchKrDailyPrice } from "@/lib/kis-kr-daily-price";
 import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
-import { parseServerJournalOptions, readServerJournal } from "@/lib/server-journal";
+import { parseServerJournalOptions, readServerJournal, SERVER_JOURNAL_UNITS } from "@/lib/server-journal";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsGroupedUnderfilledDailyWarmSampleQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery } from "@/lib/us-daily-price-cache-warm";
@@ -873,7 +873,7 @@ export async function GET(request: Request) {
   const includeServerLogs = searchParams.get("includeServerLogs") === "true";
   const serverJournalOptions = includeServerLogs ? parseServerJournalOptions(searchParams) : null;
   if (includeServerLogs && serverJournalOptions == null) {
-    return NextResponse.json({ ok: false, error: "INVALID_SERVER_LOG_QUERY", supportedUnits: ["stockman.service", "stockman-cron.service", "stockman-rss.service", "stockman-fundamentals.service", "nginx.service", "nginx-access"], logMinutesRange: [1, 1440], logLimitRange: [1, 100] }, { status: 400, headers: { "cache-control": "no-store" } });
+    return NextResponse.json({ ok: false, error: "INVALID_SERVER_LOG_QUERY", supportedUnits: SERVER_JOURNAL_UNITS, logMinutesRange: [1, 1440], logLimitRange: [1, 100] }, { status: 400, headers: { "cache-control": "no-store" } });
   }
   if (searchParams.get("logsOnly") === "true") {
     if (!serverJournalOptions) return NextResponse.json({ ok: false, error: "SERVER_LOG_QUERY_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });

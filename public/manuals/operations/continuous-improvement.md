@@ -14,7 +14,7 @@
 - 배포 후 비교할 지표: trigger 시작 간격, scanner duration, concurrency overlap, instrument success/failure, failure code, fetch p50/p95, provider rate-limit count, Discord status.
 - 상태: PARTIAL — 코드 검증과 배포 뒤 timer active check가 필요하며, 장중 성능·rate-limit 효과는 다음 session 관측을 기다린다.
 - 남은 위험: 장중 100종목×매분 요청은 공용 throttle을 사용하지만 외부 호출/타 서비스와 합산된 KIS 부하는 운영에서 측정해야 한다. 실행시간이 60초 이상이면 timer는 중첩을 피하고 다음 기회를 지연시킬 수 있다.
-- 후속 개선: 배포 후 timer active, cadence 및 safe metrics를 확인한다. 고부하 또는 interval 초과가 반복되면 종목 수·필요 데이터량·공급자 제한 근거를 함께 계측해 조정한다.
+- 후속 개선: 분당 timer 배포와 active 확인은 완료했다. 다음 활성 window에서 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`로 safe summary를 읽고 cadence·실행시간·실패 category를 확인한다. 고부하 또는 interval 초과가 반복되면 종목 수·필요 데이터량·공급자 제한 근거를 함께 계측해 조정한다.
 
 ## CI-2026-12-15-002 — 미국 1분 OBV/ADL 실패 분류와 fetch 지연
 

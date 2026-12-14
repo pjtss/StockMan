@@ -5,6 +5,7 @@ export const SERVER_JOURNAL_UNITS = [
   "stockman-cron.service",
   "stockman-rss.service",
   "stockman-fundamentals.service",
+  "stockman-us-minute-obv-adl.service",
   "nginx.service",
   "nginx-access",
 ] as const;

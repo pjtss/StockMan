@@ -1,3 +1,40 @@
+## [2026-12-15] 분당 OBV/ADL 운영 journal 진단 경로 보강
+
+### 목표
+- 새 분당 timer의 실행 cadence·duration·safe failure summary를 인증된 read-only 진단 경로로 확인할 수 있게 한다.
+
+### 근거
+- 근거: 새 service 실행 지표를 확인할 방법이 기존 보호 journal unit allowlist에 없어 실제 동작 검증이 막혔다.
+- 기능 PR #14와 사후 로그 PR #15 배포 후 운영 `/api/health`는 `ok`, `/health-check`는 SHA `9044c944f77501ada998ca69ee4eb390290a8f71`와 일치했다. 최근 워크트리도 clean이었다.
+- 새 `stockman-us-minute-obv-adl.service`가 이미 한 번의 활성 일정을 지났지만 public health serializer는 scanner detail을 공개하지 않는다. 보호된 journal endpoint의 allowlist에는 새 service가 없어서 새 cadence/runner metrics를 직접 조회할 수 없었다.
+- `.env.local`에 CRON_SECRET이 없어 현재 세션에서는 protected API의 live journal 조회를 수행하지 않았다. secret 값을 추측하거나 출력하지 않았다.
+
+### 반영
+- systemd journal의 고정 허용 목록에 전용 OBV/ADL service를 추가하고, debug route의 `supportedUnits` 응답을 동일 source-of-truth 상수에서 제공한다.
+- 회귀 테스트는 새 unit을 허용하고 기존 bounded lookback/line limits를 적용하는지 확인한다. 인증된 journal-only GET에서 unit 하나만 선택해 읽을 수 있다.
+
+### 보안 검토
+- 신규 public route나 인증 경계는 없다. 기존 cron-secret 보호 debug GET, unit allowlist, 최대 100행·1440분 제한, credential redaction을 그대로 적용한다. journal 원문은 기존과 동일하게 credential redaction 이후 보호된 진단 응답에만 포함된다.
+
+### 검증
+- `npx vitest run lib/server-journal.test.ts app/api/debug/daily-cache-status/route.test.ts`: 2 files/40 tests 통과.
+- `npm run docs:check`: 첫 실행은 새 DEVELOPMENT_LOG 항목의 필수 `근거:` 키와 정규화된 배포 상태 누락으로 실패했다. 문서 checker contract에 맞춰 보완한 뒤 재실행 통과.
+- `npm run deploy:verify`: 통과 — dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/scope/KIS/auth/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/mobile smoke, Vitest 325 files/1,956 tests 통과·3 skipped, Node test 1 통과, typecheck 완료.
+
+### 다음 개선
+- 다음 미국 활성 window 후 protected journal-only GET으로 시작 간격, duration, failure counts, fetch p50/p95를 수집하고, 실제 지배 원인을 근거로 성능/오류를 개선한다.
+
+### 개선 과제
+- **CI-2026-12-15-004 — 분당 OBV/ADL journal 운영 지표 접근성**
+- 개선 과제 ID: CI-2026-12-15-004
+- 성과 판정: PARTIAL
+- 상태: PARTIAL
+- 재발 자동 감지 방법: `server-journal.test.ts`가 정확한 unit 허용과 제한을 검증하며 전체 deploy verify가 회귀를 차단한다. 운영 측정치는 동일 service journal에서 확인한다.
+- 남은 위험: 이 세션에 운영 CRON_SECRET/SSH가 없어서 live journal의 실제 존재 및 cadence는 아직 미측정이다. 상세 failure category와 KIS load는 다음 활성 window 확인이 필요하다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 구현 및 전체 검증/배포 전.
+
 ## [2026-12-15] 미국 1분 OBV/ADL 스케줄 주기와 cron 인증 수정
 
 ### 목표
