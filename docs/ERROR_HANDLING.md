@@ -1117,3 +1117,12 @@ npm test -- --run
 - **대응**: 운영 worker query, concurrency, 인덱스를 아직 변경하지 않는다. grouped candidate의 `us_daily_payload_backfill_state` + official eligibility fingerprint 조건을 worker와 동등하게 유지하고, 동일 deterministic 25종목의 correlated/grouped query를 보호된 READ ONLY/15초 timeout bounded `EXPLAIN ANALYZE`로 비교하도록 diagnostic path를 확장한다.
 - **재발/개선 감지**: candidate SQL test는 short-history 35봉 및 fingerprint matched empty-payload 제외 semantics를 확인한다. 운영 bounded profile은 runtime, actual rows, loops, buffers, temp IO를 ticker 없이 allowlist하며 candidate 검토 이후 전체 D-only run에서 underfilled/total duration, failure, changed rows, NAS/NYS/AMS coverage를 다시 확인한다.
 - **현재 상태/남은 위험**: bounded sample은 전체 workload를 증명하지 않는다. grouped candidate의 full plan은 candle Seq Scan/aggregation을 포함하고 planner selectivity estimate가 실제 relation과 크게 다를 수 있다. profile 측정, 전체 D-only 후속 실행 및 30분 수용 기준은 아직 미완료다.
+# 미국 1분 OBV/ADL 실패의 오분류 및 상세 journal timeout (2026-12-15)
+
+- **증상**: 운영 `/api/health`에서 `us-minute-obv-adl`이 instrument 118개 중 success 28, failure 90으로 보고됐고 보호된 상세 journal은 두 관련 unit 모두 `JOURNAL_READ_TIMEOUT`으로 끝났다. 개별 종목의 운영 실패 원인은 이 조회만으로 알 수 없었다.
+- **근본 원인**: 코드 경로는 KIS minute turnover fetch 결과의 `response.ok` 및 공급자 `rt_cd`를 판별하지 않고 candle 배열을 계산에 넘겨 provider 실패를 “유효 1분봉 부족”으로 오분류할 수 있었다. 일반 예외 메시지를 결과에 보존할 가능성도 있었다. 이는 관측/분류 결함의 근거이며 실제 운영 실패 90건의 upstream root cause는 아직 확정되지 않았다.
+- **영향 범위**: 스캐너 health와 운영자가 보는 원인 분류를 저하시켜 반복되는 공급자/네트워크 실패와 실제 데이터 부족을 구분하기 어렵게 했다. 원문 예외 문자열이 결과로 전달될 위험이 있었다. 이번 조회는 보호된 read-only GET이었고 운영 데이터 변경은 하지 않았다.
+- **해결 위치**: `lib/us-minute-obv-adl.ts`에서 HTTP/KIS provider error, token unavailable, timeout, request error, 실제 insufficient candle을 구분하고 raw `msg1`/exception message를 반환하지 않는다. per-request/total fetch 및 p50/p95를 계측한다. `lib/health-check.ts`와 health page는 고정된 실패 category, 형식 검증된 제한 코드 수, duration 숫자만 serialize한다.
+- **재발 자동 감지**: `lib/us-minute-obv-adl.test.ts`는 KIS provider error와 정상 응답의 short history를 구별하고 raw message 제거를 확인한다. `lib/health-check.test.ts`는 allowlisted category/latency만 통과하고 잘못된 키를 제거한다. deploy:verify의 전체 테스트와 운영 health metric 검토를 사용한다.
+- **검증 결과**: 두 targeted Vitest 파일의 10개 테스트와 `git diff --check` 통과. 전체 `npm run deploy:verify`, 배포, 다음 활성 schedule 관찰은 아직 미실행이다.
+- **남은 위험과 다음 조치**: 상세 journal timeout이 재발하면 개별 실패 로그 분석은 계속 불가능할 수 있다. 원인이 KIS/네트워크 자체라면 원인별 대응이 추가로 필요하다. 배포 뒤 다음 활성 run의 failure code 및 fetch p50/p95를 확인해 지배 오류를 찾아 개선하고 동일 조건에서 반복 검증한다.

@@ -5,7 +5,7 @@ import { OPERATIONAL_SCHEMA_TABLES } from "@/lib/schema-health";
 const schemaMock = vi.hoisted(() => ({ inspect: vi.fn() }));
 vi.mock("@/lib/schema-health", () => ({ inspectDatabaseSchema: schemaMock.inspect, OPERATIONAL_SCHEMA_TABLES: ["kis_rate_limit_events"] }));
 
-import { getAutomationCoverage, getHealthSnapshot, getRuntimeVersions } from "./health-check";
+import { getAutomationCoverage, getHealthSnapshot, getRuntimeVersions, summarizeAutomationMetrics } from "./health-check";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -15,6 +15,23 @@ describe("automation coverage", () => {
       expected: ["a", "b", "c"],
       observed: ["b"],
       neverRun: ["a", "c"],
+    });
+  });
+
+  it("exposes bounded failure categories and request latency without passing through raw errors", () => {
+    expect(summarizeAutomationMetrics({
+      failureCount: 2,
+      fetchDurationP50Ms: 120,
+      fetchDurationP95Ms: 480,
+      failureCodeCounts: { KIS_PROVIDER_ERROR: 1, INSUFFICIENT_1M_CANDLES: 1, "raw provider error": 99 },
+      providerMessageCodeCounts: { EGW00003: 1 },
+      error: "credential should not be exposed",
+    })).toEqual({
+      failureCount: 2,
+      fetchDurationP50Ms: 120,
+      fetchDurationP95Ms: 480,
+      failureCodeCounts: { KIS_PROVIDER_ERROR: 1, INSUFFICIENT_1M_CANDLES: 1 },
+      providerMessageCodeCounts: { EGW00003: 1 },
     });
   });
 });

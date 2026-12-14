@@ -1,3 +1,42 @@
+## [2026-12-15] 미국 1분 OBV/ADL 실패 분류와 실행시간 계측
+
+### 목표
+- 운영 health에서 반복된 `us-minute-obv-adl` 부분 실패를 안전한 분류와 지연 계측으로 드러내 다음 실행의 원인 진단·성능 개선 기반을 만든다.
+
+### 근거
+- 운영 `/api/health`에는 instrument 118개 중 success 28, failure 90으로 기록됐다. 보호된 read-only journal 조회는 대상 두 service에서 `JOURNAL_READ_TIMEOUT`을 반환해 개별 원문 원인을 확인하지 못했다.
+- 코드 확인 결과 `scanUsMinuteObvAdl()`은 `fetchUsMinuteTurnover()` 응답의 HTTP/provider 상태를 검사하지 않은 채 빈 봉을 “유효 1분봉 부족”으로 판정했고, catch의 원문 오류도 결과에 포함할 수 있었다. 이는 진단 오류의 원인이며 운영 90건의 실제 provider 원인을 입증하지 않는다.
+
+### 반영
+- KIS 응답 실패, provider 오류, timeout, 요청 오류, 토큰 부재, 실제 봉 부족을 고정 코드로 나누고 응답당/전체 fetch 시간 및 p50/p95를 수집한다.
+- 원문 provider 메시지와 예외 문자열은 결과에 기록하지 않고 형식 제한된 provider code 집계만 허용한다. health serializer와 화면은 제한된 category/code 및 duration 수치만 출력한다.
+- 회귀 테스트에 실패 분류, 실제 봉 부족, 토큰 부재, 원문 오류 제거, health 허용목록을 추가했다. EMA 기반 신호 계산 계약과 외부 API 경로는 유지했다.
+
+### 보안 검토
+- 새 route, 외부 입력, 인증 경계, DB 쓰기, webhook 전송은 추가하지 않았다. provider 원문 메시지·예외 문자열·자격증명은 응답/저장하지 않고 안전 코드만 노출한다. 변경 범위에서 secret 문자열은 발견되지 않았다.
+
+### 검증
+- `npx vitest run lib/us-minute-obv-adl.test.ts lib/health-check.test.ts`: 2 files, 10 tests 통과.
+- `git diff --check`: 통과. 전체 `npm run deploy:verify`는 다음 단계에서 실행한다.
+- 운영 원인 검증은 다음 활성 스케줄의 health metric을 기다려야 한다. 현재 원문 journal timeout으로 개별 실패 범주는 미확정이다.
+
+### 다음 개선
+- `npm run deploy:verify` 전체 게이트를 통과시키고 정식 배포 뒤 health SHA와 상태를 확인한다.
+- 다음 활성 실행에서 118개 결과의 failure code, provider message code, fetch p50/p95, duration을 확인하고 지배적인 실패 범주를 근거로 KIS/네트워크/데이터 경로를 개선한다. journal read timeout은 별도 미해결 위험이다.
+
+### 개선 과제
+- **CI-2026-12-15-002 — 미국 1분 OBV/ADL 실패의 구체 원인과 지연 축소**
+- 개선 과제 ID: CI-2026-12-15-002
+- 성과 판정: PARTIAL
+- 수용 기준: 다음 활성 실행에서 기존과 동일한 악화가 발생할 때 고정 실패 범주와 요청 지연을 health에서 식별하고, 실제 지배 원인을 근거로 후속 수정 및 반복 운영 검증을 수행한다.
+- 재발 자동 감지 방법: health metric의 failureCodeCounts, providerMessageCodeCounts, fetch p50/p95 및 실패율을 확인한다. 관련 회귀 테스트와 `npm run deploy:verify`를 배포 게이트로 유지한다.
+- 상태: PARTIAL
+- 근거: 원인 분류 및 지연 계측은 구현했지만 실제 운영 실패 90건의 원인과 개선 효과는 다음 활성 실행 전까지 미확정이다.
+- 남은 위험: journal 진단 timeout이 지속될 수 있고, KIS provider 또는 네트워크 실패 자체는 계측만으로 줄어들지 않는다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 이후 진행.
+
 ## [2026-12-15] V190 상태 적재 후 underfilled scan 최적화 조사
 
 ### 목표

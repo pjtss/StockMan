@@ -1,5 +1,21 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-002 — 미국 1분 OBV/ADL 실패 분류와 fetch 지연
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/us-minute-obv-adl.ts`, `GET /api/health`, `/health-check`
+- 문제와 사용자 영향: 운영 health에서 118개 중 90개가 실패로 집계됐지만 보호된 journal 조회는 `JOURNAL_READ_TIMEOUT`으로 개별 원인을 제공하지 못했다. 스캐너는 provider 응답 오류를 빈 봉 부족으로 오분류할 수 있었다.
+- 근본 원인 및 관측 한계: scan 경로가 turnover fetch의 HTTP/provider 상태를 평가하지 않고 봉 계산을 실행했으며 catch 예외 원문을 결과로 돌려줄 수 있었다. journal timeout으로 운영의 90건 각각의 원인은 미확정이다. 확인된 것은 코드의 실패 분류 결함이며 실제 KIS 장애 원인은 아니다.
+- 우선순위와 이유: 높음. 건강 상태의 90/118 실패가 데이터 부족인지 token/provider/timeout/network인지 알아야 장애 대응 및 반복 API 지연을 줄일 수 있다.
+- 측정 근거: 운영 health 28 success/90 failure, instrumentCount 118. 상세 service journal은 두 unit 모두 read timeout. 변경 전에는 개별 KIS 요청 latency histogram 및 안전한 provider code aggregate가 없었다.
+- 목표 및 수용 기준: 다음 활성 실행에서 failure code 및 요청 지연 통계를 제공해 지배 실패 원인을 분리한다. 원인 식별 뒤 해당 경로를 최소 수정하고 동일한 universe/schedule 조건의 반복 실행에서 실패율·지연 감소를 확인한다.
+- 수정 범위: 응답 HTTP/KIS 오류를 봉 부족과 분리하고, KIS timeout/request/token class, per-request duration, fetch total/p50/p95, whole-run duration을 수집한다. raw provider/error message는 반환하지 않고 안전한 code 집계만 health에 허용한다.
+- 재발 자동 감지 방법: OBV/ADL scanner 및 health serializer tests가 오류 분류, 봉 부족 구분, 예외 원문 제거와 allowlisted metric serialization을 검사한다. 배포 후 failureCodeCounts/providerMessageCodeCounts와 latency summary를 비교한다.
+- 배포 후 비교할 지표: instrument success/failure, 각 failure code count, safe provider code count, fetch p50/p95, total duration.
+- 상태: PARTIAL — 코드/회귀 테스트는 준비됐으며 전체 배포 게이트, 운영 반영, 활성 스케줄 계측은 대기.
+- 남은 위험: journal timeout이 계속되면 개별 실패 로그의 원인 분석은 막힌다. 기록된 원인이 실제 공급자/네트워크 문제라면 계측 변경은 실패율 자체를 개선하지 않는다.
+- 후속 개선: 전체 deploy verify와 정식 배포 뒤 다음 활성 스케줄에서 안전 metric을 수집한다. 주된 원인을 확인한 뒤 운영 조건을 맞춰 다시 측정한다.
+
 상태가 `완료`로 끝나는 기능은 없다. 배포된 기능은 항상 운영 관찰 대상이며, 관찰 결과는 개선 백로그의 입력이 된다.
 
 ### CI-2026-12-14-001 — 미국 일봉 underfilled 계획 병목·오류 진단
