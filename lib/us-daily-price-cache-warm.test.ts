@@ -32,9 +32,16 @@ describe("US daily cache warm eligibility", () => {
     expect(sample).toContain("COALESCE(c.raw_payload, '') = ''");
     expect(sample.match(/LIMIT 1 OFFSET 34/g)).toHaveLength(1);
     expect(sample.match(/COALESCE\(c\.raw_payload, ''\) = ''/g)).toHaveLength(1);
-    expect(worker).toContain("AND (\n        NOT EXISTS (");
+    expect(worker).toContain("AND (NOT EXISTS (");
     expect(() => buildUsUnderfilledDailyWarmSampleQuery(0)).toThrow("INVALID_UNDERFILLED_SAMPLE_SIZE");
     expect(() => buildUsUnderfilledDailyWarmSampleQuery(51)).toThrow("INVALID_UNDERFILLED_SAMPLE_SIZE");
+    const shortHistory = buildUsUnderfilledDailyWarmSampleQuery(25, "short_history");
+    expect(shortHistory).toContain("LIMIT 1 OFFSET 34");
+    expect(shortHistory).not.toContain("raw_payload");
+    const emptyPayload = buildUsUnderfilledDailyWarmSampleQuery(25, "empty_payload");
+    expect(emptyPayload).toContain("COALESCE(c.raw_payload, '') = ''");
+    expect(emptyPayload).not.toContain("OFFSET 34");
+    expect(() => buildUsUnderfilledDailyWarmSampleQuery(25, "unsupported" as never)).toThrow("INVALID_UNDERFILLED_SAMPLE_PART");
   });
 
   it("uses full product classification while allowing stale daily-active rows to be recached", () => {

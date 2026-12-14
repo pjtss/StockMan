@@ -192,6 +192,8 @@ export async function GET(request: Request) {
   if (searchParams.get("underfilledSampleAnalyzeOnly") === "true") {
     if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
     const sampleSize = 25;
+    const requestedPart = searchParams.get("underfilledSamplePart");
+    const samplePart = requestedPart === "short_history" || requestedPart === "empty_payload" ? requestedPart : "combined";
     let client: import("pg").PoolClient | null = null;
     let transactionOpen = false;
     try {
@@ -200,7 +202,7 @@ export async function GET(request: Request) {
       transactionOpen = true;
       await client.query("SET LOCAL statement_timeout = '15000ms'");
       const result = await client.query<{ "QUERY PLAN": unknown }>(`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)
-        ${buildUsUnderfilledDailyWarmSampleQuery(sampleSize)}`);
+        ${buildUsUnderfilledDailyWarmSampleQuery(sampleSize, samplePart)}`);
       const raw = result.rows[0]?.["QUERY PLAN"];
       const document = typeof raw === "string" ? JSON.parse(raw) : raw;
       const entry = Array.isArray(document) ? document[0] as Record<string, unknown> | undefined : undefined;
@@ -225,7 +227,7 @@ export async function GET(request: Request) {
       const executionTimeMs = typeof entry?.["Execution Time"] === "number" && Number.isFinite(entry["Execution Time"]) ? entry["Execution Time"] : null;
       await client.query("COMMIT");
       transactionOpen = false;
-      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: true, sampleSize, statementTimeoutMs: 15000, executionTimeMs, nodes }, { headers: { "cache-control": "no-store" } });
+      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: true, sampleSize, samplePart, statementTimeoutMs: 15000, executionTimeMs, nodes }, { headers: { "cache-control": "no-store" } });
     } catch (error) {
       if (transactionOpen && client) await client.query("ROLLBACK").catch(() => undefined);
       const rawCode = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;

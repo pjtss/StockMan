@@ -115,7 +115,7 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body).toMatchObject({ ok: true, market: "US", executed: true, sampleSize: 25, statementTimeoutMs: 15000, executionTimeMs: 31 });
+    expect(body).toMatchObject({ ok: true, market: "US", executed: true, sampleSize: 25, samplePart: "combined", statementTimeoutMs: 15000, executionTimeMs: 31 });
     expect(body.nodes).toContainEqual(expect.objectContaining({ RelationName: "us_instrument_universe_candles", IndexName: "us_daily_weekly_derivation_idx", estimatedRows: 35, actualRows: 35, actualLoops: 25, rowsRemovedByFilter: 11, sharedReadBlocks: 3 }));
     expect(JSON.stringify(body)).not.toMatch(/PRIVATE_TICKER|Output|Index Cond|Query Text|SELECT/i);
     expect(clientQuery.mock.calls[0]?.[0]).toBe("BEGIN READ ONLY");

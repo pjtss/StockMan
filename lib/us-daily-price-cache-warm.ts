@@ -14,22 +14,27 @@ export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = fals
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
 }
 
-function buildUsUnderfilledEligibilitySql(alias: "u") {
+function buildUsUnderfilledClauses(alias: "u") {
   const candleEligibility = `c.market = ${alias}.market AND c.code = ${alias}.code AND c.timeframe = 'D'
             AND ${validDailyCandleSql("c")}`;
-  return `(
-        NOT EXISTS (
+  return {
+    shortHistory: `NOT EXISTS (
           SELECT 1 FROM us_instrument_universe_candles c
           WHERE ${candleEligibility}
           LIMIT 1 OFFSET 34
-        )
-        OR EXISTS (
+        )`,
+    emptyRawPayload: `EXISTS (
           SELECT 1 FROM us_instrument_universe_candles c
           WHERE ${candleEligibility}
             AND COALESCE(c.raw_payload, '') = ''
           LIMIT 1
-        )
-      )`;
+        )`,
+  };
+}
+
+function buildUsUnderfilledEligibilitySql(alias: "u") {
+  const clauses = buildUsUnderfilledClauses(alias);
+  return `(${clauses.shortHistory} OR ${clauses.emptyRawPayload})`;
 }
 
 /** Shared by the worker and protected diagnostics so EXPLAIN matches the production underfilled scan. */
@@ -57,8 +62,11 @@ export function buildUsGroupedUnderfilledDailyWarmQuery() {
 }
 
 /** Bounded execution sample of the exact worker predicate for protected low-impact profiling. */
-export function buildUsUnderfilledDailyWarmSampleQuery(sampleSize = 25) {
+export function buildUsUnderfilledDailyWarmSampleQuery(sampleSize = 25, part: "combined" | "short_history" | "empty_payload" = "combined") {
   if (!Number.isInteger(sampleSize) || sampleSize < 1 || sampleSize > 50) throw new Error("INVALID_UNDERFILLED_SAMPLE_SIZE");
+  if (!(["combined", "short_history", "empty_payload"] as const).includes(part)) throw new Error("INVALID_UNDERFILLED_SAMPLE_PART");
+  const clauses = buildUsUnderfilledClauses("u");
+  const predicate = part === "short_history" ? clauses.shortHistory : part === "empty_payload" ? clauses.emptyRawPayload : `(${clauses.shortHistory} OR ${clauses.emptyRawPayload})`;
   return `WITH sample_universe AS MATERIALIZED (
     SELECT u.market, u.code
       FROM us_common_stock_universe u
@@ -68,7 +76,7 @@ export function buildUsUnderfilledDailyWarmSampleQuery(sampleSize = 25) {
   )
   SELECT u.market, u.code
     FROM sample_universe u
-   WHERE ${buildUsUnderfilledEligibilitySql("u")}`;
+   WHERE ${predicate}`;
 }
 
 const DEFAULT_US_DAILY_WARM_CONCURRENCY = 4;
