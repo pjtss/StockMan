@@ -38,7 +38,7 @@
 - 남은 위험: 장중 100종목 × 60초 호출이 KIS 업무 제한·공급자 장애 또는 latency 변동을 증가시킬 수 있다. 현재 프로젝트 10 TPS throttle과 bounded concurrency 외에 운영 지표로 실효 호출 부하는 확인해야 한다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 — 전체 검증 완료. 정식 PR 배포 후 기입.
+- 배포 상태: 완료 — PR #14, 코드 commit `9a1d31796cddd291b63ab35e364306e851a9a9ce`, merge/deployed SHA `b8afbe3e4d659dc7cb4506d3622f1d6f646be9e9`, OCI workflow `49402169232` 성공. activation에서 `stockman-us-minute-obv-adl.timer` active 확인, 운영 `/api/health` HTTP 200/status `ok`/317ms, `/health-check` SHA 일치 확인. 다음 미국 활성 window의 실제 scan interval·실행시간·KIS 부하 측정은 후속 과제다.
 
 ## [2026-12-15] 미국 1분 OBV/ADL 실패 분류와 실행시간 계측
 
