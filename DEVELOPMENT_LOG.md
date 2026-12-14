@@ -170,6 +170,38 @@
 ### 커밋·푸시·배포
 - 상태: bounded pipeline PR #8 및 운영 결과 PR #9 병합 완료. Deploy OCI #1854(`#49364203280`, SHA `7737743b5e9535e34980478777cd9f12dd074d63`)와 문서 갱신 Deploy OCI #1855(`#49375854643`, SHA `6a418a9445d683ce6c7b1319900a1b94073b21ea`) 성공. `/api/health=ok`, `/health-check` 현재 SHA 일치·이전 SHA 부재 확인. 배포 결과를 이 로그에 반영했다.
 
+
+## [2026-12-14] 미국 장중 감지 시간대와 DST 공용화
+
+### 목표
+- 프로젝트 공용 DST/거래소 시간 모듈을 만들고 시총 대비 분 거래대금 감지 창을 미국 DST에 맞춘다.
+
+### 반영
+- `lib/market-time.ts`에 IANA 시간대 기준 현지 시각·거래일·DST·장중 판정 helper를 추가했다. 미국 worker session date와 `us-scanners` 기본 window가 재사용한다.
+- 기본 window 17:00–02:00 KST는 미국 DST에 16:00–01:00 KST로 이동한다. 다른 시간 설정은 기존 KST 벽시계 기준을 유지한다.
+- 1분/1% 감지 기본 정책은 기존 `lib/intraday-mvp-policy.ts`에 이미 있어 수치를 바꾸지 않았다. DB 정책은 기본값을 재정의할 수 있다.
+- 공식 근거: [NIST DST rules](https://www.nist.gov/pml/time-and-frequency-division/popular-links/daylight-saving-time-dst). 2026년 DST는 3월 8일~11월 1일이며 코드에서는 날짜를 고정하지 않고 IANA zone 규칙을 사용한다.
+- 보안 영향: 외부 입력, 인증, 비밀정보 경계 변경 없음.
+
+### 검증
+- `lib/market-time.test.ts`, `lib/scanner-hours.test.ts`, `lib/schedule-time.test.ts`: 12/12 통과. 겨울/여름 UTC 변환, 기본·사용자 지정 창, 세션/주말 경계를 검증했다.
+- 최신 `origin/oci` worktree에서 `npm run deploy:verify` 통과: Vitest 1,945 passed/3 skipped, Node test 1 passed, typecheck, docs/API/KIS/auth/cron 감사, production build, standalone·Chrome smoke 포함.
+- 보안 검수 결과 외부 입력·권한 경계 변경 없음.
+
+### 다음 개선
+- 정식 배포 후 미국 개장·마감 경계의 worker tick 및 minute turnover 관측 시각을 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-14-002
+- 성과 판정: PARTIAL
+- 근거: 최신 OCI 기준의 전체 배포 검증까지 통과했지만 운영 배포 및 장중 관측 전이다.
+- 재발 자동 감지: 겨울/여름 DST unit tests 및 deploy:verify.
+- 남은 위험: 저장된 정책값은 default 1분/1%와 다를 수 있고 실제 운영 `us-scanners` 값/장중 관측은 배포 후 확인해야 한다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미완료. 분리된 최신 OCI 기반 topic branch에서 검증은 마쳤으며 PR 검토 후 OCI 운영 배포와 health 확인이 남아 있다.
+
+
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 
 ### 목표
