@@ -150,6 +150,42 @@ export async function GET(request: Request) {
       exportTimings: getRecentPublicDailyExportTimings(market),
     }, { headers: { "cache-control": "no-store" } });
   }
+  if (searchParams.get("underfilledPredicatePlanOnly") === "true") {
+    if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
+    const stages = [
+      { stage: "timeframe_only", predicate: "c.timeframe = 'D'" },
+      { stage: "date_format", predicate: "c.timeframe = 'D' AND c.candle_date ~ '^[0-9]{8}$'" },
+      { stage: "basic_numeric", predicate: "c.timeframe = 'D' AND c.open > 0 AND c.high > 0 AND c.low > 0 AND c.close > 0 AND c.volume >= 0" },
+      { stage: "full_valid", predicate: `c.timeframe = 'D' AND ${validDailyCandleSql("c")}` },
+    ] as const;
+    try {
+      const estimates = await Promise.all(stages.map(async ({ stage, predicate }) => {
+        const result = await getPool().query<{ "QUERY PLAN": unknown }>(`EXPLAIN (FORMAT JSON)
+          SELECT c.market, c.code FROM us_instrument_universe_candles c WHERE ${predicate}`);
+        const raw = result.rows[0]?.["QUERY PLAN"];
+        const document = typeof raw === "string" ? JSON.parse(raw) : raw;
+        const root = Array.isArray(document) ? (document[0] as Record<string, unknown> | undefined)?.Plan : undefined;
+        let candleNode: Record<string, unknown> | undefined;
+        const visit = (value: unknown) => {
+          if (!value || typeof value !== "object" || Array.isArray(value)) return;
+          const node = value as Record<string, unknown>;
+          if (node["Relation Name"] === "us_instrument_universe_candles" && !candleNode) candleNode = node;
+          if (Array.isArray(node.Plans)) node.Plans.forEach(visit);
+        };
+        visit(root);
+        return {
+          stage,
+          nodeType: typeof candleNode?.["Node Type"] === "string" ? candleNode["Node Type"] : null,
+          estimatedRows: Number.isFinite(Number(candleNode?.["Plan Rows"])) ? Number(candleNode?.["Plan Rows"]) : null,
+          startupCost: Number.isFinite(Number(candleNode?.["Startup Cost"])) ? Number(candleNode?.["Startup Cost"]) : null,
+          totalCost: Number.isFinite(Number(candleNode?.["Total Cost"])) ? Number(candleNode?.["Total Cost"]) : null,
+        };
+      }));
+      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: false, explainAnalyze: false, estimates }, { headers: { "cache-control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, market, error: "UNDERFILLED_PREDICATE_PLAN_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
   if (searchParams.get("underfilledPlanOnly") === "true") {
     if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
     const candidate = searchParams.get("underfilledPlanCandidate") === "grouped";

@@ -76,6 +76,29 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
+  it("compares fixed underfilled predicate selectivity with non-executing plans", async () => {
+    for (const estimatedRows of [1_270_000, 920_000, 500_000, 29_420]) {
+      mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Index Only Scan", "Relation Name": "us_instrument_universe_candles", "Plan Rows": estimatedRows, "Startup Cost": 0.1, "Total Cost": 100, Output: ["PRIVATE_TICKER"] } }] }] });
+    }
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledPredicatePlanOnly=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", executed: false, explainAnalyze: false, estimates: [
+      { stage: "timeframe_only", estimatedRows: 1_270_000 },
+      { stage: "date_format", estimatedRows: 920_000 },
+      { stage: "basic_numeric", estimatedRows: 500_000 },
+      { stage: "full_valid", estimatedRows: 29_420 },
+    ] });
+    expect(JSON.stringify(body)).not.toMatch(/PRIVATE_TICKER|Output|Index Cond|Query Text/);
+    expect(mocks.query).toHaveBeenCalledTimes(4);
+    for (const [sql] of mocks.query.mock.calls) {
+      expect(sql).toContain("EXPLAIN (FORMAT JSON)");
+      expect(sql).not.toMatch(/ANALYZE|INSERT|UPDATE|DELETE/i);
+    }
+  });
+
   it("explains the grouped candidate without executing it", async () => {
     mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Hash Join", "Total Cost": 900, "Plan Rows": 100 } }] }] });
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledPlanOnly=true&underfilledPlanCandidate=grouped"));
