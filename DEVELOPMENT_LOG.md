@@ -1,3 +1,45 @@
+## [2026-12-15] 미국 1분 OBV/ADL 스케줄 주기와 cron 인증 수정
+
+### 목표
+- `us-minute-obv-adl`이 설정된 60초 간격으로 실행되게 하고, 외부에서 내부 KIS/DB/Discord 실행 POST를 무인증으로 유발하지 못하게 한다.
+
+### 근거
+- 공용 `/api/cron/price-detection`은 `stockman-rss.timer`의 분당 runner에서 이미 호출돼 시간당 지연이 없음을 확인했다.
+- `us-minute-obv-adl` 설정은 `intervalSeconds=60`, 최대 100종목이지만 전역 `stockman-cron.timer`가 hourly이고 해당 API가 긴 cron 목록 뒤에 있어 간격 설계와 일치하지 않았다.
+- 해당 POST route에는 cron secret 검사가 없었다. middleware는 request ID 상관관계만 제공하므로, 인터넷 호출자가 예약 전에도 해당 KIS/DB/Discord 처리 경로를 시작할 수 있었다. 외부 악용 정황은 확인하지 않았다.
+
+### 반영
+- OBV/ADL 전용 systemd service/timer 및 분당 runner를 추가하고, hourly shared cron에서 scanner를 제거했다. timer tick은 route의 enabled/schedule/60초 interval gate를 그대로 따른다.
+- 분당 runner는 `CRON_SECRET`으로 내부 POST를 인증하며 결과는 고정된 상태/latency/failure count만 로그에 남기고 종목별 응답 원문은 출력하지 않는다. curl timeout은 270초, unit timeout은 300초다.
+- API route에 fail-closed cron auth를 추가하고 `audit:bearer-auth` 필수 보호 목록과 회귀 테스트를 보강했다. 호출 동시성은 기존 scanner 상한 8, 공용 KIS throttle 상한 10 TPS 안에서 유지한다.
+- 배포 activation은 새 unit을 검증·설치·중지/복구·활성 상태 확인 대상으로 포함한다. OCI archive에도 script와 service/timer를 명시 패키징한다.
+
+### 보안 검토
+- 공개 화면/CRUD는 이 변경 범위에 없으며 cron 실행 경로만 secret 보호로 닫는다. secret은 환경변수/요청 헤더에만 사용하고 콘솔 출력에 넣지 않는다. 실패 출력도 safe summary로 제한한다.
+- 별도 per-minute worker가 KIS를 호출하므로 100종목이 매분 재요청될 수 있다. API shared throttle과 scanner concurrency cap을 유지하고 운영 p95/실패율을 관찰한다.
+
+### 검증
+- `npx vitest run app/api/cron/us-minute-obv-adl/route.test.ts lib/us-minute-obv-adl.test.ts lib/health-check.test.ts scripts/audit-bearer-auth.test.mjs`: 4 files, 16 tests 통과.
+- `npm run cron:check`, `node scripts/audit-bearer-auth.mjs`, Git Bash `bash -n` (minute runner/shared cron/activation), `node scripts/test-oci-activation-preflight.mjs`: 통과.
+- `npm run docs:check`: 통과. `npm run deploy:verify`: 통과 — 의존성 취약점 0, OCI activation recovery smoke, docs/API/scope/KIS/auth/cron audits, production build 56 pages, standalone HTTP + Chrome desktop/mobile smoke, Vitest 325 files/1,956 tests 통과·3 skipped, Node test 1 통과, typecheck 완료.
+- 배포 후 timer active 상태, hourly cron에서 endpoint 제거, minute runner journal cadence, `/api/health`, 적용 SHA를 확인한다. 실행 window 밖에서는 live scan 결과가 아닌 timer wiring/정상 skip만 검증 가능하다.
+
+### 다음 개선
+- 다음 미국 정규장 활성 window에서 실제 start 간격, service duration, fetch p50/p95, failure category, KIS rate-limit 집계, Discord 전송 결과를 측정한다.
+- 동일 대상 universe·장중 조건의 60초 기대 주기와 비교해 실패율 및 scan duration을 확인하고, 100종목 처리시간이 interval을 넘으면 안전한 universe/page 전략을 계측 후 조정한다.
+
+### 개선 과제
+- **CI-2026-12-15-003 — 미국 1분 OBV/ADL 예약 주기와 내부 실행 인증**
+- 개선 과제 ID: CI-2026-12-15-003
+- 성과 판정: PARTIAL
+- 상태: PARTIAL
+- 근거: hourly 호출 불일치와 cron auth 누락을 코드에서 확인해 수정을 준비 중이다. 분당 timer 동작과 활성 시간대 운영 성능은 아직 배포·측정 전이다.
+- 재발 자동 감지 방법: `cron:check`가 전용 분당 timer/secret runner 및 hourly 분리 상태를 확인하고, `audit:bearer-auth`와 route tests가 미인증 POST를 차단하는지 검사한다. 운영은 systemd journal start 간격과 safe scan metrics를 비교한다.
+- 남은 위험: 장중 100종목 × 60초 호출이 KIS 업무 제한·공급자 장애 또는 latency 변동을 증가시킬 수 있다. 현재 프로젝트 10 TPS throttle과 bounded concurrency 외에 운영 지표로 실효 호출 부하는 확인해야 한다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 완료. 정식 PR 배포 후 기입.
+
 ## [2026-12-15] 미국 1분 OBV/ADL 실패 분류와 실행시간 계측
 
 ### 목표

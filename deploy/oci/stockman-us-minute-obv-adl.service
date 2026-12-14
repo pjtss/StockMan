@@ -1,0 +1,13 @@
+[Unit]
+Description=Scan US minute OBV/ADL signals
+After=stockman.service
+Requires=stockman.service
+
+[Service]
+Type=oneshot
+User=stockman
+WorkingDirectory=/opt/stockman/current
+EnvironmentFile=/etc/stockman/stockman.env
+ExecStart=/opt/stockman/current/scripts/oci-us-minute-obv-adl-cron.sh
+TimeoutStartSec=300s
+TimeoutStopSec=30s

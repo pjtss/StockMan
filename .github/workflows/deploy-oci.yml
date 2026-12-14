@@ -68,9 +68,10 @@ jobs:
           cp scripts/oci-flyway-v168-preflight.mjs "$release_dir/scripts/oci-flyway-v168-preflight.mjs"
           cp scripts/terminate-approved-oci-snapshot-holders.mjs "$release_dir/scripts/terminate-approved-oci-snapshot-holders.mjs"
           cp scripts/oci-fundamentals-cron.sh "$release_dir/scripts/oci-fundamentals-cron.sh"
+          cp scripts/oci-us-minute-obv-adl-cron.sh "$release_dir/scripts/oci-us-minute-obv-adl-cron.sh"
           cp scripts/oci-base-url-route-class.mjs "$release_dir/scripts/oci-base-url-route-class.mjs"
           cp scripts/oci-rss-cron.sh "$release_dir/scripts/oci-rss-cron.sh"
-          chmod +x "$release_dir/scripts/oci-cron.sh" "$release_dir/scripts/oci-fundamentals-cron.sh" "$release_dir/scripts/oci-rss-cron.sh"
+          chmod +x "$release_dir/scripts/oci-cron.sh" "$release_dir/scripts/oci-fundamentals-cron.sh" "$release_dir/scripts/oci-us-minute-obv-adl-cron.sh" "$release_dir/scripts/oci-rss-cron.sh"
           cp scripts/register-discord-commands.mjs "$release_dir/scripts/register-discord-commands.mjs"
           cp scripts/import-market-impact-events.mjs "$release_dir/scripts/import-market-impact-events.mjs"
           cp scripts/market-impact-event-identity.mjs "$release_dir/scripts/market-impact-event-identity.mjs"
@@ -87,6 +88,8 @@ jobs:
           cp deploy/oci/stockman-rss.timer "$release_dir/deploy/oci/stockman-rss.timer"
           cp deploy/oci/stockman-fundamentals.service "$release_dir/deploy/oci/stockman-fundamentals.service"
           cp deploy/oci/stockman-fundamentals.timer "$release_dir/deploy/oci/stockman-fundamentals.timer"
+          cp deploy/oci/stockman-us-minute-obv-adl.service "$release_dir/deploy/oci/stockman-us-minute-obv-adl.service"
+          cp deploy/oci/stockman-us-minute-obv-adl.timer "$release_dir/deploy/oci/stockman-us-minute-obv-adl.timer"
           cp deploy/oci/stockman-public-daily-export-warm.service "$release_dir/deploy/oci/stockman-public-daily-export-warm.service"
           cp deploy/oci/stockman-public-daily-export-warm.timer "$release_dir/deploy/oci/stockman-public-daily-export-warm.timer"
           cp db/migration/*.sql "$release_dir/db/migration/"
@@ -108,10 +111,13 @@ jobs:
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-nginx-vhost-inventory.mjs'
           tar -tzf stockman-oci.tar.gz | grep -Fx './data/market-impact-events.json'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-fundamentals-cron.sh'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-us-minute-obv-adl-cron.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-rss-cron.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-fundamentals.service'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman.service'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-fundamentals.timer'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-us-minute-obv-adl.service'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-us-minute-obv-adl.timer'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-public-daily-export-warm.service'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-public-daily-export-warm.timer'
           tar -tzf stockman-oci.tar.gz | grep -Fx './db/migration/V1__initial_schema.sql'

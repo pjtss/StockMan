@@ -1126,3 +1126,12 @@ npm test -- --run
 - **재발 자동 감지**: `lib/us-minute-obv-adl.test.ts`는 KIS provider error와 정상 응답의 short history를 구별하고 raw message 제거를 확인한다. `lib/health-check.test.ts`는 allowlisted category/latency만 통과하고 잘못된 키를 제거한다. deploy:verify의 전체 테스트와 운영 health metric 검토를 사용한다.
 - **검증 결과**: 두 targeted Vitest 파일의 10개 테스트와 `git diff --check` 통과. 전체 `npm run deploy:verify`, 배포, 다음 활성 schedule 관찰은 아직 미실행이다.
 - **남은 위험과 다음 조치**: 상세 journal timeout이 재발하면 개별 실패 로그 분석은 계속 불가능할 수 있다. 원인이 KIS/네트워크 자체라면 원인별 대응이 추가로 필요하다. 배포 뒤 다음 활성 run의 failure code 및 fetch p50/p95를 확인해 지배 오류를 찾아 개선하고 동일 조건에서 반복 검증한다.
+# 미국 1분 OBV/ADL scanner가 hourly cron에 묶이고 내부 POST 인증이 없음 (2026-12-15)
+
+- **증상**: module setting은 US minute scanner `intervalSeconds=60`/top 100인데 `stockman-cron.timer`가 시간당 한 번이고 scanner endpoint는 긴 shared job 후반에 있었다. route handler는 `CRON_SECRET`을 검증하지 않았다.
+- **근본 원인**: scheduler cadence와 module interval이 서로 다른 구성 파일에 있고 구조 검증은 이를 교차 확인하지 않았다. `POST /api/cron/us-minute-obv-adl`는 scheduled execution endpoint임에도 인증 검사를 빠뜨려 public middleware가 request id만 적용하고 있었다.
+- **영향 범위**: 알림/실패 진단이 최대 시간 단위로 지연될 수 있고, 무인증 외부 호출은 일정 밖 KIS 요청, automation/cache DB 작업, 가능성 있는 Discord 전송을 유발할 수 있었다. 악용 여부는 확인하지 않았으며 운영 데이터 변경도 이 조사에서 수행하지 않았다.
+- **해결 위치**: cron route에 `isCronRequestAuthorized` fail-closed 검사를 추가한다. 전용 `stockman-us-minute-obv-adl.timer`/service 및 secret runner를 만들어 minute scan만 수행하고 hourly shared runner에서 제거한다. runner는 종목별 응답 대신 safe counts/latency만 출력한다. archive packaging, activation stop/restore/health state, structure/security audit도 함께 갱신한다.
+- **재발 자동 감지**: route test에서 unauthenticated POST가 settings/KIS/DB 작업보다 먼저 401을 반환하는지 확인한다. `audit:bearer-auth`는 이 route를 필수 보호 목록에 포함한다. `cron:check`는 minute timer·route auth·runner secret/timeout·KIS bounded throttle·hourly 분리를 검사한다. activation preflight는 unit 포장 및 rollback 경로를 확인한다.
+- **검증 결과**: 수정·테스트·전체 deploy verify·OCI deployment 및 live health/timer 확인 후 실제 결과를 기록한다. 활성 미국장 밖에서는 cadence/scan 성능 검증으로 간주하지 않는다.
+- **남은 위험과 다음 조치**: minute cadence는 매 run당 최대 100개의 turnover 조회를 유발한다. shared throttle은 10 TPS 상한 및 scanner concurrency 8을 유지하지만 실제 KIS error/rate-limit 및 p95 duration은 배포 후 장중 운영 관찰이 필요하다.

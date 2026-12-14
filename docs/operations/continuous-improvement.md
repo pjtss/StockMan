@@ -1,5 +1,21 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-003 — 미국 1분 OBV/ADL 예약 주기와 내부 실행 인증
+
+- 발견일: 2026-12-15
+- 영역/API: `deploy/oci/stockman-cron.timer`, `stockman-us-minute-obv-adl.timer`, `POST /api/cron/us-minute-obv-adl`
+- 문제와 사용자 영향: OBV/ADL module은 `intervalSeconds=60`, top 100, concurrency 최대 8을 설정했으나 hourly shared cron 후반에 호출돼 실제 알림과 진단 갱신이 한 시간 이상 늦어질 수 있었다. 동일 POST route에는 CRON_SECRET 검사가 없어 외부 요청자가 예정 외 KIS/DB/Discord 실행을 일으킬 수 있었다.
+- 근본 원인 및 관측 한계: interval 설정과 OCI timer 주기를 다른 파일/계층에 나눠 두고 `cron:check`가 minute job과 hourly job 간격 parity를 검사하지 않았다. middleware는 request id만 처리한다. 악용 여부 또는 실제 공급자 호출량은 확인하지 않았다. 사용자 가격 감지는 별도 minute RSS timer가 이미 호출한다.
+- 우선순위와 이유: 높음. 알림 속도·장애 관찰 주기와 내부 실행 endpoint 보안에 직접 영향을 준다.
+- 측정 근거: `feature-module-settings.ts`의 US minute OBV/ADL interval 60초/100종목 설정, `stockman-cron.timer` hourly cadence, route의 cron auth 부재, scanner bounded concurrency≤8, shared KIS throttle≤10 TPS.
+- 목표 및 수용 기준: 전용 분당 timer를 설치하고 route의 60초 schedule/feature guards를 통과시킨다. 인증 없는 POST는 settings/DB/KIS 전에 401이어야 한다. 장중 활성 운영 run이 중첩 없이 예정 cadence에서 완료되며 safe timing/failure metrics를 제공해야 한다.
+- 수정 범위: 전용 `oci-us-minute-obv-adl-cron.sh` + service/timer로 분리하고, hourly pipeline 호출을 제거한다. runner는 CRON_SECRET으로 요청하고 제한된 safe summary만 남긴다. auth audit, activation rollback/diagnostics, deployment archive 및 구조 audit을 갱신한다.
+- 재발 자동 감지 방법: route auth test와 `audit:bearer-auth`가 missing guard를 실패시키고, `cron:check`가 1-minute timer, bounded authenticated runner, KIS throttle, activation/package wiring과 hourly separation을 검증한다.
+- 배포 후 비교할 지표: trigger 시작 간격, scanner duration, concurrency overlap, instrument success/failure, failure code, fetch p50/p95, provider rate-limit count, Discord status.
+- 상태: PARTIAL — 코드 검증과 배포 뒤 timer active check가 필요하며, 장중 성능·rate-limit 효과는 다음 session 관측을 기다린다.
+- 남은 위험: 장중 100종목×매분 요청은 공용 throttle을 사용하지만 외부 호출/타 서비스와 합산된 KIS 부하는 운영에서 측정해야 한다. 실행시간이 60초 이상이면 timer는 중첩을 피하고 다음 기회를 지연시킬 수 있다.
+- 후속 개선: 배포 후 timer active, cadence 및 safe metrics를 확인한다. 고부하 또는 interval 초과가 반복되면 종목 수·필요 데이터량·공급자 제한 근거를 함께 계측해 조정한다.
+
 ## CI-2026-12-15-002 — 미국 1분 OBV/ADL 실패 분류와 fetch 지연
 
 - 발견일: 2026-12-15

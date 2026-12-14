@@ -531,6 +531,12 @@ const priceDetectionRoute = fs.readFileSync(path.resolve("app/api/cron/price-det
 const rssDiscordPolicy = fs.readFileSync(path.resolve("lib/market-rss-discord-policy.ts"), "utf8");
 const rssTranslationGate = fs.readFileSync(path.resolve("lib/market-rss-notification-translation-gate.ts"), "utf8");
 const secRssSource = fs.readFileSync(path.resolve("lib/sec-edgar-rss.ts"), "utf8");
+const minuteObvScript = fs.readFileSync(path.resolve("scripts/oci-us-minute-obv-adl-cron.sh"), "utf8");
+const minuteObvService = fs.readFileSync(path.resolve("deploy/oci/stockman-us-minute-obv-adl.service"), "utf8");
+const minuteObvTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-us-minute-obv-adl.timer"), "utf8");
+const minuteObvRoute = fs.readFileSync(path.resolve("app/api/cron/us-minute-obv-adl/route.ts"), "utf8");
+const minuteObvScanner = fs.readFileSync(path.resolve("lib/us-minute-obv-adl.ts"), "utf8");
+const kisRequestThrottle = fs.readFileSync(path.resolve("lib/kis-request-throttle.ts"), "utf8");
 
 if (source.includes("/api/cron/instrument-fundamentals")) {
   throw new Error("Instrument fundamentals must not run inline in the shared cron pipeline");
@@ -627,7 +633,7 @@ if (!workflow.includes("terminate-approved-oci-snapshot-holders.mjs")
   || !activation.includes('body.locks.refresh.held === true || body.locks.worker.held === true')
   || !activation.includes('cache_lock_wait_seconds=1800')
   || !activation.includes('cache-lock preflight timed out')
-  || activation.indexOf('for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
+  || activation.indexOf('for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
   || !activation.includes('systemctl stop "$unit"')
   || !activation.includes('preflight_attempt" -ge 20')
   || !activation.includes('sleep 30')
@@ -660,6 +666,40 @@ if (!rssScript.includes("/api/cron/price-detection")
   || !priceDetectionRoute.includes('withExclusiveAutomationRun("price-detection"')
   || !/TimeoutStartSec=360s/.test(rssService)) {
   throw new Error("Price detection must run from the minute OCI scheduler with cron authentication and a bounded service timeout");
+}
+if (source.includes('run_cron_endpoint "us-minute-obv-adl"')) {
+  throw new Error("US minute OBV/ADL must not be delayed behind the hourly shared cron pipeline");
+}
+if (!minuteObvScript.includes("/api/cron/us-minute-obv-adl")
+  || !minuteObvScript.includes('"x-cron-secret: ${CRON_SECRET}"')
+  || !/--max-time\s+270/.test(minuteObvScript)
+  || !minuteObvScript.includes("failureCodeCounts")
+  || !minuteObvScript.includes("providerMessageCodeCounts")
+  || minuteObvScript.includes('summary=%s\\n" "$REQUEST_ID" "$duration_ms" "$output"')) {
+  throw new Error("Dedicated US minute OBV/ADL runner must authenticate, bound its request, and emit only safe summary metrics");
+}
+if (!/OnUnitActiveSec=1min/.test(minuteObvTimer)
+  || !/OnBootSec=1min/.test(minuteObvTimer)
+  || !/Persistent=true/.test(minuteObvTimer)
+  || !minuteObvService.includes("oci-us-minute-obv-adl-cron.sh")
+  || !/TimeoutStartSec=300s/.test(minuteObvService)
+  || !minuteObvRoute.includes("isCronRequestAuthorized")
+  || !minuteObvRoute.includes('"UNAUTHORIZED"')
+  || !minuteObvScanner.includes("Math.min(options.concurrency ?? 4, 8)")
+  || !kisRequestThrottle.includes("const MAX_SAFE_TPS = 10")) {
+  throw new Error("US minute OBV/ADL needs a protected bounded one-minute scheduler within the shared KIS throttle");
+}
+for (const required of [
+  "stockman-us-minute-obv-adl.service", "stockman-us-minute-obv-adl.timer",
+  "enable stockman-us-minute-obv-adl.timer", "restart stockman-us-minute-obv-adl.timer",
+  "is-active --quiet stockman-us-minute-obv-adl.timer",
+]) {
+  if (!activation.includes(required)) throw new Error(`Deployment activation is missing ${required}`);
+}
+for (const required of [
+  "oci-us-minute-obv-adl-cron.sh", "stockman-us-minute-obv-adl.service", "stockman-us-minute-obv-adl.timer",
+]) {
+  if (!workflow.includes(required)) throw new Error(`OCI release packaging is missing ${required}`);
 }
 if (!/const MARKET_RSS_BATCH_SIZE = 20/.test(rssRoute)) {
   throw new Error("RSS application route must bound each translation and notification batch at 20 candidates");

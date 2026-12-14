@@ -140,7 +140,6 @@ run_cron_endpoint "us-daily-breakout" 120 "/api/cron/us-daily-breakout"
 
 
 run_cron_endpoint "us-minute-bollinger-band" 180 "/api/cron/us-minute-bollinger-band"
-run_cron_endpoint "us-minute-obv-adl" 180 "/api/cron/us-minute-obv-adl"
 
 run_cron_endpoint "kr-bollinger-band" 180 "/api/cron/kr-bollinger-band"
 run_cron_endpoint "kr-bollinger-middle-lower" 180 "/api/cron/kr-bollinger-middle-lower"

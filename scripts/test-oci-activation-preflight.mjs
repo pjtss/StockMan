@@ -38,6 +38,7 @@ try {
     "oci-cron.sh",
     "cron-response-classifier.sh",
     "oci-fundamentals-cron.sh",
+    "oci-us-minute-obv-adl-cron.sh",
     "oci-base-url-route-class.mjs",
     "oci-rss-cron.sh",
     "oci-flyway-v168-preflight.mjs",
@@ -149,6 +150,7 @@ try {
     "oci-cron.sh",
     "cron-response-classifier.sh",
     "oci-fundamentals-cron.sh",
+    "oci-us-minute-obv-adl-cron.sh",
     "oci-base-url-route-class.mjs",
     "oci-rss-cron.sh",
     "oci-flyway-v168-preflight.mjs",
@@ -160,6 +162,7 @@ try {
   for (const filename of [
     "stockman.service", "stockman-cron.service", "stockman-cron.timer", "stockman-rss.service", "stockman-rss.timer",
     "stockman-fundamentals.service", "stockman-fundamentals.timer",
+    "stockman-us-minute-obv-adl.service", "stockman-us-minute-obv-adl.timer",
     "stockman-public-daily-export-warm.service", "stockman-public-daily-export-warm.timer",
   ]) {
     writeFileSync(path.join(migrationlessRelease, "deploy", "oci", filename), "test unit\n", "utf8");
@@ -205,7 +208,7 @@ try {
   writeFileSync(path.join(switchPreviousPath, "release-marker.txt"), "stale-previous-release\n", "utf8");
   writeFileSync(path.join(switchTempPath, "release-marker.txt"), "incoming-release\n", "utf8");
   const activationSource = readFileSync(activationScript, "utf8");
-  const quiesceStart = activationSource.indexOf('for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer; do');
+  const quiesceStart = activationSource.indexOf('for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do');
   const quiesceEnd = activationSource.indexOf('\nstage="terminate-explicitly-approved-snapshot-pid"', quiesceStart);
   const quiesceBlock = quiesceStart >= 0 && quiesceEnd > quiesceStart ? activationSource.slice(quiesceStart, quiesceEnd) : "";
   if (!quiesceBlock.includes('if systemctl is-active --quiet "$unit"; then')) {
@@ -334,7 +337,7 @@ try {
   for (const unit of [
     "stockman-cron.timer", "stockman-rss.timer", "stockman-fundamentals.timer",
     "stockman-public-daily-export-warm.timer", "stockman-cron.service", "stockman-rss.service", "stockman-fundamentals.service",
-    "stockman-public-daily-export-warm.service", "nginx.service",
+    "stockman-public-daily-export-warm.service", "stockman-us-minute-obv-adl.timer", "stockman-us-minute-obv-adl.service", "nginx.service",
   ]) {
     if (!capturedDiagnostics.includes(unit)) throw new Error(`Activation ERR handler omitted diagnostics for ${unit}`);
   }
@@ -355,7 +358,7 @@ try {
   if (!readinessDiagnostics.includes("systemctl --no-pager --full status")) {
     throw new Error("Explicit service readiness timeout bypassed shared service status diagnostics");
   }
-  for (const unit of ["stockman-cron.service", "stockman-rss.service", "stockman-fundamentals.service", "nginx.service"]) {
+  for (const unit of ["stockman-cron.service", "stockman-rss.service", "stockman-fundamentals.service", "stockman-us-minute-obv-adl.service", "nginx.service"]) {
     if (!readinessDiagnostics.includes(`journalctl --no-pager -u ${unit} -n 40`)) {
       throw new Error(`Explicit service readiness timeout omitted ${unit} journal diagnostics`);
     }
