@@ -9,6 +9,7 @@ import { refreshDailyBollingerCaches, refreshDailyGoldenCrossCache } from "@/lib
 import { withAutomationLock } from "@/lib/automation-lock";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
+import { runBoundedProducerConsumer } from "@/lib/bounded-producer-consumer";
 
 export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = false) {
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
@@ -276,11 +277,59 @@ async function executeWarm(options: WarmOptions = {}) {
       return timeframe === "D" && underfilledDaily.has(key) ? 2 : 3;
     };
     laneItems.sort((a, b) => priority(a) - priority(b));
-    let cursor = 0;
-    async function worker() {
-    while (true) {
-      const item = laneItems[cursor++];
-      if (!item) return;
+    type FetchedItem = { item: (typeof laneItems)[number]; claimedRetry: (typeof retryRowsByKey extends Map<string, infer V> ? V : never) | undefined; response: NonNullable<Awaited<ReturnType<typeof fetchUsDailyPrice>>> };
+    function reportInstrumentProgress(code: string) {
+      const elapsedMs = Date.now() - progressStarted;
+      const fetchElapsedMs = Date.now() - (fetchSaveStartedAt ?? progressStarted);
+      options.onProgress?.({ stage: "fetch_save", phaseElapsedMs: fetchElapsedMs, processedCount, totalCount: instruments.length, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: code, elapsedMs, etaMs: processedCount ? Math.round(fetchElapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
+    }
+    async function saveFetchedItem({ item, claimedRetry, response }: FetchedItem) {
+      try {
+        const dbWriteStartedAt = Date.now();
+        let savedCount = 0;
+        try {
+          savedCount = await saveUsDailyCandles(item.market, item.code, response.candles, timeframe, {
+            onRowsWritten: (count) => { writtenCandleCount += count; },
+          });
+          candleCount += savedCount;
+        } finally {
+          const duration = Date.now() - dbWriteStartedAt;
+          dbWriteDurationMs += duration;
+          dbWriteDurationsMs.push(duration);
+        }
+        response.diagnostics.savedCandleCount = savedCount;
+        response.diagnostics.discardedOrDuplicateCandleCount = Math.max(0, response.candles.length - savedCount);
+        discardedOrDuplicateCandleCount += response.diagnostics.discardedOrDuplicateCandleCount;
+        if (savedCount === 0) {
+          const error = `${timeframe}: KIS returned candles but no valid rows were saved`;
+          const failure = { market: item.market, code: item.code, error, retryQueued: true };
+          failures.push(failure);
+          try { failure.retryQueued = await recordCandleCacheFailure({ market: item.market, code: item.code, timeframe, expectedAttempts: claimedRetry?.attempts, error }); }
+          catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
+        } else {
+          if (timeframe === "D") successfulDailyBackfillKeys.add(`${item.market}\t${item.code}`);
+          if (timeframe === "D") dailySuccessCount += 1;
+          if (claimedRetry && !await markCandleCacheRetrySuccess({ market: item.market, code: item.code, timeframe, attempts: claimedRetry.attempts })) failures.push({ market: item.market, code: item.code, error: `${timeframe}: retry success marker not updated (stale claim or database error)` });
+          successCount += 1;
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const failure = { market: item.market, code: item.code, error: message, retryQueued: true };
+        failures.push(failure);
+        try { failure.retryQueued = await recordCandleCacheFailure({ market: item.market, code: item.code, timeframe, expectedAttempts: claimedRetry?.attempts, error: message }); }
+        catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
+      } finally {
+        processedCount += 1;
+        inFlightCount = Math.max(0, inFlightCount - 1);
+        reportInstrumentProgress(item.code);
+      }
+    }
+    await runBoundedProducerConsumer({
+      items: laneItems,
+      producerConcurrency: laneConcurrency[timeframe],
+      consumerConcurrency: laneConcurrency[timeframe],
+      queueCapacity: laneConcurrency[timeframe],
+      produce: async (item): Promise<FetchedItem | null> => {
       const key = `${item.market.toUpperCase()}:${item.code.toUpperCase()}`;
       const claimedRetry = retryRowsByKey.get(`${key}:${timeframe}`);
       inFlightCount += 1;
@@ -299,38 +348,12 @@ async function executeWarm(options: WarmOptions = {}) {
           failures.push(failure);
           try { failure.retryQueued = await recordCandleCacheFailure({ market: item.market, code: item.code, timeframe, expectedAttempts: claimedRetry?.attempts, error }); }
           catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
+          processedCount += 1;
+          inFlightCount = Math.max(0, inFlightCount - 1);
+          reportInstrumentProgress(item.code);
+          return null;
         } else {
-          const dbWriteStartedAt = Date.now();
-          let savedCount = 0;
-          try {
-            savedCount = await saveUsDailyCandles(item.market, item.code, response.candles, timeframe, {
-              onRowsWritten: (count) => { writtenCandleCount += count; },
-            });
-            candleCount += savedCount;
-          } finally {
-            const duration = Date.now() - dbWriteStartedAt;
-            dbWriteDurationMs += duration;
-            dbWriteDurationsMs.push(duration);
-          }
-          response.diagnostics.savedCandleCount = savedCount;
-          response.diagnostics.discardedOrDuplicateCandleCount = Math.max(0, response.candles.length - savedCount);
-          discardedOrDuplicateCandleCount += response.diagnostics.discardedOrDuplicateCandleCount;
-          if (savedCount === 0) {
-            const error = `${timeframe}: KIS returned candles but no valid rows were saved`;
-            const failure = { market: item.market, code: item.code, error, retryQueued: true };
-            failures.push(failure);
-            try { failure.retryQueued = await recordCandleCacheFailure({ market: item.market, code: item.code, timeframe, expectedAttempts: claimedRetry?.attempts, error }); }
-            catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
-          } else {
-            if (timeframe === "D") {
-              // Checkpoint successful symbols in one batch after the D lane;
-              // avoid adding one database round trip to every ticker save.
-              successfulDailyBackfillKeys.add(`${item.market}\t${item.code}`);
-            }
-            if (timeframe === "D") dailySuccessCount += 1;
-            if (claimedRetry && !await markCandleCacheRetrySuccess({ market: item.market, code: item.code, timeframe, attempts: claimedRetry.attempts })) failures.push({ market: item.market, code: item.code, error: `${timeframe}: retry success marker not updated (stale claim or database error)` });
-            successCount += 1;
-          }
+          return { item, claimedRetry, response };
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -338,15 +361,14 @@ async function executeWarm(options: WarmOptions = {}) {
         failures.push(failure);
         try { failure.retryQueued = await recordCandleCacheFailure({ market: item.market, code: item.code, timeframe, expectedAttempts: claimedRetry?.attempts, error: message }); }
         catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
+        processedCount += 1;
+        inFlightCount = Math.max(0, inFlightCount - 1);
+        reportInstrumentProgress(item.code);
+        return null;
       }
-      processedCount += 1;
-      inFlightCount = Math.max(0, inFlightCount - 1);
-      const elapsedMs = Date.now() - progressStarted;
-      const fetchElapsedMs = Date.now() - (fetchSaveStartedAt ?? progressStarted);
-      options.onProgress?.({ stage: "fetch_save", phaseElapsedMs: fetchElapsedMs, processedCount, totalCount: instruments.length, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(fetchElapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
-    }
-    }
-    await Promise.all(Array.from({ length: Math.min(laneConcurrency[timeframe], Math.max(1, laneItems.length)) }, worker));
+      },
+      consume: async (entry) => saveFetchedItem(entry),
+    });
   }
   for (const timeframe of ["D", "W", "M"] as const) {
     if (dueTimeframes.includes(timeframe)) await runLane(timeframe);
