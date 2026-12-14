@@ -6,18 +6,18 @@
 
 - 발견일: 2026-12-14
 - 영역/API: `lib/us-daily-price-cache-warm.ts`, protected `GET /api/debug/daily-cache-status?market=US`, UUID `GET /api/public/daily-cache/refresh/status`
-- 문제와 사용자 영향: US 일봉 약 4,820종목 run의 underfilled planning이 이전 run에서 287.175초, run `487933`에서 553.335초였다. 최신 날짜 gap 1종목 및 실패 1건으로 해당 run이 PARTIAL이다.
-- 근본 원인 및 관측 한계: underfilled SQL은 종목별 35개 유효 봉 및 빈 raw payload 여부를 상관 하위쿼리로 검사한다. 현재 표와 인덱스의 실행계획은 확인되지 않아 세부 IO/scan 원인은 가설로 남는다. 단일 실패는 aggregate class OTHER지만 journal endpoint timeout으로 메시지를 복구하지 못했다.
-- 우선순위와 이유: 높음. run `487933`은 4,819/4,820 성공, failure 1, NAS date coverage 2,925/2,926; worker 2,609.8초, planning 559.556초였다.
-- 측정 근거: run `480185` 4,820 대상, 481,573봉, 7,282행 변경, 1,673.3초. `487933`은 4,820 대상, 481,561봉, 18,625행 변경, 2,609.8초. 변경 행 규모가 2.56배 달라 벽시계 차이를 직접 성능 회귀로 해석하지 않는다.
+- 문제와 사용자 영향: US 일봉 약 4,820종목 run의 underfilled planning이 run `480185`에서 287.175초, `487933`에서 553.335초, `488049`에서 645.204초였다. `487933`의 gap/failure는 다음 실행에서 모두 해소됐으나 planning 지연은 반복된다.
+- 근본 원인 및 관측 한계: underfilled SQL은 종목별 35개 유효 봉 및 빈 raw payload 여부를 상관 하위쿼리로 검사한다. 세부 IO/scan 원인을 확인할 운영 실행계획은 아직 없다. `487933`의 단일 실패는 aggregate `OTHER`이며 journal timeout으로 원문을 복구하지 못했다.
+- 우선순위와 이유: 높음. `488049`에서 데이터 정합성은 회복됐으나 반복 planning 비용만 10분 45초로 전체 32분 51초 run의 상당 부분을 차지했다.
+- 측정 근거: `480185`는 4,820 대상, 481,573봉, 7,282행 변경, 1,673.3초. `487933`은 4,819/4,820 success, 481,561봉, 18,625행 변경, 2,609.8초. `488049`은 4,623/4,820 due 종목 성공, failure 0, 462,300봉, 4,625행 변경, 1,971.9초. 두 최신 run의 처리 행 규모가 달라 전체 wall time을 직접 비교하지 않는다. `488049` AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 최신일 `20261214`.
 - 목표 및 수용 기준: 동일 대상/timeframe 및 비슷한 변경 행 수에서 30분 이내, 실패 0, NAS/NYS/AMS 최신일 coverage 각각 100%. underfilled scan은 계획/실행 비용이 확인된 뒤 기준보다 감소해야 한다.
-- 수정 범위: phaseElapsedMs progress, 보호 recent-run summary의 planning duration allowlist, public status 숫자 serializer를 구현해 배포했다. 쿼리·인덱스 미확인 개선은 별도 후속.
+- 수정 범위: phaseElapsedMs progress, 보호 recent-run summary의 planning duration allowlist, public status 숫자 serializer를 구현해 배포했다. 이번 반복 run으로 계측 효과는 확인했으며 쿼리·인덱스 실행계획 기반 최적화는 다음 조치.
 - 재발 자동 감지 방법: run `status`, failureCount, per-market latestDateCount, underfilledLookupDurationMs, p95 및 locks를 terminal까지 확인한다. `OTHER` 분류를 보호 진단에서 허용된 안전 class로 더 구체화한다.
 - 배포 후 비교할 지표: planning subphase duration, worker total duration, changed rows, fetch/save p50/p95, 실패/재시도 class, market latest-date coverage.
-- 상태: IMPROVING
+- 상태: BLOCKED ON QUERY PLAN
 - 개선 반영: commit `864f9248`, OCI Deploy `49211787464` 성공; health 200/status=ok, 적용 SHA 확인.
-- 후속 개선: terminal run은 4,819/4,820 성공·1 failure, NAS gap 1. error aggregate OTHER. 실패 원인과 재시도 결과를 좁히고 underfilled query 계획 기반 SQL/index 변경 후 동등 범위 재측정.
-- 남은 위험: failure 원문은 확인 불가, NAS gap 및 pending retry resolve 미확인. 계획 기반 쿼리 변경 전 인덱스 비용 및 쓰기 영향 확인 필요.
+- 후속 개선: `487933`의 PARTIAL은 run `488049`에서 recovery되어 4,623 due 성공·failure 0·전 시장 최신일 coverage 100%로 확인됐다. 다만 underfilled lookup은 645.204초로 반복됐다. 실패 분류는 보호 집계 `OTHER`로 남아 원인 미확정. 동일 worker SQL로 보호된 read-only EXPLAIN 경로를 추가하고 계획과 기존 인덱스 비용을 확인한 뒤 최적화한다.
+- 남은 위험: 매 실행 9–11분 planning 비용으로 30분 목표 미달 가능성이 높다. 실행계획 전에는 원인별 scan 비용·쓰기 부하를 알 수 없으며, 새 대형 인덱스는 여전히 보류한다.
 
 ### CI-2026-12-08-002 — 미국 일봉 전수 갱신 처리시간 단축
 

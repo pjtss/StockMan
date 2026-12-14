@@ -67,6 +67,14 @@
 - 배포: OCI Deploy `49211787464`에서 commit `864f92482db4500f324896567c497829c379d9d9` 활성화 성공. `/api/health` 200/status=ok, `/health-check`가 같은 SHA를 표시했고 양 US lock 해제를 확인했다. API 단계 계측은 다음 run에서 `phaseElapsedMs`를 반환한다.
 - 다음 개선: 보호된 진단의 오류 유형 요약을 강화해 `OTHER` 원인을 안전하게 좁히고, worker 미실행 시 underfilled SQL의 비실행 EXPLAIN을 확인한다. 부분 인덱스 추가는 계획 근거와 비용 확인 전 보류한다.
 
+## 2026-12-14 재측정: run 488049
+
+- 운영 인증 read-only 진단에서 run `488049`는 `SUCCESS`, 4,623/4,623 due 갱신 성공, 실패 0, 4,820 eligible, 462,300봉 처리 및 4,625행 변경으로 확인됐다. worker 1,971.9초, planning 651.163초, 그중 underfilled lookup 645.204초(99.1%)다.
+- AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 모두 `20261214` 최신일이며 `behindLatestCount=0`; refresh/worker lock은 모두 해제됐다. 487933의 NAS gap/failure는 해소됐지만 느린 underfilled planning은 재현됐다.
+- 동일 SQL의 운영 EXPLAIN은 현재 인증 진단 경로에 제공되지 않아 실제 IO/scan 원인은 여전히 미확정이다. 이번 조사는 `EXPLAIN ANALYZE`, 운영 DB 직접 접속, 인덱스 작성, worker refresh를 실행하지 않았다. 기존 공용 SQL builder를 이용하는 protected read-only `EXPLAIN (FORMAT JSON)` 계측을 별도 구현하고 ticker·SQL·오류 원문 비노출을 테스트한 후 계획 근거로 최적화한다.
+- 동일 timeframe·universe라도 changed row 규모가 다르므로 전체 wall time은 직접 개선율 비교에 사용하지 않는다. 수용 기준은 같은 범위와 유사한 변경량에서 30분 이내, failure 0, 전 거래소 최신일 coverage 100%, underfilled planning 시간 감소다.
+- run 이후 보호 진단의 양 lock 해제 및 `/api/health` HTTP 200을 확인했다. 기록 commit `09f2653a`의 OCI Deploy run `49214736181`와 적용 SHA 일치는 기존 배포 점검 결과를 따른다.
+
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
 - **1차 변경 및 운영 결과**: 기본 worker concurrency를 4에서 6으로 올렸으나, 첫 운영 수동 run `477260`은 00:44:34Z 시작 후 2시간 동안 완료되지 않아 02:45:01Z `FAILED/AUTOMATION_RUN_STALE`로 종료됐다. AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671의 2026-12-07 최신일 coverage는 확인했지만 completion summary의 종목 수·실패 수·stage p50/p95는 기록되지 않았다. 마지막 시장별 `latestFetchedAt`은 01:07:30–01:08:31Z였고, 원인 확인 전 기본 concurrency는 4로 되돌린다. retry lookup Map과 다음 실행용 fetch/save p50/p95 진단은 유지한다.

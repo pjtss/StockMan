@@ -33,6 +33,15 @@
 ### 커밋·푸시·배포
 - 상태: 완료. 전체 `npm run deploy:verify` 통과, commit `864f92482db4500f324896567c497829c379d9d9` push 및 OCI Deploy `49211787464` 성공. 운영 `/api/health` 200/status=ok, `/health-check` SHA 일치, 양 US lock 해제를 확인했다.
 
+### 후속 운영 관측: run 488049 및 planning 병목 재현
+- 확인 대상/범위: 사용자 수동 US D-only run `488049`의 인증된 read-only `/api/debug/daily-cache-status?market=US`, `/api/health`, `/health-check`를 조회했다. 운영 API 응답은 필요한 집계만 표시했으며 비밀값과 ticker는 출력하지 않았다. 로컬 `.env.local`의 DB는 localhost라 직접 운영 DB 접속 근거로 사용하지 않았다.
+- 결과/근거: run은 2026-12-14 04:47:13–05:20:05 UTC에 `SUCCESS`로 끝났다. 4,820개 eligible 중 4,623개 갱신 성공, failure 0, 462,300봉 처리, 4,625행 변경, worker 1,971.9초(32분 51.9초), planning 651.163초였다. underfilled lookup 645.204초(10분 45.2초)로 planning의 99.1%였다. fetch p50/p95 761/1,487ms, DB write p50/p95 127/1,411ms. AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 모두 최신일 `20261214`, behind 0이며 refresh/worker locks는 해제됐다.
+- 원인/영향: 앞 run `487933`의 underfilled lookup 553.335초에 이어 같은 planning 단계 지연이 반복됐다. 이력 검사 SQL 비용이 반복 병목인 사실은 정량 확인됐으나, EXPLAIN/IO 근거가 없어 인덱스 탐색·heap 접근 등 내부 실행 원인은 미확정이다. 이번 run은 30분 목표를 넘었으며 변경 행 수가 다른 run과 벽시계 개선율을 직접 비교하지 않는다.
+- 재발 자동 감지 및 후속: terminal run의 planning/underfilled duration, 변경 행, 실패·재시도, fetch/save p50/p95, 거래소별 최신일 coverage를 계속 집계한다. 기존 보호 진단에 EXPLAIN 전용 옵션이 없음을 확인했다. 다음 변경은 운영 worker SQL builder와 동일한 쿼리를 사용하는 보호 read-only `EXPLAIN (FORMAT JSON)` 경로 및 ticker/SQL/error 비노출 테스트를 설계하고, 계획 확인 뒤에만 쿼리·인덱스를 결정한다. 이번 조사에서는 `EXPLAIN ANALYZE`, 신규 대형 인덱스, 운영 refresh를 실행하지 않았다.
+- 운영/배포 상태: run terminal 후 refresh/worker locks 해제, `/api/health` HTTP 200 확인. 기록 commit `09f2653aaa434bd38cb7b81c351ae11636824c18`의 OCI Deploy run `49214736181` 성공 및 운영 SHA 일치는 배포 점검 결과로 확인됐다.
+- 이번 후속 문서 변경의 검증/보안: `npm run docs:check`, `git diff --check`, `npm run deploy:verify` 통과. 의존성 취약점 0, activation smoke, Vitest 323 files passed/1 skipped·1,933 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke 성공. 바뀐 데이터는 운영 요약 기록뿐이며 진단 API의 인증·응답/비밀 경계는 수정하지 않는다. 작업기록과 개선 백로그 변경 범위는 security-reviewed; 새 migration·webhook 변경은 없다.
+- 남은 위험: underfilled lookup 9–11분 지연이 반복돼 30분 성능 목표를 만족하지 못하는 run이 재현됐다. failure 0과 full coverage는 데이터 품질 회복을 뜻하지만 속도 목표 달성은 아니다. 계획 근거 없이 인덱스/SQL을 변경하면 저장 공간·쓰기 비용 위험이 있다.
+
 ## [2026-12-12] 공용 가격 감지 및 운영 webhook 구성 API
 
 ### 목표
