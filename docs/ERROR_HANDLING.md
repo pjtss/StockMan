@@ -1107,5 +1107,5 @@ npm test -- --run
 - **영향**: 실제 worker SQL·예약 실행은 영향받지 않았고, 운영자가 새 분리 profile을 사용해 배포 후 성능을 측정하는 경로만 실패했다.
 - **수정**: bounded sample CTE가 worker predicate에서 쓰는 분류/fingerprint 컬럼을 함께 투영하도록 수정한다. 종목표본 크기·정렬, READ ONLY transaction, 15초 statement timeout, ticker/raw SQL 비노출 allowlist를 보존한다.
 - **회귀 감지**: warm builder 테스트에서 sample CTE가 fingerprint 입력 컬럼을 포함하는지와 short-history/raw-payload 분기 의미가 유지되는지 검사한다. route profile 테스트 및 `npm run deploy:verify`도 실행한다.
-- **검증/운영 상태**: 오류는 운영에서 재현되어 root cause가 확인됐다. projection fix 뒤 targeted tests 39/39 및 전체 `npm run deploy:verify`(323 files passed/1 skipped; 1,943 tests passed/3 skipped, typecheck/build/standalone/Chrome smoke/audits 포함)가 통과했다. 배포 및 bounded profile 재시도는 pending이다.
-- **남은 위험**: 새 profile 경로가 배포돼 성공할 때까지 실제 25-stock post-fix query 비용은 미확인이다. 전체 D-only 성능은 동일 규모 run에서 별도 검증해야 한다.
+- **검증/운영 상태**: projection fix 뒤 targeted tests 39/39 및 전체 `npm run deploy:verify`(323 files passed/1 skipped; 1,943 tests passed/3 skipped, typecheck/build/standalone/Chrome smoke/audits 포함)가 통과했다. commit `c08b5c74125bdc8c034315f74fcf482b7ed5e8b2` OCI Deploy #1848 성공, `/api/health` 200/status=ok 및 live SHA 일치. 운영 empty-payload profile은 cold 11,622ms, 반복 warm 150.7ms로 24/25 매치; short-history 2,298ms, 0/25. 첫 호출이 cold cache였고 상태 테이블은 0행이라 상태 기반 반복 scan 절감은 다음 정상 D lane 후 검증한다.
+- **남은 위험**: bounded profile cold/warm 시간 변동이 크므로 표본 runtime으로 전체 개선을 추론하지 않는다. 전체 D-only 성능은 동일 규모 run에서 underfilled/total duration, 실패, 변경 행 및 거래소 coverage로 별도 검증해야 한다.
