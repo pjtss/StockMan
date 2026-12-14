@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validDailyCandlePredicate, validDailyCandleSql } from "./candle-sql-quality";
+import { validCandleDatePredicate, validDailyCandlePredicate, validDailyCandleSql } from "./candle-sql-quality";
 
 describe("daily candle SQL quality predicate", () => {
   it("qualifies the exact table alias before selecting recent rows", () => {
@@ -20,5 +20,13 @@ describe("daily candle SQL quality predicate", () => {
   it("rejects interpolated aliases outside the SQL identifier grammar", () => {
     expect(() => validDailyCandleSql("c; DROP TABLE daily_candles")).toThrow("INVALID_CANDLE_SQL_ALIAS");
     expect(() => validDailyCandlePredicate("c\" WHERE true --")).toThrow("INVALID_CANDLE_SQL_ALIAS");
+  });
+
+  it("exposes the same calendar validity expression used by the full quality predicate", () => {
+    const datePredicate = validCandleDatePredicate("c");
+    expect(datePredicate).toContain("CASE WHEN c.candle_date ~ '^[0-9]{8}$' THEN");
+    expect(datePredicate).toContain("substring(c.candle_date, 7, 2)::integer BETWEEN 1 AND CASE");
+    expect(validDailyCandlePredicate("c")).toContain(datePredicate);
+    expect(() => validCandleDatePredicate("c; DROP TABLE candles")).toThrow("INVALID_CANDLE_SQL_ALIAS");
   });
 });

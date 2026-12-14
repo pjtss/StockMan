@@ -5,7 +5,7 @@ import { getPool } from "@/lib/db";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isDailyCandleAutomationEnabled } from "@/lib/us-daily-global-gate";
 import { isWithinSchedule } from "@/lib/schedule-time";
-import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { validCandleDatePredicate, validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL, US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER } from "@/lib/us-depositary-receipt-classification";
 import { loadFeatureDiscordDebugWebhook } from "@/lib/discord-config";
 import { fetchKrDailyPrice } from "@/lib/kis-kr-daily-price";
@@ -156,6 +156,9 @@ export async function GET(request: Request) {
       { stage: "timeframe_only", predicate: "c.timeframe = 'D'" },
       { stage: "date_format", predicate: "c.timeframe = 'D' AND c.candle_date ~ '^[0-9]{8}$'" },
       { stage: "basic_numeric", predicate: "c.timeframe = 'D' AND c.open > 0 AND c.high > 0 AND c.low > 0 AND c.close > 0 AND c.volume >= 0" },
+      { stage: "calendar_valid", predicate: `c.timeframe = 'D' AND ${validCandleDatePredicate("c")}` },
+      { stage: "finite_numeric", predicate: `c.timeframe = 'D' AND c.open > 0 AND c.high > 0 AND c.low > 0 AND c.close > 0 AND c.volume >= 0 AND c.open < 'Infinity'::numeric AND c.high < 'Infinity'::numeric AND c.low < 'Infinity'::numeric AND c.close < 'Infinity'::numeric AND c.volume < 'Infinity'::numeric` },
+      { stage: "ohlc_consistency", predicate: "c.timeframe = 'D' AND c.high >= GREATEST(c.open, c.low, c.close) AND c.low <= LEAST(c.open, c.high, c.close)" },
       { stage: "full_valid", predicate: `c.timeframe = 'D' AND ${validDailyCandleSql("c")}` },
     ] as const;
     try {
