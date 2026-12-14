@@ -14,27 +14,31 @@
 - grouped candidate query에 V190 eligibility fingerprint join을 추가해 worker의 empty-payload suppression semantics와 일치시켰다.
 - 동일 25종목 deterministic universe에서 grouped candidate의 aggregate query를 비교하는 protected `underfilledSampleCandidate=grouped` diagnostic을 추가했다. 기존 15초 statement timeout/read-only transaction/ticker-hidden output을 유지하며 worker SQL 자체는 바꾸지 않았다.
 - 관련 builder/route 회귀 테스트와 운영 진단·개선 문서를 갱신했다.
+- 후속 코드 검토에서 종목별 `saveUsDailyCandles`가 보통주 적격성 SELECT를 별도 왕복한 뒤 candle upsert를 실행하는 것을 확인했다. 적격성 조건을 candle `INSERT ... SELECT`의 official master join으로 결합해 종목당 DB 왕복 한 번을 줄였고, `enabled`, `COMMON_STOCK` 및 ETF/워런트/파생/DR/레버리지/인버스 배제 조건은 NULL fail-closed semantics 그대로 유지했다. `fetched_at = NOW()`와 최신 캔들 강제 upsert 및 변경 행 판정도 유지한다. 이 변경의 운영 속도 이득은 아직 측정 전이다.
 
 ### 보안 검토
 - 진단은 기존 `CRON_SECRET` 보호 GET 아래에 있다. EXPLAIN ANALYZE는 최대 25종목 표본과 15초 transaction-local timeout으로 제한하고 `BEGIN READ ONLY` 안에서 실행한다. 응답은 node type, relation/index allowlist, row/loop/buffer/duration 숫자로 제한하며 ticker, SQL, predicate, 원문 오류는 출력하지 않는다. production worker query, concurrency, index 및 public API 표면은 변경하지 않았다.
+- candle write는 값 바인딩 JSONB recordset을 사용하며 SQL 식별자와 적격성 조건은 코드에 고정했다. 공식 종목 master 일치와 활성 보통주·비보통주 제외 검사는 INSERT 시점에 수행하므로 저장 직전 적격성 조회를 없애면서 처리 기준을 완화하지 않는다.
 
 ### 검증
 - targeted warm/debug route tests 41/41, typecheck, `git diff --check` 통과.
 - 최초 `npm run docs:check`는 새 날짜 항목이 프로젝트 delivery-log 계약의 표준 절을 누락해 실패했다. 계약에 맞게 항목을 보완했고 재실행은 통과했다(36 entry points, V190 migration 확인). 전체 `npm run deploy:verify` 및 deploy는 아직 미실행이다.
 - 최종 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,945 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. Deploy OCI #1850 성공, live SHA가 `e424c976c14ea7d23a4daf95b3bd396f418a33f0`와 일치하며 health `ok`임을 확인했다.
+- 로그 보정 PR #5가 merge commit `829fe92cba19a7a27d2af3f10b0df889fad7690f`로 병합됐고 Deploy OCI #1851 성공을 확인했다. 운영 `/api/health`는 `ok`이며 직전 D-only run은 `489304`로 failure 0, locks 해제 상태다.
+- write eligibility check 병합 후 targeted daily-cache tests 18/18, 전체 Vitest 323 files passed/1 skipped·1,946 tests passed/3 skipped, typecheck, `git diff --check` 및 전체 `npm run deploy:verify` 통과. verify에는 dependency audit 0 vulnerabilities, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke가 포함된다.
 
 ### 다음 개선
-- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이며, 추가 개선은 state-table 적중률과 fetch/DB-write 지표를 먼저 분해해 진행한다. 현재 full-universe 기준 30분 이내 목표는 미충족이다. 후속 full run에서 due/변경량이 비교 가능한지 확인하고, underfilled lookup 60초 이내 및 failure 0/coverage 완전성을 자동 비교한다.
+- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이다. write 쿼리 병합은 종목당 eligibility 왕복 제거만으로 production worker query를 바꾸지 않고, 배포 후 dbWrite p50/p95와 처리량을 비교한다. 현재 full-universe 기준 30분 이내 목표는 미충족이다. 후속 full run에서 due/변경량이 비교 가능한지 확인하고, underfilled lookup 60초 이내 및 failure 0/coverage 완전성을 자동 비교한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-15-001
 - 성과 판정: PARTIAL
 - 근거: state 적재 후 planning/underfilled는 run `489098`의 957.949/943.467초에서 `489304`의 66.430/53.215초로 감소했다. 하지만 489304 전체는 2,170.311초로 30분 목표를 넘었다. grouped 후보는 bounded 실측에서 correlated보다 느려 적용하지 않았다. run 간 due/변경량이 달라 total runtime 개선율은 주장하지 않는다.
 - 재발 자동 감지: builder/route test가 both query semantics, 25-symbol cap, READ ONLY/15s timeout을 검증한다. 운영 full run은 underfilled/total duration, failures, changed rows 및 market coverage를 비교한다.
-- 남은 위험: 489304는 universe 전체가 아닌 3,946 due 종목 실행이라 4,820종목 전체의 목표 달성을 입증하지 않는다. fetch 및 DB write aggregate duration sums는 wall time보다 크고 병렬 구간이므로 병목 분리를 위해 per-phase/per-symbol 분포 추가가 필요하다. bounded sample은 전체 실행 성능을 증명하지 않는다.
+- 남은 위험: 489304는 universe 전체가 아닌 3,946 due 종목 실행이라 4,820종목 전체의 목표 달성을 입증하지 않는다. fetch 및 DB write aggregate duration sums는 wall time보다 크고 병렬 구간이므로 병목 분리를 위해 per-phase/per-symbol 분포 추가가 필요하다. query 병합의 실제 latency 이득, DB load 및 malformed/ineligible stock 차단은 배포 후 운용 지표와 테스트로 계속 검증한다. bounded sample은 전체 실행 성능을 증명하지 않는다.
 
 ### 커밋·푸시·배포
-- 상태: 완료 (커밋 `e424c976c14ea7d23a4daf95b3bd396f418a33f0`, OCI push 및 Deploy #1850 성공, live SHA/health 확인)
+- 상태: 미완료 (로그 보정 PR #5 merge commit `829fe92cba19a7a27d2af3f10b0df889fad7690f`, Deploy #1851 성공·운영 health `ok`; 후속 write 최적화 전체 검증은 통과했으며 커밋·배포 및 production latency A/B 확인 대기)
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 

@@ -65,7 +65,7 @@ describe("KIS candle history persistence", () => {
       .mockResolvedValueOnce([{ candleDate: oldest.date }])
       .mockResolvedValueOnce([{ candleDate: oldest.date }])
       .mockResolvedValueOnce([]);
-    const execute = vi.fn();
+    const execute = vi.fn().mockResolvedValue({ rows: candles.slice(1).map((candle) => ({ candle_date: candle.date })) });
     const txSelect = vi.fn(() => ({ from: () => ({ where }) }));
     const tx = {
       insert: () => ({ values, onConflictDoUpdate, returning: async () => candles.slice(1).map((candle) => ({ candleDate: candle.date })) }),
@@ -84,12 +84,23 @@ describe("KIS candle history persistence", () => {
       const executeStart = execute.mock.calls.length;
       expect(await save(timeframe)).toBe(25);
       expect(onRowsWritten).toHaveBeenLastCalledWith(24);
-      expect(values).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ candleDate: oldest.date, timeframe, source: "KIS" })]));
-      expect(values.mock.lastCall?.[0]).toHaveLength(25);
-      const condition = new PgDialect().sqlToQuery(onConflictDoUpdate.mock.lastCall?.[0].setWhere);
-      expect(condition.sql).toContain("IS DISTINCT FROM ROW");
-      expect(condition.params).toEqual([candles.at(-1)!.date]);
+      if (market === "KR") {
+        expect(values).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ candleDate: oldest.date, timeframe, source: "KIS" })]));
+        expect(values.mock.lastCall?.[0]).toHaveLength(25);
+        const condition = new PgDialect().sqlToQuery(onConflictDoUpdate.mock.lastCall?.[0].setWhere);
+        expect(condition.sql).toContain("IS DISTINCT FROM ROW");
+        expect(condition.params).toEqual([candles.at(-1)!.date]);
+      }
       const timeframeStatements = execute.mock.calls.slice(executeStart).map(([statement]) => new PgDialect().sqlToQuery(statement).sql);
+      if (market === "US") {
+        expect(timeframeStatements[0]).toContain("jsonb_to_recordset");
+        expect(timeframeStatements[0]).toContain("FROM us_common_stock_universe u");
+        for (const flag of ["u.enabled = true", "u.instrument_type = 'COMMON_STOCK'", "u.is_etf = false", "u.is_warrant = false", "u.is_derivative = false", "u.is_dr = false", "u.is_leveraged = false", "u.is_inverse = false"]) {
+          expect(timeframeStatements[0]).toContain(flag);
+        }
+        expect(timeframeStatements[0]).toContain("fetched_at = NOW()");
+        expect(timeframeStatements[0]).toContain("IS DISTINCT FROM ROW");
+      }
       if (timeframe === "D") {
         expect(timeframeStatements.some((statement) => statement.includes("recent_daily_candles"))).toBe(true);
         expect(timeframeStatements.some((statement) => statement.includes("public_daily_export_candle_summaries"))).toBe(true);
@@ -107,11 +118,12 @@ describe("KIS candle history persistence", () => {
       date: `202611${String(index + 1).padStart(2, "0")}`,
       open: 100, high: 110, low: 90, close: 105, volume: 1000,
     }));
-    const onConflictDoUpdate = vi.fn().mockReturnValue({ returning: async () => candles.slice(0, 2).map(({ date }) => ({ candleDate: date })) });
     const txSelect = vi.fn();
-    const tx = { insert: () => ({ values: () => ({ onConflictDoUpdate }) }), execute: vi.fn(), select: txSelect };
+    const execute = vi.fn().mockResolvedValue({ rows: candles.slice(0, 2).map(({ date }) => ({ candle_date: date })) });
+    const tx = { execute, select: txSelect };
+    const select = vi.fn(() => ({ from: () => ({ where: () => ({ limit: async () => [{ code: "AAPL" }] }) }) }));
     vi.mocked(getDb).mockReturnValue({
-      select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ code: "AAPL" }] }) }) }),
+      select,
       transaction: async (run: (transaction: typeof tx) => unknown) => run(tx),
     } as unknown as ReturnType<typeof getDb>);
 
@@ -119,6 +131,26 @@ describe("KIS candle history persistence", () => {
 
     expect(saved).toBe(candles.length);
     expect(txSelect).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+    const insertQuery = new PgDialect().sqlToQuery(execute.mock.calls[0][0]);
+    expect(insertQuery.sql).toContain("FROM us_common_stock_universe u");
+    expect(insertQuery.params).toContain("NAS");
+    expect(insertQuery.params).toContain("AAPL");
+  });
+
+  it("fails closed when the official US common-stock master rejects the symbol", async () => {
+    const candle = { date: "20261111", open: 100, high: 110, low: 90, close: 105, volume: 1000 };
+    const execute = vi.fn().mockResolvedValue({ rows: [] });
+    const select = vi.fn();
+    const tx = { execute, select: vi.fn() };
+    vi.mocked(getDb).mockReturnValue({
+      select,
+      transaction: async (run: (transaction: typeof tx) => unknown) => run(tx),
+    } as unknown as ReturnType<typeof getDb>);
+
+    expect(await saveUsDailyCandles("NAS", "AAPL", [candle], "D")).toBe(0);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(select).not.toHaveBeenCalled();
   });
 
   it("preserves KIS weekly rows during projection and cleanup", async () => {

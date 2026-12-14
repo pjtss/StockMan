@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, getPool } from "@/lib/db";
-import { usCommonStockUniverse, usInstrumentUniverseCandles } from "@/lib/schema";
+import { usInstrumentUniverseCandles } from "@/lib/schema";
 import type { UsDailyCandle } from "@/lib/kis-us-daily-price";
 import { fetchUsDailyPrice, type UsDailyPriceResponse } from "@/lib/kis-us-daily-price";
 import { loadRemoteDailyCandlesBulk } from "@/lib/remote-daily-candle-cache";
@@ -145,19 +145,6 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
   timeframe = normalizeTimeframe(timeframe);
   const db = getDb();
   if (!db || candles.length === 0) return 0;
-  const eligible = await db.select({ code: usCommonStockUniverse.code }).from(usCommonStockUniverse).where(and(
-    eq(usCommonStockUniverse.market, market),
-    eq(usCommonStockUniverse.code, code),
-    eq(usCommonStockUniverse.enabled, true),
-    eq(usCommonStockUniverse.instrumentType, "COMMON_STOCK"),
-    eq(usCommonStockUniverse.isEtf, false),
-    eq(usCommonStockUniverse.isWarrant, false),
-    eq(usCommonStockUniverse.isDerivative, false),
-    eq(usCommonStockUniverse.isDr, false),
-    eq(usCommonStockUniverse.isLeveraged, false),
-    eq(usCommonStockUniverse.isInverse, false),
-  )).limit(1);
-  if (eligible.length === 0) return 0;
   const byDate = new Map<string, UsDailyCandle>();
   for (const candle of candles) {
     const date = String(candle.date ?? "");
@@ -173,12 +160,61 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
   if (validCandles.length === 0) return 0;
   const periodEndDate = timeframe === "D" ? null : sql`excluded.candle_date`;
   const savedCandleCount = await db.transaction(async (tx) => {
-    const savedRows = await tx.insert(usInstrumentUniverseCandles).values(validCandles.map((candle) => ({ market, code, timeframe, candleDate: candle.date, periodEndDate: timeframe === "D" ? null : candle.date, candleTime: null, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume, priceSign: candle.priceSign ?? null, priceDiff: candle.priceDiff ?? null, changeRate: candle.changeRate ?? null, tradingValue: candle.tradingValue ?? null, rawPayload: JSON.stringify(candle.raw ?? {}), source: "KIS" }))).onConflictDoUpdate({ target: [usInstrumentUniverseCandles.market, usInstrumentUniverseCandles.code, usInstrumentUniverseCandles.timeframe, usInstrumentUniverseCandles.candleDate], set: { periodEndDate, open: sql`excluded.open`, high: sql`excluded.high`, low: sql`excluded.low`, close: sql`excluded.close`, volume: sql`excluded.volume`, priceSign: sql`excluded.price_sign`, priceDiff: sql`excluded.price_diff`, changeRate: sql`excluded.change_rate`, tradingValue: sql`excluded.trading_value`, rawPayload: sql`excluded.raw_payload`, source: sql`excluded.source`, fetchedAt: new Date() },
-      // Refresh the newest observation timestamp and only rewrite changed history.
-      setWhere: sql`${usInstrumentUniverseCandles.candleDate} = ${validCandles.at(-1)!.date} OR
-        ROW(${usInstrumentUniverseCandles.open}, ${usInstrumentUniverseCandles.high}, ${usInstrumentUniverseCandles.low}, ${usInstrumentUniverseCandles.close}, ${usInstrumentUniverseCandles.volume}, ${usInstrumentUniverseCandles.tradingValue}, ${usInstrumentUniverseCandles.rawPayload}, ${usInstrumentUniverseCandles.source}, ${usInstrumentUniverseCandles.periodEndDate}, ${usInstrumentUniverseCandles.priceSign}, ${usInstrumentUniverseCandles.priceDiff}, ${usInstrumentUniverseCandles.changeRate})
-        IS DISTINCT FROM ROW(excluded.open, excluded.high, excluded.low, excluded.close, excluded.volume, excluded.trading_value, excluded.raw_payload, excluded.source, excluded.period_end_date, excluded.price_sign, excluded.price_diff, excluded.change_rate)`,
-    }).returning({ candleDate: usInstrumentUniverseCandles.candleDate });
+    // Check the official master inside the INSERT to keep eligibility current
+    // while avoiding a separate per-symbol database round trip.
+    const incoming = validCandles.map((candle) => ({
+      candle_date: candle.date,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close,
+      volume: candle.volume,
+      price_sign: candle.priceSign ?? null,
+      price_diff: candle.priceDiff ?? null,
+      change_rate: candle.changeRate ?? null,
+      trading_value: candle.tradingValue ?? null,
+      raw_payload: JSON.stringify(candle.raw ?? {}),
+    }));
+    const insertResult = await tx.execute(sql`WITH incoming AS (
+      SELECT * FROM jsonb_to_recordset(${JSON.stringify(incoming)}::jsonb) AS payload_candles(
+        candle_date text, open double precision, high double precision, low double precision,
+        close double precision, volume double precision, price_sign text, price_diff double precision,
+        change_rate double precision, trading_value double precision, raw_payload text
+      )
+    ), eligible AS (
+      SELECT 1 FROM us_common_stock_universe u
+       WHERE u.market = ${market} AND u.code = ${code} AND u.enabled = true
+         AND u.instrument_type = 'COMMON_STOCK' AND u.is_etf = false AND u.is_warrant = false
+         AND u.is_derivative = false AND u.is_dr = false AND u.is_leveraged = false AND u.is_inverse = false
+    )
+    INSERT INTO us_instrument_universe_candles
+      (market, code, timeframe, candle_date, period_end_date, candle_time,
+       open, high, low, close, volume, price_sign, price_diff, change_rate, trading_value, raw_payload, source)
+    SELECT ${market}, ${code}, ${timeframe}, incoming.candle_date,
+           CASE WHEN ${timeframe} = 'D' THEN NULL ELSE incoming.candle_date END,
+           NULL, incoming.open, incoming.high, incoming.low, incoming.close, incoming.volume,
+           incoming.price_sign, incoming.price_diff, incoming.change_rate, incoming.trading_value,
+           incoming.raw_payload, 'KIS'
+      FROM incoming CROSS JOIN eligible
+    ON CONFLICT (market, code, timeframe, candle_date) DO UPDATE SET
+      period_end_date = ${periodEndDate}, open = excluded.open, high = excluded.high,
+      low = excluded.low, close = excluded.close, volume = excluded.volume,
+      price_sign = excluded.price_sign, price_diff = excluded.price_diff,
+      change_rate = excluded.change_rate, trading_value = excluded.trading_value,
+      raw_payload = excluded.raw_payload, source = excluded.source, fetched_at = NOW()
+    WHERE us_instrument_universe_candles.candle_date = ${validCandles.at(-1)!.date} OR
+      ROW(us_instrument_universe_candles.open, us_instrument_universe_candles.high,
+          us_instrument_universe_candles.low, us_instrument_universe_candles.close,
+          us_instrument_universe_candles.volume, us_instrument_universe_candles.trading_value,
+          us_instrument_universe_candles.raw_payload, us_instrument_universe_candles.source,
+          us_instrument_universe_candles.period_end_date, us_instrument_universe_candles.price_sign,
+          us_instrument_universe_candles.price_diff, us_instrument_universe_candles.change_rate)
+      IS DISTINCT FROM ROW(excluded.open, excluded.high, excluded.low, excluded.close, excluded.volume,
+          excluded.trading_value, excluded.raw_payload, excluded.source, excluded.period_end_date,
+          excluded.price_sign, excluded.price_diff, excluded.change_rate)
+    RETURNING candle_date`);
+    const savedRows = (insertResult as { rows?: Array<Record<string, unknown>> }).rows ?? [];
+    if (savedRows.length === 0) return 0;
     // PostgreSQL locks a conflicting row even when the ON CONFLICT DO UPDATE
     // WHERE condition is false. Such an unchanged row is intentionally absent
     // from RETURNING, so this upsert itself proves it exists; a follow-up SELECT
@@ -197,6 +233,7 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
     }
     return savedRows.length;
   });
+  if (savedCandleCount === 0) return 0;
   memoryCache.delete(cacheKeyFor(market, code, timeframe));
   options.onRowsWritten?.(savedCandleCount);
   return validCandles.length;
