@@ -330,8 +330,8 @@ export async function GET(request: Request) {
       const timeframeFrequencyResult = await pool.query<{ timeframe: string; frequency: number }>(`SELECT values_by_frequency.value::text AS timeframe,
                    values_by_frequency.frequency::float8 AS frequency
               FROM pg_stats s
-              CROSS JOIN LATERAL unnest(s.most_common_vals::text[]) WITH ORDINALITY AS values_by_frequency(value, ord)
-              JOIN LATERAL unnest(s.most_common_freqs::float8[]) WITH ORDINALITY AS frequencies(frequency, ord)
+              CROSS JOIN LATERAL unnest(s.most_common_vals::text::text[]) WITH ORDINALITY AS values_by_frequency(value, ord)
+              JOIN LATERAL unnest(s.most_common_freqs::text::float8[]) WITH ORDINALITY AS frequencies(frequency, ord)
                 USING (ord)
              WHERE s.schemaname = 'public' AND s.tablename = $1 AND s.attname = 'timeframe'
              ORDER BY values_by_frequency.ord`, [candleTable]);

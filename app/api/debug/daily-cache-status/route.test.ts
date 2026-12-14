@@ -198,8 +198,8 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[2]?.[0]).toContain("s.attname::text = ANY($2::text[])");
     expect(JSON.stringify(body)).not.toMatch(/most_common_vals|histogram_bounds|PRIVATE_TICKER/);
     expect(mocks.query.mock.calls[3]?.[0]).toContain("most_common_freqs");
-    expect(mocks.query.mock.calls[3]?.[0]).toContain("s.most_common_vals::text[]");
-    expect(mocks.query.mock.calls[3]?.[0]).toContain("s.most_common_freqs::float8[]");
+    expect(mocks.query.mock.calls[3]?.[0]).toContain("s.most_common_vals::text::text[]");
+    expect(mocks.query.mock.calls[3]?.[0]).toContain("s.most_common_freqs::text::float8[]");
     expect(mocks.query.mock.calls[3]?.[1]).toEqual(["us_instrument_universe_candles"]);
     expect(mocks.query.mock.calls[4]?.[0]).toContain("to_regclass('pg_stat_statements')");
     expect(mocks.query.mock.calls.map(([sql]) => sql).join("\n")).not.toMatch(/INSERT|UPDATE|DELETE|CREATE|DROP/i);
