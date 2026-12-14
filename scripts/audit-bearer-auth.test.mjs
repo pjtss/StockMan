@@ -17,11 +17,13 @@ describe("Bearer parser source audit", () => {
   it("requires cron authentication on internal write and refresh actions", () => {
     expect(findRequiredCronRoutesMissingAuthentication([
       { file: "cron/health-probe-snapshot/route.ts", content: "export async function POST() {}" },
+      { file: "cron/us-minute-obv-adl/route.ts", content: "export async function POST() {}" },
       { file: "cron/us-obv-divergence-snapshot/route.ts", content: "export async function POST() {}" },
       { file: "cron/health-probe-snapshot/route.ts", content: "if (isCronRequestAuthorized(request)) {}" },
+      { file: "cron/us-minute-obv-adl/route.ts", content: "if (isCronRequestAuthorized(request)) {}" },
       { file: "cron/us-daily-cache/route.ts", content: "export async function POST() {}" },
       { file: "public/data/route.ts", content: "export async function GET() {}" },
-    ])).toEqual(["cron/health-probe-snapshot/route.ts", "cron/us-obv-divergence-snapshot/route.ts"]);
+    ])).toEqual(["cron/health-probe-snapshot/route.ts", "cron/us-minute-obv-adl/route.ts", "cron/us-obv-divergence-snapshot/route.ts"]);
   });
 
   it("requires authentication in internal debug endpoints", () => {

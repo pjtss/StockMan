@@ -12,6 +12,7 @@ export function findDoubleEscapedBearerParsers(files) {
 
 const REQUIRED_CRON_AUTH_ROUTES = new Set([
   "health-probe-snapshot/route.ts",
+  "us-minute-obv-adl/route.ts",
   "us-obv-divergence-snapshot/route.ts",
 ]);
 

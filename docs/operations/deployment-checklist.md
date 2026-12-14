@@ -43,6 +43,7 @@
 - [ ] GitHub Actions `Deploy OCI` 성공 확인
 - [ ] 운영 health endpoint와 핵심 변경 경로 확인
 - [ ] `stockman-rss.timer`가 active이며 `stockman-rss.service` 최근 실행과 `market-rss` 자동화 run이 갱신됐는지 확인
+- [ ] 분당 feature scheduler 변경 시 관련 전용 timer가 active이고, systemd journal의 시작 주기·실행시간·safe success/failure metrics가 feature interval 및 timeout 안에 있는지 확인
 - [ ] Flyway 적용 버전 확인
 - [ ] `/api/health`가 200/status=ok이며 `missingOperationalTables`, `missingOperationalViews`, `missingOperationalColumns`, `operationalColumnShapeIssues`, `operationalPrimaryKeyIssues`, `operationalIndexIssues`가 비어 있는지 확인
 - [ ] KIS rate-limit event schema 변경 배포 시 인증된 `/api/admin/kis-rate-limits`가 200/ok로 응답하는지 확인
