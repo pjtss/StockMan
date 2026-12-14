@@ -20,6 +20,7 @@
 - `npx vitest run lib/server-journal.test.ts app/api/debug/daily-cache-status/route.test.ts`: 2 files/40 tests 통과.
 - `npm run docs:check`: 첫 실행은 새 DEVELOPMENT_LOG 항목의 필수 `근거:` 키와 정규화된 배포 상태 누락으로 실패했다. 문서 checker contract에 맞춰 보완한 뒤 재실행 통과.
 - `npm run deploy:verify`: 통과 — dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/scope/KIS/auth/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/mobile smoke, Vitest 325 files/1,956 tests 통과·3 skipped, Node test 1 통과, typecheck 완료.
+- PR #16 배포 workflow `49411514934` 성공. 운영 `/api/health` HTTP 200/status `ok`/273ms, `/health-check` SHA `eed33452094d028d662c3336145be77888dfae5b` 일치.
 
 ### 다음 개선
 - 다음 미국 활성 window 후 protected journal-only GET으로 시작 간격, duration, failure counts, fetch p50/p95를 수집하고, 실제 지배 원인을 근거로 성능/오류를 개선한다.
@@ -33,7 +34,7 @@
 - 남은 위험: 이 세션에 운영 CRON_SECRET/SSH가 없어서 live journal의 실제 존재 및 cadence는 아직 미측정이다. 상세 failure category와 KIS load는 다음 활성 window 확인이 필요하다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 — 구현 및 전체 검증/배포 전.
+- 배포 상태: 완료 — PR #16, code commit `071892c2b492f0db500e1b370c928b03e6c5a501`, merge/deployed SHA `eed33452094d028d662c3336145be77888dfae5b`, OCI run `49411514934` 성공. live detailed journal은 이 세션에 CRON_SECRET/SSH가 없어 아직 조회하지 못했으며 다음 활성 window 확인 필요.
 
 ## [2026-12-15] 미국 1분 OBV/ADL 스케줄 주기와 cron 인증 수정
 
