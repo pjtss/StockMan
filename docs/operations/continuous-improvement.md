@@ -60,8 +60,8 @@
 - 발견: US warm worker의 각 제한된 worker가 KIS fetch 뒤 해당 ticker의 DB save를 기다린 다음 다음 fetch를 시작해 두 단계의 latency가 겹치지 않았다.
 - 변경: 제한된 producer/consumer pipeline으로 시세 fetch와 candle 저장을 overlap한다. 각 stage의 동시성은 기존 timeframe concurrency 이하, queue capacity는 동일 concurrency 이하로 제한한다. default 4에서 fetch 최대 4, DB save 최대 4, queued results 최대 4다. retry/status/progress 및 저장 semantics는 유지한다.
 - 자동 검증: `lib/bounded-producer-consumer.test.ts`가 producer/consumer concurrency, queue cap, 모든 result drain 및 producer의 null skip을 확인한다. 전체 API 표면과 DB schema에는 변경이 없다.
-- 성과 상태: 아직 운영 배포 전이므로 속도 개선 주장은 하지 않는다. 동등한 D-only all-due workload에서 wall duration, fetch/save p50/p95, failure/retry, DB connection 오류, changed rows와 AMS/NAS/NYS coverage를 대조한다.
-- 남은 위험: 동시에 진행 중인 KIS와 DB 작업이 합쳐져 process total I/O가 기존보다 높아질 수 있다. upstream rate limit/retry 및 DB pool timeout을 살피고 성능·정합성 기준을 모두 충족하기 전까지 성과는 PARTIAL이다.
+- 성과 상태: PR #8 merge `7737743b5e9535e34980478777cd9f12dd074d63`, Deploy OCI #1854 적용 후 run `489660`에서 4,820/4,820 success, failure 0, 481,661 candles, 10,948 changed rows, 1,649.686초(27:29.7), concurrency 4를 기록했다. planning 12.184초, fetch p50/p95 975/2,208ms, DB write p50/p95 575/3,611ms, followups 9.702초; AMS/NAS/NYS 최신일 `20261214` coverage 100%, gap 0, locks 해제, `/api/health=ok`였다. 30분/무실패/coverage 기준은 한 번 충족했다. run `489098`과 universe·처리봉은 같지만 changed rows와 planning path가 달라 통제 A/B가 아니며 pipeline 인과효과로 일반화하지 않는다. 같은 규모 반복 run으로 재현성을 확인한다.
+- 남은 위험: 30분 기준은 1회 충족했으며 pipeline 단독 인과효과는 분리되지 않았다. DB write p95 3,611ms와 KIS rate limit/retry, DB pool timeout을 다음 동등 규모 실행에서 확인한다.
 
 ```text
 운영 지표 수집 → 이상·반복 패턴 탐지 → 개선 과제 등록 → 영향·우선순위 평가

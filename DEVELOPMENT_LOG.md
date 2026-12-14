@@ -19,7 +19,7 @@
 - 동일 25종목 deterministic universe에서 grouped candidate의 aggregate query를 비교하는 protected `underfilledSampleCandidate=grouped` diagnostic을 추가했다. 기존 15초 statement timeout/read-only transaction/ticker-hidden output을 유지하며 worker SQL 자체는 바꾸지 않았다.
 - 관련 builder/route 회귀 테스트와 운영 진단·개선 문서를 갱신했다.
 - 후속 코드 검토에서 종목별 `saveUsDailyCandles`가 보통주 적격성 SELECT를 별도 왕복한 뒤 candle upsert를 실행하는 것을 확인했다. 적격성 조건을 candle `INSERT ... SELECT`의 official master join으로 결합해 종목당 DB 왕복 한 번을 줄였고, `enabled`, `COMMON_STOCK` 및 ETF/워런트/파생/DR/레버리지/인버스 배제 조건은 NULL fail-closed semantics 그대로 유지했다. `fetched_at = NOW()`와 최신 캔들 강제 upsert 및 변경 행 판정도 유지한다. 이 변경의 운영 속도 이득은 아직 측정 전이다.
-- 종목마다 KIS fetch 완료 후 DB save를 await하던 직렬 임계 경로를 확인했다. `lib/bounded-producer-consumer.ts`를 추가해 fetch producer와 save consumer를 각각 기존 timeframe concurrency 이내로 유지하고 queue 상한에 backpressure를 적용한다. 기본 concurrency 4에서는 KIS fetch 최대 4, candle save 최대 4, 대기 payload 최대 4다. 종목별 retry 기록, 성공/실패/저장 집계 및 progress를 유지한다. producer/consumer 오류 시 대기자를 깨우고 rejection하는 경로도 테스트하며, 벽시계 개선은 아직 미확인이다.
+- 종목마다 KIS fetch 완료 후 DB save를 await하던 직렬 임계 경로를 확인했다. `lib/bounded-producer-consumer.ts`를 추가해 fetch producer와 save consumer를 각각 기존 timeframe concurrency 이내로 유지하고 queue 상한에 backpressure를 적용한다. 기본 concurrency 4에서는 KIS fetch 최대 4, candle save 최대 4, 대기 payload 최대 4다. 종목별 retry 기록, 성공/실패/저장 집계 및 progress를 유지한다. producer/consumer 오류 시 대기자를 깨우고 rejection하는 경로도 테스트하며, 운영 배포 후 run `489660`에서 전체 4,820 due, failure 0, 10,948 changed rows 기준 1,649.686초(27:29.7)를 기록해 수용 기준을 한 차례 충족했다. planning 경로와 변경 행 규모가 달라 pipeline 단독 인과효과는 미확정이며 반복 관찰한다.
 
 ### 보안 검토
 - 진단은 기존 `CRON_SECRET` 보호 GET 아래에 있다. EXPLAIN ANALYZE는 최대 25종목 표본과 15초 transaction-local timeout으로 제한하고 `BEGIN READ ONLY` 안에서 실행한다. 응답은 node type, relation/index allowlist, row/loop/buffer/duration 숫자로 제한하며 ticker, SQL, predicate, 원문 오류는 출력하지 않는다. 이번 변경의 US worker concurrency는 기존 timeframe limit 이하로 유지하고 queue를 같은 크기로 제한했으며 새 API route나 인증 경계는 추가하지 않았다.
@@ -27,24 +27,26 @@
 
 ### 검증
 - targeted warm/debug route tests 41/41, typecheck, `git diff --check` 통과.
-- 최초 `npm run docs:check`는 새 날짜 항목이 프로젝트 delivery-log 계약의 표준 절을 누락해 실패했다. 계약에 맞게 항목을 보완했고 재실행은 통과했다(36 entry points, V190 migration 확인). 전체 `npm run deploy:verify` 및 deploy는 아직 미실행이다.
+- 문서 후속 반영 후 `npm run deploy:verify` 통과: npm audit 0 vulnerabilities, Vitest 324 files passed/1 skipped·1,950 tests passed/3 skipped, 별도 Node test 1 passed, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. 전체 테스트는 이 환경에서 292.94초가 걸렸으나 정상 통과했다.
 - `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, Vitest 323 files passed/1 skipped·1,946 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. PR #5 merge commit `829fe92cba19a7a27d2af3f10b0df889fad7690f`의 Deploy OCI #1851 성공 및 health `ok` 확인.
 - 이번 변경 최종 `npm run deploy:verify` 통과: dependency audit 취약점 0, Vitest 324 files passed/1 skipped·1,950 tests passed/3 skipped 및 별도 Node 테스트 1 passed, typecheck, docs/API/scope/KIS/Bearer/cron 감사, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke. bounded pipeline targeted tests는 2 files/12 tests 통과.
 - write eligibility check 병합 후 targeted daily-cache tests 18/18, 전체 Vitest 323 files passed/1 skipped·1,946 tests passed/3 skipped, typecheck, `git diff --check` 및 전체 `npm run deploy:verify` 통과. verify에는 dependency audit 0 vulnerabilities, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke가 포함된다.
-- PR #6 merge commit `fe7c9d641e4e16cc9f942212a2da908d7cae9819`의 Deploy OCI #1852 성공과 운영 health `ok`를 확인했다. 이후 run `489460`은 failure 0, 모든 market coverage/gap 및 lock 조건을 만족했다.
+- PR #8 merge commit `7737743b5e9535e34980478777cd9f12dd074d63`의 Deploy OCI #1854 성공과 `/api/health=ok`, `/health-check` SHA 일치를 확인했다.
+- 배포 뒤 run `489660`은 4,820/4,820 due/success, failure 0, 481,661 candles, 10,948 changed rows, concurrency 4, 1,649.686초(27:29.7)였다. planning 12.184초(underfilled/stale lookup 0), fetch p50/p95 975/2,208ms, DB write p50/p95 575/3,611ms, followups 9.702초. AMS/NAS/NYS 최신일 `20261214`, coverage 각 100%, gap 0, locks 해제 및 health `ok` 확인. 30분/무실패/coverage 수용 기준을 한 번 충족했다.
+- 전 run `489098`과 동일한 총종목·처리봉 수지만 changed rows와 planning 경로가 달라 통제 A/B가 아니며 pipeline의 인과효과로 단정하지 않는다. 다음 동일 규모 반복 실행에서 재현성을 확인한다.
 
 ### 다음 개선
-- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이다. eligibility check 병합 후 DB write p50/p95가 개선된 신호를 얻었으나, run 비교는 통제 실험이 아니다. 4,820 전체 중 4,046 due 실행이 26:05.9였으므로 full-universe all-due 30분 목표는 아직 입증되지 않았다. underfilled 조회도 60.3초로 60초 기준을 근소하게 초과했다. fetch/write pipeline은 stage 동시성을 늘리지 않고 대기 구간을 겹치도록 구현했다. KIS rate limit/retry와 DB pool timeout 및 all-due 운영 run을 전후 비교해 효과를 확인한다.
+- grouped 후보는 이번 표본 실측에서 느려 유지한다. 원인 후보는 그룹 방식의 더 넓은 candle index scan(180 vs 35 rows/종목)이다. run `489660`이 4,820/4,820, failure 0, 100% coverage와 27:29.7로 30분 기준을 한 번 충족했다. 다만 이전 전체 실행과 planning 경로·changed rows가 달라 pipeline의 인과효과는 분리되지 않았다. 동일 규모 반복 run에서 wall time, KIS rate limit/retry, DB pool 오류, p95 write, changed rows 및 coverage를 재관찰한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-15-001
-- 성과 판정: PARTIAL
-- 근거: state 적재로 초기에 확인한 planning 병목은 489098의 957.949/943.467초에서 489304의 66.430/53.215초로 줄었다. 이후 eligibility-query 병합을 배포한 489460에서 write p50/p95가 325/2,644ms로 관측되어 직전 933/4,592ms보다 낮았다. 489460의 26:05.9 wall time은 4,046 due 종목만 처리한 수치라 전체 4,820 due 기준 30분 목표 성과로 인정하지 않는다. grouped 후보는 bounded 실측에서 correlated보다 느려 적용하지 않았다.
+- 성과 판정: IMPROVED
+- 근거: run `489660`에서 4,820/4,820 success, failure 0, 10,948 changed rows, 1,649.686초, 세 시장 최신일 coverage 100%로 30분 수용 기준을 1회 충족했다. 다만 `489098`과 planning 경로·변경 행 규모 차이가 있어 pipeline 단독 인과효과로 해석하지 않는다. grouped 후보는 bounded 실측에서 correlated보다 느려 적용하지 않았다.
 - 재발 자동 감지: builder/route test가 both query semantics, 25-symbol cap, READ ONLY/15s timeout을 검증한다. 운영 full run은 underfilled/total duration, failures, changed rows 및 market coverage를 비교한다.
-- 남은 위험: run `489460`은 4,820 universe 중 4,046 due 성공이므로 all-due full workload를 증명하지 않는다. 비교 run은 시세·due universe·DB cache state를 통제하지 않았고 fetch p50/planning 시간이 오히려 증가했다. underfilled 조회 60초 기준을 0.3초 넘었으며 cold 25-stock empty-payload/short-history 표본도 느려 재측정이 필요하다. bounded pipeline은 아직 운영 전이다. rate-limit/retry와 DB connection pressure를 모니터링하며 all-due duration·coverage 결과가 확보될 때까지 성과 판정을 PARTIAL로 유지한다.
+- 남은 위험: 30분 기준은 1회만 충족했으며 통제된 A/B가 아니다. DB write p95 3,611ms, KIS rate-limit/retry와 DB pool pressure는 반복 run에서 관찰한다. 같은 규모 all-due duration·coverage 재현 여부를 자동 비교한다.
 
 ### 커밋·푸시·배포
-- 상태: 미완료 (write 최적화 PR #6 merge commit `fe7c9d641e4e16cc9f942212a2da908d7cae9819` 및 결과 PR #7 merge commit `351b58319eced4acf00149000a9efbc80db097d3` 배포 성공. 이번 bounded pipeline 검증 통과, 커밋·PR·배포 및 운영 측정 대기)
+- 상태: PR #8 bounded pipeline은 merge 및 Deploy OCI #1854 적용 완료(merge `7737743b5e9535e34980478777cd9f12dd074d63`); run `489660` 운영 확인 완료. 이번 운영 근거 문서 갱신은 검증 완료, 커밋·PR·배포 예정.
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 
