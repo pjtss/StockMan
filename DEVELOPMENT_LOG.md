@@ -6,8 +6,9 @@
 ### 근거
 - 근거: 새 service 실행 지표를 확인할 방법이 기존 보호 journal unit allowlist에 없어 실제 동작 검증이 막혔다.
 - 기능 PR #14와 사후 로그 PR #15 배포 후 운영 `/api/health`는 `ok`, `/health-check`는 SHA `9044c944f77501ada998ca69ee4eb390290a8f71`와 일치했다. 최근 워크트리도 clean이었다.
-- 새 `stockman-us-minute-obv-adl.service`가 이미 한 번의 활성 일정을 지났지만 public health serializer는 scanner detail을 공개하지 않는다. 보호된 journal endpoint의 allowlist에는 새 service가 없어서 새 cadence/runner metrics를 직접 조회할 수 없었다.
+- 전용 unit journal은 기존 allowlist에 없어 공개 health만으로 cadence/runner 지표를 확인할 수 없었다. PR #16 배포는 KST 07:42 무렵 완료됐고 해당 모듈 활성 구간(17:00–02:00 KST)이 아직 시작되지 않은 시점이라, 이번 관측으로 live scan 실행을 주장하지 않는다.
 - `.env.local`에 CRON_SECRET이 없어 현재 세션에서는 protected API의 live journal 조회를 수행하지 않았다. secret 값을 추측하거나 출력하지 않았다.
+- 운영 `/api/health` read-only GET 8회 연속 결과는 모두 `ok`; 서버 응답 시간 p50 21ms, nearest-rank p95/max 370ms였고 첫 요청 이후 7회는 16–44ms였다. 소표본에서 지속 병목은 관측되지 않아 성급한 health 변경은 하지 않았다.
 
 ### 반영
 - systemd journal의 고정 허용 목록에 전용 OBV/ADL service를 추가하고, debug route의 `supportedUnits` 응답을 동일 source-of-truth 상수에서 제공한다.
@@ -34,7 +35,7 @@
 - 남은 위험: 이 세션에 운영 CRON_SECRET/SSH가 없어서 live journal의 실제 존재 및 cadence는 아직 미측정이다. 상세 failure category와 KIS load는 다음 활성 window 확인이 필요하다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 완료 — PR #16, code commit `071892c2b492f0db500e1b370c928b03e6c5a501`, merge/deployed SHA `eed33452094d028d662c3336145be77888dfae5b`, OCI run `49411514934` 성공. live detailed journal은 이 세션에 CRON_SECRET/SSH가 없어 아직 조회하지 못했으며 다음 활성 window 확인 필요.
+- 배포 상태: 완료 — PR #16, code commit `071892c2b492f0db500e1b370c928b03e6c5a501`, merge/deployed SHA `eed33452094d028d662c3336145be77888dfae5b`, OCI run `49411514934` 성공. live detailed journal은 이 세션에 CRON_SECRET/SSH가 없어 아직 조회하지 못했으며 다음 활성 window 확인 필요. 운영 health 8회 GET은 모두 `ok`, server p50 21ms/p95/max 370ms.
 
 ## [2026-12-15] 미국 1분 OBV/ADL 스케줄 주기와 cron 인증 수정
 
