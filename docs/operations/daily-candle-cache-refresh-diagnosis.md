@@ -55,6 +55,15 @@
 
 ## US 전수 갱신 성능 기준 및 1차 개선
 
+## 2026-12-14 단계 정체 탐지 및 planning 지표 보존
+
+- 운영 read-only 진단에서 US 일봉 캐시는 4,820개 대상 모두 최신 거래일 `20261210`까지 보유했고, 최근 24시간 실패는 0건이었다. 직전 성공 run은 4,820/4,820, 1,673초였지만 planning 293초 중 underfilled 이력 조회가 287초였다.
+- 새 manual run `487933`은 2026-12-14T03:46:51Z 시작 후 최소 330초 동안 `planning/underfilled_scan`, 처리 0/4,820에 머물렀다. 실행 중이어서 추가 DB 계획 조회 및 배포는 보류했다. 이 관측은 이전 287초 측정과 병목 위치가 일치함을 보여주지만, 이 run의 완료 여부와 최종 시간은 미확정이다.
+- 원인 범위는 underfilled query의 두 상관 이력 검사(최소 35개 유효 일봉 및 빈 원문 payload 탐지)다. 운영 table은 약 215만 행이며 기존 index footprint가 크므로, 인덱스 추가/쿼리 변경은 lock 해제 후 비실행 `EXPLAIN` 근거를 확인한 다음 판단한다.
+- US worker progress는 현재 stage/planning phase 진입 후 경과 시간 `phaseElapsedMs`를 heartbeat마다 함께 기록한다. UUID 기반 public status serializer에 이 숫자만 allowlist하며 종목 코드/SQL은 반환하지 않는다. 보호된 진단의 recent run summary도 `planningDurationMs`, 세부 planning duration을 안전한 숫자로 보존한다.
+- 재발 감지: `GET /api/public/daily-cache/refresh/status?requestId=...`에서 `stage`, `planningPhase`, `phaseElapsedMs`, `heartbeatAt`을 함께 확인하고, 보호된 US daily cache status의 recent run summary로 terminal planning 단계 시간을 비교한다.
+- 검증/배포: 관련 route regression 검증과 `npm run deploy:verify`를 수행하고, 활성 US cache lock 해제 및 worker 완료를 확인한 뒤에만 OCI 배포한다. query plan 실측, 성능 개선 폭, 활성 run 종료 상태는 후속으로 기록한다.
+
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
 - **1차 변경 및 운영 결과**: 기본 worker concurrency를 4에서 6으로 올렸으나, 첫 운영 수동 run `477260`은 00:44:34Z 시작 후 2시간 동안 완료되지 않아 02:45:01Z `FAILED/AUTOMATION_RUN_STALE`로 종료됐다. AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671의 2026-12-07 최신일 coverage는 확인했지만 completion summary의 종목 수·실패 수·stage p50/p95는 기록되지 않았다. 마지막 시장별 `latestFetchedAt`은 01:07:30–01:08:31Z였고, 원인 확인 전 기본 concurrency는 4로 되돌린다. retry lookup Map과 다음 실행용 fetch/save p50/p95 진단은 유지한다.

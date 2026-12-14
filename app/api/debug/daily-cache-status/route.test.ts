@@ -407,13 +407,15 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     mocks.automationRuns = [{
       id: 470765, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",
       duration_ms: 16_992, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
-      summary: { diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01", message: "private database detail" } },
+      summary: { planningDurationMs: 30_000, underfilledLookupDurationMs: 29_000, scopeLoadDurationMs: "SECRET", diagnostics: { errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01", message: "private database detail" } },
       error_message: 'relation "instrument_candle_cache_retries" does not exist',
     }];
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body.recentRuns[0].summary).toMatchObject({ errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01", missingRelation: "instrument_candle_cache_retries" });
+    expect(body.recentRuns[0].summary).toMatchObject({ planningDurationMs: 30_000, underfilledLookupDurationMs: 29_000, errorCode: "SCHEMA_TABLE_MISSING", databaseCode: "42P01", missingRelation: "instrument_candle_cache_retries" });
+    expect(body.recentRuns[0].summary).not.toHaveProperty("scopeLoadDurationMs");
+    expect(JSON.stringify(body)).not.toContain("SECRET");
     expect(JSON.stringify(body)).not.toContain("private database detail");
     expect(JSON.stringify(body)).not.toContain('relation "instrument_candle_cache_retries" does not exist');
   });

@@ -42,7 +42,7 @@ function summaryMetrics(value: unknown) {
     const safeProgress: Record<string, string | number> = {};
     if (typeof item.stage === "string" && ["starting", "planning", "fetch_save", "followups", "coverage"].includes(item.stage)) safeProgress.stage = item.stage;
     if (typeof item.planningPhase === "string" && ["scope", "retries", "stale_scan", "underfilled_scan", "ready"].includes(item.planningPhase)) safeProgress.planningPhase = item.planningPhase;
-    for (const key of ["processedCount", "totalCount", "inFlightCount", "successCount", "failureCount", "savedCandleCount", "elapsedMs", "etaMs"]) {
+    for (const key of ["processedCount", "totalCount", "inFlightCount", "successCount", "failureCount", "savedCandleCount", "phaseElapsedMs", "elapsedMs", "etaMs"]) {
       if (typeof item[key] === "number" && Number.isFinite(item[key])) safeProgress[key] = item[key] as number;
     }
     if (typeof item.heartbeatAt === "string" && !Number.isNaN(Date.parse(item.heartbeatAt))) safeProgress.heartbeatAt = new Date(item.heartbeatAt).toISOString();

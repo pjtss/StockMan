@@ -1,3 +1,36 @@
+## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
+
+### 목표
+- 반복 확인된 US 일봉 underfilled 조회 지연을 더 빠르게 감지하고 운영 성능 원인을 실행별로 비교한다.
+
+### 반영
+- 운영 read-only 진단에서 US coverage 4,820/4,820, 최신일 `20261210`, 최근 24시간 실패 0건을 확인했다. 직전 성공 run은 1,673초였고 planning 293초 중 underfilled lookup이 287초였다.
+- 별도 활성 run `487933`은 2026-12-14T03:46:51Z 시작 후 적어도 330초간 `planning/underfilled_scan`, 0/4,820이었다. 활성 작업 보호를 위해 추가 DB 계획 조회와 배포는 보류했다.
+- worker progress에 phase 진입 후 경과시간을 추가하고 public request status에 숫자 allowlist로 노출했다. protected recent run compact summary에도 planning/underfilled 세부 시간을 보존한다. 종목/SQL/오류 원문은 노출하지 않는다.
+- 진단 문서에 관측 근거, 재발 확인 방법, query plan 후속 조건을 기록했다. 인덱스 용량이 이미 큰 상태여서 근거 없는 신규 인덱스는 추가하지 않았다.
+
+### 보안 검토
+- 변경 범위 보안 검수: status API는 요청 UUID 기반으로 기존 공개 진행상태만 반환하며, 추가 항목은 경과시간 숫자뿐이다. 보호 진단은 기존 CRON 인증 경계를 유지한다.
+
+### 검증
+- `git diff --check`: 통과.
+- 관련 route Vitest 2 files / 31 tests: 통과.
+- `npm run deploy:verify`: 통과. dependency audit 취약점 0, Vitest 323 files(1 skipped), 1,933 tests(3 skipped), typecheck, docs/API/auth/KIS/cron 감사, production build 56 pages, standalone 및 Chrome desktop/390px mobile smoke를 확인했다. 최초 시도는 development log 형식 계약 오류를 찾아 표준 형식으로 보정했고, 최종 전체 검증은 통과했다.
+- 운영 측정: run `487933`는 2026-12-14T04:20Z 기준 3,488/4,820, 성공 3,487, 실패 1, elapsed 약 33분, 추정 잔여 약 9분이다. heartbeat는 갱신 중이다. 오류 원문·terminal summary와 최종 coverage는 아직 미확정.
+
+### 다음 개선
+- 활성 run terminal 상태 후 보호 read-only 진단에서 실패 원인·재시도 결과·coverage 및 locks를 확인한다. 비실행 EXPLAIN으로 underfilled query 계획을 분석해 쿼리/인덱스를 개선하고, 같은 범위에서 속도와 오류율을 재측정한다. 이번 단계 계측 변경 배포는 lock 해제 이후에만 진행한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-14-001
+- 성과 판정: UNMEASURED
+- 근거: 같은 `underfilled_scan` 단계가 이전 성공 run에서 287초, 현재 run `487933`에서도 330초 이상 지속됐다. 단계 경과시간과 recent-run 세부 timing을 추가했으며 run은 진행 중(3,488/4,820, success 3,487, failure 1)이다. 전체 배포 검증은 통과했다.
+- 재발 자동 감지: status API의 phase duration/heartbeat, automation summary의 단계별 millisecond allowlist 및 route regression 검증.
+- 남은 위험/다음 개선: 한 종목 실패 원인이 미확인이고 종료·coverage 결과가 없다. 운영 run은 worker 처리 중이다. terminal 상태에서 오류코드/재시도/coverage와 locks를 확인하고, 비실행 `EXPLAIN`에 근거한 SQL/인덱스 개선 후 동일 범위 성능을 검증한다.
+
+### 커밋·푸시·배포
+- 상태: 미실행. 전체 검증 통과 후 활성 US worker terminal 및 lock 해제를 기다린 다음 커밋·푸시와 OCI 운영 배포를 수행한다.
+
 ## [2026-12-12] 공용 가격 감지 및 운영 webhook 구성 API
 
 ### 목표

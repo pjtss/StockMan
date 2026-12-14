@@ -94,7 +94,12 @@ function compactRunSummary(value: unknown, errorMessage?: unknown) {
   if (!summary || typeof summary !== "object" || Array.isArray(summary)) return {};
   const source = summary as Record<string, unknown>;
   const result: Record<string, unknown> = {};
-  for (const key of ["instrumentCount", "processedCount", "successCount", "failureCount", "dailySuccessCount", "dailySavedCandleCount", "savedCandleCount", "writtenCandleCount", "discardedOrDuplicateCandleCount", "partialFailureCount", "historyLookupDurationMs", "fetchDurationMs", "dbWriteDurationMs", "followupDurationMs", "durationMs", "durationSeconds", "dueTimeframes", "skippedTimeframes"]) {
+  const numericDurationKeys = new Set(["planningDurationMs", "scopeLoadDurationMs", "retryLookupDurationMs", "staleScanDurationMs", "underfilledLookupDurationMs"]);
+  for (const key of ["instrumentCount", "processedCount", "successCount", "failureCount", "dailySuccessCount", "dailySavedCandleCount", "savedCandleCount", "writtenCandleCount", "discardedOrDuplicateCandleCount", "partialFailureCount", ...numericDurationKeys, "historyLookupDurationMs", "fetchDurationMs", "dbWriteDurationMs", "followupDurationMs", "durationMs", "durationSeconds", "dueTimeframes", "skippedTimeframes"]) {
+    if (numericDurationKeys.has(key)) {
+      if (typeof source[key] === "number" && Number.isFinite(source[key])) result[key] = source[key];
+      continue;
+    }
     if (source[key] !== undefined) result[key] = source[key];
   }
   const diagnostics = source.diagnostics as Record<string, unknown> | undefined;

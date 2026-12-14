@@ -30,23 +30,25 @@ let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
 let activeWarmHeartbeat: ReturnType<typeof setInterval> | null = null;
 let activeWarmReportProgress: (() => void) | null = null;
 
-export type WarmProgress = { stage: "planning" | "fetch_save" | "followups" | "coverage"; planningPhase?: "scope" | "retries" | "stale_scan" | "underfilled_scan" | "ready"; processedCount: number; totalCount: number; inFlightCount?: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
+export type WarmProgress = { stage: "planning" | "fetch_save" | "followups" | "coverage"; planningPhase?: "scope" | "retries" | "stale_scan" | "underfilled_scan" | "ready"; phaseElapsedMs: number; processedCount: number; totalCount: number; inFlightCount?: number; successCount: number; failureCount: number; savedCandleCount: number; lastCode?: string; elapsedMs: number; etaMs: number | null };
 type WarmOptions = { concurrency?: number; onProgress?: (progress: WarmProgress) => void; timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean };
 async function executeWarm(options: WarmOptions = {}) {
   const startedAt = new Date().toISOString();
   const progressStarted = Date.now();
   let currentStage: WarmProgress["stage"] = "planning";
   let currentPlanningPhase: WarmProgress["planningPhase"] = "scope";
+  let phaseStartedAt = progressStarted;
   let processedCount = 0;
   let inFlightCount = 0;
   let currentTotalCount = 0;
   let fetchSaveStartedAt: number | null = null;
   const reportStage = (stage: WarmProgress["stage"], processed = processedCount, totalCount = 0, planningPhase = currentPlanningPhase) => {
     if (stage === "fetch_save" && fetchSaveStartedAt == null) fetchSaveStartedAt = Date.now();
+    if (stage !== currentStage || planningPhase !== currentPlanningPhase) phaseStartedAt = Date.now();
     currentStage = stage;
     currentPlanningPhase = planningPhase;
     const fetchElapsedMs = Date.now() - (fetchSaveStartedAt ?? progressStarted);
-    options.onProgress?.({ stage, planningPhase, processedCount: processed, totalCount, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, elapsedMs: Date.now() - progressStarted, etaMs: processed ? Math.round(fetchElapsedMs / processed * Math.max(0, totalCount - processed)) : null });
+    options.onProgress?.({ stage, planningPhase, phaseElapsedMs: Date.now() - phaseStartedAt, processedCount: processed, totalCount, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, elapsedMs: Date.now() - progressStarted, etaMs: processed ? Math.round(fetchElapsedMs / processed * Math.max(0, totalCount - processed)) : null });
   };
   let successCount = 0;
   let candleCount = 0;
@@ -238,7 +240,7 @@ async function executeWarm(options: WarmOptions = {}) {
       inFlightCount = Math.max(0, inFlightCount - 1);
       const elapsedMs = Date.now() - progressStarted;
       const fetchElapsedMs = Date.now() - (fetchSaveStartedAt ?? progressStarted);
-      options.onProgress?.({ stage: "fetch_save", processedCount, totalCount: instruments.length, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(fetchElapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
+      options.onProgress?.({ stage: "fetch_save", phaseElapsedMs: fetchElapsedMs, processedCount, totalCount: instruments.length, inFlightCount, successCount, failureCount: failures.length, savedCandleCount: candleCount, lastCode: item.code, elapsedMs, etaMs: processedCount ? Math.round(fetchElapsedMs / processedCount * Math.max(0, instruments.length - processedCount)) : null });
     }
     }
     await Promise.all(Array.from({ length: Math.min(laneConcurrency[timeframe], Math.max(1, laneItems.length)) }, worker));
