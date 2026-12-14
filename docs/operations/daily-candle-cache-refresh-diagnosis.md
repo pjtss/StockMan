@@ -75,6 +75,14 @@
 - 동일 timeframe·universe라도 changed row 규모가 다르므로 전체 wall time은 직접 개선율 비교에 사용하지 않는다. 수용 기준은 같은 범위와 유사한 변경량에서 30분 이내, failure 0, 전 거래소 최신일 coverage 100%, underfilled planning 시간 감소다.
 - run 이후 보호 진단의 양 lock 해제 및 `/api/health` HTTP 200을 확인했다. 기록 commit `09f2653a`의 OCI Deploy run `49214736181`와 적용 SHA 일치는 기존 배포 점검 결과를 따른다.
 
+## Underfilled SQL plan-only 진단 경로
+
+- worker와 보호 진단은 `lib/us-daily-price-cache-warm.ts`의 공용 `buildUsUnderfilledDailyWarmQuery()` SQL builder를 사용한다. 실제 worker의 조건을 바꾸지 않고 동일 query definition으로 계획을 생성한다.
+- 인증된 `GET /api/debug/daily-cache-status?market=US&underfilledPlanOnly=true`는 `EXPLAIN (FORMAT JSON)`을 호출한다. `market=KR` 요청은 HTTP 400이고 인증 검사가 이 경로보다 먼저 실행된다.
+- 응답은 `NodeType`, relation/index 이름, join strategy 및 planner estimated startup/total cost, rows, width만 포함한다. raw SQL, predicates, projection/output expressions, ticker data, DB error text는 반환하지 않는다. 수행 여부는 `executed=false`, `explainAnalyze=false`로 표시한다.
+- PostgreSQL의 일반 `EXPLAIN`은 계획만 표시하며 query 실행시간이나 실제 buffers를 얻지 않는다. 이를 위해 `ANALYZE`를 추가하면 대상 SELECT가 실제 수행되므로 본 plan-only 진단에는 사용하지 않는다. 공식 문서: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html).
+- 운영 plan을 읽기 전후 worker/refresh lock이 해제됐는지 확인한다. `Seq Scan`/`Index Scan`, 추정 행 및 cost를 기존 index 크기와 함께 검토하고, 추정만으로 인덱스 변경을 결정하지 않는다. 이후 same-universe/similar changed rows의 D-only run, failure, coverage 및 underfilled duration으로 확인한다.
+
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
 - **1차 변경 및 운영 결과**: 기본 worker concurrency를 4에서 6으로 올렸으나, 첫 운영 수동 run `477260`은 00:44:34Z 시작 후 2시간 동안 완료되지 않아 02:45:01Z `FAILED/AUTOMATION_RUN_STALE`로 종료됐다. AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671의 2026-12-07 최신일 coverage는 확인했지만 completion summary의 종목 수·실패 수·stage p50/p95는 기록되지 않았다. 마지막 시장별 `latestFetchedAt`은 01:07:30–01:08:31Z였고, 원인 확인 전 기본 concurrency는 4로 되돌린다. retry lookup Map과 다음 실행용 fetch/save p50/p95 진단은 유지한다.

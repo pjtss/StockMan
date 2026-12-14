@@ -14,6 +14,28 @@ export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = fals
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
 }
 
+/** Shared by the worker and protected diagnostics so EXPLAIN matches the production underfilled scan. */
+export function buildUsUnderfilledDailyWarmQuery() {
+  const candleEligibility = `c.market = u.market AND c.code = u.code AND c.timeframe = 'D'
+            AND ${validDailyCandleSql("c")}`;
+  return `SELECT u.market, u.code
+    FROM us_common_stock_universe u
+    WHERE ${buildUsWarmEligibilitySql("u")}
+      AND (
+        NOT EXISTS (
+          SELECT 1 FROM us_instrument_universe_candles c
+          WHERE ${candleEligibility}
+          LIMIT 1 OFFSET 34
+        )
+        OR EXISTS (
+          SELECT 1 FROM us_instrument_universe_candles c
+          WHERE ${candleEligibility}
+            AND COALESCE(c.raw_payload, '') = ''
+          LIMIT 1
+        )
+      )`;
+}
+
 const DEFAULT_US_DAILY_WARM_CONCURRENCY = 4;
 
 export function resolveUsDailyWarmConcurrency(requested?: number) {
@@ -127,26 +149,9 @@ async function executeWarm(options: WarmOptions = {}) {
   currentPlanningPhase = "underfilled_scan";
   reportStage("planning", 0, instruments.length, currentPlanningPhase);
   phaseStarted = performance.now();
-  const underfilled = !options.force && timeframes.includes("D") ? await getDb().execute(sql`SELECT u.market, u.code
-    FROM us_common_stock_universe u
-    WHERE ${sql.raw(buildUsWarmEligibilitySql("u"))}
-      AND (
-        NOT EXISTS (
-          SELECT 1
-          FROM us_instrument_universe_candles c
-          WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D'
-            AND ${sql.raw(validDailyCandleSql("c"))}
-          LIMIT 1 OFFSET 34
-        )
-        OR EXISTS (
-          SELECT 1
-          FROM us_instrument_universe_candles c
-          WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D'
-            AND ${sql.raw(validDailyCandleSql("c"))}
-            AND COALESCE(c.raw_payload, '') = ''
-          LIMIT 1
-        )
-      )`) : { rows: [] };
+  const underfilled = !options.force && timeframes.includes("D")
+    ? await getDb().execute(sql.raw(buildUsUnderfilledDailyWarmQuery()))
+    : { rows: [] };
   for (const row of underfilled.rows as Array<{ market: string; code: string }>) underfilledDaily.add(`${String(row.market).toUpperCase()}:${String(row.code).toUpperCase()}`);
   planningDurations.underfilledLookupDurationMs = Math.round(performance.now() - phaseStarted);
   planningDurations.planningDurationMs = Math.round(performance.now() - planningStarted);

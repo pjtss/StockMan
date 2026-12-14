@@ -42,6 +42,12 @@
 - 이번 후속 문서 변경의 검증/보안: `npm run docs:check`, `git diff --check`, `npm run deploy:verify` 통과. 의존성 취약점 0, activation smoke, Vitest 323 files passed/1 skipped·1,933 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke 성공. 바뀐 데이터는 운영 요약 기록뿐이며 진단 API의 인증·응답/비밀 경계는 수정하지 않는다. 작업기록과 개선 백로그 변경 범위는 security-reviewed; 새 migration·webhook 변경은 없다.
 - 남은 위험: underfilled lookup 9–11분 지연이 반복돼 30분 성능 목표를 만족하지 못하는 run이 재현됐다. failure 0과 full coverage는 데이터 품질 회복을 뜻하지만 속도 목표 달성은 아니다. 계획 근거 없이 인덱스/SQL을 변경하면 저장 공간·쓰기 비용 위험이 있다.
 
+### 후속 구현: underfilled 조회 무실행 계획 진단
+- 근본 원인/영향: run `480185`, `487933`, `488049`에서 동일 underfilled phase가 287.175s, 553.335s, 645.204s로 측정됐으나 기존 protected endpoint에 해당 SQL의 plan only 기능이 없어 scan/index 선택을 검증할 수 없었다.
+- 수정 범위: `lib/us-daily-price-cache-warm.ts`에 단일 `buildUsUnderfilledDailyWarmQuery()`를 두고 실제 worker와 보호 진단이 함께 사용한다. 인증된 US `/api/debug/daily-cache-status?market=US&underfilledPlanOnly=true`는 `EXPLAIN (FORMAT JSON)`을 실행하고 허용목록의 노드 유형/relation/index 및 estimated costs/rows/width만 반환한다. raw SQL, predicate, output/ticker, 오류 원문은 반환하지 않는다. `ANALYZE`/`BUFFERS`를 사용하지 않아 SQL 실행·운영 데이터 변경은 없다. 공식 기준: [PostgreSQL EXPLAIN 문서](https://www.postgresql.org/docs/current/sql-explain.html).
+- 회귀 탐지 및 검증: worker query shape 공유 테스트와 protected route의 no-ANALYZE/compact response/US-only/no ticker 검증을 추가했다. targeted Vitest 2 files/33 tests 및 `npm run typecheck` 통과. 초기 신규 테스트 한 건이 worker의 기존 비활성 daily_active scope 의미와 달라 실패했으며, worker와 동일한 기본 scope를 확인해 테스트 기대를 정정한 후 전체 targeted 재실행 통과. 이후 `npm run docs:check`, `git diff --check`, 전체 `npm run deploy:verify` 통과: audit 0 vulnerability, 323 test files passed/1 skipped·1,936 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron gates, production build 56 pages, standalone HTTP 및 Chrome desktop/390px mobile smoke.
+- 남은 위험/다음 단계: plan 추정은 실행시간·실제 IO를 측정하지 않는다. 배포 후 lock 해제를 확인하고 plan-only GET으로 실제 인덱스 선택과 추정 행 수를 검토한다. 인덱스/쿼리 변경은 실행계획, 인덱스 용량, 업데이트 비용을 검토한 뒤 별도 수정·동일 규모 D-only 측정으로 진행한다. 새 route API inventory/auth 감사를 통과했으며, 현재 commit의 OCI 배포 및 운영 health/SHA 확인은 후속이다.
+
 ## [2026-12-12] 공용 가격 감지 및 운영 webhook 구성 API
 
 ### 목표

@@ -13,6 +13,7 @@ import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
 import { parseServerJournalOptions, readServerJournal } from "@/lib/server-journal";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
+import { buildUsUnderfilledDailyWarmQuery } from "@/lib/us-daily-price-cache-warm";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -148,6 +149,43 @@ export async function GET(request: Request) {
       checkedAt: new Date().toISOString(),
       exportTimings: getRecentPublicDailyExportTimings(market),
     }, { headers: { "cache-control": "no-store" } });
+  }
+  if (searchParams.get("underfilledPlanOnly") === "true") {
+    if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
+    try {
+      const result = await getPool().query<{ "QUERY PLAN": unknown }>(`EXPLAIN (FORMAT JSON) ${buildUsUnderfilledDailyWarmQuery()}`);
+      const raw = result.rows[0]?.["QUERY PLAN"];
+      const document = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const root = Array.isArray(document) ? (document[0] as Record<string, unknown> | undefined)?.Plan : undefined;
+      const nodes: Array<Record<string, unknown>> = [];
+      const visit = (value: unknown) => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+        const node = value as Record<string, unknown>;
+        const compact: Record<string, unknown> = {};
+        for (const key of ["Node Type", "Relation Name", "Index Name", "Join Type", "Strategy"]) {
+          const item = node[key];
+          if (typeof item === "string" && /^[A-Za-z0-9_ -]{1,100}$/.test(item)) compact[key.replaceAll(" ", "")] = item;
+        }
+        for (const key of ["Startup Cost", "Total Cost", "Plan Rows", "Plan Width"]) {
+          const item = node[key];
+          if (typeof item === "number" && Number.isFinite(item)) compact[key.replaceAll(" ", "")] = item;
+        }
+        if (Object.keys(compact).length) nodes.push(compact);
+        if (Array.isArray(node["Plans"])) for (const child of node["Plans"] as unknown[]) visit(child);
+      };
+      visit(root);
+      return NextResponse.json({
+        ok: true,
+        market,
+        checkedAt: new Date().toISOString(),
+        executed: false,
+        explainAnalyze: false,
+        root: nodes[0] ?? null,
+        nodes,
+      }, { headers: { "cache-control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, market, error: "UNDERFILLED_PLAN_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
   }
   if (searchParams.get("exportActivityOnly") === "true") {
     try {

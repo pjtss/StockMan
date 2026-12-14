@@ -47,6 +47,35 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     });
   });
 
+  it("returns a compact non-executing plan for the exact US underfilled worker query", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: {
+      "Node Type": "Seq Scan", "Relation Name": "us_common_stock_universe", "Startup Cost": 0.1,
+      "Total Cost": 420, "Plan Rows": 4820, "Plan Width": 16, Output: ["SECRET_TICKER"], Plans: [
+        { "Node Type": "Index Scan", "Relation Name": "us_instrument_universe_candles", "Index Name": "daily_lookup_idx", "Total Cost": 88, "Plan Rows": 35, "Plan Width": 24 },
+      ],
+    } }] }] });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledPlanOnly=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toMatchObject({ ok: true, market: "US", executed: false, explainAnalyze: false, root: { NodeType: "Seq Scan", PlanRows: 4820 } });
+    expect(body.nodes).toHaveLength(2);
+    expect(JSON.stringify(body)).not.toMatch(/SECRET_TICKER|Output|Index Cond|Query Text/);
+    expect(mocks.query).toHaveBeenCalledTimes(1);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("EXPLAIN (FORMAT JSON)");
+    expect(mocks.query.mock.calls[0]?.[0]).not.toContain("ANALYZE");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("LIMIT 1 OFFSET 34");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("COALESCE(c.raw_payload, '') = ''");
+  });
+
+  it("rejects underfilled plans outside US without querying", async () => {
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR&underfilledPlanOnly=true"));
+    expect(response.status).toBe(400);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("rejects unauthenticated diagnostics before reading the database or journal", async () => {
     mocks.cronAuthorized.mockReturnValue(false);
 

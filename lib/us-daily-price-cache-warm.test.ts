@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
+import { buildUsUnderfilledDailyWarmQuery, buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
 
 describe("US daily cache warm eligibility", () => {
+  it("builds the underfilled history predicate once for worker and EXPLAIN diagnostics", () => {
+    const query = buildUsUnderfilledDailyWarmQuery();
+    expect(query).toContain("FROM us_common_stock_universe u");
+    expect(query).not.toContain("u.daily_active = true");
+    expect(query).toContain("LIMIT 1 OFFSET 34");
+    expect(query).toContain("COALESCE(c.raw_payload, '') = ''");
+    expect(query).toContain("c.timeframe = 'D'");
+    expect(query).toContain("COMMON_STOCK");
+  });
+
   it("uses full product classification while allowing stale daily-active rows to be recached", () => {
     const sql = buildUsWarmEligibilitySql();
     for (const flag of ["enabled", "instrument_type", "is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) {
