@@ -16,6 +16,7 @@ import { saveIntradayTurnoverObservations, type IntradayTurnoverObservation } fr
 import { intradayTurnoverWriteBuffer } from "@/lib/intraday-turnover-write-buffer";
 import { filterActiveKrCommonStockRows } from "@/lib/instrument-eligibility";
 import { meetsKrMarketCapFloor } from "@/lib/kr-market-cap";
+import { marketSessionDate } from "@/lib/market-time";
 
 export type IntradayWorkerStatus = "STOPPED" | "RUNNING" | "WARMING_UP" | "STOPPING" | "DEGRADED";
 export type IntradayWorkerSnapshot = { status: IntradayWorkerStatus; startedAt: number | null; lastTickAt: number | null; lastError: string | null; tickCount: number; lastAlertAt: number | null; lastAlertResult: "sent" | "webhook_not_configured" | "send_failed" | "no_qualified_items" | null; alertCount: number };
@@ -26,7 +27,7 @@ export function orderIntradayPoints<T extends { date?: string; time?: string }>(
 
 export function intradaySessionDate(market: string, at: number) {
   const timeZone = ["NAS", "AMS", "NYS"].includes(market.toUpperCase()) ? "America/New_York" : "Asia/Seoul";
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+  return marketSessionDate(at, timeZone);
 }
 
 const globalKey = "__stockman_intraday_worker__";
