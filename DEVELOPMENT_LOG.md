@@ -199,7 +199,7 @@
 - 남은 위험: 저장된 정책값은 default 1분/1%와 다를 수 있고 실제 운영 `us-scanners` 값/장중 관측은 배포 후 확인해야 한다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미완료. 분리된 최신 OCI 기반 topic branch에서 검증은 마쳤으며 PR 검토 후 OCI 운영 배포와 health 확인이 남아 있다.
+- 커밋·푸시·배포: 미완료. 커밋 `1038a0a0`을 `codex/market-time-dst-20261214`에 push했고 [PR #4](https://github.com/pjtss/StockMan/pull/4)가 최신 `oci`를 대상으로 열려 있다. merge와 OCI 운영 배포·health 확인은 사용자 검토 후 진행한다.
 
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
