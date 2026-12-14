@@ -47,6 +47,7 @@ scanner·API·알림·관리자 화면
 | `kis_realtime_events` | `market`, `code`, `channel`, `tr_id`, `observed_at`, `payload`, `raw_payload` | KIS WebSocket 체결·호가 이벤트 append-only 로그. REST 스냅샷과 분리하고 클라이언트는 초당 1건으로 저장해 고빈도 폭주를 제한 |
 | `kr_instrument_universe_candles` | `id`, `market`, `code`, `timeframe`, `candle_date`, `candle_time`, `open`, `high`, `low`, `close`, `volume`, `source`, `fetched_at` | 국내 일·주·월봉. `(market, code, timeframe, candle_date)` 유일 |
 | `us_instrument_universe_candles` | `id`, `market`, `code`, `timeframe`, `candle_date`, `candle_time`, `open`, `high`, `low`, `close`, `volume`, `source`, `fetched_at` | 미국 일·주·월봉. 동일 복합 유일키 |
+| `us_daily_payload_backfill_state` | `market`, `code`, `eligibility_fingerprint`, `attempted_at` | 빈 원문 payload가 있는 legacy 일봉 종목의 성공 갱신 시도와 당시 공식 종목 분류 fingerprint 기록. V190 |
 | `kr_minute_candles` | `market`, `code`, `candle_date`, `candle_time`, `open`, `high`, `low`, `close`, `volume`, `source`, `fetched_at` | 국내 분봉. `(market, code, candle_date, candle_time)` 유일 |
 | `us_minute_candles` | `market`, `code`, `candle_date`, `candle_time`, `open`, `high`, `low`, `close`, `volume`, `source`, `fetched_at` | 미국 분봉. 동일 복합 유일키 |
 | `us_price_detail_cache` | `id`, `market`, `code`, `status`, `parsed`, `fetched_at` | 미국 현재가 파싱 캐시. `(market, code)` 유일 |

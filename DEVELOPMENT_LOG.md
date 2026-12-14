@@ -20,6 +20,16 @@
 - 인증 보호 journal 조회는 504여서 개별 실패 원문을 얻지 못했다. 30분 범위 제한 journal 조회도 오류 행을 찾지 못했고, `.env.local`의 로컬 DB 주소는 `localhost`라 운영 실패 레코드를 직접 조회할 수 없었다. 오류 원인은 미확정으로 남긴다.
 - OCI Deploy run `49211787464` 성공, commit `864f92482db4500f324896567c497829c379d9d9` 활성 확인. `/api/health` 200/status=ok(986ms), `/health-check` SHA 동일, refresh/worker locks 해제를 인증 진단으로 확인했다.
 
+### 후속: 빈 원문 payload underfilled scan 비용 개선
+- 목적/범위: 2026-12-14 운영 read-only sample의 OR 분기별 실측 후 US 일봉 planning의 반복 legacy payload 검사를 줄인다. 대상 코드는 US 일봉 warm worker, 새 V190 상태 migration, DB schema 문서, 운영 진단/개선 로그다.
+- 근거/원인: Deploy #1845/SHA `ff09209b` 분기 profile에서 `short_history`는 0/25·100.2ms, `empty_payload`는 24/25·1,719.9ms였다. 빈 payload 경로는 25 loops, 167 rows removed, 2,957 shared read blocks였다. V90에서 역사 candle 행에 빈 payload 기본값이 설정됐고 KIS 응답의 raw 객체는 새 응답 범위만 보강하므로 오래된 행이 매시간 반복 검사된다. 이 표본을 전체 run 성능으로 일반화하지 않는다.
+- 변경: V190 `us_daily_payload_backfill_state`와 종목 분류 fingerprint를 추가한다. 유효 D KIS fetch/save 성공한 종목만 D lane 끝에서 단일 batch upsert로 상태를 기록해 종목별 추가 DB 왕복 없이 동일 fingerprint의 빈 과거 원문 repeated scan을 생략한다. 공식 종목 분류/name 변경 시 fingerprint mismatch로 다시 scan되고 실패 시 상태가 기록되지 않는다. batch write duration은 DB write metric에 포함한다. 35봉 부족 조건, 공개/보호 인증 경계, raw payload 보존 및 신규 candle index 없음.
+- 문서/재발 감지: DB schema, `daily-candle-cache-refresh-diagnosis.md`, CI-2026-12-14-001에 sample 결과와 근본 원인, fingerprint/reset semantics, post-deploy 수용 기준을 기록했다. worker/sample SQL 테스트는 상태 join 및 fingerprint, short-history predicate 유지 여부를 검사한다.
+- 보안 검수: 신규 데이터는 market/code 및 eligibility fingerprint MD5와 시각만 저장하며 외부 응답/인증/비밀정보 경계를 변경하지 않는다. 공식 종목 적격성 SQL은 기존 eligibility를 보존한다. DB state는 공개 API에 노출되지 않는다.
+- 검증: targeted warm/debug route tests 39/39, typecheck, docs:check, `git diff --check` 통과. 전체 `npm run deploy:verify` 통과: dependency audit 0 vulnerability, Vitest 323 files passed/1 skipped·1,943 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, 56-page production build, standalone HTTP 및 Chrome desktop/390px mobile smoke.
+- 배포 상태: commit/push와 OCI activation 및 운영 migration/health/SHA 확인은 다음 단계다. 운영 same-scope D-only run 전까지 성능 개선량은 미확인이다.
+- 남은 위험/다음 개선: deterministic 25종목 sample은 전체 지연 개선을 보장하지 않는다. 검증 후 배포하고 migration/lock을 확인한 뒤 동일 universe run에서 underfilled/total duration, failure 0, changed rows, NAS/NYS/AMS coverage를 확인한다.
+
 ### 다음 개선
 - `OTHER` 한 건의 안전한 근본 원인을 확인할 수 있도록 보호 진단에 failure class 집계/유형 분류를 보강하고, 비실행 EXPLAIN으로 underfilled query 계획을 분석해 쿼리/인덱스를 개선한다. 같은 범위·변경 행 규모를 맞춰 속도, 실패 0, 전 시장 coverage 100%를 재측정한다.
 

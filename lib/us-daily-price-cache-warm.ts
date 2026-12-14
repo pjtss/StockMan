@@ -27,6 +27,13 @@ function buildUsUnderfilledClauses(alias: "u") {
           SELECT 1 FROM us_instrument_universe_candles c
           WHERE ${candleEligibility}
             AND COALESCE(c.raw_payload, '') = ''
+            AND NOT EXISTS (
+              SELECT 1 FROM us_daily_payload_backfill_state s
+              WHERE s.market = u.market AND s.code = u.code
+                AND s.eligibility_fingerprint = md5(jsonb_build_array(u.name, u.english_name,
+                  u.instrument_type, u.security_type, u.etp_type, u.is_etf,
+                  u.is_leveraged, u.is_inverse, u.is_warrant, u.is_derivative, u.is_dr)::text)
+            )
           LIMIT 1
         )`,
   };
@@ -118,6 +125,7 @@ async function executeWarm(options: WarmOptions = {}) {
   let successCount = 0;
   let candleCount = 0;
   const failures: Array<{ market: string; code: string; error: string }> = [];
+  const successfulDailyBackfillKeys = new Set<string>();
   activeWarmReportProgress = () => reportStage(currentStage, processedCount, currentTotalCount, currentPlanningPhase);
   activeWarmHeartbeat = setInterval(() => activeWarmReportProgress?.(), 30_000);
   activeWarmHeartbeat.unref?.();
@@ -272,6 +280,11 @@ async function executeWarm(options: WarmOptions = {}) {
             try { failure.retryQueued = await recordCandleCacheFailure({ market: item.market, code: item.code, timeframe, expectedAttempts: claimedRetry?.attempts, error }); }
             catch (queueError) { failure.retryQueued = false; failure.error += `; retry persistence failed: ${queueError instanceof Error ? queueError.message : String(queueError)}`; }
           } else {
+            if (timeframe === "D") {
+              // Checkpoint successful symbols in one batch after the D lane;
+              // avoid adding one database round trip to every ticker save.
+              successfulDailyBackfillKeys.add(`${item.market}\t${item.code}`);
+            }
             if (timeframe === "D") dailySuccessCount += 1;
             if (claimedRetry && !await markCandleCacheRetrySuccess({ market: item.market, code: item.code, timeframe, attempts: claimedRetry.attempts })) failures.push({ market: item.market, code: item.code, error: `${timeframe}: retry success marker not updated (stale claim or database error)` });
             successCount += 1;
@@ -295,6 +308,28 @@ async function executeWarm(options: WarmOptions = {}) {
   }
   for (const timeframe of ["D", "W", "M"] as const) {
     if (dueTimeframes.includes(timeframe)) await runLane(timeframe);
+    if (timeframe === "D" && successfulDailyBackfillKeys.size > 0) {
+      const phaseStartedAt = performance.now();
+      const attempted = [...successfulDailyBackfillKeys].map((key) => {
+        const separator = key.indexOf("\t");
+        return { market: key.slice(0, separator), code: key.slice(separator + 1) };
+      });
+      try {
+        await getDb().execute(sql`INSERT INTO us_daily_payload_backfill_state (market, code, eligibility_fingerprint, attempted_at)
+          SELECT u.market, u.code, md5(jsonb_build_array(u.name, u.english_name,
+            u.instrument_type, u.security_type, u.etp_type, u.is_etf,
+            u.is_leveraged, u.is_inverse, u.is_warrant, u.is_derivative, u.is_dr)::text), NOW()
+            FROM jsonb_to_recordset(${JSON.stringify(attempted)}::jsonb) AS attempted(market text, code text)
+            JOIN us_common_stock_universe u ON u.market = attempted.market AND u.code = attempted.code
+          ON CONFLICT (market, code) DO UPDATE SET
+            eligibility_fingerprint = EXCLUDED.eligibility_fingerprint,
+            attempted_at = EXCLUDED.attempted_at`);
+      } finally {
+        const duration = performance.now() - phaseStartedAt;
+        dbWriteDurationMs += duration;
+        planningDurations.payloadBackfillStateDurationMs = Math.round(duration);
+      }
+    }
   }
   const universeAvailable = Boolean((universe.universe as any).ok) && instruments.length > 0;
   const weeklyDerived = { skipped: true, reason: "US_WEEKLY_USES_KIS_ORIGINAL_CANDLES", source: "KIS" as const };

@@ -8,6 +8,8 @@ describe("US daily cache warm eligibility", () => {
     expect(query).not.toContain("u.daily_active = true");
     expect(query).toContain("LIMIT 1 OFFSET 34");
     expect(query).toContain("COALESCE(c.raw_payload, '') = ''");
+    expect(query).toContain("us_daily_payload_backfill_state");
+    expect(query).toContain("s.eligibility_fingerprint = md5(jsonb_build_array");
     expect(query).toContain("c.timeframe = 'D'");
     expect(query).toContain("COMMON_STOCK");
   });
@@ -40,6 +42,7 @@ describe("US daily cache warm eligibility", () => {
     expect(shortHistory).not.toContain("raw_payload");
     const emptyPayload = buildUsUnderfilledDailyWarmSampleQuery(25, "empty_payload");
     expect(emptyPayload).toContain("COALESCE(c.raw_payload, '') = ''");
+    expect(emptyPayload).toContain("us_daily_payload_backfill_state");
     expect(emptyPayload).not.toContain("OFFSET 34");
     expect(() => buildUsUnderfilledDailyWarmSampleQuery(25, "unsupported" as never)).toThrow("INVALID_UNDERFILLED_SAMPLE_PART");
   });

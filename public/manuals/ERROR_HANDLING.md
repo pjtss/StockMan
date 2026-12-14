@@ -1090,3 +1090,12 @@ npm test -- --run
 - **수정**: fundamentals write 트랜잭션에만 `lock_timeout=10s`, `statement_timeout=60s`를 적용하고 PostgreSQL cancellation/lock timeout을 `DATABASE_WRITE_TIMEOUT`으로 분류한다. cron journal은 100개 단위 진행률 및 duration counters를 출력한다.
 - **재발 자동 감지**: transaction timeout 설정 호출을 fundamentals test로 검증하고 `npm run deploy:verify`를 수행한다. 운영 coverage GET, health latency, timer SKIPPED/RUNNING 상태 및 제한된 unit journal을 함께 관측한다.
 - **남은 위험**: wait 원인은 아직 추정이다. 한도 도달 뒤 최대 3회 batch 재시도와 durable item retry가 남으며, 외부 API 지연 원인은 별도 진단이 필요하다.
+## 미국 일봉 underfilled planning이 legacy 원문 payload를 매번 재검사함 (2026-12-14)
+
+- **증상**: US 일봉 underfilled planning이 반복 실행에서 수분 이상 지속됐다. 최근 35개 유효봉을 요구하는 조건과 과거 `raw_payload` 빈 행 조건을 분리한 25종목 read-only profile에서 각각 0/25·100.2ms 및 24/25·1,719.9ms였다. 빈 payload lookup은 25 loops에서 필터 제거 167행, 2,957 shared read blocks를 기록했다. 표본 결과이며 전체 지연의 선형 추정치는 아니다.
+- **근본 원인**: V90 migration이 기존 candle 행의 `raw_payload`를 빈 문자열로 채웠다. 현재 KIS candle parser는 새 응답 봉별 raw object를 제공하지만 최근 응답 범위 밖의 과거 legacy 행은 계속 빈 상태로 남는다. worker는 그 조건을 매 scan 평가해 같은 깊은 이력을 반복 탐색했다.
+- **영향**: 4,820 종목 전수 작업은 fetch 시작 전 planning 지연을 겪으며 시간별 실행창과 30분 성능 목표 여유를 줄였다. OHLCV 유효성·저장 데이터 자체의 손상은 이 관측만으로 확인되지 않았다.
+- **수정**: V190 `us_daily_payload_backfill_state`에 성공한 US D fetch/save 종목을 일봉 lane 완료 후 한 번의 batch upsert로 eligibility fingerprint와 함께 저장한다. 같은 fingerprint의 빈 legacy payload는 반복 scan에서 제외하고, 공식 name/product classification/eligibility 필드가 바뀌면 다시 평가한다. 성공하지 않은 종목은 기록하지 않아 retry를 유지하며 종목별 추가 DB round trip은 만들지 않는다. 35개 유효봉 부족 조건은 매번 유지한다. 새 candle index나 공개 API/인증 변경은 없다.
+- **회귀 감지**: worker/sample SQL tests가 backfill state와 fingerprint 조건, 35봉 부족 규칙을 검사한다. 배포 후 migration/health와 lock을 확인한 뒤 동일 규모 D-only run의 underfilled duration, total duration, failure, changed rows, NAS/NYS/AMS 최신일 coverage를 비교한다. 수용 기준은 30분 이하·실패 0·각 거래소 100%다.
+- **검증/운영 상태**: targeted warm/debug tests 39/39와 전체 `npm run deploy:verify`가 통과했다(323 files passed/1 skipped; 1,943 tests passed/3 skipped, build·standalone·Chrome smoke 포함). OCI 배포와 live V190/health/SHA 및 성능 회복 측정은 아직 대기 중이다.
+- **남은 위험**: deterministic sample은 전체 worker 실행 부하를 증명하지 않는다. batch state upsert의 JSON parameter 크기와 DB write/total duration은 실제 배포 후 확인해야 한다.
