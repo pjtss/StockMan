@@ -46,7 +46,7 @@
 - 남은 위험: 30분 기준은 1회만 충족했으며 통제된 A/B가 아니다. DB write p95 3,611ms, KIS rate-limit/retry와 DB pool pressure는 반복 run에서 관찰한다. 같은 규모 all-due duration·coverage 재현 여부를 자동 비교한다.
 
 ### 커밋·푸시·배포
-- 상태: PR #8 bounded pipeline은 merge 및 Deploy OCI #1854 적용 완료(merge `7737743b5e9535e34980478777cd9f12dd074d63`); run `489660` 운영 확인 완료. 이번 운영 근거 문서 갱신은 검증 완료, 커밋·PR·배포 예정.
+- 상태: bounded pipeline PR #8 및 운영 결과 PR #9 병합 완료. Deploy OCI #1854(`#49364203280`, SHA `7737743b5e9535e34980478777cd9f12dd074d63`)와 문서 갱신 Deploy OCI #1855(`#49375854643`, SHA `6a418a9445d683ce6c7b1319900a1b94073b21ea`) 성공. `/api/health=ok`, `/health-check` 현재 SHA 일치·이전 SHA 부재 확인. 배포 결과를 이 로그에 반영했다.
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
 
