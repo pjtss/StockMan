@@ -14,14 +14,10 @@ export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = fals
   return commonStockEligibilitySql("US", alias, { requireDailyActive });
 }
 
-/** Shared by the worker and protected diagnostics so EXPLAIN matches the production underfilled scan. */
-export function buildUsUnderfilledDailyWarmQuery() {
-  const candleEligibility = `c.market = u.market AND c.code = u.code AND c.timeframe = 'D'
+function buildUsUnderfilledEligibilitySql(alias: "u") {
+  const candleEligibility = `c.market = ${alias}.market AND c.code = ${alias}.code AND c.timeframe = 'D'
             AND ${validDailyCandleSql("c")}`;
-  return `SELECT u.market, u.code
-    FROM us_common_stock_universe u
-    WHERE ${buildUsWarmEligibilitySql("u")}
-      AND (
+  return `(
         NOT EXISTS (
           SELECT 1 FROM us_instrument_universe_candles c
           WHERE ${candleEligibility}
@@ -34,6 +30,14 @@ export function buildUsUnderfilledDailyWarmQuery() {
           LIMIT 1
         )
       )`;
+}
+
+/** Shared by the worker and protected diagnostics so EXPLAIN matches the production underfilled scan. */
+export function buildUsUnderfilledDailyWarmQuery() {
+  return `SELECT u.market, u.code
+    FROM us_common_stock_universe u
+    WHERE ${buildUsWarmEligibilitySql("u")}
+      AND ${buildUsUnderfilledEligibilitySql("u")}`;
 }
 
 /** Candidate single grouped history pass. It is plan-only until production A/B data approves a worker change. */
@@ -50,6 +54,21 @@ export function buildUsGroupedUnderfilledDailyWarmQuery() {
     LEFT JOIN daily_history h ON h.market = u.market AND h.code = u.code
    WHERE ${buildUsWarmEligibilitySql("u")}
      AND (COALESCE(h.valid_count, 0) < 35 OR COALESCE(h.has_empty_raw, false))`;
+}
+
+/** Bounded execution sample of the exact worker predicate for protected low-impact profiling. */
+export function buildUsUnderfilledDailyWarmSampleQuery(sampleSize = 25) {
+  if (!Number.isInteger(sampleSize) || sampleSize < 1 || sampleSize > 50) throw new Error("INVALID_UNDERFILLED_SAMPLE_SIZE");
+  return `WITH sample_universe AS MATERIALIZED (
+    SELECT u.market, u.code
+      FROM us_common_stock_universe u
+     WHERE ${buildUsWarmEligibilitySql("u")}
+     ORDER BY md5(u.market || ':' || u.code)
+     LIMIT ${sampleSize}
+  )
+  SELECT u.market, u.code
+    FROM sample_universe u
+   WHERE ${buildUsUnderfilledEligibilitySql("u")}`;
 }
 
 const DEFAULT_US_DAILY_WARM_CONCURRENCY = 4;

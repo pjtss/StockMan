@@ -13,7 +13,7 @@ import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
 import { parseServerJournalOptions, readServerJournal } from "@/lib/server-journal";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
-import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmQuery } from "@/lib/us-daily-price-cache-warm";
+import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery } from "@/lib/us-daily-price-cache-warm";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -187,6 +187,53 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: false, explainAnalyze: false, estimates }, { headers: { "cache-control": "no-store" } });
     } catch {
       return NextResponse.json({ ok: false, market, error: "UNDERFILLED_PREDICATE_PLAN_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
+  if (searchParams.get("underfilledSampleAnalyzeOnly") === "true") {
+    if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
+    const sampleSize = 25;
+    let client: import("pg").PoolClient | null = null;
+    let transactionOpen = false;
+    try {
+      client = await getPool().connect();
+      await client.query("BEGIN READ ONLY");
+      transactionOpen = true;
+      await client.query("SET LOCAL statement_timeout = '15000ms'");
+      const result = await client.query<{ "QUERY PLAN": unknown }>(`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)
+        ${buildUsUnderfilledDailyWarmSampleQuery(sampleSize)}`);
+      const raw = result.rows[0]?.["QUERY PLAN"];
+      const document = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const entry = Array.isArray(document) ? document[0] as Record<string, unknown> | undefined : undefined;
+      const root = entry?.Plan;
+      const nodes: Array<Record<string, unknown>> = [];
+      const visit = (value: unknown) => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+        const node = value as Record<string, unknown>;
+        const summary: Record<string, unknown> = {};
+        for (const key of ["Node Type", "Relation Name", "Index Name"]) {
+          const item = node[key];
+          if (typeof item === "string" && /^[A-Za-z0-9_ -]{1,100}$/.test(item)) summary[key.replaceAll(" ", "")] = item;
+        }
+        for (const [source, target] of [["Plan Rows", "estimatedRows"], ["Actual Rows", "actualRows"], ["Actual Loops", "actualLoops"], ["Shared Hit Blocks", "sharedHitBlocks"], ["Shared Read Blocks", "sharedReadBlocks"], ["Temp Read Blocks", "tempReadBlocks"], ["Temp Written Blocks", "tempWrittenBlocks"], ["Actual Total Time", "actualTotalTimeMs"]] as const) {
+          const item = node[source];
+          if (typeof item === "number" && Number.isFinite(item)) summary[target] = item;
+        }
+        if (Object.keys(summary).length) nodes.push(summary);
+        if (Array.isArray(node.Plans)) node.Plans.forEach(visit);
+      };
+      visit(root);
+      const executionTimeMs = typeof entry?.["Execution Time"] === "number" && Number.isFinite(entry["Execution Time"]) ? entry["Execution Time"] : null;
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: true, sampleSize, statementTimeoutMs: 15000, executionTimeMs, nodes }, { headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      if (transactionOpen && client) await client.query("ROLLBACK").catch(() => undefined);
+      const rawCode = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;
+      const diagnosticErrorCode = typeof rawCode === "string" && /^[A-Z0-9_]{1,12}$/.test(rawCode) ? rawCode : undefined;
+      console.error(`[API /debug/daily-cache-status] market=US bounded underfilled profile failed:`, error instanceof Error ? error.name : "unknown error", diagnosticErrorCode ?? "NO_SQLSTATE");
+      return NextResponse.json({ ok: false, market, error: "UNDERFILLED_SAMPLE_ANALYZE_UNAVAILABLE", ...(diagnosticErrorCode ? { diagnosticErrorCode } : {}) }, { status: 503, headers: { "cache-control": "no-store" } });
+    } finally {
+      client?.release();
     }
   }
   if (searchParams.get("underfilledPlanOnly") === "true") {

@@ -102,6 +102,32 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     }
   });
 
+  it("profiles a deterministic 25-stock underfilled sample in a read-only timed transaction", async () => {
+    const clientQuery = vi.fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ "Planning Time": 2, "Execution Time": 31, Plan: { "Node Type": "CTE Scan", "Actual Rows": 2, "Actual Loops": 1, "Shared Hit Blocks": 70, "Plans": [{ "Node Type": "Index Only Scan", "Relation Name": "us_instrument_universe_candles", "Index Name": "us_daily_weekly_derivation_idx", "Plan Rows": 35, "Actual Rows": 35, "Actual Loops": 25, "Shared Hit Blocks": 60, "Shared Read Blocks": 3, Output: ["PRIVATE_TICKER"] }] } }] }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const release = vi.fn();
+    mocks.connect.mockResolvedValueOnce({ query: clientQuery, release });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledSampleAnalyzeOnly=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, market: "US", executed: true, sampleSize: 25, statementTimeoutMs: 15000, executionTimeMs: 31 });
+    expect(body.nodes).toContainEqual(expect.objectContaining({ RelationName: "us_instrument_universe_candles", IndexName: "us_daily_weekly_derivation_idx", estimatedRows: 35, actualRows: 35, actualLoops: 25, sharedReadBlocks: 3 }));
+    expect(JSON.stringify(body)).not.toMatch(/PRIVATE_TICKER|Output|Index Cond|Query Text|SELECT/i);
+    expect(clientQuery.mock.calls[0]?.[0]).toBe("BEGIN READ ONLY");
+    expect(clientQuery.mock.calls[1]?.[0]).toContain("SET LOCAL statement_timeout = '15000ms'");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("LIMIT 25");
+    expect(clientQuery.mock.calls[2]?.[0]).toContain("LIMIT 1 OFFSET 34");
+    expect(clientQuery.mock.calls[2]?.[0]).not.toMatch(/INSERT|UPDATE|DELETE/i);
+    expect(clientQuery.mock.calls[3]?.[0]).toBe("COMMIT");
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it("explains the grouped candidate without executing it", async () => {
     mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Hash Join", "Total Cost": 900, "Plan Rows": 100 } }] }] });
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledPlanOnly=true&underfilledPlanCandidate=grouped"));
