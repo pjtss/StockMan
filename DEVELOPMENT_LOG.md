@@ -27,7 +27,8 @@
 - 문서/재발 감지: DB schema, `daily-candle-cache-refresh-diagnosis.md`, CI-2026-12-14-001에 sample 결과와 근본 원인, fingerprint/reset semantics, post-deploy 수용 기준을 기록했다. worker/sample SQL 테스트는 상태 join 및 fingerprint, short-history predicate 유지 여부를 검사한다.
 - 보안 검수: 신규 데이터는 market/code 및 eligibility fingerprint MD5와 시각만 저장하며 외부 응답/인증/비밀정보 경계를 변경하지 않는다. 공식 종목 적격성 SQL은 기존 eligibility를 보존한다. DB state는 공개 API에 노출되지 않는다.
 - 검증: targeted warm/debug route tests 39/39, typecheck, docs:check, `git diff --check` 통과. 전체 `npm run deploy:verify` 통과: dependency audit 0 vulnerability, Vitest 323 files passed/1 skipped·1,943 tests passed/3 skipped, typecheck, docs/API/scope/KIS/Bearer/cron audits, 56-page production build, standalone HTTP 및 Chrome desktop/390px mobile smoke.
-- 배포 상태: commit/push와 OCI activation 및 운영 migration/health/SHA 확인은 다음 단계다. 운영 same-scope D-only run 전까지 성능 개선량은 미확인이다.
+- 배포/운영: commit `b918c92196b11c8ea6a4bb03e7f0b2e1c00d9366`을 `oci`에 push했고 OCI Deploy #1846 / workflow `49286764888`이 성공했다. `/api/health` HTTP 200/status=ok, `/health-check` SHA가 commit과 일치한다. 보호된 US `underfilledPlanOnly=true`는 HTTP 200, `executed=false`, `explainAnalyze=false`로 성공해 새 worker SQL과 V190 상태 relation을 운영에서 읽기 전용으로 확인했다. 인증 진단의 refresh/worker locks는 모두 false다.
+- 남은 검증: 새 V190 상태는 다음 정상 US D worker 성공 실행 때 batch upsert로 채워진다. 동일 규모 D-only 실행 전에는 상태 기반 반복 스캔 절감과 전체 run 속도를 검증할 수 없으며 성능 목표는 미확인 상태로 둔다.
 - 남은 위험/다음 개선: deterministic 25종목 sample은 전체 지연 개선을 보장하지 않는다. 검증 후 배포하고 migration/lock을 확인한 뒤 동일 universe run에서 underfilled/total duration, failure 0, changed rows, NAS/NYS/AMS coverage를 확인한다.
 
 ### 다음 개선

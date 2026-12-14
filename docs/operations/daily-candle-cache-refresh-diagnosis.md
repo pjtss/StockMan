@@ -93,6 +93,7 @@
 - V90에서 과거 US candle 행의 `raw_payload`는 빈 문자열 기본값으로 남았고, KIS response parser는 새로 반환한 각 candle의 원본 객체를 저장한다. 최근 응답 범위 밖의 과거 빈 행은 반복적으로 바뀌지 않으므로 기존 OR 조건은 같은 종목의 깊은 이력을 매 실행마다 재검사했다.
 - V190 `us_daily_payload_backfill_state`는 KIS fetch와 cache save가 성공한 종목만 D lane 완료 시 한 번의 batch upsert로 당시 공식 종목 eligibility fingerprint와 함께 기록한다. 종목별 추가 DB 왕복은 없다. 다음 planning에서 같은 fingerprint의 빈 payload는 반복 scan에서 제외하되 35봉 부족 검사는 유지한다. 종목명/상품분류·플래그가 바뀌면 fingerprint가 달라져 재검사하며, 실패한 fetch/save는 상태를 기록하지 않아 retry 대상이 유지된다. ticker당 상태행 최대 1개이며 신규 candle index는 추가하지 않는다.
 - 배포 후 V190 migration 및 health 상태, lock 해제를 확인한다. 다음 동일 universe D-only 실행의 underfilled planning, total duration, failure, changed rows, NAS/NYS/AMS latest-date coverage를 비교한다. 30분 이하·실패 0·세 거래소 100%를 만족하기 전까지 전체 성능 개선 달성을 주장하지 않는다.
+- 운영 확인: commit `b918c92196b11c8ea6a4bb03e7f0b2e1c00d9366`, OCI Deploy #1846 (`49286764888`) 성공. `/api/health` 200/status=ok, `/health-check` SHA 일치. 보호된 exact worker `underfilledPlanOnly=true`가 HTTP 200/`executed=false`/`explainAnalyze=false`를 반환해 V190 relation을 포함한 SQL 계획이 성공했다. 운영 US refresh/worker lock은 false. 동일 규모 D-only run 및 반복 scan 후 성능은 아직 미측정이다.
 
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
