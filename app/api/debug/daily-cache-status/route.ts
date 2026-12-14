@@ -328,7 +328,7 @@ export async function GET(request: Request) {
                AND s.attname::text = ANY($2::text[])
              ORDER BY array_position($2::text[], s.attname::text)`, [candleTable, ["market", "code", "timeframe", "candle_date"]]);
       const timeframeFrequencyResult = await pool.query<{ timeframe: string; frequency: number }>(`SELECT values_by_frequency.value::text AS timeframe,
-                   values_by_frequency.frequency::float8 AS frequency
+                   frequencies.frequency::float8 AS frequency
               FROM pg_stats s
               CROSS JOIN LATERAL unnest(s.most_common_vals::text::text[]) WITH ORDINALITY AS values_by_frequency(value, ord)
               JOIN LATERAL unnest(s.most_common_freqs::text::float8[]) WITH ORDINALITY AS frequencies(frequency, ord)

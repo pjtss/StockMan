@@ -57,6 +57,7 @@
 - 운영 확인 및 오류 대응: commit `95b250cc49d83e39754ab969da39e682df80702d`, OCI Deploy #1835 (`49238081160`) 성공. `/api/health` 200, `/health-check` SHA 일치. 그러나 배포 뒤 protected storage 진단은 `EXPORT_STORAGE_DIAGNOSTICS_UNAVAILABLE` 503을 반환했다. 재현을 위해 저장소의 `.env.local` 자격증명으로 직접 연결 시도는 네트워크 `ECONNREFUSED`로 막혀 DB 원문을 열람하지 않았다. 원인은 미확정. 안전한 SQLSTATE/position allowlist만 반환하도록 진단 오류 분류 및 테스트를 추가한다. 운영 지표는 SQL 수정 배포 후 재조회한다.
 - 원인 및 수정: commit `b0d672764df6c95103f995e45bd4f7c657ecb00e` Deploy #1836로 SQLSTATE `42804`를 안전하게 관측했다. PostgreSQL `pg_stats.most_common_vals`의 polymorphic `anyarray`를 `unnest`가 운영 문맥에서 요소 타입 추론하지 못했다. 값 배열을 `text[]`, 빈도 배열을 `float8[]`로 명시 cast해 재현 테스트에 고정했다. 결과 오류는 ticker/SQL/raw DB message를 응답하지 않고 SQLSTATE 숫자 코드만 제한적으로 공개한다. 이 라우트 테스트 30/30, typecheck 및 docs:check 통과. 현재 수정의 전체 deploy:verify 및 재배포/운영 재확인은 다음 작업 단계다.
 - 추가 확인: commit `9fec1106f3ace8e7c5cd9f763deeeb5e7245a081` Deploy #1837 뒤 직접 `anyarray` → `text[]` cast도 실패(SQLSTATE `42846`)했다. PostgreSQL text array representation으로 먼저 변환한 후 `text[]`/`float8[]`로 parse하도록 SQL을 조정한다. 실제 운영 PostgreSQL이 제공한 SQLSTATE를 근거로 타입 처리 개선을 반복하며, 아직 stats API 200 복구는 확인되지 않았다.
+- 추가 원인: commit `776ed2ec75610e2953397db9d8dc2a317fe11371` Deploy #1838 후 `42703`/position 73으로 SELECT가 values alias에서 존재하지 않는 `frequency`를 읽는 참조 오류를 확인했다. 실제 frequency 컬럼 소유자인 `frequencies` alias를 사용하도록 교정하고 회귀 테스트에 별칭을 고정한다. build/test/docs gate는 통과했으나 운영 진단 200은 여전히 미확인이다.
 
 ## [2026-12-12] 공용 가격 감지 및 운영 webhook 구성 API
 
