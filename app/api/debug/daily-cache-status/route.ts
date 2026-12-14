@@ -272,6 +272,9 @@ export async function GET(request: Request) {
                    s.n_mod_since_analyze::bigint AS modifications_since_analyze,
                    s.analyze_count,
                    s.autoanalyze_count,
+                   c.reloptions,
+                   current_setting('autovacuum_analyze_threshold')::int AS default_analyze_threshold,
+                   current_setting('autovacuum_analyze_scale_factor')::float8 AS default_analyze_scale_factor,
                    c.relpages::bigint AS heap_pages,
                    c.relallvisible::bigint AS all_visible_pages,
                    COALESCE(io.heap_blks_read, 0)::bigint AS heap_blocks_read,
@@ -324,6 +327,14 @@ export async function GET(request: Request) {
              WHERE s.schemaname = 'public' AND s.tablename = $1
                AND s.attname::text = ANY($2::text[])
              ORDER BY array_position($2::text[], s.attname::text)`, [candleTable, ["market", "code", "timeframe", "candle_date"]]);
+      const timeframeFrequencyResult = await pool.query<{ timeframe: string; frequency: number }>(`SELECT values_by_frequency.value::text AS timeframe,
+                   values_by_frequency.frequency::float8 AS frequency
+              FROM pg_stats s
+              CROSS JOIN LATERAL unnest(s.most_common_vals) WITH ORDINALITY AS values_by_frequency(value, ord)
+              JOIN LATERAL unnest(s.most_common_freqs) WITH ORDINALITY AS frequencies(frequency, ord)
+                USING (ord)
+             WHERE s.schemaname = 'public' AND s.tablename = $1 AND s.attname = 'timeframe'
+             ORDER BY values_by_frequency.ord`, [candleTable]);
       const extensionResult = await pool.query<{ available: boolean }>(`SELECT to_regclass('pg_stat_statements') IS NOT NULL AS available`);
       let statementStatsStatus: "available" | "unavailable" | "permission_denied" = "unavailable";
       let statementStats: Array<Record<string, unknown>> = [];
@@ -355,6 +366,16 @@ export async function GET(request: Request) {
       if (!row) return NextResponse.json({ ok: false, market, error: "EXPORT_STORAGE_METADATA_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
       const heapPages = Number(row.heap_pages);
       const allVisiblePages = Number(row.all_visible_pages);
+      const relationOptions = Array.isArray(row.reloptions) ? row.reloptions.filter((value): value is string => typeof value === "string") : [];
+      const relationOption = (name: string, fallback: unknown) => {
+        const entry = relationOptions.find((value) => value.startsWith(`${name}=`));
+        const parsed = entry ? Number(entry.slice(name.length + 1)) : Number(fallback);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
+      const autoAnalyzeThreshold = relationOption("autovacuum_analyze_threshold", row.default_analyze_threshold);
+      const autoAnalyzeScaleFactor = relationOption("autovacuum_analyze_scale_factor", row.default_analyze_scale_factor);
+      const estimatedLiveRows = Number(row.estimated_live_rows);
+      const modificationsSinceAnalyze = row.modifications_since_analyze == null ? null : Number(row.modifications_since_analyze);
       return NextResponse.json({
         ok: true,
         market,
@@ -364,14 +385,22 @@ export async function GET(request: Request) {
           totalBytes: Number(row.table_bytes),
           heapBytes: Number(row.heap_bytes),
           indexBytes: Number(row.index_bytes),
-          estimatedLiveRows: Number(row.estimated_live_rows),
+          estimatedLiveRows,
           liveRowsEstimate: row.live_rows_estimate == null ? null : Number(row.live_rows_estimate),
           catalogRowsEstimate: row.catalog_rows_estimate == null ? null : Number(row.catalog_rows_estimate),
           lastAnalyzeAt: row.last_analyze ?? null,
           lastAutoAnalyzeAt: row.last_autoanalyze ?? null,
-          modificationsSinceAnalyze: row.modifications_since_analyze == null ? null : Number(row.modifications_since_analyze),
+          modificationsSinceAnalyze,
+          modificationPercentSinceAnalyze: modificationsSinceAnalyze != null && estimatedLiveRows > 0
+            ? Number((modificationsSinceAnalyze * 100 / estimatedLiveRows).toFixed(2))
+            : null,
           analyzeCount: row.analyze_count == null ? null : Number(row.analyze_count),
           autoAnalyzeCount: row.autoanalyze_count == null ? null : Number(row.autoanalyze_count),
+          autoAnalyzeThresholdRows: autoAnalyzeThreshold,
+          autoAnalyzeScaleFactor,
+          estimatedNextAutoAnalyzeRows: autoAnalyzeThreshold != null && autoAnalyzeScaleFactor != null
+            ? Math.ceil(autoAnalyzeThreshold + estimatedLiveRows * autoAnalyzeScaleFactor)
+            : null,
           heapPages,
           allVisiblePages,
           allVisiblePercent: heapPages > 0 ? Number((allVisiblePages * 100 / heapPages).toFixed(2)) : null,
@@ -398,6 +427,13 @@ export async function GET(request: Request) {
           mostCommonValueCount: Number(stat.most_common_value_count),
           histogramBoundCount: Number(stat.histogram_bound_count),
         })),
+        timeframeFrequencyEstimates: timeframeFrequencyResult.rows.flatMap((stat) => {
+          const timeframe = String(stat.timeframe);
+          const frequency = Number(stat.frequency);
+          return ["D", "W", "M"].includes(timeframe) && Number.isFinite(frequency)
+            ? [{ timeframe, frequency, estimatedRows: Math.round(estimatedLiveRows * frequency) }]
+            : [];
+        }),
         pgStatStatements: { status: statementStatsStatus, statements: statementStats },
       }, { headers: { "cache-control": "no-store" } });
     } catch {
