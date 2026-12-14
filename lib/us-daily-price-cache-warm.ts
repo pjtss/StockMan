@@ -75,7 +75,9 @@ export function buildUsUnderfilledDailyWarmSampleQuery(sampleSize = 25, part: "c
   const clauses = buildUsUnderfilledClauses("u");
   const predicate = part === "short_history" ? clauses.shortHistory : part === "empty_payload" ? clauses.emptyRawPayload : `(${clauses.shortHistory} OR ${clauses.emptyRawPayload})`;
   return `WITH sample_universe AS MATERIALIZED (
-    SELECT u.market, u.code
+    SELECT u.market, u.code, u.name, u.english_name, u.instrument_type,
+           u.security_type, u.etp_type, u.is_etf, u.is_leveraged, u.is_inverse,
+           u.is_warrant, u.is_derivative, u.is_dr
       FROM us_common_stock_universe u
      WHERE ${buildUsWarmEligibilitySql("u")}
      ORDER BY md5(u.market || ':' || u.code)

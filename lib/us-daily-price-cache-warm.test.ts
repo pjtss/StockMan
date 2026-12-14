@@ -28,6 +28,8 @@ describe("US daily cache warm eligibility", () => {
     const sample = buildUsUnderfilledDailyWarmSampleQuery(25);
     const worker = buildUsUnderfilledDailyWarmQuery();
     expect(sample).toContain("WITH sample_universe AS MATERIALIZED");
+    expect(sample).toContain("u.name, u.english_name, u.instrument_type");
+    expect(sample).toContain("u.security_type, u.etp_type, u.is_etf, u.is_leveraged");
     expect(sample).toContain("ORDER BY md5(u.market || ':' || u.code)");
     expect(sample).toContain("LIMIT 25");
     expect(sample).toContain("LIMIT 1 OFFSET 34");

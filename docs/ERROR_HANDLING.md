@@ -1099,3 +1099,13 @@ npm test -- --run
 - **회귀 감지**: worker/sample SQL tests가 backfill state와 fingerprint 조건, 35봉 부족 규칙을 검사한다. 배포 후 migration/health와 lock을 확인한 뒤 동일 규모 D-only run의 underfilled duration, total duration, failure, changed rows, NAS/NYS/AMS 최신일 coverage를 비교한다. 수용 기준은 30분 이하·실패 0·각 거래소 100%다.
 - **검증/운영 상태**: targeted warm/debug tests 39/39와 전체 `npm run deploy:verify`가 통과했다(323 files passed/1 skipped; 1,943 tests passed/3 skipped, build·standalone·Chrome smoke 포함). commit `b918c92196b11c8ea6a4bb03e7f0b2e1c00d9366`의 OCI Deploy #1846이 성공했고 `/api/health` 200/status=ok 및 live SHA 일치를 확인했다. 보호된 worker plan-only GET이 V190 상태 relation을 포함한 SQL을 `executed=false`/`explainAnalyze=false`로 통과했고 US refresh/worker locks도 해제돼 있다.
 - **남은 위험**: deterministic sample은 전체 worker 실행 부하를 증명하지 않는다. V190 state row는 다음 정상 성공 D lane에서 채워진다. 동일 규모 D-only 실행으로 batch state upsert JSON parameter 크기/DB write duration, underfilled scan/total duration, failure 및 전 시장 coverage를 확인하기 전까지 개선 성과는 미확인이다.
+
+## US underfilled 분기 profile이 새 분류 fingerprint 적용 후 실패함 (2026-12-14)
+
+- **증상**: V190 fingerprint query를 사용하는 authenticated 25-stock `empty_payload` bounded profile이 HTTP 오류 `UNDERFILLED_SAMPLE_ANALYZE_UNAVAILABLE`/SQLSTATE `42703`을 반환했다. Worker shared-query plan-only는 정상 성공했고 active locks는 false였다.
+- **근본 원인**: `buildUsUnderfilledDailyWarmSampleQuery()`의 `sample_universe` CTE가 `market`/`code`만 선택했으나 공용 empty-payload predicate가 `name`, `english_name`, product type 및 분류 flags로 eligibility fingerprint를 계산한다. CTE alias에는 해당 컬럼이 없어 SQL column reference가 실패했다.
+- **영향**: 실제 worker SQL·예약 실행은 영향받지 않았고, 운영자가 새 분리 profile을 사용해 배포 후 성능을 측정하는 경로만 실패했다.
+- **수정**: bounded sample CTE가 worker predicate에서 쓰는 분류/fingerprint 컬럼을 함께 투영하도록 수정한다. 종목표본 크기·정렬, READ ONLY transaction, 15초 statement timeout, ticker/raw SQL 비노출 allowlist를 보존한다.
+- **회귀 감지**: warm builder 테스트에서 sample CTE가 fingerprint 입력 컬럼을 포함하는지와 short-history/raw-payload 분기 의미가 유지되는지 검사한다. route profile 테스트 및 `npm run deploy:verify`도 실행한다.
+- **검증/운영 상태**: 오류는 운영에서 재현되어 root cause가 확인됐다. projection fix 뒤 targeted tests 39/39 및 전체 `npm run deploy:verify`(323 files passed/1 skipped; 1,943 tests passed/3 skipped, typecheck/build/standalone/Chrome smoke/audits 포함)가 통과했다. 배포 및 bounded profile 재시도는 pending이다.
+- **남은 위험**: 새 profile 경로가 배포돼 성공할 때까지 실제 25-stock post-fix query 비용은 미확인이다. 전체 D-only 성능은 동일 규모 run에서 별도 검증해야 한다.
