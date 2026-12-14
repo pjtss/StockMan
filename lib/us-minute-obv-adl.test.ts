@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { calculateMinuteObvAdl } from "./us-minute-obv-adl";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { calculateMinuteObvAdl, scanUsMinuteObvAdl } from "./us-minute-obv-adl";
+
+const mocks = vi.hoisted(() => ({ fetchTurnover: vi.fn(), loadScopes: vi.fn(), loadSettings: vi.fn(), writeCache: vi.fn() }));
+
+vi.mock("@/lib/kis-us-minute-turnover", () => ({ fetchUsMinuteTurnover: mocks.fetchTurnover }));
+vi.mock("@/lib/us-top-rising-universe", () => ({ loadUsTopRisingScopes: mocks.loadScopes }));
+vi.mock("@/lib/feature-module-settings", () => ({ loadFeatureModuleSettings: mocks.loadSettings }));
+vi.mock("@/lib/kis-cache", () => ({ writeKisCache: mocks.writeCache }));
 
 const policy = { topN: 100, obvSignalPeriod: 3, adlSignalPeriod: 3, requireRisingSignals: true, minChangeRate: 0 };
 
@@ -17,5 +24,47 @@ describe("1분봉 OBV·ADL", () => {
     const result = calculateMinuteObvAdl([{ time: "1", price: 10, volume: 100 }], policy);
     expect(result.ready).toBe(false);
     expect(result.obv).toBeNull();
+  });
+
+  afterEach(() => vi.clearAllMocks());
+
+  const configureSingleScope = () => {
+    mocks.loadSettings.mockResolvedValue({ featureSettings: { minuteObvAdlPolicy: policy } });
+    mocks.loadScopes.mockResolvedValue({ scopes: [{ market: "NAS", code: "AAA", name: "Example", rank: 1, changeRate: 2 }], universe: { ok: true, complete: true } });
+  };
+
+  it("classifies a KIS provider error separately from insufficient candle history without retaining the raw message", async () => {
+    configureSingleScope();
+    mocks.fetchTurnover.mockResolvedValue({ ok: false, status: 200, response: { parsed: { rt_cd: "1", msg_cd: "EGW00003", msg1: "credential should not be persisted" } }, points: [] });
+
+    const result = await scanUsMinuteObvAdl();
+
+    expect(result.failureCount).toBe(1);
+    expect(result.failureCodeCounts).toEqual({ KIS_PROVIDER_ERROR: 1 });
+    expect(result.providerMessageCodeCounts).toEqual({ EGW00003: 1 });
+    expect(result.results[0]).toMatchObject({ status: "FAILED", error: "KIS_PROVIDER_ERROR", providerMessageCode: "EGW00003" });
+    expect(JSON.stringify(result)).not.toContain("credential should not be persisted");
+    expect(result.fetchDurationP50Ms).toBeGreaterThanOrEqual(0);
+    expect(result.fetchDurationP95Ms).toBeGreaterThanOrEqual(result.fetchDurationP50Ms);
+  });
+
+  it("reports insufficient history only for a successful KIS response with too few valid points", async () => {
+    configureSingleScope();
+    mocks.fetchTurnover.mockResolvedValue({ ok: true, status: 200, response: { parsed: { rt_cd: "0", msg_cd: "MCA00000" } }, points: [{ time: "20261214100000", price: 10, volume: 100 }] });
+
+    const result = await scanUsMinuteObvAdl();
+
+    expect(result.failureCodeCounts).toEqual({ INSUFFICIENT_1M_CANDLES: 1 });
+    expect(result.providerMessageCodeCounts).toEqual({});
+  });
+
+  it("classifies a missing KIS response instead of reporting it as missing candle history", async () => {
+    configureSingleScope();
+    mocks.fetchTurnover.mockResolvedValue(null);
+
+    const result = await scanUsMinuteObvAdl();
+
+    expect(result.failureCodeCounts).toEqual({ KIS_TOKEN_UNAVAILABLE: 1 });
+    expect(result.results[0].error).toBe("KIS_TOKEN_UNAVAILABLE");
   });
 });

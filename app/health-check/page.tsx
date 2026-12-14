@@ -8,7 +8,13 @@ function Check({ label, ok }: { label: string; ok: boolean }) {
 
 function metricsText(metrics: Record<string, unknown> | undefined) {
   if (!metrics || Object.keys(metrics).length === 0) return "결과 지표 없음";
-  return Object.entries(metrics).map(([key, value]) => `${key}=${String(value)}`).join(" · ");
+  return Object.entries(metrics).map(([key, value]) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const counts = Object.entries(value as Record<string, unknown>).slice(0, 8).map(([code, count]) => `${code}:${String(count)}`).join(",");
+      return `${key}=${counts}`;
+    }
+    return `${key}=${String(value)}`;
+  }).join(" · ");
 }
 
 type CacheHealth = {

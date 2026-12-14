@@ -14,11 +14,23 @@ export function getRuntimeVersions() {
   return { node: process.version, next: nextPackage.version };
 }
 
-function summarizeAutomationMetrics(value: unknown) {
+function summarizeCountMap(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+    .filter(([key, count]) => /^[A-Z][A-Z0-9_]{0,63}$/.test(key) && typeof count === "number" && Number.isSafeInteger(count) && count > 0)
+    .slice(0, 8));
+}
+
+export function summarizeAutomationMetrics(value: unknown) {
   if (!value || typeof value !== "object") return {};
   const source = value as Record<string, unknown>;
-  const keys = ["instrumentCount", "processedCount", "totalCount", "successCount", "failureCount", "savedCandleCount", "durationMs", "durationSeconds", "sent", "skipped"];
-  return Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
+  const keys = ["instrumentCount", "processedCount", "totalCount", "successCount", "failureCount", "savedCandleCount", "durationMs", "durationSeconds", "fetchDurationMs", "fetchDurationP50Ms", "fetchDurationP95Ms", "dbWriteDurationP50Ms", "dbWriteDurationP95Ms", "sent", "skipped"];
+  const metrics = Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
+  for (const key of ["failureCodeCounts", "providerMessageCodeCounts"]) {
+    const counts = summarizeCountMap(source[key]);
+    if (counts && Object.keys(counts).length > 0) metrics[key] = counts;
+  }
+  return metrics;
 }
 
 export function getAutomationCoverage(registered: readonly string[], observed: readonly string[]) {
