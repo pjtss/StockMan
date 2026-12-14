@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUsUnderfilledDailyWarmQuery, buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
+import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmQuery, buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
 
 describe("US daily cache warm eligibility", () => {
   it("builds the underfilled history predicate once for worker and EXPLAIN diagnostics", () => {
@@ -9,6 +9,16 @@ describe("US daily cache warm eligibility", () => {
     expect(query).toContain("LIMIT 1 OFFSET 34");
     expect(query).toContain("COALESCE(c.raw_payload, '') = ''");
     expect(query).toContain("c.timeframe = 'D'");
+    expect(query).toContain("COMMON_STOCK");
+  });
+
+  it("builds a grouped candidate with equivalent underfilled semantics for plan comparison", () => {
+    const query = buildUsGroupedUnderfilledDailyWarmQuery();
+    expect(query).toContain("COUNT(*)::int AS valid_count");
+    expect(query).toContain("BOOL_OR(COALESCE(c.raw_payload, '') = '')");
+    expect(query).toContain("LEFT JOIN daily_history h ON h.market = u.market AND h.code = u.code");
+    expect(query).toContain("COALESCE(h.valid_count, 0) < 35");
+    expect(query).toContain("COALESCE(h.has_empty_raw, false)");
     expect(query).toContain("COMMON_STOCK");
   });
 

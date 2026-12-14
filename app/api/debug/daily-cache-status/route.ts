@@ -13,7 +13,7 @@ import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
 import { parseServerJournalOptions, readServerJournal } from "@/lib/server-journal";
 import { getRecentPublicDailyExportTimings } from "@/lib/public-daily-export-timing";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
-import { buildUsUnderfilledDailyWarmQuery } from "@/lib/us-daily-price-cache-warm";
+import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmQuery } from "@/lib/us-daily-price-cache-warm";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -152,8 +152,10 @@ export async function GET(request: Request) {
   }
   if (searchParams.get("underfilledPlanOnly") === "true") {
     if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
+    const candidate = searchParams.get("underfilledPlanCandidate") === "grouped";
     try {
-      const result = await getPool().query<{ "QUERY PLAN": unknown }>(`EXPLAIN (FORMAT JSON) ${buildUsUnderfilledDailyWarmQuery()}`);
+      const query = candidate ? buildUsGroupedUnderfilledDailyWarmQuery() : buildUsUnderfilledDailyWarmQuery();
+      const result = await getPool().query<{ "QUERY PLAN": unknown }>(`EXPLAIN (FORMAT JSON) ${query}`);
       const raw = result.rows[0]?.["QUERY PLAN"];
       const document = typeof raw === "string" ? JSON.parse(raw) : raw;
       const root = Array.isArray(document) ? (document[0] as Record<string, unknown> | undefined)?.Plan : undefined;
@@ -180,6 +182,7 @@ export async function GET(request: Request) {
         checkedAt: new Date().toISOString(),
         executed: false,
         explainAnalyze: false,
+        candidate: candidate ? "grouped" : "correlated",
         root: nodes[0] ?? null,
         nodes,
       }, { headers: { "cache-control": "no-store" } });

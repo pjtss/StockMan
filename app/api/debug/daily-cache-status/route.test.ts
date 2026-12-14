@@ -76,6 +76,20 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
+  it("explains the grouped candidate without executing it", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: { "Node Type": "Hash Join", "Total Cost": 900, "Plan Rows": 100 } }] }] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&underfilledPlanOnly=true&underfilledPlanCandidate=grouped"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.candidate).toBe("grouped");
+    expect(body.executed).toBe(false);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("WITH daily_history AS");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("COUNT(*)::int AS valid_count");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("EXPLAIN (FORMAT JSON)");
+    expect(mocks.query.mock.calls[0]?.[0]).not.toContain("ANALYZE");
+  });
+
   it("rejects unauthenticated diagnostics before reading the database or journal", async () => {
     mocks.cronAuthorized.mockReturnValue(false);
 

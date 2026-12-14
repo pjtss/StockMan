@@ -36,6 +36,22 @@ export function buildUsUnderfilledDailyWarmQuery() {
       )`;
 }
 
+/** Candidate single grouped history pass. It is plan-only until production A/B data approves a worker change. */
+export function buildUsGroupedUnderfilledDailyWarmQuery() {
+  return `WITH daily_history AS (
+    SELECT c.market, c.code, COUNT(*)::int AS valid_count,
+           BOOL_OR(COALESCE(c.raw_payload, '') = '') AS has_empty_raw
+      FROM us_instrument_universe_candles c
+     WHERE c.timeframe = 'D' AND ${validDailyCandleSql("c")}
+     GROUP BY c.market, c.code
+  )
+  SELECT u.market, u.code
+    FROM us_common_stock_universe u
+    LEFT JOIN daily_history h ON h.market = u.market AND h.code = u.code
+   WHERE ${buildUsWarmEligibilitySql("u")}
+     AND (COALESCE(h.valid_count, 0) < 35 OR COALESCE(h.has_empty_raw, false))`;
+}
+
 const DEFAULT_US_DAILY_WARM_CONCURRENCY = 4;
 
 export function resolveUsDailyWarmConcurrency(requested?: number) {

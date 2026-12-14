@@ -78,10 +78,11 @@
 ## Underfilled SQL plan-only 진단 경로
 
 - worker와 보호 진단은 `lib/us-daily-price-cache-warm.ts`의 공용 `buildUsUnderfilledDailyWarmQuery()` SQL builder를 사용한다. 실제 worker의 조건을 바꾸지 않고 동일 query definition으로 계획을 생성한다.
-- 인증된 `GET /api/debug/daily-cache-status?market=US&underfilledPlanOnly=true`는 `EXPLAIN (FORMAT JSON)`을 호출한다. `market=KR` 요청은 HTTP 400이고 인증 검사가 이 경로보다 먼저 실행된다.
+- 인증된 `GET /api/debug/daily-cache-status?market=US&underfilledPlanOnly=true`는 correlated worker SQL을 `EXPLAIN (FORMAT JSON)`으로 계획한다. `underfilledPlanCandidate=grouped`는 집계 1회 scan candidate를 계획하며, worker는 변경하지 않는다. `market=KR` 요청은 HTTP 400이고 인증 검사가 이 경로보다 먼저 실행된다.
 - 응답은 `NodeType`, relation/index 이름, join strategy 및 planner estimated startup/total cost, rows, width만 포함한다. raw SQL, predicates, projection/output expressions, ticker data, DB error text는 반환하지 않는다. 수행 여부는 `executed=false`, `explainAnalyze=false`로 표시한다.
 - PostgreSQL의 일반 `EXPLAIN`은 계획만 표시하며 query 실행시간이나 실제 buffers를 얻지 않는다. 이를 위해 `ANALYZE`를 추가하면 대상 SELECT가 실제 수행되므로 본 plan-only 진단에는 사용하지 않는다. 공식 문서: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html).
 - 운영 plan을 읽기 전후 worker/refresh lock이 해제됐는지 확인한다. `Seq Scan`/`Index Scan`, 추정 행 및 cost를 기존 index 크기와 함께 검토하고, 추정만으로 인덱스 변경을 결정하지 않는다. 이후 same-universe/similar changed rows의 D-only run, failure, coverage 및 underfilled duration으로 확인한다.
+- 배포 후 correlated plan은 root estimated cost `1,831,223.74`/rows `71`로, universe active-common index와 candle derivation index-only scan, candle lookup index scan을 선택했다. storage read-only 진단상 candle table은 추정 2,566,233행·3.24GB, indexes 2.15GB, all-visible 99.71%였다. `pg_stat_statements`는 unavailable. 이는 planner 추정과 누적 storage/statistics일 뿐 해당 query의 runtime/buffer 증거는 아니며, correlated probes가 실제로 느린 원인이라고 확정할 수 없다. grouped candidate plan을 비교해 단일 history pass의 cost/scan footprint를 확인한 뒤에도 worker SQL 교체는 별도 runtime 근거가 생길 때까지 보류한다.
 
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.
