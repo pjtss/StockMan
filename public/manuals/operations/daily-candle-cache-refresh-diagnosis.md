@@ -58,11 +58,14 @@
 ## 2026-12-14 단계 정체 탐지 및 planning 지표 보존
 
 - 운영 read-only 진단에서 US 일봉 캐시는 4,820개 대상 모두 최신 거래일 `20261210`까지 보유했고, 최근 24시간 실패는 0건이었다. 직전 성공 run은 4,820/4,820, 1,673초였지만 planning 293초 중 underfilled 이력 조회가 287초였다.
-- 새 manual run `487933`은 2026-12-14T03:46:51Z 시작 후 최소 330초 동안 `planning/underfilled_scan`, 처리 0/4,820에 머물렀다. 실행 중이어서 추가 DB 계획 조회 및 배포는 보류했다. 이 관측은 이전 287초 측정과 병목 위치가 일치함을 보여주지만, 이 run의 완료 여부와 최종 시간은 미확정이다.
+- 새 manual run `487933`은 2026-12-14T03:46:51Z 시작 후 553.335초를 `planning/underfilled_scan`에 사용했고 2,609.8초(43분 29초)에 `PARTIAL`로 끝났다. 4,820 대상 중 4,819 성공, 1 실패; 481,561봉 저장 처리, 18,625행 변경이었다. planning 총 559.556초 중 99%가 underfilled 조회다.
 - 원인 범위는 underfilled query의 두 상관 이력 검사(최소 35개 유효 일봉 및 빈 원문 payload 탐지)다. 운영 table은 약 215만 행이며 기존 index footprint가 크므로, 인덱스 추가/쿼리 변경은 lock 해제 후 비실행 `EXPLAIN` 근거를 확인한 다음 판단한다.
 - US worker progress는 현재 stage/planning phase 진입 후 경과 시간 `phaseElapsedMs`를 heartbeat마다 함께 기록한다. UUID 기반 public status serializer에 이 숫자만 allowlist하며 종목 코드/SQL은 반환하지 않는다. 보호된 진단의 recent run summary도 `planningDurationMs`, 세부 planning duration을 안전한 숫자로 보존한다.
 - 재발 감지: `GET /api/public/daily-cache/refresh/status?requestId=...`에서 `stage`, `planningPhase`, `phaseElapsedMs`, `heartbeatAt`을 함께 확인하고, 보호된 US daily cache status의 recent run summary로 terminal planning 단계 시간을 비교한다.
-- 검증/배포: 관련 route regression 검증과 `npm run deploy:verify`를 수행하고, 활성 US cache lock 해제 및 worker 완료를 확인한 뒤에만 OCI 배포한다. query plan 실측, 성능 개선 폭, 활성 run 종료 상태는 후속으로 기록한다.
+- 종료/배포 결과: run `487933` terminal summary는 NAS 최신일 2,925/2,926(gap 1), NYS 1,671/1,671, AMS 223/223이었다. 최근 실패 aggregate는 NAS/D/OTHER 1건이며 pending retry에 남았다. journal 원문 조회는 504, 축소한 30분/20행 조회도 오류 로그를 찾지 못해 실패 근본 원인은 미확정이다. 재시도 후 NAS gap이 해소됐는지는 추적이 필요하다.
+- 비교 한계: 12월 11일 run `480185`는 4,820대상, 481,573봉 처리, 7,282행 변경, 1,673.3초였다. 이번 run은 종목 수/timeframe은 같지만 변경 행이 2.56배 많고 failure가 있어 실행시간 개선율은 직접 비교하지 않는다. 30분 목표를 이번 실행으로 달성했다고 판정할 수 없다.
+- 배포: OCI Deploy `49211787464`에서 commit `864f92482db4500f324896567c497829c379d9d9` 활성화 성공. `/api/health` 200/status=ok, `/health-check`가 같은 SHA를 표시했고 양 US lock 해제를 확인했다. API 단계 계측은 다음 run에서 `phaseElapsedMs`를 반환한다.
+- 다음 개선: 보호된 진단의 오류 유형 요약을 강화해 `OTHER` 원인을 안전하게 좁히고, worker 미실행 시 underfilled SQL의 비실행 EXPLAIN을 확인한다. 부분 인덱스 추가는 계획 근거와 비용 확인 전 보류한다.
 
 - **기준선**: 2026-12-07 기록된 운영 전수 실행은 4,820종목, 481,423개 응답 봉 저장 처리, 실제 신규/변경 9,945행, 실패 0건으로 42분 38초가 걸렸다. 당시 실행 요약은 종목별 fetch/save latency를 남기지 않아 어느 구간이 지배적인지는 사후 특정할 수 없다.
 - **목표**: 동일한 약 4,820종목 전체 일봉 범위에서 실패 0, NAS/NYS/AMS 각 시장 최신일 coverage 100%를 유지하면서 완료 시간을 30분 이내로 낮춘다(기준선 대비 최소 29.6% 단축). 다른 유니버스 크기나 거래일은 종목 수와 갱신 행 수를 함께 표기하고 단순 비교하지 않는다.

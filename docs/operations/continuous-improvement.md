@@ -2,6 +2,23 @@
 
 상태가 `완료`로 끝나는 기능은 없다. 배포된 기능은 항상 운영 관찰 대상이며, 관찰 결과는 개선 백로그의 입력이 된다.
 
+### CI-2026-12-14-001 — 미국 일봉 underfilled 계획 병목·오류 진단
+
+- 발견일: 2026-12-14
+- 영역/API: `lib/us-daily-price-cache-warm.ts`, protected `GET /api/debug/daily-cache-status?market=US`, UUID `GET /api/public/daily-cache/refresh/status`
+- 문제와 사용자 영향: US 일봉 약 4,820종목 run의 underfilled planning이 이전 run에서 287.175초, run `487933`에서 553.335초였다. 최신 날짜 gap 1종목 및 실패 1건으로 해당 run이 PARTIAL이다.
+- 근본 원인 및 관측 한계: underfilled SQL은 종목별 35개 유효 봉 및 빈 raw payload 여부를 상관 하위쿼리로 검사한다. 현재 표와 인덱스의 실행계획은 확인되지 않아 세부 IO/scan 원인은 가설로 남는다. 단일 실패는 aggregate class OTHER지만 journal endpoint timeout으로 메시지를 복구하지 못했다.
+- 우선순위와 이유: 높음. run `487933`은 4,819/4,820 성공, failure 1, NAS date coverage 2,925/2,926; worker 2,609.8초, planning 559.556초였다.
+- 측정 근거: run `480185` 4,820 대상, 481,573봉, 7,282행 변경, 1,673.3초. `487933`은 4,820 대상, 481,561봉, 18,625행 변경, 2,609.8초. 변경 행 규모가 2.56배 달라 벽시계 차이를 직접 성능 회귀로 해석하지 않는다.
+- 목표 및 수용 기준: 동일 대상/timeframe 및 비슷한 변경 행 수에서 30분 이내, 실패 0, NAS/NYS/AMS 최신일 coverage 각각 100%. underfilled scan은 계획/실행 비용이 확인된 뒤 기준보다 감소해야 한다.
+- 수정 범위: phaseElapsedMs progress, 보호 recent-run summary의 planning duration allowlist, public status 숫자 serializer를 구현해 배포했다. 쿼리·인덱스 미확인 개선은 별도 후속.
+- 재발 자동 감지 방법: run `status`, failureCount, per-market latestDateCount, underfilledLookupDurationMs, p95 및 locks를 terminal까지 확인한다. `OTHER` 분류를 보호 진단에서 허용된 안전 class로 더 구체화한다.
+- 배포 후 비교할 지표: planning subphase duration, worker total duration, changed rows, fetch/save p50/p95, 실패/재시도 class, market latest-date coverage.
+- 상태: IMPROVING
+- 개선 반영: commit `864f9248`, OCI Deploy `49211787464` 성공; health 200/status=ok, 적용 SHA 확인.
+- 후속 개선: terminal run은 4,819/4,820 성공·1 failure, NAS gap 1. error aggregate OTHER. 실패 원인과 재시도 결과를 좁히고 underfilled query 계획 기반 SQL/index 변경 후 동등 범위 재측정.
+- 남은 위험: failure 원문은 확인 불가, NAS gap 및 pending retry resolve 미확인. 계획 기반 쿼리 변경 전 인덱스 비용 및 쓰기 영향 확인 필요.
+
 ### CI-2026-12-08-002 — 미국 일봉 전수 갱신 처리시간 단축
 
 - 발견일: 2026-12-08

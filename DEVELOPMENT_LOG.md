@@ -16,20 +16,22 @@
 - `git diff --check`: 통과.
 - 관련 route Vitest 2 files / 31 tests: 통과.
 - `npm run deploy:verify`: 통과. dependency audit 취약점 0, Vitest 323 files(1 skipped), 1,933 tests(3 skipped), typecheck, docs/API/auth/KIS/cron 감사, production build 56 pages, standalone 및 Chrome desktop/390px mobile smoke를 확인했다. 최초 시도는 development log 형식 계약 오류를 찾아 표준 형식으로 보정했고, 최종 전체 검증은 통과했다.
-- 운영 측정: run `487933`는 2026-12-14T04:20Z 기준 3,488/4,820, 성공 3,487, 실패 1, elapsed 약 33분, 추정 잔여 약 9분이다. heartbeat는 갱신 중이다. 오류 원문·terminal summary와 최종 coverage는 아직 미확정.
+- 운영 측정: run `487933`은 terminal `PARTIAL`, US D-only 4,820 대상 중 4,819 성공·1 실패, worker duration 2,609.8초(43분 29초), 저장 처리 481,561봉·실제 변경 18,625행이었다. planning 559.556초 중 underfilled lookup 553.335초였다. AMS 223/223, NYS 1,671/1,671, NAS 2,925/2,926 최신일 coverage이며 gap 1건이다. 24시간 실패 집계는 NAS/D/OTHER 1건, 재시도 PENDING에 반영됐다. 서로 변경 행 수가 달라 12월 11일 27분 53초 실행과 속도 개선/퇴보를 직접 판정하지 않는다.
+- 인증 보호 journal 조회는 504여서 개별 실패 원문을 얻지 못했다. 30분 범위 제한 journal 조회도 오류 행을 찾지 못했고, `.env.local`의 로컬 DB 주소는 `localhost`라 운영 실패 레코드를 직접 조회할 수 없었다. 오류 원인은 미확정으로 남긴다.
+- OCI Deploy run `49211787464` 성공, commit `864f92482db4500f324896567c497829c379d9d9` 활성 확인. `/api/health` 200/status=ok(986ms), `/health-check` SHA 동일, refresh/worker locks 해제를 인증 진단으로 확인했다.
 
 ### 다음 개선
-- 활성 run terminal 상태 후 보호 read-only 진단에서 실패 원인·재시도 결과·coverage 및 locks를 확인한다. 비실행 EXPLAIN으로 underfilled query 계획을 분석해 쿼리/인덱스를 개선하고, 같은 범위에서 속도와 오류율을 재측정한다. 이번 단계 계측 변경 배포는 lock 해제 이후에만 진행한다.
+- `OTHER` 한 건의 안전한 근본 원인을 확인할 수 있도록 보호 진단에 failure class 집계/유형 분류를 보강하고, 비실행 EXPLAIN으로 underfilled query 계획을 분석해 쿼리/인덱스를 개선한다. 같은 범위·변경 행 규모를 맞춰 속도, 실패 0, 전 시장 coverage 100%를 재측정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-14-001
-- 성과 판정: UNMEASURED
-- 근거: 같은 `underfilled_scan` 단계가 이전 성공 run에서 287초, 현재 run `487933`에서도 330초 이상 지속됐다. 단계 경과시간과 recent-run 세부 timing을 추가했으며 run은 진행 중(3,488/4,820, success 3,487, failure 1)이다. 전체 배포 검증은 통과했다.
+- 성과 판정: PARTIAL
+- 근거: worker phase 경과시간 및 protected recent-run planning duration 보존을 추가했다. 동일 배포 후 run `487933`에서 병목을 553.335초 underfilled lookup으로 정량 확인했다. 전체 worker duration은 2,609.8초이며 failure 1 및 NAS latest-date gap 1이 남아 수용 기준을 충족하지 않는다.
 - 재발 자동 감지: status API의 phase duration/heartbeat, automation summary의 단계별 millisecond allowlist 및 route regression 검증.
-- 남은 위험/다음 개선: 한 종목 실패 원인이 미확인이고 종료·coverage 결과가 없다. 운영 run은 worker 처리 중이다. terminal 상태에서 오류코드/재시도/coverage와 locks를 확인하고, 비실행 `EXPLAIN`에 근거한 SQL/인덱스 개선 후 동일 범위 성능을 검증한다.
+- 남은 위험/다음 개선: NAS 1종목의 오류 원문은 미확정(aggregate `OTHER`), 최신일 coverage gap 1이 있다. webhook/logger 원문은 노출하지 않는 형태로 정확한 실패 원인 분류를 보강한다. `underfilled_scan` SQL 계획/인덱스 접근 경로를 확인하고 변경 행 수·실행 규모를 맞춰 재측정한다.
 
 ### 커밋·푸시·배포
-- 상태: 미실행. 전체 검증 통과 후 활성 US worker terminal 및 lock 해제를 기다린 다음 커밋·푸시와 OCI 운영 배포를 수행한다.
+- 상태: 완료. 전체 `npm run deploy:verify` 통과, commit `864f92482db4500f324896567c497829c379d9d9` push 및 OCI Deploy `49211787464` 성공. 운영 `/api/health` 200/status=ok, `/health-check` SHA 일치, 양 US lock 해제를 확인했다.
 
 ## [2026-12-12] 공용 가격 감지 및 운영 webhook 구성 API
 
