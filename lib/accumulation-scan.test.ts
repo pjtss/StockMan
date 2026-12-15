@@ -88,6 +88,21 @@ describe("closed candle checks", () => {
   ] as const)("%s %s %s => %s", (region, date, fetched, expected) => {
     expect(createClosedCandleCheck(region, asOf)(date, fetched)).toBe(expected);
   });
+  it.each(["KR", "US"] as const)("matches local-clock close checks across seasonal changes for %s", region => {
+    const formatter = new Intl.DateTimeFormat("sv-SE", { timeZone: region === "KR" ? "Asia/Seoul" : "America/New_York",
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const check = createClosedCandleCheck(region, new Date("2101-01-01T00:00:00Z"));
+    for (let day = Date.parse("2020-01-01T00:00:00Z"); day < Date.parse("2031-01-01T00:00:00Z"); day += 86400000) {
+      const date = new Date(day).toISOString().slice(0, 10).replaceAll("-", "");
+      if (!validTradingDate(date)) continue;
+      const offsets = region === "KR" ? [389, 390, 391, 1440] : [1199, 1200, 1259, 1260, 1440];
+      for (const minutes of offsets) {
+        const fetched = new Date(day + minutes * 60000).toISOString();
+        const clock = formatter.format(new Date(fetched)).replace(/[- :]/g, "");
+        expect(check(date, fetched)).toBe(clock >= date + (region === "KR" ? "1530" : "1600"));
+      }
+    }
+  }, 30000);
   it("rejects future timestamps, invalid dates and weekends", () => {
     const closed = createClosedCandleCheck("US", asOf);
     expect(closed("20260904", "2026-09-07T00:00:00Z")).toBe(false);
