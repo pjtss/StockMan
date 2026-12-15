@@ -19,6 +19,8 @@ export function cacheDateCutoff(region: AccumulationRegion, asOf: Date): string 
 /** Conservative regular-close check. No inferred early closes or holiday calendar. */
 export function createClosedCandleCheck(region: AccumulationRegion, asOf: Date) {
   const clocks = new Map<string, { fetchedMs: number; clock: string }>();
+  let lastFetchedAt: string | undefined;
+  let lastFetchedMs = NaN;
   const tradingDates = new Map<string, boolean>();
   const closeInstants = new Map<string, number | null>();
   // Interpret a formatted local minute as UTC solely to calculate the zone offset.
@@ -54,7 +56,13 @@ export function createClosedCandleCheck(region: AccumulationRegion, asOf: Date) 
     if (!valid) return false;
     const close = closeInstant(date);
     if (close !== null) {
-      const fetchedMs = Date.parse(updatedAt);
+      // Consecutive bars often share a fetch timestamp. A single-entry cache
+      // avoids allocation and eviction costs when every bar has a unique one.
+      if (updatedAt !== lastFetchedAt) {
+        lastFetchedMs = Date.parse(updatedAt);
+        lastFetchedAt = updatedAt;
+      }
+      const fetchedMs = lastFetchedMs;
       return Number.isFinite(fetchedMs) && fetchedMs <= asOf.getTime() && fetchedMs >= close;
     }
     let entry = clocks.get(updatedAt);
