@@ -76,6 +76,30 @@ export function findRecentGoldenCross(fast: number[], slow: number[], window = 5
   return null;
 }
 
+/**
+ * Check the required signals before computing the remaining indicators.
+ * Return null for unusual numeric inputs so the full evaluator retains its error handling.
+ * The caller must first validate candle ordering and OHLCV.
+ */
+export function requiredAccumulationSignal(candles: AccumulationCandle[], minRvol: number): boolean | null {
+  if (candles.length < ACCUMULATION_POLICY.minimumBars || candles.length > 10000) return null;
+  const last = candles.length - 1;
+  let obv = 0, adl = 0, oldObv = 0, oldAdl = 0, baseline = 0;
+  for (let i = 0; i <= last; i++) {
+    const c = candles[i];
+    // Keep extreme values on the full calculation path to preserve overflow errors.
+    if (c.close < 1e-6 || c.high > 1e9 || c.volume > 1e15 || (c.volume > 0 && c.volume < 1e-12)
+      || (c.high > c.low && c.high - c.low < 1e-12)) return null;
+    if (i > 0) obv += Math.sign(c.close - candles[i - 1].close) * c.volume;
+    adl += c.high === c.low ? 0 : (2 * c.close - c.low - c.high) / (c.high - c.low) * c.volume;
+    if (i === last - 20) { oldObv = obv; oldAdl = adl; }
+    if (i >= last - 20 && i < last) baseline += c.volume;
+  }
+  baseline /= 20;
+  if (baseline <= 0) return null;
+  return obv - oldObv > 0 && adl - oldAdl > 0 && candles[last].volume / baseline >= minRvol;
+}
+
 export function calculateAccumulationFeatures(candles: AccumulationCandle[]): AccumulationFeatures {
   if (candles.length < ACCUMULATION_POLICY.minimumBars || candles.some((c, i) => !validOhlcv(c)
     || !validTradingDate(c.date) || (i > 0 && candles[i - 1].date >= c.date))) throw new Error("INVALID_CANDLES");

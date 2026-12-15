@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { accumulationCandles } from "./accumulation-test-fixtures";
-import { ACCUMULATION_POLICY as P, calculateEma, calculateSma, calculateAccumulationFeatures as features, explainAccumulationScore as explain, findRecentGoldenCross, scoreAccumulation, validOhlcv, validTradingDate } from "./accumulation-screener-core";
+import { ACCUMULATION_POLICY as P, calculateEma, calculateSma, calculateAccumulationFeatures as features, requiredAccumulationSignal, explainAccumulationScore as explain, findRecentGoldenCross, scoreAccumulation, validOhlcv, validTradingDate } from "./accumulation-screener-core";
 
 describe("accumulation v2 math", () => {
+  it("prefilters exactly the required signals and preserves full calculation for unusual values", () => {
+    for (const length of [41, 60, 120]) for (let seed = 1; seed <= 40; seed++) {
+      const candles = accumulationCandles(length);
+      candles.forEach((c, i) => {
+        const close = 100 + ((i * 17 + seed * 31) % 47) / 10;
+        Object.assign(c, { close, open: close, high: close + 1, low: close - 1, volume: 1 + ((i * 7919 + seed * 104729) % 10007) });
+      });
+      const f = features(candles);
+      for (const threshold of [0, 2, f.rvol, f.rvol + 1e-9]) {
+        expect(requiredAccumulationSignal(candles, threshold)).toBe(f.obvChange20 > 0 && f.adlChange20 > 0 && f.rvol >= threshold);
+      }
+    }
+    const extreme = accumulationCandles();
+    extreme[0].volume = 1e100;
+    expect(requiredAccumulationSignal(extreme, 2)).toBeNull();
+    const zero = accumulationCandles();
+    zero.slice(-21, -1).forEach(c => { c.volume = 0; });
+    expect(requiredAccumulationSignal(zero, 2)).toBeNull();
+  });
   it("uses recursive EMA with first observation seed", () => {
     expect(calculateEma([10, 20, 30], 3)).toEqual([10, 15, 22.5]);
     expect(calculateEma([], 9)).toEqual([]);

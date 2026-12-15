@@ -67,12 +67,23 @@ function nullablePositive(value: number | string | null): number | null {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationInstrument[] {
+  // Candle JSON repeats timestamps across bars. Reuse conversions for this result only.
+  const timestamps = new Map<string, string | null>();
+  const cachedTimestamp = (value: Date | string | null): string | null => {
+    if (typeof value !== "string") return timestamp(value);
+    const cached = timestamps.get(value);
+    if (cached !== undefined) return cached;
+    const result = timestamp(value);
+    if (timestamps.size >= 8192) timestamps.delete(timestamps.keys().next().value!);
+    timestamps.set(value, result);
+    return result;
+  };
   return rows.map(row => ({ market: row.market, code: row.code, name: row.name,
         marketCap: nullablePositive(row.market_cap), listedShares: nullablePositive(row.listed_shares),
-        fundamentalObservedAt: timestamp(row.fundamental_observed_at),
-        fundamentalUpdatedAt: timestamp(row.fundamental_updated_at),
+        fundamentalObservedAt: cachedTimestamp(row.fundamental_observed_at),
+        fundamentalUpdatedAt: cachedTimestamp(row.fundamental_updated_at),
         candles: (row.candles ?? []).map(([date, tradingAt, fetchedAt, open, high, low, close, volume]) => ({
-          date, tradingAt: timestamp(tradingAt), updatedAt: timestamp(fetchedAt) ?? "",
+          date, tradingAt: cachedTimestamp(tradingAt), updatedAt: cachedTimestamp(fetchedAt) ?? "",
           open: numeric(open), high: numeric(high), low: numeric(low), close: numeric(close), volume: numeric(volume),
         })),
   }));

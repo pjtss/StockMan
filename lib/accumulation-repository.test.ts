@@ -17,6 +17,13 @@ describe("accumulation repository", () => {
     expect(groups[1].candles[0].open).toBeNaN();
     expect(groups[0].marketCap).toBeNull(); expect(groups[2].candles).toEqual([]);
   });
+  it("normalizes repeated and invalid timestamps without changing their values", () => {
+    const candle = ["20260903", "2026-09-03T15:30:00+09:00", "invalid", 1, 2, 1, 2, 100] as NonNullable<AccumulationDbRow["candles"]>[number];
+    const result = groupAccumulationRows([{ ...row, candles: [candle, candle] }]);
+    expect(result[0].candles.map(c => [c.tradingAt, c.updatedAt])).toEqual([
+      ["2026-09-03T06:30:00.000Z", ""], ["2026-09-03T06:30:00.000Z", ""],
+    ]);
+  });
   it.each(["KR", "US"] as const)("uses one shared read-only snapshot and active common-stock restrictions for %s", async region => {
     await loadAccumulationInstruments(region, new Date("2026-09-06T00:00:00Z"));
     const calls = query.mock.calls.map(([arg]) => arg);

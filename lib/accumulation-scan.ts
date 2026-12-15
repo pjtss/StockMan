@@ -1,4 +1,4 @@
-import { ACCUMULATION_POLICY, calculateAccumulationFeatures, explainAccumulationScore, validOhlcv, validTradingDate, type AccumulationCandle, type AccumulationFeatures } from "./accumulation-screener-core";
+import { ACCUMULATION_POLICY, calculateAccumulationFeatures, requiredAccumulationSignal, explainAccumulationScore, validOhlcv, validTradingDate, type AccumulationCandle, type AccumulationFeatures } from "./accumulation-screener-core";
 import { createClosedCandleCheck, type AccumulationRegion } from "./accumulation-session";
 
 export type AccumulationInstrument = {
@@ -74,6 +74,11 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
     if (history.some((c, i) => !validOhlcv(c) || !validTradingDate(c.date) || (i > 0 && c.date <= history[i - 1].date))) { reject("INVALID_CANDLES"); continue; }
     if (history.some(c => !closed(c.date, c.updatedAt))) { reject("INCOMPLETE_CANDLES"); continue; }
     if (last.volume <= 0) { reject("ZERO_LATEST_VOLUME"); continue; }
+    if (requiredAccumulationSignal(history, settings.minRvol) === false) {
+      evaluated++;
+      reject("SIGNAL_NOT_MET");
+      continue;
+    }
     let features: AccumulationFeatures;
     try { features = calculateAccumulationFeatures(history); }
     catch (error) {

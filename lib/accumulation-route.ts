@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { runAccumulationScreener } from "./accumulation-screener";
 import type { AccumulationRegion } from "./accumulation-session";
 
+/** Expose only a fixed category, never database messages or connection details. */
+export function accumulationFailureCategory(error: unknown): string {
+  if (error instanceof Error && error.message === "ACCUMULATION_POOL_TIMEOUT") return "pool-timeout";
+  if (error instanceof Error && error.message === "INVALID_ACCUMULATION_SNAPSHOT") return "snapshot";
+  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+  if (code === "57014") return "query-timeout";
+  if (code === "55P03") return "lock-timeout";
+  if (["22023", "25001", "0A000"].includes(code)) return "snapshot-or-query";
+  if (["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "57P01", "53300"].includes(code)) return "connection";
+  return "unavailable";
+}
+
 export async function handleAccumulationRequest(request: Request, region: AccumulationRegion) {
   const params = new URL(request.url).searchParams;
   const values: Record<string, number> = {};
@@ -23,7 +35,9 @@ export async function handleAccumulationRequest(request: Request, region: Accumu
       "x-scan-evaluate-ms": String(evaluateMs),
       "x-scan-total-ms": String(totalMs),
     } });
-  } catch {
-    return NextResponse.json({ ok: false, error: region + "_ACCUMULATION_UNAVAILABLE" }, { status: 503 });
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: region + "_ACCUMULATION_UNAVAILABLE" }, {
+      status: 503, headers: { "x-scan-failure": accumulationFailureCategory(error) },
+    });
   }
 }
