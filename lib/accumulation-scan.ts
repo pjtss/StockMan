@@ -1,4 +1,4 @@
-import { ACCUMULATION_POLICY, calculateAccumulationFeatures, explainAccumulationScore, validOhlcv, validTradingDate, type AccumulationCandle } from "./accumulation-screener-core";
+import { ACCUMULATION_POLICY, calculateAccumulationFeatures, explainAccumulationScore, validOhlcv, validTradingDate, type AccumulationCandle, type AccumulationFeatures } from "./accumulation-screener-core";
 import { createClosedCandleCheck, type AccumulationRegion } from "./accumulation-session";
 
 export type AccumulationInstrument = {
@@ -19,11 +19,10 @@ export function normalizeAccumulationOptions(options: AccumulationOptions = {}) 
   };
 }
 
-function toResult(instrument: AccumulationInstrument, candles: AccumulationCandle[], region: AccumulationRegion, minRvol: number) {
-  const f = calculateAccumulationFeatures(candles), last = candles[candles.length - 1];
+function toResult(instrument: AccumulationInstrument, candles: AccumulationCandle[], region: AccumulationRegion, minRvol: number, f: AccumulationFeatures) {
+  const last = candles[candles.length - 1];
   const scoreBreakdown = explainAccumulationScore(f, minRvol);
   const score = scoreBreakdown.reduce((sum, reason) => sum + reason.points, 0);
-  const usedCandles = candles.map(c => ({ date: c.date, tradingAt: c.tradingAt, updatedAt: c.updatedAt }));
   return {
     market: instrument.market, exchange: instrument.market, code: instrument.code, name: instrument.name,
     status: "ACTIVE", marketCap: instrument.marketCap, listedShares: instrument.listedShares,
@@ -32,7 +31,7 @@ function toResult(instrument: AccumulationInstrument, candles: AccumulationCandl
     logicVersion: ACCUMULATION_POLICY.version, candleDate: last.date, latestDate: last.date,
     candleFetchedAt: last.updatedAt, ...f, score, scoreBreakdown,
     turnoverRatio: instrument.marketCap && instrument.marketCap > 0 ? f.turnoverEma5 / instrument.marketCap : null,
-    timeframeMeta: { daily: { date: last.date, tradingAt: last.tradingAt, updatedAt: last.updatedAt, usedCandles } },
+    timeframeMeta: { daily: { date: last.date, tradingAt: last.tradingAt, updatedAt: last.updatedAt, usedCandles: [] as Pick<AccumulationCandle, "date" | "tradingAt" | "updatedAt">[] } },
     metrics: {
       "D.rvol": f.rvol, "D.obv.change20": f.obvChange20, "D.adl.change20": f.adlChange20,
       "D.close": last.close, "D.ema9": f.ema9, "D.ema20": f.ema20,
@@ -51,13 +50,14 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
   const latestDateByMarket: Record<string, string> = {}, storedDateByMarket: Record<string, string> = {};
   let unusableBars = 0;
   for (const instrument of instruments) for (const c of instrument.candles) {
-    if (validTradingDate(c.date) && c.date > (storedDateByMarket[instrument.market] ?? "")) storedDateByMarket[instrument.market] = c.date;
+    if (c.date > (storedDateByMarket[instrument.market] ?? "") && validTradingDate(c.date)) storedDateByMarket[instrument.market] = c.date;
     if (!closed(c.date, c.updatedAt) || !validOhlcv(c) || c.volume <= 0) { unusableBars++; continue; }
     if (c.date > (latestDateByMarket[instrument.market] ?? "")) latestDateByMarket[instrument.market] = c.date;
   }
   const excluded: Record<string, number> = {};
   const reject = (reason: string) => { excluded[reason] = (excluded[reason] ?? 0) + 1; };
   const results: AccumulationResult[] = [];
+  const histories = new Map<AccumulationResult, AccumulationCandle[]>();
   let evaluated = 0;
   for (const instrument of instruments) {
     if (region === "KR" && (instrument.marketCap === null || !Number.isFinite(instrument.marketCap) || instrument.marketCap <= 30000000000)) {
@@ -74,19 +74,26 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
     if (history.some((c, i) => !validOhlcv(c) || !validTradingDate(c.date) || (i > 0 && c.date <= history[i - 1].date))) { reject("INVALID_CANDLES"); continue; }
     if (history.some(c => !closed(c.date, c.updatedAt))) { reject("INCOMPLETE_CANDLES"); continue; }
     if (last.volume <= 0) { reject("ZERO_LATEST_VOLUME"); continue; }
-    let result: AccumulationResult;
-    try { result = toResult(instrument, history, region, settings.minRvol); }
+    let features: AccumulationFeatures;
+    try { features = calculateAccumulationFeatures(history); }
     catch (error) {
       if (error instanceof Error && ["ZERO_VOLUME_BASELINE", "NON_FINITE_FEATURE"].includes(error.message)) { reject(error.message); continue; }
       throw error;
     }
     evaluated++;
-    if (!(result.obvChange20 > 0 && result.adlChange20 > 0 && result.rvol >= settings.minRvol)) { reject("SIGNAL_NOT_MET"); continue; }
+    if (!(features.obvChange20 > 0 && features.adlChange20 > 0 && features.rvol >= settings.minRvol)) { reject("SIGNAL_NOT_MET"); continue; }
+    const result = toResult(instrument, history, region, settings.minRvol, features);
     if (result.score < settings.minScore) { reject("BELOW_MIN_SCORE"); continue; }
     results.push(result);
+    histories.set(result, history);
   }
   results.sort((a, b) => b.score - a.score || b.rvol - a.rvol || a.market.localeCompare(b.market) || a.code.localeCompare(b.code));
-  const selected = results.slice(0, settings.limit).map((row, index) => ({ ...row, rank: index + 1 }));
+  const selected = results.slice(0, settings.limit).map((row, index) => ({
+    ...row, rank: index + 1,
+    timeframeMeta: { daily: { ...row.timeframeMeta.daily,
+      usedCandles: histories.get(row)!.map(c => ({ date: c.date, tradingAt: c.tradingAt, updatedAt: c.updatedAt })),
+    } },
+  }));
   const warnings = [
     "가격·거래량 기반 휴리스틱이며 실제 매집 또는 상승확률을 확인한 결과가 아닙니다.",
     "최신일은 적격 종목의 장마감 후 수집된 유효 캐시 기준이며 공식 최신 거래일을 보증하지 않습니다.",

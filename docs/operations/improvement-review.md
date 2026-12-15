@@ -43,3 +43,14 @@
 미해결 위험은 숨기거나 완료 처리하지 않고 담당 모듈, 영향, 완화책, 재검토일을 기록한다. 같은 위험이 재검토일에 남아 있으면 우선순위를 다시 계산하고, 자동 감지가 불가능하면 먼저 관찰 지표를 만든다.
 
 현재 문서는 운영 기준과 템플릿을 제공한다. 실제 검토 결과는 `DEVELOPMENT_LOG.md`에 날짜별로 남겨 다음 작업의 입력으로 사용한다.
+
+## 영역별 테스트 커버리지
+
+Vitest의 V8 커버리지 JSON 요약을 영역별 줄·분기 수로 집계한다. 파일별 백분율의 단순 평균을 사용하지 않는다. 실행 범위가 달라지면 수치를 직접 비교하지 않는다.
+
+```powershell
+npx vitest run --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=.next-coverage '--coverage.include=lib/**/*.ts' '--coverage.include=app/**/*.ts' '--coverage.include=app/**/*.tsx' '--coverage.include=components/**/*.tsx' '--coverage.exclude=**/*.test.*' '--coverage.exclude=**/*.d.ts'
+node scripts/summarize-coverage.mjs .next-coverage/coverage-summary.json
+```
+
+집계는 코드 실행 여부를 보여준다. 보안·데이터 정확성은 별도 경계 테스트와 운영 근거로 판단한다.

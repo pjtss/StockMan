@@ -132,7 +132,8 @@ export function buildUsUnderfilledDailyWarmSampleQuery(sampleSize = 25, part: "c
 const DEFAULT_US_DAILY_WARM_CONCURRENCY = 4;
 
 export function resolveUsDailyWarmConcurrency(requested?: number) {
-  return Math.max(1, Math.min(Math.floor(requested ?? DEFAULT_US_DAILY_WARM_CONCURRENCY), 8));
+  const value = requested !== undefined && Number.isFinite(requested) ? requested : DEFAULT_US_DAILY_WARM_CONCURRENCY;
+  return Math.max(1, Math.min(Math.floor(value), 8));
 }
 
 export function durationPercentile(samples: number[], percentile: number) {

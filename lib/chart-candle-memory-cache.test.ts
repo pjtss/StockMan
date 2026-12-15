@@ -29,3 +29,17 @@ describe("raw chart candle process cache", () => {
     expect(getChartCandleMemory("invalid")).toBeNull();
   });
 });
+
+it("normalizes whitespace around US symbols before removing the prefix", () => {
+  const key = (code: string) => chartCandleMemoryKey({ market: "US", exchange: "NAS", code, timeframe: "D" });
+  expect(key(" US:aapl ")).toBe(key("AAPL"));
+  expect(key(" US: aapl ")).toBe(key("AAPL"));
+});
+
+it("rejects non-finite TTL values", () => {
+  const candle = { date:"20261215", open:10, high:12, low:9, close:11, volume:100 };
+  for (const ttl of [NaN, Infinity, -Infinity]) {
+    setChartCandleMemory("invalid-ttl", [candle], null, 0, ttl);
+    expect(getChartCandleMemory("invalid-ttl", 0)).toBeNull();
+  }
+});

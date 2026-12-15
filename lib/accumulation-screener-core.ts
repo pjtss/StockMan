@@ -1,4 +1,4 @@
-import { isValidCompactCalendarDate } from "./calendar-date-quality.mjs";
+import { parseCompactCalendarDate } from "./calendar-date-quality.mjs";
 
 /** Pure, market-independent OHLCV heuristics. Scores are not probabilities. */
 export const ACCUMULATION_POLICY = {
@@ -46,10 +46,8 @@ export function calculateSma(values: number[], period: number): number[] {
 }
 
 export function validTradingDate(date: string): boolean {
-  if (!isValidCompactCalendarDate(date)) return false;
-  const parsed = new Date(date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6) + "T00:00:00Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10).replaceAll("-", "") === date
-    && ![0, 6].includes(parsed.getUTCDay());
+  const parsed = parseCompactCalendarDate(date);
+  return parsed !== null && ![0, 6].includes(parsed.getUTCDay());
 }
 
 export function validOhlcv(c: Pick<AccumulationCandle, "open" | "high" | "low" | "close" | "volume">): boolean {

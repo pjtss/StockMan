@@ -98,3 +98,8 @@ describe("US daily cache warm eligibility", () => {
     expect(durationPercentile([9, 1, 4, 7, 2], 0.95)).toBe(9);
   });
 });
+
+it("uses the default worker count for non-finite input", () => {
+  for (const value of [NaN, Infinity, -Infinity]) expect(resolveUsDailyWarmConcurrency(value)).toBe(4);
+  expect(resolveUsDailyWarmConcurrency(2.9)).toBe(2);
+});

@@ -85,3 +85,22 @@ describe("closed candle checks", () => {
     expect(cacheDateCutoff("KR", new Date("2026-07-01T06:30:00Z"))).toBe("20260701");
   });
 });
+
+it("keeps cached close checks sensitive to the as-of instant and invalid timestamps", () => {
+  const cutoff = new Date("2026-07-01T19:59:00Z");
+  const closed = createClosedCandleCheck("US", cutoff);
+  const fetched = "2026-07-01T20:00:00Z";
+  expect(closed("20260701", fetched)).toBe(false);
+  cutoff.setTime(Date.parse(fetched));
+  expect(closed("20260701", fetched)).toBe(true);
+  expect(closed("20260701", "invalid")).toBe(false);
+  expect(closed("20260230", fetched)).toBe(false);
+  expect(closed("20260701", "2026-07-01T19:59:00Z")).toBe(false);
+});
+
+it("ignores invalid dates when tracking the newest stored candle", () => {
+  const row = instrument();
+  row.candles.push({ ...row.candles[0], date: "99999999" });
+  const report = scan("US", [row], { asOf });
+  expect(report.cache.storedDateByMarket.NAS).toBe(row.candles.at(-2)!.date);
+});

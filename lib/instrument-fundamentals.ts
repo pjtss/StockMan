@@ -84,7 +84,8 @@ export function classifyFundamentalProviderFailure(input: { status: number; resp
   return null;
 }
 
-export function isEligibleFundamentalInstrument(item: { market: string; enabled?: boolean; instrumentType?: string; isEtp?: boolean; isWarrant?: boolean; isPreferred?: boolean; isSuspended?: boolean; tradingHaltCode?: string; liquidationCode?: string; isDerivative?: boolean; isDr?: boolean; isLeveraged?: boolean; isInverse?: boolean; }) {
+export function isEligibleFundamentalInstrument(item: { market: string; enabled?: boolean; instrumentType?: string; isEtp?: boolean; isWarrant?: boolean; isPreferred?: boolean; isSuspended?: boolean; tradingHaltCode?: string; liquidationCode?: string; managedIssueCode?: string; isDerivative?: boolean; isDr?: boolean; isLeveraged?: boolean; isInverse?: boolean; }) {
+  if (item.enabled !== true) return false;
   if (["KOSPI", "KOSDAQ", "KRX"].includes(item.market)) return isEligibleKrCommonStock(item);
   if (["NAS", "NYS", "AMS"].includes(item.market)) return isEligibleUsCommonStock({ ...item, isEtf: item.isEtp });
   return false;

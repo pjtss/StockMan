@@ -316,3 +316,12 @@ describe("instrument-fundamentals refresh", () => {
     expect(state.insertAttemptCount).toBe(3);
   });
 });
+
+it("fails closed when the master active state is missing in either market", () => {
+  for (const market of ["KOSPI", "KOSDAQ", "NAS", "NYS", "AMS"]) {
+    const row = { market, instrumentType: "COMMON_STOCK" };
+    expect(isEligibleFundamentalInstrument(row)).toBe(false);
+    expect(isEligibleFundamentalInstrument({ ...row, enabled: false })).toBe(false);
+    expect(isEligibleFundamentalInstrument({ ...row, enabled: true })).toBe(true);
+  }
+});

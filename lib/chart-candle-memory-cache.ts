@@ -7,7 +7,7 @@ type CandleSnapshot = { candles: OHLCVCandle[]; updatedAt: string | null; expire
 const snapshots = new Map<string, CandleSnapshot>();
 
 export function chartCandleMemoryKey(input: { market: string; code: string; exchange?: string | null; timeframe: string }) {
-  return [input.market.trim().toUpperCase(), input.exchange?.trim().toUpperCase() || "*", input.code.replace(/^US:/i, "").trim().toUpperCase(), input.timeframe.trim().toUpperCase()].join(":");
+  return [input.market.trim().toUpperCase(), input.exchange?.trim().toUpperCase() || "*", input.code.trim().replace(/^US:/i, "").trim().toUpperCase(), input.timeframe.trim().toUpperCase()].join(":");
 }
 
 /** Caches raw OHLCV candles only. Indicators are rebuilt for every response. */
@@ -35,7 +35,7 @@ export function setChartCandleMemory(key: string, candles: OHLCVCandle[], update
       volume: candle.volume,
       ...(candle.tradingValue == null ? {} : { tradingValue: candle.tradingValue }),
     }));
-  if (!normalized.length || ttlMs <= 0) return;
+  if (!normalized.length || !Number.isFinite(ttlMs) || ttlMs <= 0) return;
   snapshots.delete(key);
   snapshots.set(key, { candles: normalized, updatedAt, expiresAt: now + ttlMs });
   while (snapshots.size > MAX_ENTRIES) snapshots.delete(snapshots.keys().next().value!);

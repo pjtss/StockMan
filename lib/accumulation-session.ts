@@ -18,13 +18,25 @@ export function cacheDateCutoff(region: AccumulationRegion, asOf: Date): string 
 
 /** Conservative regular-close check. No inferred early closes or holiday calendar. */
 export function createClosedCandleCheck(region: AccumulationRegion, asOf: Date) {
-  const clocks = new Map<string, string>();
+  const clocks = new Map<string, { fetchedMs: number; clock: string }>();
+  const tradingDates = new Map<string, boolean>();
   return (date: string, updatedAt: string): boolean => {
-    if (!validTradingDate(date)) return false;
-    const fetched = new Date(updatedAt);
-    if (!Number.isFinite(fetched.getTime()) || fetched > asOf) return false;
-    let clock = clocks.get(updatedAt);
-    if (!clock) { clock = localClock(region, fetched); clocks.set(updatedAt, clock); }
-    return clock >= date + (region === "KR" ? "1530" : "1600");
+    let valid = tradingDates.get(date);
+    if (valid === undefined) {
+      valid = validTradingDate(date);
+      if (tradingDates.size >= 4096) tradingDates.delete(tradingDates.keys().next().value!);
+      tradingDates.set(date, valid);
+    }
+    if (!valid) return false;
+    let entry = clocks.get(updatedAt);
+    if (!entry) {
+      const fetched = new Date(updatedAt);
+      const fetchedMs = fetched.getTime();
+      if (!Number.isFinite(fetchedMs)) return false;
+      entry = { fetchedMs, clock: localClock(region, fetched) };
+      if (clocks.size >= 4096) clocks.delete(clocks.keys().next().value!);
+      clocks.set(updatedAt, entry);
+    }
+    return entry.fetchedMs <= asOf.getTime() && entry.clock >= date + (region === "KR" ? "1530" : "1600");
   };
 }

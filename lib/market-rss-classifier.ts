@@ -17,6 +17,25 @@ function extractTicker(title: string, source: string) {
   if (source === "STOCKTITAN") return title.match(stockTitanTicker)?.[1]?.toUpperCase() || title.match(ticker)?.[1]?.toUpperCase() || null;
   return title.match(ticker)?.[1]?.toUpperCase() || null;
 }
+const termPatterns: Record<string, RegExp> = {
+  FDA: /\bfda\b/i,
+  "clinical trial": /clinical trial/i,
+  approval: /\bapproval\b/i,
+  contract: /\bcontract\b/i,
+  partnership: /\bpartnership\b/i,
+  acquisition: /acquir(?:es?|ed)|acquisition\s+(?:of|agreement|completed|announced|to)/i,
+  merger: /merger(?:\s+with| agreement)/i,
+  funding: /\bfunding\b/i,
+  offering: /\boffering\b/i,
+  financing: /\bfinancing\b/i,
+  ATM: /\batm\b/i,
+  convertible: /\bconvertible\b/i,
+  warrant: /\bwarrants?\b/i,
+  launch: /\blaunch(?:es|ed)?\b/i,
+  "material definitive agreement": /material definitive agreement/i,
+  "business combination": /business combination/i,
+};
+
 function amount(title: string) { const values = [...title.matchAll(/\$\s*([\d,.]+)\s*(million|billion|m|bn)?/gi)].map((match) => { const base = Number(match[1].replace(/,/g, "")); const unit = (match[2] || "").toLowerCase(); return base * (unit === "billion" || unit === "bn" ? 1e9 : unit === "million" || unit === "m" ? 1e6 : 1); }); return values.length ? Math.max(...values) : null; }
 
 function stripMarkup(value: string) {
@@ -40,29 +59,7 @@ export function classifyMarketRssItem(item: ClassifiableMarketRssItem): MarketRs
   const title = item.title.trim();
   const text = classificationText(item);
   const symbol = extractTicker(title, item.source);
-  const termPatterns: Record<string, RegExp> = {
-    FDA: /\bfda\b/i,
-    "clinical trial": /clinical trial/i,
-    approval: /\bapproval\b/i,
-    contract: /\bcontract\b/i,
-    partnership: /\bpartnership\b/i,
-    acquisition: /acquir(?:es?|ed)|acquisition\s+(?:of|agreement|completed|announced|to)/i,
-    merger: /merger(?:\s+with| agreement)/i,
-    funding: /\bfunding\b/i,
-    offering: /\boffering\b/i,
-    financing: /\bfinancing\b/i,
-    ATM: /\batm\b/i,
-    convertible: /\bconvertible\b/i,
-    warrant: /\bwarrants?\b/i,
-    launch: /\blaunch(?:es|ed)?\b/i,
-    "material definitive agreement": /material definitive agreement/i,
-    "business combination": /business combination/i,
-  };
-  const matchedTerms = Object.keys(termPatterns).filter((term) => {
-    if (term === "acquisition") return /acquir(?:es?|ed)|acquisition\s+(?:of|agreement|completed|announced|to)/i.test(text);
-    if (term === "merger") return /merger(?:\s+with| agreement)/i.test(text);
-    return termPatterns[term].test(text);
-  });
+  const matchedTerms = Object.keys(termPatterns).filter(term => termPatterns[term].test(text));
   const base = { ticker: symbol, matchedTerms, financingAmountUsd: financing.test(text) ? amount(text) : null, dilutionRisk: dilution.test(text) ? "HIGH" as const : "UNKNOWN" as const };
   if (transcript.test(text)) return { ...base, category: "TRANSCRIPT", priority: 0, notifyEligible: false, direction: "NEUTRAL" };
   if (financing.test(text)) return { ...base, category: "FINANCING", priority: 100, notifyEligible: true, direction: "MIXED" };
