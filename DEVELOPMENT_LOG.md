@@ -13216,3 +13216,34 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - 배포 상태: 미실행 — 전체 검증 후 현재 PR에서 배포한다.
+## [2026-12-15] journal 시간 초과 대체 조회의 서비스 필드 검색
+
+### 목표
+- main과 cron journal 조회가 계속 시간 초과하는 원인을 분리하고 대체 경로에서 서비스 자체 로그를 직접 검색한다.
+
+### 근거
+- 근거: PR #23 배포 후 main 30분/100행은 34.5초, main 1분/5행은 44.9초, cron 10분/30행은 35.2초 후 모두 `JOURNAL_READ_TIMEOUT`이었다. 두 번째 경로도 기존 `--unit` 확장을 사용했다.
+- [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)에 따르면 `--unit`은 systemd와 코어 덤프 메시지도 포함한다. `_SYSTEMD_UNIT=...`은 서비스에서 발생한 기록을 직접 선택한다. 호스트 IO 원인은 미확정이다.
+
+### 반영
+- 시간 초과 대체 조회만 `--system`과 고정 허용 unit의 `_SYSTEMD_UNIT` 일치 조건을 사용한다. 시간 범위 및 행 제한은 유지한다.
+- 응답 `sourceScope`에 서비스 자체 기록과 관리 메시지 포함 범위를 구분한다. nginx access는 기존 identifier 필터를 유지한다.
+
+### 보안 검토
+- 기존 인증, unit 허용목록, 인자 배열과 메시지 마스킹을 유지한다. 비밀값과 journal 원문은 출력하지 않았다.
+
+### 검증
+- 대상 41 tests 통과. `npm run deploy:verify` 통과, Vitest 1,970 tests 통과·3 skipped, 빌드·실행·typecheck·보안 감사 통과.
+
+### 다음 개선
+- 배포 뒤 동일 조회의 `available`, `readMode`, `sourceScope`와 소요 시간을 비교한다. 서비스 자체 기록 조회도 실패하면 호스트 journal 상태가 필요하다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-009
+- 성과 판정: PARTIAL
+- 상태: PARTIAL — 기존 대체 경로 시간 초과 재현, 직접 필드 검색의 운영 효과 대기.
+- 재발 자동 감지 방법: timeout 대체 인자, 범위 필터 및 응답 범위 테스트를 전체 배포 검증에서 실행한다.
+- 남은 위험: 대체 조회에는 systemd 관리 메시지와 코어 덤프 메시지가 포함되지 않으며 호스트 IO 문제는 지속될 수 있다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 후 현재 PR에서 배포한다.

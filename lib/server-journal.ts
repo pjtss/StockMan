@@ -25,6 +25,7 @@ export type ServerJournalUnitResult = {
   available: boolean;
   errorCode?: "JOURNALCTL_UNAVAILABLE" | "JOURNAL_ACCESS_DENIED" | "JOURNAL_READ_TIMEOUT" | "JOURNAL_READ_FAILED" | "JOURNAL_OUTPUT_INVALID" | "JOURNAL_UNIT_NOT_ALLOWED";
   readMode?: "window" | "tail";
+  sourceScope?: "unit-and-manager" | "unit";
   entries: ServerJournalEntry[];
   returnedCount: number;
   truncated: boolean;
@@ -123,8 +124,9 @@ async function readJournalUnit(unit: string, minutes: number, limit: number): Pr
     readMode = "tail";
     result = await runJournalCommand(buildJournalArgs(unit, since, limit, true), JOURNAL_TAIL_TIMEOUT_MS);
   }
+  const sourceScope = readMode === "tail" || unit === "nginx-access" ? "unit" as const : "unit-and-manager" as const;
   if (result.error) {
-    return { unit, available: false, errorCode: classifyJournalError(result.error, result.stderr), entries: [], returnedCount: 0, truncated: false, readMode };
+    return { unit, available: false, errorCode: classifyJournalError(result.error, result.stderr), entries: [], returnedCount: 0, truncated: false, readMode, sourceScope };
   }
   const parsed = parseServerJournalOutput(result.stdout);
   const sinceMs = Date.parse(since);
@@ -134,15 +136,16 @@ async function readJournalUnit(unit: string, minutes: number, limit: number): Pr
     return Number.isFinite(timestampMs) && timestampMs >= sinceMs && timestampMs <= Date.now();
   }).slice(0, limit).reverse();
   if (parsed.invalidLineCount > 0) {
-    return { unit, available: false, errorCode: "JOURNAL_OUTPUT_INVALID", entries, returnedCount: entries.length, truncated: entries.length >= limit, readMode };
+    return { unit, available: false, errorCode: "JOURNAL_OUTPUT_INVALID", entries, returnedCount: entries.length, truncated: entries.length >= limit, readMode, sourceScope };
   }
-  return { unit, available: true, entries, returnedCount: entries.length, truncated: entries.length >= limit, readMode };
+  return { unit, available: true, entries, returnedCount: entries.length, truncated: entries.length >= limit, readMode, sourceScope };
 }
 
 export function buildJournalArgs(unit: string, since: string, limit: number, tailOnly = false) {
-  const sourceFilter = unit === "nginx-access" ? "--identifier=stockman_nginx_access" : `--unit=${unit}`;
+  const sourceFilter = unit === "nginx-access" ? "--identifier=stockman_nginx_access"
+    : tailOnly ? `_SYSTEMD_UNIT=${unit}` : `--unit=${unit}`;
   const scanLimit = Math.min(MAX_LINES_PER_UNIT, limit);
-  return ["--no-pager", "--quiet", "--output=json", "--output-fields=MESSAGE,PRIORITY,__REALTIME_TIMESTAMP", "--utc", "--boot", "--reverse",
+  return ["--no-pager", "--quiet", "--output=json", "--output-fields=MESSAGE,PRIORITY,__REALTIME_TIMESTAMP", "--utc", "--boot", "--reverse", ...(tailOnly ? ["--system"] : []),
     ...(tailOnly ? [] : [`--since=${since}`]), `--lines=${scanLimit}`, sourceFilter];
 }
 
