@@ -73,11 +73,14 @@ describe("systemd server journal diagnostics", () => {
       callback(null, [line(1_000), line(120_000)].join("\n"), "");
     });
     const result = await readServerJournal({ units: ["stockman.service"], minutes: 1, limit: 5 });
-    expect(result.units[0]).toMatchObject({ available: true, readMode: "tail", returnedCount: 1 });
+    expect(result.units[0]).toMatchObject({ available: true, readMode: "tail", sourceScope: "unit", returnedCount: 1 });
     expect(commands.execFile).toHaveBeenCalledTimes(2);
     expect(commands.execFile.mock.calls[0][1].some((arg: string) => arg.startsWith("--since="))).toBe(true);
     expect(commands.execFile.mock.calls[1][1].some((arg: string) => arg.startsWith("--since="))).toBe(false);
     expect(commands.execFile.mock.calls[1][1]).toContain("--lines=5");
+    expect(commands.execFile.mock.calls[1][1]).toContain("--system");
+    expect(commands.execFile.mock.calls[1][1]).toContain("_SYSTEMD_UNIT=stockman.service");
+    expect(commands.execFile.mock.calls[1][1]).not.toContain("--unit=stockman.service");
   });
 
   it("classifies journal command failures without returning their raw detail", () => {
