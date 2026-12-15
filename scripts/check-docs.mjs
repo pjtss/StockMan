@@ -4064,6 +4064,7 @@ if (existsSync(krArchitecturePath)) {
   const disclosureDartAutomationSource = readFileSync(join(root, "lib", "dart-automation.ts"), "utf8");
   const disclosureDartCronSource = readFileSync(join(root, "app", "api", "cron", "sync-filings", "route.ts"), "utf8");
   const disclosureSecCronSource = readFileSync(join(root, "app", "api", "cron", "sec-edgar", "route.ts"), "utf8");
+  const secSubmissionCoverageSource = readFileSync(join(root, "lib", "sec-submission-coverage.ts"), "utf8");
   const disclosureCoverageApiSchemaSource = readFileSync(join(root, "scripts", "api-surface.mjs"), "utf8");
   const rssCronSource = readFileSync(join(root, "app", "api", "cron", "market-rss", "route.ts"), "utf8");
   const rssSourcesSource = readFileSync(join(root, "lib", "market-rss-sources.ts"), "utf8");
@@ -4136,9 +4137,10 @@ if (existsSync(krArchitecturePath)) {
     || !disclosureApiSource.includes('...(includeDartRun ? ["dart-realtime"] : [])')
     || !disclosureApiSource.includes('...(includeSecRun ? ["sec-realtime"] : [])')
     || !disclosureCoverageProjectionSource.includes("function projectSecCoverage")
-    || !disclosureSecCronSource.includes("const submissionCoverage = {")
-    || !disclosureSecCronSource.includes("fetchSuccessCikCount: successfulFetches.length")
-    || !disclosureSecCronSource.includes("insertedSubmissionCount: successfulFetches.reduce")
+    || !disclosureSecCronSource.includes("summarizeSecSubmissionCoverage(results, configuredCiks.length)")
+    || !secSubmissionCoverageSource.includes("unknownCikOutcomeCount:")
+    || !secSubmissionCoverageSource.includes("snapshotStoredCikCount: successful.length")
+    || !secSubmissionCoverageSource.includes("rawItemCount, upsertAffectedRowCount")
     || !disclosureSecCronSource.includes("submissionCoverage, smallcapUniverse")
     || !disclosureCoverageProjectionSource.includes('rangeCoverage: "UNKNOWN" as const')
     || !disclosureDartCronSource.includes("await runFilingSync()")

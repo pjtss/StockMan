@@ -10,6 +10,7 @@ import { describeError, isSchemaError } from "@/lib/error-diagnostics";
 import { recordSkippedAutomationRun } from "@/lib/automation-run-repository";
 import { loadSecSmallcapTickerTargets } from "@/lib/sec-smallcap-universe";
 import { classifyStockmanEventError, materializeStockmanSecEvents } from "@/lib/stockman-events";
+import { summarizeSecSubmissionCoverage } from "@/lib/sec-submission-coverage";
 
 async function runSecRssCandidateSync(excludedCiks: string[] = []) {
   return withAutomationRun("sec-edgar", async () => {
@@ -105,14 +106,15 @@ export async function POST(request: Request) {
       type SubmissionSyncResult = Awaited<ReturnType<typeof syncSecCompany>>;
       const results: Array<{ cik: string; ok: boolean; submissions?: SubmissionSyncResult; [key: string]: unknown }> = [];
       for (const cik of ciks) {
+        let submissions: SubmissionSyncResult | undefined;
         try {
-          const submissions = await syncSecCompany(cik);
+          submissions = await syncSecCompany(cik);
           const facts = syncXbrl ? await syncSecCompanyFacts(cik) : null;
           const documents = submissions.ok ? await collectMissingSecCompanyDocuments(cik) : null;
           results.push({ cik, scope: "CONFIGURED", ok: submissions.ok && (facts == null || facts.ok) && (documents == null || documents.failed.length === 0), submissions, facts, documents });
         } catch (error) {
           const diagnostics = describeError(error);
-          results.push({ cik, scope: "CONFIGURED", ok: false, ...diagnostics });
+          results.push({ cik, scope: "CONFIGURED", ok: false, ...(submissions ? { submissions } : {}), ...diagnostics });
         }
       }
       let eventLedger: Awaited<ReturnType<typeof materializeStockmanSecEvents>> | { status: "FAILED"; errorCode: string };
@@ -135,16 +137,8 @@ export async function POST(request: Request) {
         const body = [`🚨 **SEC EDGAR 공시 이벤트**`, `Form ${filing.form} · ${filing.cik}`, `분류 ${event.category} · ${event.direction} · 점수 ${event.score}`, event.matchedTerms.length ? `근거 ${event.matchedTerms.join(", ")}` : "", financing?.detected ? `자금조달 ${financing.amountUsd ?? "금액 확인 불가"} · 희석위험 ${financing.dilutionRisk}` : "", insider?.detected ? `내부자 ${insider.action}` : "", filing.filingUrl].filter(Boolean).join("\n");
         try { const response = await fetch(`${webhook}?wait=true`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: body, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) }); if (!response.ok) throw new Error(`Discord HTTP ${response.status}`); await markSecEventDiscord(event.accession, "SENT"); sent++; } catch (error) { await markSecEventDiscord(event.accession, "FAILED", error instanceof Error ? error.message : String(error)); }
       }
-      const successfulFetches = results.filter((item) => item.submissions && typeof item.submissions === "object" && item.submissions.ok === true);
-      const failedFetches = results.length - successfulFetches.length;
-      const submissionCoverage = {
-        configuredCikCount: configuredCiks.length,
-        fetchSuccessCikCount: successfulFetches.length,
-        fetchFailureCikCount: failedFetches,
-        submissionCount: successfulFetches.reduce((sum, item) => sum + Number(item.submissions?.submissions || 0), 0),
-        insertedSubmissionCount: successfulFetches.reduce((sum, item) => sum + Number(item.submissions?.inserted || 0), 0),
-      };
-      return { ok: true, mode: "COMMIT", configuredCikCount: configuredCiks.length, submissionCoverage, smallcapUniverse: runtime.smallcapUniverse, syncXbrl, discordBatch, analysisRetries, results, failedCikCount: results.filter((item) => !item.ok).length, documentCaptured, documentCaptureFailed, discordSent: sent, webhookConfigured: Boolean(webhook), eventLedger, degraded: eventLedger.status === "FAILED" || eventLedger.status === "PARTIAL_SUCCESS" };
+      const submissionCoverage = summarizeSecSubmissionCoverage(results, configuredCiks.length);
+      return { ok: results.every(item => item.ok), failureCount: results.filter(item => !item.ok).length, instrumentCount: ciks.length, mode: "COMMIT", configuredCikCount: configuredCiks.length, submissionCoverage, smallcapUniverse: runtime.smallcapUniverse, syncXbrl, discordBatch, analysisRetries, results, failedCikCount: results.filter((item) => !item.ok).length, documentCaptured, documentCaptureFailed, discordSent: sent, webhookConfigured: Boolean(webhook), eventLedger, degraded: eventLedger.status === "FAILED" || eventLedger.status === "PARTIAL_SUCCESS" };
     });
     return NextResponse.json({ ...result, ok: result.ok && rssCandidateRun.ok, secEdgar: rssCandidateRun, ...(!rssCandidateRun.ok && "errorCode" in rssCandidateRun ? { errorCode: rssCandidateRun.errorCode } : {}) }, { status: result.failedCikCount > 0 || !rssCandidateRun.ok ? 503 : 200 });
   } catch (error) {

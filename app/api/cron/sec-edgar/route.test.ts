@@ -81,6 +81,17 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
     mocks.isSchemaError.mockReturnValue(false);
   });
 
+  it("preserves successful submission coverage when later processing fails", async () => {
+    mocks.resolveSecEdgarRuntimeConfig.mockReturnValue(runtime({ ciks: [CIK_A], syncXbrl: true }));
+    mocks.syncSecCompanyFacts.mockRejectedValueOnce(new Error("facts failed"));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST" }));
+    const body = await response.json();
+    expect(response.status).toBe(503);
+    expect(body).toMatchObject({ ok: false, failureCount: 1, submissionCoverage: {
+      fetchSuccessCikCount: 1, fetchFailureCikCount: 0, unknownCikOutcomeCount: 0, snapshotStoredCikCount: 1,
+    } });
+  });
+
   it("syncs RSS candidates with Submissions metadata only", async () => {
     mocks.loadPendingSecRssIssuerCandidates.mockResolvedValue([{ cik: CIK_A, accessions: [ACCESSION_A] }]);
     mocks.resolveSecEdgarRuntimeConfig.mockReturnValue(runtime({ syncXbrl: true }));
