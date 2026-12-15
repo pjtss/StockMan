@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import openApi from "@/public/openapi.json";
+import catalog from "@/public/document-catalog.json";
+import { categoryFor, indexVersion, searchOperations, type SearchOperation } from "@/lib/api-manual-index";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,19 +30,11 @@ const categories = [
   { id: "system", title: "서비스 상태·설정", description: "공개 상태 및 설정 조회" },
 ];
 
-function categoryFor(path: string) {
-  if (path === "/api/health") return "system";
-  if (path.startsWith("/api/scan/") || /^\/api\/stock\/us\/(?:ams-scout|dmi|macd|mfi-oversold)$/.test(path)) return "screeners";
-  if (path.includes("market-impact-events") || path === "/api/public/market-intelligence") return "market-events";
-  if (path.startsWith("/api/dart") || path === "/api/disclosures" || /\/news(?:-radar)?$/.test(path)) return "disclosure-news";
-  return "market-data";
-}
-
-function decodeCursor(value: string | null): { offset: number; scope: string } | null {
+function decodeCursor(value: string | null): { offset: number; scope: string; version: string } | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
-    if (!Number.isSafeInteger(parsed.offset) || parsed.offset < 0 || typeof parsed.scope !== "string") return null;
+    if (!Number.isSafeInteger(parsed.offset) || parsed.offset < 0 || typeof parsed.scope !== "string" || typeof parsed.version !== "string") return null;
     return parsed;
   } catch {
     return null;
@@ -50,8 +44,12 @@ function decodeCursor(value: string | null): { offset: number; scope: string } |
 function responseContract(responses: OpenApiOperation["responses"]) {
   return Object.entries(responses ?? {}).map(([status, response]) => {
     const content = Object.entries(response.content ?? {}).map(([contentType, contract]) => ({ contentType, schema: contract.schema ?? null }));
-    const hasUsefulSchema = content.some(({ schema }) => schema && typeof schema === "object" &&
-      ((Array.isArray(schema.required) && schema.required.length > 0) || (schema.properties && Object.keys(schema.properties as object).length > 0)));
+    const useful = (schema: JsonSchema | null): boolean => Boolean(schema && (
+      (Array.isArray(schema.required) && schema.required.length > 0) ||
+      (schema.properties && Object.keys(schema.properties as object).length > 0) ||
+      ["oneOf", "anyOf"].some((key) => Array.isArray(schema[key]) && (schema[key] as JsonSchema[]).every(useful))
+    ));
+    const hasUsefulSchema = content.some(({ schema }) => useful(schema));
     return {
       status: /^\d+$/.test(status) ? Number(status) : status,
       description: response.description ?? "",
@@ -61,7 +59,17 @@ function responseContract(responses: OpenApiOperation["responses"]) {
   });
 }
 
-function operationList(): Array<Record<string, unknown>> {
+function relatedDocuments(path: string) {
+  const links = [
+    { pattern: /^\/api\/kis\/(?:us-search|us-ranking)$/, id: "kis-detection-api-catalog" },
+    { pattern: /^\/api\/(?:events|public\/market-impact)/, id: "stockman-events-api" },
+  ];
+  const ids = new Set(links.filter(({ pattern }) => pattern.test(path)).map(({ id }) => id));
+  return catalog.documents.filter((document) => ids.has(document.id))
+    .map(({ id, title, url }) => ({ id, title, url }));
+}
+
+function operationList() {
   return Object.entries(openApi.paths ?? {}).flatMap(([path, pathItem]) =>
     Object.entries(pathItem ?? {}).filter(([method]) => ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method.toUpperCase())).map(([method, value]) => {
       const operation = value as OpenApiOperation;
@@ -90,6 +98,7 @@ function operationList(): Array<Record<string, unknown>> {
           accessClassification: operation["x-access-classification"] ?? "unspecified",
         },
         responses: responseContract(operation.responses),
+        relatedDocuments: relatedDocuments(path),
         sourcePath: operation["x-code-path"] ?? null,
         sourceUrl: operation["x-code-path"]
           ? `https://raw.githubusercontent.com/pjtss/StockMan/oci/${String(operation["x-code-path"]).split("/").map(encodeURIComponent).join("/")}`
@@ -99,8 +108,11 @@ function operationList(): Array<Record<string, unknown>> {
           : "응답 구조는 responses.content.schema를 기준으로 확인하세요.",
       };
     }),
-  ).sort((a, b) => String(a.path).localeCompare(String(b.path), "en"));
+  );
 }
+
+const version = indexVersion({ openApi, catalog, searchVersion: "ranked-terms.v1" });
+const indexedOperations = operationList();
 
 export function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -114,7 +126,7 @@ export function GET(request: NextRequest) {
     return NextResponse.json({ ok: false, error: "INVALID_LIMIT", message: "limit must be an integer between 1 and 100." }, { status: 400 });
   }
 
-  const operations = operationList();
+  const operations = indexedOperations;
   const tags = [...new Set(operations.flatMap((operation) => operation.tags as string[]))].sort();
   if (tag && !tags.includes(tag)) return NextResponse.json({ ok: false, error: "INVALID_TAG", tags }, { status: 400 });
   if (category && !categories.some((item) => item.id === category)) return NextResponse.json({ ok: false, error: "INVALID_CATEGORY", categories: categories.map((item) => item.id) }, { status: 400 });
@@ -122,26 +134,25 @@ export function GET(request: NextRequest) {
   const scope = JSON.stringify([normalizedQuery, tag, category]);
   const cursor = decodeCursor(searchParams.get("cursor"));
   if (searchParams.has("cursor") && !cursor) return NextResponse.json({ ok: false, error: "INVALID_CURSOR" }, { status: 400 });
+  if (cursor && cursor.version !== version) return NextResponse.json({ ok: false, error: "INDEX_VERSION_CHANGED" }, { status: 409 });
   if (cursor && cursor.scope !== scope) return NextResponse.json({ ok: false, error: "CURSOR_SCOPE_MISMATCH" }, { status: 400 });
 
-  const matched = operations.filter((operation) => {
-    if (tag && !(operation.tags as string[]).includes(tag)) return false;
-    if (category && operation.category !== category) return false;
-    if (!normalizedQuery) return true;
-    const categoryTitle = categories.find((item) => item.id === operation.category)?.title ?? "";
-    return [operation.path, operation.summary, operation.description, operation.sourcePath, operation.category, categoryTitle, ...(operation.tags as string[])].join(" ").toLocaleLowerCase("ko-KR").includes(normalizedQuery);
-  });
+  const filtered = operations.filter((operation) =>
+    (!tag || operation.tags.includes(tag)) && (!category || operation.category === category));
+  const matched = searchOperations(filtered as Array<(typeof filtered)[number] & SearchOperation>, query);
   const offset = cursor?.offset ?? 0;
   const items = matched.slice(offset, offset + rawLimit);
   const nextOffset = offset + items.length;
   const nextCursor = nextOffset < matched.length
-    ? Buffer.from(JSON.stringify({ offset: nextOffset, scope }), "utf8").toString("base64url")
+    ? Buffer.from(JSON.stringify({ offset: nextOffset, scope, version }), "utf8").toString("base64url")
     : null;
 
   return NextResponse.json({
     ok: true,
     schemaVersion: "stockman-public-api-manual.v1",
     source: "/openapi.json",
+    indexVersion: version,
+    searchVersion: "ranked-terms.v1",
     openApiVersion: openApi.openapi,
     query: { q: query || null, tag, category, limit: rawLimit },
     tags,

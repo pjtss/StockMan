@@ -1687,8 +1687,207 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "source",
+                        "market",
+                        "code",
+                        "type",
+                        "period",
+                        "collectedAt",
+                        "rows",
+                        "diagnostics"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "source": {
+                          "const": "KIS"
+                        },
+                        "market": {
+                          "const": "KR"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "financial",
+                            "growth",
+                            "profit",
+                            "stability",
+                            "balance-sheet",
+                            "income-statement",
+                            "other-major"
+                          ]
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "annual",
+                            "quarter"
+                          ]
+                        },
+                        "collectedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "diagnostics": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "integer"
+                            },
+                            "rtCd": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "msgCd": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "ok",
+                        "source",
+                        "market",
+                        "codes",
+                        "type",
+                        "period",
+                        "collectedAt",
+                        "items"
+                      ],
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "source": {
+                          "const": "KIS"
+                        },
+                        "market": {
+                          "const": "KR"
+                        },
+                        "codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "period": {
+                          "type": "string"
+                        },
+                        "collectedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "ok",
+                              "source",
+                              "market",
+                              "code",
+                              "type",
+                              "period",
+                              "collectedAt",
+                              "rows",
+                              "diagnostics"
+                            ],
+                            "properties": {
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "source": {
+                                "const": "KIS"
+                              },
+                              "market": {
+                                "const": "KR"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "financial",
+                                  "growth",
+                                  "profit",
+                                  "stability",
+                                  "balance-sheet",
+                                  "income-statement",
+                                  "other-major"
+                                ]
+                              },
+                              "period": {
+                                "type": "string",
+                                "enum": [
+                                  "annual",
+                                  "quarter"
+                                ]
+                              },
+                              "collectedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "rows": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "diagnostics": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "integer"
+                                  },
+                                  "rtCd": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "msgCd": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -1803,7 +2002,70 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "ok",
+                    "source",
+                    "market",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "collectedAt",
+                    "rows",
+                    "diagnostics"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "const": "KIS"
+                    },
+                    "market": {
+                      "const": "KR"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "startDate": {
+                      "type": "string",
+                      "pattern": "^\\d{8}$"
+                    },
+                    "endDate": {
+                      "type": "string",
+                      "pattern": "^\\d{8}$"
+                    },
+                    "collectedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "diagnostics": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "integer"
+                        },
+                        "rtCd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "msgCd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2214,7 +2476,72 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "ok",
+                    "source",
+                    "market",
+                    "code",
+                    "signalType",
+                    "date",
+                    "collectedAt",
+                    "rows",
+                    "diagnostics"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "const": "KIS"
+                    },
+                    "market": {
+                      "const": "KR"
+                    },
+                    "code": {
+                      "const": "MARKET"
+                    },
+                    "signalType": {
+                      "const": "market_funds"
+                    },
+                    "date": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^\\d{8}$"
+                    },
+                    "collectedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "diagnostics": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "integer"
+                        },
+                        "rtCd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "msgCd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -2701,7 +3028,213 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "ok",
+                    "schemaVersion",
+                    "source",
+                    "indexVersion",
+                    "searchVersion",
+                    "total",
+                    "returned",
+                    "items",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "schemaVersion": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "indexVersion": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "searchVersion": {
+                      "type": "string"
+                    },
+                    "openApiVersion": {
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "description"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "returned": {
+                      "type": "integer"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "path",
+                          "method",
+                          "category",
+                          "request",
+                          "authentication",
+                          "responses",
+                          "relatedDocuments"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "request": {
+                            "type": "object",
+                            "properties": {
+                              "pathParameters": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "queryParameters": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "headers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "body": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "additionalProperties": true
+                              }
+                            }
+                          },
+                          "authentication": {
+                            "type": "object",
+                            "properties": {
+                              "required": {
+                                "type": "boolean"
+                              },
+                              "schemes": {
+                                "type": "array",
+                                "items": {}
+                              },
+                              "accessClassification": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "responses": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "relatedDocuments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "title",
+                                "url"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "sourcePath": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sourceUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3327,7 +3860,93 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "ok",
+                    "schemaVersion",
+                    "query",
+                    "categories",
+                    "total",
+                    "returned",
+                    "items",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "schemaVersion": {
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "returned": {
+                      "type": "integer"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "title",
+                          "category",
+                          "url",
+                          "related"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "format": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "indexUrl": {
+                            "type": "string"
+                          },
+                          "sourcePath": {
+                            "type": "string"
+                          },
+                          "related": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -4562,7 +5181,79 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "ok",
+                    "rules"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "market",
+                          "exchange",
+                          "code",
+                          "name",
+                          "ruleType",
+                          "threshold",
+                          "enabled",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "market": {
+                            "type": "string",
+                            "enum": [
+                              "KR",
+                              "US"
+                            ]
+                          },
+                          "exchange": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "ruleType": {
+                            "type": "string",
+                            "enum": [
+                              "PRICE_ABOVE",
+                              "PRICE_BELOW",
+                              "CROSS_ABOVE",
+                              "CROSS_BELOW",
+                              "CHANGE_RATE_ABOVE",
+                              "CHANGE_RATE_BELOW"
+                            ]
+                          },
+                          "threshold": {
+                            "type": "number"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

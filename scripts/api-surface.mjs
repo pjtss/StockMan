@@ -220,7 +220,60 @@ function queryParameters(source, path) {
 function responseSchema(path) {
   const generic = { type: "object", additionalProperties: true };
   const dailyCandle = { type: "object", required: ["date", "open", "high", "low", "close", "volume", "tradingValue", "fetchedAt"], properties: { date: { type: "string", pattern: "^\\d{8}$", description: "거래일 YYYYMMDD" }, open: { type: "number" }, high: { type: "number" }, low: { type: "number" }, close: { type: "number" }, volume: { type: "number" }, tradingValue: { type: "number", description: "KR: KIS acml_tr_pbmn 원문 누적 거래대금(원). 원문 값이 없는 레거시 행은 close × volume 대체값." }, fetchedAt: { type: ["string", "null"], format: "date-time" } } };
+  const priceRule = { type: "object", required: ["id", "market", "exchange", "code", "name", "ruleType", "threshold", "enabled", "createdAt", "updatedAt"], properties: {
+    id: { type: "string" }, market: { type: "string", enum: ["KR", "US"] }, exchange: { type: "string" },
+    code: { type: "string" }, name: { type: "string" }, ruleType: { type: "string", enum: ["PRICE_ABOVE", "PRICE_BELOW", "CROSS_ABOVE", "CROSS_BELOW", "CHANGE_RATE_ABOVE", "CHANGE_RATE_BELOW"] },
+    threshold: { type: "number" }, enabled: { type: "boolean" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" },
+  } };
+  const ratioRow = { type: "object", required: ["ok", "source", "market", "code", "type", "period", "collectedAt", "rows", "diagnostics"], properties: {
+    ok: { type: "boolean" }, source: { const: "KIS" }, market: { const: "KR" }, code: { type: "string" },
+    type: { type: "string", enum: ["financial", "growth", "profit", "stability", "balance-sheet", "income-statement", "other-major"] },
+    period: { type: "string", enum: ["annual", "quarter"] }, collectedAt: { type: "string", format: "date-time" },
+    rows: { type: "array", items: { type: "object", additionalProperties: true } },
+    diagnostics: { type: "object", properties: { status: { type: "integer" }, rtCd: { type: ["string", "null"] }, msgCd: { type: ["string", "null"] } } },
+  } };
   const schemas = {
+    "/api/public/api-manual": { type: "object", required: ["ok", "schemaVersion", "source", "indexVersion", "searchVersion", "total", "returned", "items", "nextCursor"], properties: {
+      ok: { const: true }, schemaVersion: { type: "string" }, source: { type: "string" }, indexVersion: { type: "string", pattern: "^[a-f0-9]{64}$" },
+      searchVersion: { type: "string" }, openApiVersion: { type: "string" }, query: { type: "object", additionalProperties: true },
+      tags: { type: "array", items: { type: "string" } }, categories: { type: "array", items: { type: "object", required: ["id", "title", "description"], properties: { id: { type: "string" }, title: { type: "string" }, description: { type: "string" } } } },
+      total: { type: "integer" }, returned: { type: "integer" }, nextCursor: { type: ["string", "null"] },
+      items: { type: "array", items: { type: "object", required: ["id", "path", "method", "category", "request", "authentication", "responses", "relatedDocuments"], properties: {
+        id: { type: "string" }, path: { type: "string" }, method: { type: "string" }, category: { type: "string" },
+        tags: { type: "array", items: { type: "string" } }, summary: { type: "string" }, description: { type: "string" },
+        request: { type: "object", properties: { pathParameters: { type: "array", items: { type: "object", additionalProperties: true } }, queryParameters: { type: "array", items: { type: "object", additionalProperties: true } }, headers: { type: "array", items: { type: "object", additionalProperties: true } }, body: { type: ["object", "null"], additionalProperties: true } } },
+        authentication: { type: "object", properties: { required: { type: "boolean" }, schemes: { type: "array", items: {} }, accessClassification: { type: "string" } } },
+        responses: { type: "array", items: { type: "object", additionalProperties: true } },
+        relatedDocuments: { type: "array", items: { type: "object", required: ["id", "title", "url"], properties: { id: { type: "string" }, title: { type: "string" }, url: { type: "string" } } } },
+        sourcePath: { type: ["string", "null"] }, sourceUrl: { type: ["string", "null"] },
+      } } },
+    } },
+    "/api/public/document-catalog": { type: "object", required: ["ok", "schemaVersion", "query", "categories", "total", "returned", "items", "nextCursor"], properties: {
+      ok: { const: true }, schemaVersion: { type: "string" }, query: { type: "object", additionalProperties: true },
+      categories: { type: "array", items: { type: "object", additionalProperties: true } }, total: { type: "integer" }, returned: { type: "integer" }, nextCursor: { type: ["string", "null"] },
+      items: { type: "array", items: { type: "object", required: ["id", "title", "category", "url", "related"], properties: {
+        id: { type: "string" }, title: { type: "string" }, category: { type: "string" }, format: { type: "string" },
+        description: { type: "string" }, url: { type: "string" }, indexUrl: { type: "string" }, sourcePath: { type: "string" },
+        related: { type: "array", items: { type: "object", additionalProperties: true } },
+      } } },
+    } },
+    "/api/kis/market-funds": { type: "object", required: ["ok", "source", "market", "code", "signalType", "date", "collectedAt", "rows", "diagnostics"], properties: {
+      ok: { type: "boolean" }, source: { const: "KIS" }, market: { const: "KR" }, code: { const: "MARKET" }, signalType: { const: "market_funds" },
+      date: { type: ["string", "null"], pattern: "^\\d{8}$" }, collectedAt: { type: "string", format: "date-time" },
+      rows: { type: "array", items: { type: "object", additionalProperties: true } },
+      diagnostics: { type: "object", properties: { status: { type: "integer" }, rtCd: { type: ["string", "null"] }, msgCd: { type: ["string", "null"] } } },
+    } },
+    "/api/kis/investment-opinion": { type: "object", required: ["ok", "source", "market", "code", "startDate", "endDate", "collectedAt", "rows", "diagnostics"], properties: {
+      ok: { type: "boolean" }, source: { const: "KIS" }, market: { const: "KR" }, code: { type: "string" },
+      startDate: { type: "string", pattern: "^\\d{8}$" }, endDate: { type: "string", pattern: "^\\d{8}$" }, collectedAt: { type: "string", format: "date-time" },
+      rows: { type: "array", items: { type: "object", additionalProperties: true } },
+      diagnostics: { type: "object", properties: { status: { type: "integer" }, rtCd: { type: ["string", "null"] }, msgCd: { type: ["string", "null"] } } },
+    } },
+    "/api/public/price-detection/rules": { type: "object", required: ["ok", "rules"], properties: { ok: { const: true }, rules: { type: "array", items: priceRule } } },
+    "/api/kis/financial-ratios": { oneOf: [ratioRow, { type: "object", required: ["ok", "source", "market", "codes", "type", "period", "collectedAt", "items"], properties: {
+      ok: { type: "boolean" }, source: { const: "KIS" }, market: { const: "KR" }, codes: { type: "array", items: { type: "string" } },
+      type: { type: "string" }, period: { type: "string" }, collectedAt: { type: "string", format: "date-time" }, items: { type: "array", items: ratioRow },
+    } }] },
     "/api/scan/intraday-rvol-ema10": { type: "object", required: ["ok", "source", "checkedAt", "criteria", "universeCoverage", "candidateCount", "results"], properties: { ok: { const: true }, source: { type: "string" }, checkedAt: { type: "string", format: "date-time" }, criteria: { type: "object", additionalProperties: true }, universeCoverage: { type: "object", additionalProperties: { type: "integer" } }, candidateCount: { type: "integer" }, results: { type: "array", items: { type: "object", required: ["market", "code", "name", "rvol", "rvolTimeframe", "dailyVolume", "prior20DailyAverageVolume", "dailyCandle", "close", "ema10", "timeframe", "candle"], properties: { market: { type: "string" }, code: { type: "string" }, name: { type: "string" }, rvol: { type: "number", minimum: 2 }, rvolTimeframe: { const: "D" }, dailyVolume: { type: "number" }, prior20DailyAverageVolume: { type: "number" }, dailyCandle: { type: "object", required: ["tradingDate", "updatedAt"], properties: { tradingDate: { type: "string", pattern: "^\\\\d{8}$" }, updatedAt: { type: ["string", "null"], format: "date-time" } } }, close: { type: "number" }, ema10: { type: "number" }, timeframe: { const: "60m" }, historyBars: { type: "integer", minimum: 10 }, candle: { type: "object", required: ["tradingDate", "tradingTime", "timeZone", "updatedAt"], properties: { tradingDate: { type: "string", pattern: "^\\d{8}$" }, tradingTime: { type: "string", pattern: "^\\d{4}$" }, timeZone: { type: "string", enum: ["Asia/Seoul", "America/New_York"] }, updatedAt: { type: ["string", "null"], format: "date-time" } } } } } } } },
     "/api/events": { oneOf: [{ type: "object", required: ["ok", "query", "timezone", "items", "total", "page", "pageSize", "hasMore"], properties: { ok: { const: true }, query: { type: "object", additionalProperties: true }, timezone: { type: "string" }, items: { type: "array", items: { type: "object", required: ["id", "title", "eventType", "verificationStatus", "sourceUrl"], properties: { id: { type: "string" }, ticker: { type: ["string", "null"] }, title: { type: "string" }, eventType: { type: "string" }, publishedAt: { type: ["string", "null"], format: "date-time" }, acceptedAt: { type: ["string", "null"], format: "date-time" }, bullishGrade: { type: ["string", "null"], enum: ["A", "B", "C", "EXCLUDED", null] }, verificationStatus: { type: "string", enum: ["VERIFIED", "UNVERIFIED", "REJECTED"] }, sourceUrl: { type: "string", format: "uri" } } } }, total: { type: "integer" }, page: { type: "integer" }, pageSize: { type: "integer" }, hasMore: { type: "boolean" } } }, { type: "object", required: ["ok", "reportType", "asOf", "timezone", "count", "markdown", "items"], properties: { ok: { const: true }, reportType: { type: "string" }, asOf: { type: "string", format: "date-time" }, timezone: { const: "Asia/Seoul" }, count: { type: "integer" }, markdown: { type: "string" }, items: { type: "array", items: { type: "object", additionalProperties: true } } } }] },
     "/api/events/{id}": { type: "object", required: ["ok", "event"], properties: { ok: { const: true }, event: { type: "object", additionalProperties: true } } },

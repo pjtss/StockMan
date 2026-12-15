@@ -24,6 +24,12 @@ curl -X POST 'https://<host>/api/public/price-detection/rules/write' \
 수정 시 위 본문을 PUT 또는 PATCH로 `/rules/{id}`에 전달한다. 삭제는 같은 경로에 DELETE와 Origin을 전달한다. 400은 입력 오류, 404는 조건 없음, 409는 중복 또는 생성 한도, 413은 본문 크기 초과, 422는 부적격 종목, 503은 저장소 장애다.
 
 
+## API 인덱스 검색과 검증
+
+`GET /api/public/api-manual`은 operation별 ID, 요청·응답 계약, 관련 문서 링크를 반환한다. `q`는 경로·식별자·설명과 도메인 동의어를 점수화한다. `category`와 `tag`로 범위를 제한할 수 있다. `indexVersion`은 OpenAPI와 문서 카탈로그의 SHA-256이며 `searchVersion`은 검색 규칙 버전이다. 페이지 조회 중 인덱스가 바뀌면 HTTP 409가 반환되므로 첫 페이지부터 다시 수집한다. 필터가 바뀌면 기존 cursor는 HTTP 400으로 거절된다.
+
+검색 회귀 평가는 `npm run benchmark:api-manual`을 사용한다. 실제 OpenAPI와 12개 고정 질의에서 기존 부분 문자열 검색과 새 검색의 Top-1·Top-5 적중 수, 중복 ID, 일반 응답 스키마 수를 출력한다. 이 표본은 전체 검색 품질을 보장하지 않는다. 응답 schema의 일반 object와 공급자별 행은 추가 구체화 대상으로 남는다.
+
 ## 빠른 시작
 
 - 최신 공개 API 기능·요청·응답 계약은 `GET /api/public/api-manual`에서 검색하고, 기능별 세부 문서는 `GET /api/public/document-catalog` 또는 `/document-catalog.json`에서 찾는다. 문서 원문은 `/manuals/...`에서 제공한다.

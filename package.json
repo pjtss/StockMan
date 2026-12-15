@@ -23,6 +23,7 @@
     "cron:check": "node scripts/check-oci-cron.mjs",
     "measure:accumulation": "node scripts/measure-accumulation-api.mjs",
     "measure:screener-db": "node scripts/measure-screener-db.mjs",
+    "benchmark:api-manual": "tsx scripts/benchmark-api-manual.ts",
     "typecheck": "tsc --noEmit",
     "deploy:verify": "node scripts/verify-deploy.mjs",
     "sync:daily-cache": "node --env-file=.env.local scripts/sync-daily-cache-from-remote.mjs",
@@ -33,7 +34,7 @@
     "prebuild": "npm run docs:api:generate && npm run docs:catalog:generate",
     "validate:us-smallcap-event-data": "node scripts/validate-us-smallcap-event-data.mjs",
     "validate:us-smallcap-event-batches": "node scripts/validate-us-smallcap-event-batches.mjs",
-    "docs:check": "npm run validate:us-smallcap-event-batches && npm run docs:api:generate && npm run audit:api-surface && npm run docs:catalog:generate && npm run docs:catalog:check && node scripts/check-docs.mjs",
+    "docs:check": "npm run benchmark:api-manual && npm run validate:us-smallcap-event-batches && npm run docs:api:generate && npm run audit:api-surface && npm run docs:catalog:generate && npm run docs:catalog:check && node scripts/check-docs.mjs",
     "docs:catalog:generate": "node docs/api/document-catalog.mjs write",
     "docs:catalog:check": "node docs/api/document-catalog.mjs check",
     "generate:us-smallcap-event-batch": "node scripts/generate-us-smallcap-event-batch.mjs"
