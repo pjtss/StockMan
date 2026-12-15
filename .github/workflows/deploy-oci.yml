@@ -114,6 +114,7 @@ jobs:
           # configured Next distDir static directory after an atomic release switch.
           cp -r .next-deploy-verify/static/. "$release_dir/public/_next/static/"
           cp scripts/oci-cron.sh "$release_dir/scripts/oci-cron.sh"
+          cp scripts/cron-response-classifier.sh "$release_dir/scripts/cron-response-classifier.sh"
           cp scripts/oci-flyway-v168-preflight.mjs "$release_dir/scripts/oci-flyway-v168-preflight.mjs"
           cp scripts/terminate-approved-oci-snapshot-holders.mjs "$release_dir/scripts/terminate-approved-oci-snapshot-holders.mjs"
           cp scripts/oci-fundamentals-cron.sh "$release_dir/scripts/oci-fundamentals-cron.sh"
@@ -157,6 +158,7 @@ jobs:
           tar -tzf stockman-oci.tar.gz | grep -Fx './.next-deploy-verify/server/instrumentation.js'
           test "$(tar -tzf stockman-oci.tar.gz | grep -c '/.next-deploy-verify/static/chunks/.*\.js$')" -gt 0
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-cron.sh'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/cron-response-classifier.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-flyway-v168-preflight.mjs'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/terminate-approved-oci-snapshot-holders.mjs'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/import-market-impact-events.mjs'
