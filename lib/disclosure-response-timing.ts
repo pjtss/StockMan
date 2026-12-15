@@ -1,4 +1,4 @@
-type Phase = "counts" | "rows" | "render";
+type Phase = "counts" | "rows" | "hydrate" | "render";
 
 export function createDisclosureResponseTiming(now: () => number = () => performance.now()) {
   const started = now();
