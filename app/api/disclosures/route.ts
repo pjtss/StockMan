@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSubmissions } from "@/lib/schema";
 import { disclosureCoverageQuery } from "@/lib/disclosure-coverage-query";
 import { disclosureBatchPlan } from "@/lib/disclosure-batch-plan";
+import { createDisclosureResponseTiming } from "@/lib/disclosure-response-timing";
 import { latestSecDisclosureSnapshot } from "@/lib/sec-disclosure-snapshot";
 import { createRssTimeWindow, parseRssHours } from "@/lib/rss-time-window";
 import { getSeoulDateKey } from "@/lib/seoul-date";
@@ -60,8 +61,9 @@ export async function GET(request: Request) {
     endExclusive: true as const,
   };
   try {
+    const timing = createDisclosureResponseTiming();
     const db = getDb();
-    return await db.transaction(async (tx) => {
+    const response = await db.transaction(async (tx) => {
     const domesticSources = ["KRX_KIND", "NEWSIS", "MK", "HANKYUNG", "ETODAY"];
     const includeRss = source === "ALL" || source === "RSS" || source === "STOCKTITAN" || source === "NASDAQ" || source === "NASDAQ_TRADER" || source === "GLOBENEWSWIRE" || source === "SEC_EDGAR" || domesticSources.includes(source);
     const includeMarketRssRun = source === "ALL" || source === "RSS" || source === "STOCKTITAN" || source === "SEC_EDGAR" || source === "GLOBENEWSWIRE";
@@ -99,6 +101,7 @@ export async function GET(request: Request) {
         finishedAt: row.finished_at === null ? null : new Date(row.finished_at), summary: row.summary,
       }))) : [],
     ]);
+    timing.mark("counts");
     const latestRunByModule = new Map<string, (typeof coverageRunRows)[number]>();
     for (const run of coverageRunRows) if (!latestRunByModule.has(run.moduleKey)) latestRunByModule.set(run.moduleKey, run);
     const sourceCoverage = projectMarketRssSourceCoverage(latestRunByModule.get("market-rss") ?? null, source, latestRunByModule.get("dart-realtime") ?? null, latestRunByModule.get("sec-realtime") ?? null, queryWindow);
@@ -155,6 +158,7 @@ export async function GET(request: Request) {
     } else {
       [rssRows, filingRows, secRows] = await Promise.all([readRssBatch(offset + pageSize, 0), readFilingBatch(offset + pageSize, 0), readSecBatch(offset + pageSize, 0)]);
     }
+    timing.mark("rows");
     const merged = [
       ...rssRows.map(row => {
         const { rssTimestampPrecision, rssPublishedDate, ...publicRow } = row;
@@ -179,8 +183,12 @@ export async function GET(request: Request) {
       return sortValue(b) - sortValue(a) || a.source.localeCompare(b.source) || a.externalId.localeCompare(b.externalId);
     });
     const items = allRows ? merged : merged.slice(offset, offset + pageSize);
-    return NextResponse.json({ ok: true, queryStatus: total === 0 ? "NO_MATCHING_STORED_ROWS" : "DB_QUERY_COMPLETE", sourceCoverage, date: hours === null ? date : null, displayTimezone: "Asia/Seoul", queryWindow, window: hours === null ? null : { hours, from: range.start.toISOString(), to: range.end.toISOString() }, source, q: searchQuery || null, sort: "timestamp_precision_group_desc", sortTieBreak: "source_externalId_asc", page: allRows ? null : page, pageSize: allRows ? null : pageSize, items, total, hasMore: allRows ? false : offset + items.length < total });
+    const result = NextResponse.json({ ok: true, queryStatus: total === 0 ? "NO_MATCHING_STORED_ROWS" : "DB_QUERY_COMPLETE", sourceCoverage, date: hours === null ? date : null, displayTimezone: "Asia/Seoul", queryWindow, window: hours === null ? null : { hours, from: range.start.toISOString(), to: range.end.toISOString() }, source, q: searchQuery || null, sort: "timestamp_precision_group_desc", sortTieBreak: "source_externalId_asc", page: allRows ? null : page, pageSize: allRows ? null : pageSize, items, total, hasMore: allRows ? false : offset + items.length < total });
+    timing.mark("render");
+    return result;
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
+    response.headers.set("server-timing", timing.header());
+    return response;
   } catch (error) {
     console.error("[API /disclosures] Error:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "DISCLOSURES_UNAVAILABLE" }, { status: 503 });
