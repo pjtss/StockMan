@@ -5,6 +5,14 @@
 - 동일 실패는 프로세스당 15분간 억제한다. 웹훅 전송 실패는 서버 경고로 남기고 다음 실행에서 재시도한다.
 - 회귀 시험은 부분 실패, 연결 실패, 정상·지연 처리, 비밀값 제거 및 중복 억제를 검사한다. 웹훅 미설정 시 운영 설정을 확인한다.
 
+## 운영 semver 의존성 취약점 (2026-12-16)
+
+- 증상: `npm audit --omit=dev --audit-level=moderate`가 배포를 차단한다.
+- 원인: 잠금 파일의 `semver` 7.8.5가 range parsing ReDoS 취약 버전이다.
+- 수정: 공식 권고의 patched 7.8.6으로 잠금 버전을 갱신한다.
+- 재발 감지: `npm audit --omit=dev --audit-level=moderate` 및 `npm run deploy:verify`를 사용한다.
+- 참고: [GitHub Security Advisory GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)
+
 ## OCI cron 분류기 패키지 누락 (2026-12-16)
 
 - 증상과 영향은 공유 cron 및 공시 전용 서비스가 시작 직후 종료되고 SEC·DART 이력이 갱신되지 않는 것이다.
