@@ -7,7 +7,8 @@ describe("PriceDetectionWorkbench", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("defaults new rules to US / NAS and restores that selection after saving", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, rules: [] }) });
+    const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => ({ ok: true, json: async () => options?.method === "POST"
+      ? { ok: true, results: [{ code: "005930", ok: true }] } : { ok: true, rules: [] } }));
     vi.stubGlobal("fetch", fetchMock);
     render(<PriceDetectionWorkbench />);
 
@@ -30,10 +31,10 @@ describe("PriceDetectionWorkbench", () => {
   it("saves multiple symbols and retains only failed symbols with their reasons", async () => {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (options?.method === "POST") {
-        const { code } = JSON.parse(String(options.body));
-        return code === "MSFT"
-          ? { ok: false, json: async () => ({ ok: false, error: "INSTRUMENT_NOT_ELIGIBLE" }) }
-          : { ok: true, json: async () => ({ ok: true }) };
+        const { items } = JSON.parse(String(options.body));
+        return { ok: true, json: async () => ({ ok: true, results: items.map(({ code }: { code: string }) => code === "MSFT"
+          ? { code, ok: false, error: "INSTRUMENT_NOT_ELIGIBLE" }
+          : { code, ok: true }) }) };
       }
       return { ok: true, json: async () => ({ ok: true, rules: [] }) };
     });
@@ -44,7 +45,7 @@ describe("PriceDetectionWorkbench", () => {
     fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("MSFT: 선택한 거래소"));
     expect(screen.getByLabelText("종목 코드")).toHaveValue("MSFT");
-    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("1개 등록했습니다.");
   });
 
@@ -57,7 +58,22 @@ describe("PriceDetectionWorkbench", () => {
     fireEvent.change(screen.getByLabelText("종목 코드"), { target: { value: "AAPL" } });
     fireEvent.change(screen.getByLabelText(/기준값/), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("AAPL: 응답을 확인하지 못했습니다."));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("응답을 확인하지 못했습니다."));
     expect(screen.getByLabelText("종목 코드")).toHaveValue("AAPL");
+  });
+
+  it("offers an officially verified exchange when the selected exchange does not match", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, options?: RequestInit) => ({
+      ok: true, json: async () => options?.method === "POST"
+        ? { ok: true, results: [{ code: "IBM", ok: false, error: "INSTRUMENT_NOT_ELIGIBLE", suggestedExchanges: ["NYS"] }] }
+        : { ok: true, rules: [] },
+    })));
+    render(<PriceDetectionWorkbench />);
+    fireEvent.change(screen.getByLabelText("종목 코드"), { target: { value: "IBM" } });
+    fireEvent.change(screen.getByLabelText(/기준값/), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
+    fireEvent.click(await screen.findByRole("button", { name: "IBM · NYS 선택" }));
+    expect(screen.getByLabelText("거래소")).toHaveValue("NYS");
+    expect(screen.getByLabelText("종목 코드")).toHaveValue("IBM");
   });
 });
