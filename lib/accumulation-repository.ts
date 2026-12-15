@@ -74,8 +74,24 @@ const tables = {
   US: { universe: "us_common_stock_universe", candles: "us_instrument_universe_candles",
     markets: ["NAS", "NYS", "AMS"], filter: "" },
 } as const;
+const utcTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(?:Z|\+00:00)$/;
+const monthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 function timestamp(value: Date | string | null): string | null {
   if (value === null) return null;
+  if (typeof value === "string") {
+    const match = utcTimestampPattern.exec(value);
+    if (match) {
+      const [, yearText, monthText, dayText, hourText, minuteText, secondText, fraction = ""] = match;
+      const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+      const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+      const days = month === 2 && leap ? 29 : monthDays[month - 1];
+      // Keep unusual or normalized dates on the standard Date parsing path.
+      if (days !== undefined && day >= 1 && day <= days && Number(hourText) < 24
+        && Number(minuteText) < 60 && Number(secondText) < 60) {
+        return value.slice(0, 19) + "." + fraction.padEnd(3, "0").slice(0, 3) + "Z";
+      }
+    }
+  }
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
