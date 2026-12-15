@@ -13247,3 +13247,34 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - 배포 상태: 미실행 — 전체 검증 후 현재 PR에서 배포한다.
+## [2026-12-15] OCI 호스트 journal 조회 진단 추가
+
+### 목표
+- 보호 journal 조회가 계속 시간 초과하는 원인을 호스트 권한과 조회 방식별로 확인한다.
+
+### 근거
+- 근거: PR #24 배포 후 main은 최근 30분 0건으로 응답했고 cron은 28.2초 후 `JOURNAL_READ_TIMEOUT`이었다. 직접 SSH 설정은 이 세션에 없으며 기존 배포 workflow가 OCI SSH를 사용한다.
+- systemd 문서의 직접 필드 검색 효과는 운영 호스트에서 아직 검증되지 않았다.
+
+### 반영
+- 배포 활성화 후 호스트에서 main과 cron의 `--unit` 및 `_SYSTEMD_UNIT` 조회를 stockman 권한과 root로 제한 실행한다. 각 실행은 최대 8초이며 시간·종료 코드·행 수만 workflow에 기록한다.
+- 진단은 읽기 전용이고 실패해도 릴리스 활성화 결과를 변경하지 않는다. journal 메시지는 출력하지 않는다.
+
+### 보안 검토
+- 고정 unit만 조회하고 출력 필드는 우선순위로 제한한다. SSH 자격증명은 기존 workflow 경로를 사용하며 로그에는 비밀값과 journal 원문을 남기지 않는다.
+
+### 검증
+- `bash -n scripts/oci-journal-probe.sh` 통과. `npm run deploy:verify` 통과, Vitest 1,970 tests 통과·3 skipped, 빌드·실행·typecheck·보안 감사 통과.
+
+### 다음 개선
+- 배포 workflow의 `JournalProbe` 결과로 권한 문제와 조회 방식 차이를 구분한다. 호스트 결과에 따라 보호 진단 경로를 조정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-010
+- 성과 판정: PARTIAL
+- 상태: PARTIAL — 호스트 측 측정 대기.
+- 재발 자동 감지 방법: 배포 후 제한된 journal 조회의 종료 코드·행 수·소요 시간을 기록한다.
+- 남은 위험: 진단은 최대 약 64초를 배포에 추가할 수 있으며 호스트 조회가 모두 시간 초과할 수 있다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 후 현재 PR에서 배포한다.
