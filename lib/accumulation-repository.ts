@@ -8,6 +8,25 @@ import type { Pool, PoolClient } from "pg";
 
 const ACQUIRE_TIMEOUT_MS = 5_000;
 const QUERY_TIMEOUT_MS = 30_000;
+const PARTITIONS = 4;
+/** Bound concurrent database work across both markets in this process. */
+function concurrencyGate(limit: number) {
+  let running = 0;
+  const waiting: Array<() => void> = [];
+  return async function run<T>(work: () => Promise<T>): Promise<T> {
+    if (running >= limit) await new Promise<void>(resolve => waiting.push(resolve));
+    else running++;
+    try { return await work(); }
+    finally {
+      const next = waiting.shift();
+      if (next) next();
+      else running--;
+    }
+  };
+}
+const withPartitionSlot = concurrencyGate(PARTITIONS);
+// Reserve pool capacity for partition clients even when multiple cutoffs are requested.
+const withSnapshotSlot = concurrencyGate(2);
 
 /** Release a client that arrives after the caller has stopped waiting. */
 export function acquireAccumulationClient(pool: Pick<Pool, "connect">, timeoutMs = ACQUIRE_TIMEOUT_MS): Promise<PoolClient> {
@@ -78,22 +97,58 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
     + "ORDER BY e.market,e.code";
 }
 
-/** One SELECT snapshot, no fetch providers or writes. Values remain parameterized. */
-export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
-  const config = tables[region];
+/** Each instrument belongs to exactly one partition. */
+export function buildPartitionedAccumulationSql(region: AccumulationRegion): string {
+  const anchor = "AND u.market=ANY($1::text[])";
   const sql = buildAccumulationSql(region);
+  if (sql.split(anchor).length !== 2) throw new Error("INVALID_ACCUMULATION_SQL");
+  return sql.replace(anchor, anchor + " AND ((hashtext(u.market || ':' || u.code)::bigint & 2147483647) % $4::bigint) = $5::bigint");
+}
+
+async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number) {
+  const config = tables[region];
   const client = await acquireAccumulationClient(getPool());
   let destroy = false;
   try {
-    await client.query("BEGIN READ ONLY");
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    // PostgreSQL requires a literal for SET TRANSACTION SNAPSHOT.
+    if (!/^[0-9A-F]+-[0-9A-F]+-[0-9]+$/i.test(snapshot)) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
+    await client.query("SET TRANSACTION SNAPSHOT '" + snapshot + "'");
     await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
     const response = await client.query<AccumulationDbRow>({
-      name: `accumulation-scan-${region.toLowerCase()}-daily-v4`,
-      text: sql,
-      values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
+      name: `accumulation-scan-${region.toLowerCase()}-partition-v5`,
+      text: buildPartitionedAccumulationSql(region),
+      values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, PARTITIONS, partition],
     });
     await client.query("COMMIT");
-    return groupAccumulationRows(response.rows);
+    return response.rows;
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { destroy = true; }
+    throw error;
+  } finally { client.release(destroy); }
+}
+
+/** Read all partitions from one exported snapshot, without provider calls or writes. */
+export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
+  return withSnapshotSlot(() => loadSnapshot(region, asOf));
+}
+
+async function loadSnapshot(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
+  const cutoff = cacheDateCutoff(region, asOf);
+  const client = await acquireAccumulationClient(getPool());
+  let destroy = false;
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const exported = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
+    const snapshot = exported.rows[0]?.snapshot;
+    if (!snapshot) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
+    const partitions = await Promise.allSettled(Array.from({ length: PARTITIONS }, (_, index) =>
+      withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index))));
+    const failed = partitions.find(result => result.status === "rejected");
+    if (failed?.status === "rejected") throw failed.reason;
+    const rows = partitions.flatMap(result => result.status === "fulfilled" ? result.value : []);
+    await client.query("COMMIT");
+    return groupAccumulationRows(rows);
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { destroy = true; }
     throw error;
