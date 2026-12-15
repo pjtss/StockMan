@@ -16,3 +16,16 @@ describe("daily MFI", () => {
     expect(latestMfi(candles, 14)?.value).toBe(0);
   });
 });
+
+it("matches the full series at the latest valid candle", () => {
+  for (const size of [0, 1, 2, 14, 15, 40, 140]) {
+    const rows = Array.from({ length: size }, (_, i) => ({
+      date: String(i).padStart(5, "0"), high: i % 17 ? 105 + Math.sin(i) : 0,
+      low: 95 + Math.sin(i), close: 100 + Math.sin(i), volume: i % 7 ? i * 10 : 0,
+    })).reverse();
+    for (const period of [1, 5, 14, 30]) {
+      expect(latestMfi(rows, period)).toEqual(calculateMfi(rows, period).at(-1) ?? null);
+    }
+  }
+  expect(() => latestMfi([], 0)).toThrow();
+});
