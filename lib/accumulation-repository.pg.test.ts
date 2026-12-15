@@ -35,6 +35,20 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("accumulation PostgreSQL queries", () => {
+  it("does not execute the fallback aggregate when all histories are cached", async () => {
+    await db.exec("BEGIN");
+    try {
+      await db.exec(`INSERT INTO accumulation_daily_history_cache(region,market,code,valid,latest_date,candles)
+        SELECT 'US',market,code,true,NULL,'[]'::json FROM us_common_stock_universe
+        WHERE instrument_type='COMMON_STOCK'`);
+      const plan = (await db.query<any>("EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) " + buildAccumulationSql("US"),
+        [["NAS"], "20261215", 120])).rows[0]["QUERY PLAN"][0].Plan;
+      const aggregateLoops = (node: any): number =>
+        (node["Node Type"] === "Aggregate" ? node["Actual Loops"] : 0)
+        + (node.Plans ?? []).reduce((sum: number, child: any) => sum + aggregateLoops(child), 0);
+      expect(aggregateLoops(plan)).toBe(0);
+    } finally { await db.exec("ROLLBACK"); }
+  });
   it.each(["KR", "US"] as const)("samples only eligible instruments with valid history in %s", async region => {
     const sql = buildAccumulationSql(region);
     const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];
