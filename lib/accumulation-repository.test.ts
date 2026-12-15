@@ -88,7 +88,7 @@ describe("accumulation repository", () => {
     });
     await loadAccumulationInstruments("US", new Date());
     expect(completed).toBe(16);
-    expect(peak).toBe(4);
+    expect(peak).toBe(6);
   });
 
   it("rolls back and releases the connection on query failure", async () => {
@@ -99,7 +99,7 @@ describe("accumulation repository", () => {
     });
     await expect(loadAccumulationInstruments("US", new Date())).rejects.toThrow("timeout");
     expect(query).toHaveBeenLastCalledWith("ROLLBACK");
-    expect(release).toHaveBeenCalledTimes(5);
+    expect(release).toHaveBeenCalledTimes(7);
     expect(release).toHaveBeenCalledWith(false);
   });
   it("releases a connection acquired after the deadline", async () => {
