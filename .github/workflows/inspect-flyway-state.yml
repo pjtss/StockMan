@@ -1,0 +1,41 @@
+name: Inspect Stockman Flyway state
+on:
+  push:
+    branches: [codex/flyway-readonly-20261215]
+    paths: [.github/workflows/inspect-flyway-state.yml]
+permissions: {}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read migration and index status
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/oci_key
+          ssh-keyscan -T 10 -H "$OCI_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/oci_key -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@$OCI_HOST" 'sudo -n bash -s' <<'REMOTE'
+          set -euo pipefail
+          set -a
+          . /etc/stockman/stockman.env
+          set +a
+          cd /opt/stockman/current
+          node <<'NODE'
+          const { Client } = require('pg');
+          const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 10000, statement_timeout: 10000 });
+          (async () => {
+            await client.connect();
+            for (const [label, sql] of [
+              ['history', "SELECT version, success FROM flyway_schema_history WHERE installed_rank > (SELECT max(installed_rank) FROM flyway_schema_history WHERE version = '189') ORDER BY installed_rank"],
+              ['indexes', "SELECT c.relname, i.indisvalid, i.indisready FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('kr_accumulation_daily_cover_idx','us_accumulation_daily_cover_idx')"],
+              ['progress', "SELECT phase, blocks_total, blocks_done FROM pg_stat_progress_create_index WHERE datname=current_database()"]
+            ]) console.log(label, JSON.stringify((await client.query(sql)).rows));
+            await client.end();
+          })().catch(() => { console.error('Read-only database inspection failed'); process.exitCode = 1; });
+          NODE
+          REMOTE
