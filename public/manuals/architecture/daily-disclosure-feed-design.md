@@ -1,5 +1,7 @@
 # 일별 공시·RSS 통합 조회 설계안
 
+성공 응답의 Server-Timing은 counts(트랜잭션 연결과 건수·상태 조회), rows(원문 행 조회), render(정렬과 JSON 응답 생성), total(트랜잭션 종료 포함)을 밀리초로 제공한다. 요청 값이나 원문은 헤더에 포함하지 않는다.
+
 OCI 배포에서 공시 조회 계획 스크립트가 변경되면 SEC 날짜 count와 수집 상태의 DISTINCT ON·LATERAL 계획을 읽기 전용으로 비교한다. 각 SQL은 8초 제한을 사용하고 실행시간·행 수·블록 수만 출력한다. 원문·SQL 매개변수·연결정보는 출력하지 않는다. 진단 실패는 배포 성공과 별도로 확인한다.
 
 전체 조회는 동일 읽기 전용 스냅샷의 출처별 건수를 기준으로 배치를 요청한다. 소진된 출처는 다시 조회하지 않는다. RSS 배치는 발행시각·외부 ID·출처·행 ID 순으로 정렬해 동률에서도 안정적인 순서를 유지한다. [PostgreSQL LIMIT 및 OFFSET](https://www.postgresql.org/docs/current/queries-limit.html)
