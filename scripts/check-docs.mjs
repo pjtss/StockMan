@@ -5608,11 +5608,19 @@ if (rssRetentionMigrations.some((migration) => !migration)
   || migrationStageStarts <= maintenanceWindowStarts
   || !activationScriptSource.includes("V173__market_rss_72h_retention_indexes.sql")
   || !activationScriptSource.includes("V176__market_rss_query_order_indexes.sql")
-  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198"])')
+  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198", "207"])')
   || !activationScriptSource.includes("FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false")
   || !preflightScriptSource.includes("DROP INDEX ${concurrent}IF EXISTS")) {
   console.error("Operational index migration audit failed; V173/V176/V178/V179 must use the quiesced maintenance window, and OCI preflight must inspect/repair known partial indexes.");
   process.exit(1);
+}
+const secDisclosureIndex = migrationSources.find(({ fileName }) => /^V207__/i.test(fileName))?.contents ?? "";
+const secDisclosureIndexConfig = readFileSync(join(migrationDir, "V207__sec_disclosure_filing_date_index.sql.conf"), "utf8");
+if (!secDisclosureIndex.includes("CREATE INDEX CONCURRENTLY IF NOT EXISTS sec_submissions_filing_accession_idx")
+  || !secDisclosureIndex.includes("ON sec_submissions (filing_date, accession)")
+  || !/^executeInTransaction=false\s*$/m.test(secDisclosureIndexConfig)
+  || !activationScriptSource.includes("V207__sec_disclosure_filing_date_index.sql")) {
+  throw new Error("V207 must package and preflight the concurrent SEC disclosure date index");
 }
 const missingForwardIndexes = findMissingForwardOperationalIndexes(schemaHealthSource, migrationSources, 157);
 if (missingForwardIndexes.length) {

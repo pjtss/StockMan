@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-080 — SEC 공시 날짜 인덱스
+
+- 원인: SEC 날짜 단독 조건에 맞는 선두 인덱스가 없다.
+- 변경: filing_date·accession 동시 인덱스 생성과 OCI 복구 검사를 연결한다.
+- 재발 감지: PGlite 실행계획과 결과 동등성, OCI 사전 검사 테스트를 사용한다.
+- 남은 위험: 생성 IO·디스크 비용이 발생한다. 운영 지연 개선은 추가 확인이 필요하다.
+- 공식 근거: [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html).
+
 ## CI-2026-12-16-079 — 공시 배치 PostgreSQL 회귀 검증
 
 - 원인: 배치 계획 단위 테스트만으로 실제 PostgreSQL 읽기 결과와 호출 수를 확인하기 어렵다.
