@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release: () => {} }) }) }));
-import { loadAccumulationInstruments } from "./accumulation-repository";
+import { groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+import { buildBulkProbeSql } from "../scripts/accumulation-bulk-probe-sql";
 
 const db = new PGlite();
 const flags = ["is_etp", "is_warrant", "is_preferred", "is_suspended", "is_etf", "is_derivative", "is_dr", "is_leveraged", "is_inverse"];
@@ -41,5 +42,11 @@ describe("accumulation PostgreSQL queries", () => {
     expect(instruments[0].candles.every(c => c.open > 0)).toBe(true);
     expect(instruments[0].candles[0].date < instruments[0].candles[119].date).toBe(true);
     expect(instruments[1].candles).toEqual([]);
+  });
+  it.each(["KR", "US"] as const)("bulk plan preserves exact history including older fallback in %s", async region => {
+    const expected = await loadAccumulationInstruments(region, new Date("2026-12-15T12:00:00Z"));
+    const statement = query.mock.calls.filter(([arg]) => typeof arg === "object").at(-1)![0];
+    const result = await db.query<AccumulationDbRow>(buildBulkProbeSql(region), [...statement.values, "20260901"]);
+    expect(groupAccumulationRows(result.rows)).toEqual(expected);
   });
 });

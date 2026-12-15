@@ -25,30 +25,23 @@ try {
   await client.connect();
   for (const { region, sql, values } of payload) {
     if (!["KR", "US"].includes(region)) throw new Error("invalid region");
-    const boundary = sql.indexOf("SELECT e.market");
-    if (boundary < 0) throw new Error("invalid query shape");
-    for (const sample of ["eligible-count", 1, 10, 100]) {
-      const started = Date.now();
-      try {
-        await client.query("BEGIN READ ONLY");
-        await client.query("SET LOCAL statement_timeout = '5000ms'");
-        if (sample === "eligible-count") {
-          const result = await client.query(sql.slice(0, boundary) + "SELECT count(*) AS count FROM eligible", values.slice(0, 2));
-          emit({ region, sample, count: Number(result.rows[0].count), elapsedMs: Date.now() - started });
-        } else {
-          const actual = (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + sql + " LIMIT " + sample, values)).rows[0]["QUERY PLAN"][0];
-          const nodes = [];
-          const visit = node => {
-            if (nodes.length >= 30) return;
-            nodes.push({ type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"], rows: node["Actual Rows"], loops: node["Actual Loops"], removed: node["Rows Removed by Filter"] });
-            for (const child of node.Plans ?? []) visit(child);
-          };
-          visit(actual.Plan);
-          emit({ region, sample, executionMs: actual["Execution Time"], sharedHits: actual.Plan["Shared Hit Blocks"], sharedReads: actual.Plan["Shared Read Blocks"], nodes });
-        }
-      } catch (error) { emit({ region, sample, code: safeCode(error), elapsedMs: Date.now() - started }); }
-      finally { await client.query("ROLLBACK").catch(() => {}); }
-    }
+    const started = Date.now();
+    try {
+      await client.query("BEGIN READ ONLY");
+      await client.query("SET LOCAL statement_timeout = '15000ms'");
+      const estimate = (await client.query("EXPLAIN (FORMAT JSON) " + sql, values)).rows[0]["QUERY PLAN"][0];
+      const nodes = [];
+      const visit = node => {
+        if (nodes.length >= 50) return;
+        nodes.push({ type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"], rows: node["Plan Rows"], cost: node["Total Cost"] });
+        for (const child of node.Plans ?? []) visit(child);
+      };
+      visit(estimate.Plan);
+      emit({ region, phase: "estimate", nodes });
+      const actual = (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + sql, values)).rows[0]["QUERY PLAN"][0];
+      emit({ region, phase: "analyze", executionMs: actual["Execution Time"], planningMs: actual["Planning Time"], rows: actual.Plan["Actual Rows"], sharedHits: actual.Plan["Shared Hit Blocks"], sharedReads: actual.Plan["Shared Read Blocks"] });
+    } catch (error) { emit({ region, phase: "error", code: safeCode(error), elapsedMs: Date.now() - started }); }
+    finally { await client.query("ROLLBACK").catch(() => {}); }
   }
 } catch (error) {
   emit({ phase: "error", code: safeCode(error) });
