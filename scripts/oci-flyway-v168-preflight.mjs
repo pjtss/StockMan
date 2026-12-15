@@ -31,12 +31,37 @@ try {
     WHERE success = false
     ORDER BY installed_rank
   `);
-  const repairableFailedVersions = new Set(["168", "170", "173", "176", "178", "179"]);
+  const repairableFailedVersions = new Set(["168", "170", "173", "176", "178", "179", "191", "192"]);
   const unexpectedFailures = failedMigrations.rows.filter(({ version }) => !repairableFailedVersions.has(version));
   if (unexpectedFailures.length > 0) {
     throw new Error("Flyway history contains a failed migration outside the approved index repair set; refusing automatic repair");
   }
   const schema = await client.query("SELECT current_schema() AS schema_name");
+  // A timed-out Docker client can leave Flyway's concurrent V191 build waiting
+  // on its own transactional lock. Only cancel this specific expired build.
+  const abandoned = await client.query(`
+    SELECT p.pid FROM pg_stat_progress_create_index p
+    JOIN pg_class c ON c.oid = p.index_relid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_stat_activity a ON a.pid = p.pid
+    WHERE p.datname = current_database() AND n.nspname = current_schema()
+      AND c.relname = 'kr_accumulation_daily_cover_idx'
+      AND p.phase = 'waiting for old snapshots'
+      AND a.query_start < now() - interval '40 minutes'
+      AND NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = '191' AND success = true)
+  `);
+  if (abandoned.rowCount > 1) throw new Error("Ambiguous expired V191 index build");
+  if (abandoned.rowCount === 1) {
+    const cancelled = await client.query("SELECT pg_cancel_backend($1) AS cancelled", [abandoned.rows[0].pid]);
+    if (!cancelled.rows[0].cancelled) throw new Error("Could not cancel expired V191 index build");
+    process.stderr.write("OCI index preflight: cancelled expired V191 waiting build\\n");
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const active = await client.query("SELECT 1 FROM pg_stat_progress_create_index WHERE pid = $1", [abandoned.rows[0].pid]);
+      if (!active.rowCount) break;
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (attempt === 14) throw new Error("Expired V191 build did not stop");
+    }
+  }
   const tableStats = await client.query(`
     SELECT pg_relation_size($1::regclass)::bigint AS table_bytes,
       (SELECT reltuples::bigint FROM pg_class WHERE oid = $1::regclass) AS estimated_rows
@@ -89,15 +114,21 @@ try {
 
   for (const { index_name: indexName } of invalidIndexes.rows) {
     if (!indexNames.includes(indexName)) throw new Error("Unexpected invalid index in OCI preflight");
+    const activeBuild = await client.query("SELECT 1 FROM pg_stat_progress_create_index WHERE index_relid = to_regclass($1) AND datname = current_database()", [`${quoteIdentifier(schema.rows[0].schema_name)}.${quoteIdentifier(indexName)}`]);
+    if (activeBuild.rowCount) throw new Error(`Index build still active: ${indexName}; refusing cleanup`);
     process.stderr.write(`OCI index preflight: dropping invalid index ${indexName}\n`);
     const concurrent = concurrentIndexNames.has(indexName) ? "CONCURRENTLY " : "";
     await client.query(`DROP INDEX ${concurrent}IF EXISTS ${quoteIdentifier(schema.rows[0].schema_name)}.${quoteIdentifier(indexName)}`);
   }
 
+  const finalFailures = await client.query("SELECT version FROM flyway_schema_history WHERE success = false ORDER BY installed_rank");
+  if (finalFailures.rows.some(({ version }) => !repairableFailedVersions.has(version))) {
+    throw new Error("Flyway history changed to include an unapproved failure");
+  }
   process.stdout.write(`${JSON.stringify({
     invalidIndexesRemoved: invalidIndexes.rowCount,
-    repairRequired: failedMigrations.rowCount > 0,
-    failedMigrationVersions: failedMigrations.rows.map(({ version }) => version),
+    repairRequired: finalFailures.rowCount > 0,
+    failedMigrationVersions: finalFailures.rows.map(({ version }) => version),
   })}\n`);
 } finally {
   await client.end();

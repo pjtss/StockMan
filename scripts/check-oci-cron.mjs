@@ -624,11 +624,11 @@ if (!workflow.includes("oci-flyway-v168-preflight.mjs")
   || !flywayPreflight.includes("pg_stat_activity")
   || !flywayPreflight.includes("old database snapshots")
   || !flywayPreflight.includes("failedMigrationVersions")
-  || !flywayPreflight.includes('new Set(["168", "170", "173", "176", "178", "179"])')
+  || !flywayPreflight.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192"])')
   || !flywayPreflight.includes("market_rss_articles")
   || !flywayPreflight.includes("sec_submissions")
   || !flywayPreflight.includes("refusing automatic repair")) {
-  throw new Error("OCI Flyway activation must log index diagnostics and repair only approved V168/V170/V173/V176/V178/V179 failures");
+  throw new Error("OCI Flyway activation must log index diagnostics and repair only approved index migration failures");
 }
 if (!activation.includes('chmod +x "$TEMP_PATH/scripts/oci-fundamentals-cron.sh"')) {
   throw new Error("Deployment activation must make the dedicated fundamentals runner executable");

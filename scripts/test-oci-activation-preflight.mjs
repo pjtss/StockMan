@@ -3,6 +3,13 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 
+const activationSource = readFileSync("deploy/oci/stockman-activate", "utf8");
+if ((activationSource.match(/FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false/g) ?? []).length !== 2
+  || !activationSource.includes("V191__kr_accumulation_daily_cover.sql")
+  || !activationSource.includes("V192__us_accumulation_daily_cover.sql")) {
+  throw new Error("Concurrent index migrations require Flyway session locks and approved preflight targets");
+}
+
 const bashCandidates = process.platform === "win32"
   ? [process.env.BASH, "C:\\Program Files\\Git\\bin\\bash.exe", "C:\\Program Files\\Git\\usr\\bin\\bash.exe", "bash"]
   : ["bash"];

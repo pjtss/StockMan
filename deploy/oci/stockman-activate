@@ -265,7 +265,9 @@ while true; do
       "$TEMP_PATH/db/migration/V173__market_rss_72h_retention_indexes.sql" \
         "$TEMP_PATH/db/migration/V176__market_rss_query_order_indexes.sql" \
         "$TEMP_PATH/db/migration/V178__repair_kis_rate_limit_event_indexes.sql" \
-        "$TEMP_PATH/db/migration/V179__repair_public_kis_rate_limit_event_indexes.sql" 2>"$preflight_log")"; then
+        "$TEMP_PATH/db/migration/V179__repair_public_kis_rate_limit_event_indexes.sql" \
+        "$TEMP_PATH/db/migration/V191__kr_accumulation_daily_cover.sql" \
+        "$TEMP_PATH/db/migration/V192__us_accumulation_daily_cover.sql" 2>"$preflight_log")"; then
     cat "$preflight_log" >&2
     break
   else
@@ -283,6 +285,7 @@ printf '%s\n' "$preflight_output"
 if [[ "$preflight_output" == *'"repairRequired":true'* ]]; then
   stage="flyway-repair-approved-indexes"
   timeout --signal=TERM --kill-after=30s 120s docker run --rm --network host \
+    -e FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false \
     -v "$TEMP_PATH/db/migration:/flyway/sql:ro" \
     "$FLYWAY_IMAGE" \
     -url="$FLYWAY_JDBC_URL" \
