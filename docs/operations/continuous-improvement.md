@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-082 — 공시 상태 최신 실행 조회
+
+- 원인: DISTINCT ON이 겹치는 실행 이력을 다수 읽을 수 있다.
+- 변경: 모듈별 인덱스 조회에서 최신 한 건만 선택한다.
+- 재발 감지: PGlite 결과 일치와 EXPLAIN ANALYZE 방문 행 테스트를 유지한다.
+- 남은 위험: 운영 데이터 분포와 오래 열린 실행에 따라 탐색 비용이 달라진다.
+- 공식 근거: [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL).
+
 ## CI-2026-12-16-081 — 차트 봉 정규화 선형 처리
 
 - 원인: 정순 입력에도 중간 배열·맵·정렬이 실행된다.

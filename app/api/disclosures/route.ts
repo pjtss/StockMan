@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { automationRuns, filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSubmissions } from "@/lib/schema";
+import { filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSubmissions } from "@/lib/schema";
+import { disclosureCoverageQuery } from "@/lib/disclosure-coverage-query";
 import { disclosureBatchPlan } from "@/lib/disclosure-batch-plan";
 import { latestSecDisclosureSnapshot } from "@/lib/sec-disclosure-snapshot";
 import { createRssTimeWindow, parseRssHours } from "@/lib/rss-time-window";
@@ -58,10 +59,6 @@ export async function GET(request: Request) {
     to: range.end.toISOString(),
     endExclusive: true as const,
   };
-    const automationRunWindow = and(
-      lt(automationRuns.startedAt, range.end),
-      or(isNull(automationRuns.finishedAt), gte(automationRuns.finishedAt, range.start)),
-    );
   try {
     const db = getDb();
     return await db.transaction(async (tx) => {
@@ -95,7 +92,12 @@ export async function GET(request: Request) {
       includeRss ? tx.select({ total: count() }).from(marketRssArticles).where(rssWhere) : [{ total: 0 }],
       includeFilings ? tx.select({ total: count() }).from(filings).where(filingWhere) : [{ total: 0 }],
       includeSecSubmissions ? tx.select({ total: count() }).from(secSubmissions).leftJoin(secCompanies, eq(secCompanies.cik, secSubmissions.cik)).leftJoin(secFilingEvents, eq(secFilingEvents.accession, secSubmissions.accession)).where(secSubmissionWhere) : [{ total: 0 }],
-      coverageModuleKeys.length > 0 ? tx.selectDistinctOn([automationRuns.moduleKey], { moduleKey: automationRuns.moduleKey, id: automationRuns.id, status: automationRuns.status, startedAt: automationRuns.startedAt, finishedAt: automationRuns.finishedAt, summary: automationRuns.summary }).from(automationRuns).where(and(inArray(automationRuns.moduleKey, coverageModuleKeys), automationRunWindow)).orderBy(asc(automationRuns.moduleKey), desc(automationRuns.startedAt)) : [],
+      coverageModuleKeys.length > 0 ? tx.execute<{
+        module_key: string; id: string | number; status: string; started_at: string | Date; finished_at: string | Date | null; summary: unknown;
+      }>(disclosureCoverageQuery(coverageModuleKeys, range.start, range.end)).then(({ rows }) => rows.map(row => ({
+        moduleKey: row.module_key, id: Number(row.id), status: row.status, startedAt: new Date(row.started_at),
+        finishedAt: row.finished_at === null ? null : new Date(row.finished_at), summary: row.summary,
+      }))) : [],
     ]);
     const latestRunByModule = new Map<string, (typeof coverageRunRows)[number]>();
     for (const run of coverageRunRows) if (!latestRunByModule.has(run.moduleKey)) latestRunByModule.set(run.moduleKey, run);

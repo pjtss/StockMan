@@ -4056,6 +4056,7 @@ if (existsSync(krArchitecturePath)) {
   const secDisclosureSnapshotSource = readFileSync(join(root, "lib", "sec-disclosure-snapshot.ts"), "utf8");
   const disclosureTimestampPrecisionSource = readFileSync(join(root, "lib", "disclosure-timestamp-precision.ts"), "utf8");
   const disclosureCoverageProjectionSource = readFileSync(join(root, "lib", "disclosure-source-coverage.ts"), "utf8");
+  const disclosureCoverageQuerySource = readFileSync(join(root, "lib", "disclosure-coverage-query.ts"), "utf8");
   const automationRunSource = readFileSync(join(root, "lib", "automation-run.ts"), "utf8");
   const marketRssPipelineSource = readFileSync(join(root, "lib", "market-rss-pipeline.ts"), "utf8");
   const dailyDisclosuresUiSource = readFileSync(join(root, "components", "daily-disclosures-page.tsx"), "utf8");
@@ -4080,12 +4081,13 @@ if (existsSync(krArchitecturePath)) {
     || !disclosureApiSource.includes("leftJoin(marketRssFetchSnapshots") || !disclosureApiSource.includes("marketRssFetchSnapshots.fetchedAt")
     || !disclosureApiSource.includes('fetchedAt: sql<Date | null>`NULL::timestamptz`')
     || !disclosureApiSource.includes("projectMarketRssSourceCoverage") || !disclosureApiSource.includes("sourceCoverage,")
-    || !disclosureApiSource.includes("const automationRunWindow = and(")
     || !disclosureApiSource.includes('const includeMarketRssRun = source === "ALL" || source === "RSS" || source === "STOCKTITAN" || source === "SEC_EDGAR" || source === "GLOBENEWSWIRE";')
     || !disclosureApiSource.includes("const coverageModuleKeys = [")
-    || !disclosureApiSource.includes("inArray(automationRuns.moduleKey, coverageModuleKeys)")
-    || !disclosureApiSource.includes("selectDistinctOn([automationRuns.moduleKey]")
-    || !disclosureApiSource.includes("isNull(automationRuns.finishedAt)")
+    || !disclosureApiSource.includes("disclosureCoverageQuery(coverageModuleKeys, range.start, range.end)")
+    || !disclosureCoverageQuerySource.includes("CROSS JOIN LATERAL")
+    || !disclosureCoverageQuerySource.includes("module_key = wanted.module_key AND started_at <")
+    || !disclosureCoverageQuerySource.includes("finished_at IS NULL OR finished_at >=")
+    || !disclosureCoverageQuerySource.includes("ORDER BY started_at DESC, id DESC LIMIT 1")
     || !disclosureCoverageProjectionSource.includes("function runOverlapsQueryWindow")
     || !disclosureApiSource.includes("from(secSubmissions)")
     || !disclosureApiSource.includes("includeSecSubmissions = hours === null")
