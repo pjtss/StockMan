@@ -1,11 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ authorized: vi.fn(), query: vi.fn() }));
 vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: mocks.authorized }));
-vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query }) }));
+vi.mock("@/lib/db", () => ({ getPool: () => ({
+  connect: async () => ({
+    query: async (sql: string) => {
+      if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK" || sql.startsWith("SET LOCAL")) return { rows: [], rowCount: 0 };
+      return mocks.query(sql);
+    },
+    release: () => undefined,
+  }),
+}) }));
 import { POST } from "./route";
 
 describe("database retention", () => {
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.authorized.mockReturnValue(true);
@@ -49,5 +58,15 @@ describe("database retention", () => {
     expect(body.deferred.intraday_turnover_observations).toBe(true);
     expect(body.failed.user_sessions).toBe("TEST");
     expect(response.status).toBe(503);
+  });
+
+  it("defers remaining tables when the run budget is exhausted", async () => {
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValueOnce(now).mockReturnValue(now + 35_000);
+    const response = await POST(new Request("http://localhost"));
+    const body = await response.json();
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(Object.keys(body.deferred).length).toBeGreaterThan(0);
+    expect(response.status).toBe(200);
   });
 });

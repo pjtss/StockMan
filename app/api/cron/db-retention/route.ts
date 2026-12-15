@@ -8,6 +8,8 @@ export const maxDuration = 60;
 
 const DELETE_BATCH_SIZE = 5_000;
 const MAX_BATCHES_PER_TABLE = 3;
+const RUN_BUDGET_MS = 35_000;
+const QUERY_TIMEOUT_MS = 5_000;
 
 type CleanupJob = { table: string; query: string };
 
@@ -144,15 +146,39 @@ export async function POST(request: Request) {
   if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   try {
     const pool = getPool();
+    const deadline = Date.now() + RUN_BUDGET_MS;
     const deleted: Record<string, number> = {};
     const detached: Record<string, number> = {};
     const deferred: Record<string, boolean> = {};
     const failed: Record<string, string> = {};
-    for (const job of RETENTION_JOBS) {
+    // Rotate the first table each hour so a large backlog cannot starve later jobs.
+    const offset = Math.floor(Date.now() / 3_600_000) % RETENTION_JOBS.length;
+    const jobs = [...RETENTION_JOBS.slice(offset), ...RETENTION_JOBS.slice(0, offset)];
+    for (const job of jobs) {
+      if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
+        deferred[job.table] = true;
+        continue;
+      }
       let tableDeleted = 0;
       try {
         for (let batch = 0; batch < MAX_BATCHES_PER_TABLE; batch++) {
-          const result = await pool.query(job.query);
+          if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
+            deferred[job.table] = true;
+            break;
+          }
+          const client = await pool.connect();
+          let result;
+          try {
+            await client.query("BEGIN");
+            await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
+            result = await client.query(job.query);
+            await client.query("COMMIT");
+          } catch (error) {
+            await client.query("ROLLBACK").catch(() => undefined);
+            throw error;
+          } finally {
+            client.release();
+          }
           const row = result.rows[0] as { deleted?: number; detached?: number } | undefined;
           const batchDeleted = row?.deleted ?? result.rowCount ?? 0;
           tableDeleted += batchDeleted;
