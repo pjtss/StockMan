@@ -15,6 +15,24 @@ function createRequest({ redirectStatus = 301, redirectLocation = "https://stock
 }
 
 describe("OCI Nginx route probe", () => {
+  it("retries transient canonical failures and still requires the expected release", async () => {
+    const request = createRequest();
+    request.mockImplementationOnce(async () => ({ statusCode: 301, headers: { location: "https://stockman.r-e.kr/api/health" } }));
+    request.mockRejectedValueOnce(new Error("temporary failure"));
+    const retryDelay = vi.fn(async () => {});
+    await expect(probeNginxStockmanRoute({ expectedCommit, request, retryDelay }))
+      .resolves.toEqual({ ok: true, commit: expectedCommit });
+    expect(retryDelay).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not accept a persistent failure after retry", async () => {
+    const request = createRequest({ healthStatus: 503 });
+    const retryDelay = vi.fn(async () => {});
+    await expect(probeNginxStockmanRoute({ expectedCommit, request, retryDelay }))
+      .resolves.toEqual({ ok: false, reason: "health_http_status" });
+    expect(retryDelay).toHaveBeenCalledTimes(1);
+  });
   it("checks health and the active release commit through the canonical Stockman vhost", async () => {
     const request = createRequest();
     await expect(probeNginxStockmanRoute({ expectedCommit, request })).resolves.toEqual({ ok: true, commit: expectedCommit });

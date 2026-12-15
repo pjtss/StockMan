@@ -29,13 +29,19 @@ export function requestText(url, { host = STOCKMAN_HOST, timeoutMs = 8_000, look
       response.setEncoding("utf8");
       response.on("data", (chunk) => { body += chunk; });
       response.on("end", () => resolve({ statusCode: response.statusCode ?? 0, headers: response.headers, body }));
+      response.on("error", reject);
+      response.on("aborted", () => reject(new Error("response aborted")));
     });
+    // Socket inactivity alone does not bound a slowly streaming response.
+    const deadline = setTimeout(() => request.destroy(new Error("request deadline")), timeoutMs);
+    request.on("close", () => clearTimeout(deadline));
     request.on("timeout", () => request.destroy(new Error("request timeout")));
     request.on("error", reject);
   });
 }
 
-export async function probeNginxStockmanRoute({ expectedCommit, request = requestText } = {}) {
+export async function probeNginxStockmanRoute({ expectedCommit, request = requestText,
+  retryDelay = () => new Promise(resolve => setTimeout(resolve, 250)) } = {}) {
   if (typeof expectedCommit !== "string" || !EXPECTED_COMMIT_PATTERN.test(expectedCommit)) {
     return { ok: false, reason: "expected_commit_unavailable" };
   }
@@ -52,9 +58,22 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
     return { ok: false, reason: "canonical_https_redirect_missing" };
   }
 
+  async function requestCanonical(url) {
+    const options = { host: STOCKMAN_HOST, lookup: stockmanLoopbackLookup };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await request(url, options);
+        if (attempt > 0 || ![502, 503, 504].includes(response.statusCode)) return response;
+      } catch (error) {
+        if (attempt > 0) throw error;
+      }
+      await retryDelay();
+    }
+  }
+
   let healthResponse;
   try {
-    healthResponse = await request(expectedHealthLocation, { host: STOCKMAN_HOST, lookup: stockmanLoopbackLookup });
+    healthResponse = await requestCanonical(expectedHealthLocation);
   } catch {
     return { ok: false, reason: "canonical_https_health_request_failed" };
   }
@@ -72,7 +91,7 @@ export async function probeNginxStockmanRoute({ expectedCommit, request = reques
 
   let healthPageResponse;
   try {
-    healthPageResponse = await request(`https://${STOCKMAN_HOST}/health-check`, { host: STOCKMAN_HOST, lookup: stockmanLoopbackLookup });
+    healthPageResponse = await requestCanonical(`https://${STOCKMAN_HOST}/health-check`);
   } catch {
     return { ok: false, reason: "health_page_request_failed" };
   }

@@ -455,7 +455,7 @@ if command -v nginx >/dev/null 2>&1 && [ -f "$DEPLOY_PATH/deploy/oci/nginx-stock
     echo "WARNING: Nginx vhost inventory failed; release remains active" >&2
   fi
   systemctl reload nginx
-  if ! timeout --signal=TERM --kill-after=5s 30s runuser -u stockman -- node \
+  if ! timeout --signal=TERM --kill-after=5s 50s runuser -u stockman -- node \
     "$DEPLOY_PATH/scripts/oci-nginx-route-probe.mjs" "$DEPLOY_PATH"; then
     echo "WARNING: Nginx localhost route did not return healthy status for the active release commit; release remains active" >&2
   fi
