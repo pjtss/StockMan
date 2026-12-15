@@ -1,0 +1,43 @@
+name: Inspect Stockman snapshot load
+on:
+  push:
+    branches: [codex/stop-accumulation-refresh-20261215]
+    paths: [.github/workflows/inspect-snapshot-load.yml]
+permissions: {}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read service and database load
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/oci_key
+          ssh-keyscan -T 10 -H "$OCI_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/oci_key -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@$OCI_HOST" 'sudo -n bash -s' <<'REMOTE'
+          uptime
+          free -m
+          ps -eo pid,pcpu,pmem,rss,comm --sort=-pcpu | head -n 15
+          systemctl show stockman.service stockman-accumulation-snapshot.service -p ActiveState -p SubState -p MemoryCurrent -p MainPID
+          set -a
+          . /etc/stockman/stockman.env
+          set +a
+          cd /opt/stockman/current
+          node <<'NODE'
+          const { Client } = require('pg');
+          const client = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 8000, statement_timeout: 8000 });
+          (async () => {
+            await client.connect();
+            for (const [label, sql] of [
+              ['snapshots', 'SELECT region,as_of,instrument_count,octet_length(payload) AS bytes FROM accumulation_snapshots'],
+              ['activity', "SELECT state,wait_event_type,count(*)::int AS n,max(EXTRACT(EPOCH FROM now()-query_start))::int AS max_seconds FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() GROUP BY state,wait_event_type"]
+            ]) console.log(label, JSON.stringify((await client.query(sql)).rows));
+            await client.end();
+          })().catch(() => { console.error('Database inspection failed'); process.exitCode=1; });
+          NODE
+          REMOTE
