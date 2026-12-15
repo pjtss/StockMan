@@ -1,0 +1,63 @@
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { execFileSync } from "node:child_process";
+
+// OCI-only, bounded read-only diagnostics. Never emit SQL, parameters or row data.
+const emit = value => console.log("[DisclosurePlan] " + JSON.stringify(value));
+const safeCode = error => /^[A-Z0-9_]{1,40}$/.test(error?.code ?? "") ? error.code : "PROBE_FAILED";
+let client;
+try {
+  if (process.getuid?.() !== 0) throw new Error("root required");
+  const { DATABASE_URL } = parseEnv(readFileSync("/etc/stockman/stockman.env", "utf8"));
+  if (!DATABASE_URL) throw new Error("configuration required");
+  const uid = Number(execFileSync("/usr/bin/id", ["-u", "stockman"], { encoding: "utf8" }).trim());
+  const gid = Number(execFileSync("/usr/bin/id", ["-g", "stockman"], { encoding: "utf8" }).trim());
+  process.initgroups("stockman", gid);
+  process.setgid(gid);
+  process.setuid(uid);
+  const { Client } = createRequire(process.cwd() + "/server.js")("pg");
+  const local = ["localhost", "127.0.0.1"].includes(new URL(DATABASE_URL).hostname);
+  client = new Client({ connectionString: DATABASE_URL, connectionTimeoutMillis: 5000,
+    ...(local ? {} : { ssl: { rejectUnauthorized: false } }) });
+  await client.connect();
+  const visit = node => ({
+    type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"],
+    rows: node["Actual Rows"], loops: node["Actual Loops"], removed: node["Rows Removed by Filter"],
+    hits: node["Shared Hit Blocks"], reads: node["Shared Read Blocks"],
+    children: (node.Plans ?? []).map(visit),
+  });
+  const window = (await client.query(`SELECT
+    (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul') AS day_start,
+    (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') + interval '1 day') AT TIME ZONE 'Asia/Seoul' AS day_end,
+    (now() AT TIME ZONE 'Asia/Seoul')::date AS filing_date`)).rows[0];
+  const probes = [
+    ["sec-day-count", "SELECT count(*) FROM sec_submissions WHERE filing_date = $1::date", [window.filing_date]],
+    ["coverage-distinct", `SELECT DISTINCT ON (module_key) module_key,id,status,started_at,finished_at,summary
+      FROM automation_runs WHERE module_key = $1 AND started_at < $2
+        AND (finished_at IS NULL OR finished_at >= $3)
+      ORDER BY module_key,started_at DESC,id DESC`, ["sec-realtime", window.day_end, window.day_start]],
+    ["coverage-lateral", `WITH wanted(module_key) AS (VALUES ($1::text))
+      SELECT wanted.module_key,r.id,r.status,r.started_at,r.finished_at,r.summary
+      FROM wanted CROSS JOIN LATERAL (
+        SELECT id,status,started_at,finished_at,summary FROM automation_runs
+        WHERE module_key = wanted.module_key AND started_at < $2
+          AND (finished_at IS NULL OR finished_at >= $3)
+        ORDER BY started_at DESC,id DESC LIMIT 1
+      ) r`, ["sec-realtime", window.day_end, window.day_start]],
+  ];
+  for (const [name, statement, values] of probes) {
+    const start = Date.now();
+    try {
+      await client.query("BEGIN READ ONLY");
+      await client.query("SET LOCAL statement_timeout = '8000ms'");
+      const result = (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + statement, values)).rows[0]["QUERY PLAN"][0];
+      emit({ name, executionMs: result["Execution Time"], planningMs: result["Planning Time"], plan: visit(result.Plan) });
+    } catch (error) {
+      emit({ name, code: safeCode(error), elapsedMs: Date.now() - start });
+    } finally { await client.query("ROLLBACK").catch(() => {}); }
+  }
+} catch (error) {
+  emit({ phase: "error", code: safeCode(error) });
+  process.exitCode = 1;
+} finally { if (client) await client.end().catch(() => {}); }
