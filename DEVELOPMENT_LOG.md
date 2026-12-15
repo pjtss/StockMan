@@ -1,3 +1,31 @@
+## [2026-12-15] 운영 매집 SQL 실행계획 진단
+
+### 목표
+- 반복되는 운영 매집 조회 실패의 실제 DB 실행계획을 확보한다.
+
+### 반영
+- `lib/accumulation-repository.ts`의 SQL 생성기를 공유하고 `scripts/prepare-accumulation-db-probe.ts`에서 같은 매개변수를 생성한다.
+- `scripts/accumulation-db-probe.mjs`는 읽기 전용 트랜잭션에서 EXPLAIN과 제한된 ANALYZE를 실행한다. `.github/workflows/deploy-oci.yml`은 진단 파일 변경 시 또는 수동 선택 시에만 실행한다.
+
+### 근거
+- PR #31 배포 후 미국은 약 30초에 503, 국내는 40초 내 시간 초과였다. 로컬 DB 직접 연결은 ECONNREFUSED로 운영 계획을 확인할 수 없었다.
+- [PostgreSQL EXPLAIN 문서](https://www.postgresql.org/docs/current/using-explain.html)를 기준으로 계획과 실행 시간을 수집한다.
+
+### 검증
+- `node --check scripts/accumulation-db-probe.mjs`, SQL 생성기 출력 검사, 대상 Vitest 7개 통과. 전체 배포 검증을 진행한다.
+- 연결 5초·문장 12초 제한을 적용하고 연결 후 stockman 권한으로 실행한다. DB URL, SQL 원문, 필터 및 행 값은 출력하지 않는다.
+
+### 다음 개선
+- 운영 계획의 노드 비용과 시간 초과 여부를 확인하고 실제 병목에 맞춰 쿼리를 수정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-016
+- 성과 판정: PARTIAL
+- 근거: 제한된 계획 수집 경로를 추가했다. 운영 실행 결과는 미확인이다.
+
+### 커밋·푸시·배포
+- 배포 상태 미실행 — 전체 검증 후 PR로 배포한다.
+
 ## [2026-12-15] 매집 일봉 전송 및 정렬 비용 축소
 
 ### 목표
@@ -24,7 +52,7 @@
 - 근거: 행 단위 전송 및 전체 봉 정렬을 제거했으며 운영 지연 효과는 미확인이다.
 
 ### 커밋·푸시·배포
-- 배포 상태 미실행 — 전체 검증 후 PR로 배포한다.
+- PR #31 배포 완료. 운영 버전 `45fa19ea7ef4761da9f7e7db6db1d59094b93e4d`, health `ok` 확인. 양 시장 스캔 실패가 지속됐다.
 
 ## [2026-12-15] 매집 스캔 중복 조회 및 DB 대기 제한
 
