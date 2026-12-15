@@ -16,13 +16,15 @@ const completedScans = createAccumulationReportCache<AccumulationRun>({
   weight: report => Math.max(1, report.results.reduce((sum, row) => sum + row.timeframeMeta.daily.usedCandles.length, 0)),
 });
 
-function scanKey(region: AccumulationRegion, settings: ReturnType<typeof normalizeAccumulationOptions>) {
-  return [region, settings.limit, settings.minRvol, settings.minScore, Math.floor(settings.asOf.getTime() / 60000)].join(":");
+function scanKey(region: AccumulationRegion, settings: ReturnType<typeof normalizeAccumulationOptions>, explicitAsOf: boolean) {
+  // Explicit historical checks must never share a report with a different instant.
+  const timeKey = explicitAsOf ? "at:" + settings.asOf.getTime() : "minute:" + Math.floor(settings.asOf.getTime() / 60000);
+  return [region, settings.limit, settings.minRvol, settings.minScore, timeKey].join(":");
 }
 
 export async function runAccumulationScreener(region: AccumulationRegion, options: AccumulationOptions = {}): Promise<AccumulationRun> {
   const settings = normalizeAccumulationOptions(options);
-  const key = scanKey(region, settings);
+  const key = scanKey(region, settings, options.asOf !== undefined);
   if (process.env.NODE_ENV !== "test") {
     const cached = completedScans.get(key);
     if (cached) return cached;
