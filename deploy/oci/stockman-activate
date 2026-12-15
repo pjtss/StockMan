@@ -50,7 +50,7 @@ on_exit() {
   if [ "$code" -ne 0 ] && [ "${SERVICES_QUIESCED:-0}" = "1" ]; then
     echo "Restoring application and scheduler services after failed activation" >&2
     systemctl start stockman.service || true
-    systemctl start stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer || true
+    systemctl start stockman-cron.timer stockman-disclosure.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer || true
     if systemctl is-enabled --quiet stockman-price-detection.timer 2>/dev/null; then
       systemctl start stockman-price-detection.timer || true
     fi
@@ -102,6 +102,7 @@ required_release_files=(
   scripts/oci-fundamentals-cron.sh
   scripts/oci-base-url-route-class.mjs
   scripts/oci-rss-cron.sh
+  scripts/oci-disclosure-cron.sh
   scripts/oci-price-detection-cron.sh
   scripts/oci-flyway-v168-preflight.mjs
   scripts/terminate-approved-oci-snapshot-holders.mjs
@@ -109,6 +110,8 @@ required_release_files=(
   deploy/oci/stockman.service
   deploy/oci/stockman-cron.service
   deploy/oci/stockman-cron.timer
+  deploy/oci/stockman-disclosure.service
+  deploy/oci/stockman-disclosure.timer
   deploy/oci/stockman-rss.service
   deploy/oci/stockman-price-detection.service
   deploy/oci/stockman-rss.timer
@@ -217,7 +220,7 @@ runuser -u stockman -- env DATABASE_URL="$DATABASE_URL" OCI_PREFLIGHT_READ_ONLY=
     "$TEMP_PATH/db/migration/V168__bounded_non_daily_data_retention.sql"
 stage="quiesce-services"
 SERVICES_QUIESCED=1
-for unit in stockman-cron.timer stockman-rss.timer stockman-price-detection.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do
+for unit in stockman-cron.timer stockman-disclosure.timer stockman-rss.timer stockman-price-detection.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do
   if systemctl is-active --quiet "$unit"; then
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
   fi
@@ -271,7 +274,7 @@ EOF
   echo "Waiting for daily-cache work to finish; held markets=${held_markets[*]}"
   sleep "$cache_lock_poll_seconds"
 done
-for unit in stockman-cron.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do
+for unit in stockman-cron.service stockman-disclosure.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do
   if systemctl is-active --quiet "$unit"; then
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
   fi
@@ -378,6 +381,8 @@ stage="service-restart"
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman.service" /etc/systemd/system/stockman.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-cron.service" /etc/systemd/system/stockman-cron.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-cron.timer" /etc/systemd/system/stockman-cron.timer
+install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-disclosure.service" /etc/systemd/system/stockman-disclosure.service
+install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-disclosure.timer" /etc/systemd/system/stockman-disclosure.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-rss.service" /etc/systemd/system/stockman-rss.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-price-detection.service" /etc/systemd/system/stockman-price-detection.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-rss.timer" /etc/systemd/system/stockman-rss.timer
@@ -425,6 +430,8 @@ done
 stage="scheduler-start"
 systemctl enable stockman-cron.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-cron.timer
+timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-disclosure.timer
+timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-disclosure.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-rss.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-price-detection.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-rss.timer
@@ -438,8 +445,10 @@ timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-us-minute-
 # Start the first scheduler passes only after app and database readiness are
 # established; otherwise fresh-release work can compete with health queries.
 timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-cron.service
+timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-disclosure.service
 timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-fundamentals.service
 systemctl is-active --quiet stockman-cron.timer
+systemctl is-active --quiet stockman-disclosure.timer
 systemctl is-active --quiet stockman-rss.timer
 systemctl is-active --quiet stockman-price-detection.timer
 systemctl is-active --quiet stockman-fundamentals.timer

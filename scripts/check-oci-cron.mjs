@@ -534,6 +534,16 @@ const automationRuns = fs.readFileSync(path.resolve("lib/automation-run-reposito
 const rssTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-rss.timer"), "utf8");
 const rssService = fs.readFileSync(path.resolve("deploy/oci/stockman-rss.service"), "utf8");
 const rssScript = fs.readFileSync(path.resolve("scripts/oci-rss-cron.sh"), "utf8");
+const disclosureScript = fs.readFileSync(path.resolve("scripts/oci-disclosure-cron.sh"), "utf8");
+const disclosureTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-disclosure.timer"), "utf8");
+const disclosureService = fs.readFileSync(path.resolve("deploy/oci/stockman-disclosure.service"), "utf8");
+if (!disclosureScript.includes('run_cron_endpoint "sync-filings"') || !disclosureScript.includes('run_cron_endpoint "sec-edgar"')
+  || source.includes('run_cron_endpoint "sync-filings"') || source.includes('run_cron_endpoint "sec-edgar"')
+  || !disclosureTimer.includes("OnCalendar=hourly") || !disclosureService.includes("oci-disclosure-cron.sh")
+  || !activationScript.includes("systemctl enable stockman-disclosure.timer")
+  || !activationScript.includes("systemctl restart stockman-disclosure.timer")) {
+  throw new Error("SEC and DART collection must run exclusively on the independent hourly disclosure timer");
+}
 const rssRoute = fs.readFileSync(path.resolve("app/api/cron/market-rss/route.ts"), "utf8");
 const priceDetectionScript = fs.readFileSync(path.resolve("scripts/oci-price-detection-cron.sh"), "utf8");
 const priceDetectionTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-price-detection.timer"), "utf8");
@@ -644,7 +654,7 @@ if (!workflow.includes("terminate-approved-oci-snapshot-holders.mjs")
   || !activation.includes('body.locks.refresh.held === true || body.locks.worker.held === true')
   || !activation.includes('cache_lock_wait_seconds=1800')
   || !activation.includes('cache-lock preflight timed out')
-  || activation.indexOf('for unit in stockman-cron.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
+  || activation.indexOf('for unit in stockman-cron.service stockman-disclosure.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
   || !activation.includes('systemctl stop "$unit"')
   || !activation.includes('preflight_attempt" -ge 20')
   || !activation.includes('sleep 30')
