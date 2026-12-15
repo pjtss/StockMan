@@ -128,6 +128,29 @@ describe("accumulation repository", () => {
     expect(peak).toBe(4);
   });
 
+  it("maps completed partitions before the final partition finishes", async () => {
+    let finishLast!: () => void;
+    let lastStarted!: () => void;
+    const mapped = new Set<number>();
+    const started = new Promise<void>(resolve => { lastStarted = resolve; });
+    const last = new Promise<void>(resolve => { finishLast = resolve; });
+    query.mockImplementation(async (statement: any) => {
+      if (statement === "SELECT pg_export_snapshot() AS snapshot") return { rows: [{ snapshot: "00000003-0000001B-1" }] };
+      if (typeof statement === "object") {
+        const index = statement.values[4];
+        if (index === 15) { lastStarted(); await last; }
+        return { rows: [{ ...row, code: String(index), get candles() { mapped.add(index); return row.candles; } }] };
+      }
+      return { rows: [] };
+    });
+    const result = loadAccumulationInstruments("US", new Date());
+    await started;
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(mapped.size).toBe(15);
+    finishLast();
+    expect(await result).toHaveLength(16);
+    expect(mapped.size).toBe(16);
+  });
   it("rolls back and releases the connection on query failure", async () => {
     query.mockImplementation(async (statement: string | object) => {
       if (statement === "SELECT pg_export_snapshot() AS snapshot") return { rows: [{ snapshot: "00000003-0000001B-1" }] };

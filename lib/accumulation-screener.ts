@@ -1,14 +1,20 @@
 import { loadAccumulationInstruments } from "./accumulation-repository";
 import { createAccumulationLoadCache } from "./accumulation-load-cache";
+import { createAccumulationReportCache } from "./accumulation-report-cache";
 import { evaluateAccumulationScan, normalizeAccumulationOptions, type AccumulationOptions } from "./accumulation-scan";
 import type { AccumulationRegion } from "./accumulation-session";
 
 type AccumulationRun = ReturnType<typeof evaluateAccumulationScan> & { timings: { loadMs: number; evaluateMs: number; totalMs: number } };
 const activeScans = new Map<string, Promise<AccumulationRun>>();
 const loadSharedInstruments = createAccumulationLoadCache(loadAccumulationInstruments, process.env.NODE_ENV === "test" ? 0 : 15_000);
-const completedScans = new Map<string, { expiresAt: number; report: AccumulationRun }>();
+
 const RESULT_CACHE_TTL_MS = 15_000;
 const RESULT_CACHE_MAX_ENTRIES = 32;
+const RESULT_CACHE_MAX_CANDLES = 240_000;
+const completedScans = createAccumulationReportCache<AccumulationRun>({
+  ttlMs: RESULT_CACHE_TTL_MS, maxEntries: RESULT_CACHE_MAX_ENTRIES, maxWeight: RESULT_CACHE_MAX_CANDLES,
+  weight: report => Math.max(1, report.results.reduce((sum, row) => sum + row.timeframeMeta.daily.usedCandles.length, 0)),
+});
 
 function scanKey(region: AccumulationRegion, settings: ReturnType<typeof normalizeAccumulationOptions>) {
   return [region, settings.limit, settings.minRvol, settings.minScore, Math.floor(settings.asOf.getTime() / 60000)].join(":");
@@ -19,8 +25,7 @@ export async function runAccumulationScreener(region: AccumulationRegion, option
   const key = scanKey(region, settings);
   if (process.env.NODE_ENV !== "test") {
     const cached = completedScans.get(key);
-    if (cached && cached.expiresAt > Date.now()) return cached.report;
-    if (cached) completedScans.delete(key);
+    if (cached) return cached;
   }
   const existing = activeScans.get(key);
   if (existing) return existing;
@@ -36,8 +41,7 @@ export async function runAccumulationScreener(region: AccumulationRegion, option
   try {
     const report = await work;
     if (process.env.NODE_ENV !== "test") {
-      completedScans.set(key, { expiresAt: Date.now() + RESULT_CACHE_TTL_MS, report });
-      while (completedScans.size > RESULT_CACHE_MAX_ENTRIES) completedScans.delete(completedScans.keys().next().value!);
+      completedScans.set(key, report);
     }
     return report;
   } finally { activeScans.delete(key); }

@@ -116,3 +116,7 @@ V199는 시장·거래소·종목별 최근 유효 120봉의 파생 캐시와 �
 V201은 기존 원본 캐시를 유지하면서 밀리초 시각을 담은 별도 전송 열을 추가한다. V202는 100종목씩 초기화한다. 이전 버전은 원본을 계속 읽을 수 있고 새 버전은 전송 열이 없으면 원본을 사용한다. 쓰기 트리거가 두 열을 동기화한다. 저장 공간과 쓰기 비용이 증가하므로 운영 지표를 확인한다.
 
 합성 측정은 node --expose-gc --import tsx scripts/benchmark-accumulation-wire.ts 명령과 --packed 옵션으로 비교한다. JSON 크기는 정규화된 직렬화 기준이며 네트워크·DB 실행시간은 별도 측정한다.
+
+매집 조회는 완료된 파티션을 즉시 매핑한다. 결과 캐시는 최대 32개, 전체 봉 메타데이터 240,000개, TTL 15초로 제한한다. 만료 시 타이머로 참조를 해제한다. 캐시에서 제외된 보고서는 다음 요청에서 다시 평가한다.
+
+합성 메모리는 node --expose-gc --import tsx scripts/benchmark-accumulation-partitions.ts 및 scripts/benchmark-accumulation-report-cache.ts로 비교한다. 각각 --incremental, --bounded 옵션을 사용한다. 강제 GC 측정은 운영 지연을 나타내지 않는다.

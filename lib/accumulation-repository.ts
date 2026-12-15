@@ -217,7 +217,7 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
     const exported = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
     const snapshot = exported.rows[0]?.snapshot;
     if (!snapshot) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
-    const partitions: AccumulationDriverRow[][] = new Array(ACCUMULATION_PARTITIONS);
+    const partitions: AccumulationInstrument[][] = new Array(ACCUMULATION_PARTITIONS);
     let next = 0;
     let failed = false;
     const worker = async () => {
@@ -225,7 +225,10 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
         const index = next++;
         if (index >= ACCUMULATION_PARTITIONS) return;
         try {
-          partitions[index] = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index, deadline), deadline);
+          const rows = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index, deadline), deadline);
+          // Release each raw driver result after mapping instead of retaining all
+          // partitions alongside the final instrument objects.
+          partitions[index] = groupAccumulationRows(rows);
         } catch (error) {
           failed = true;
           throw error;
@@ -236,9 +239,8 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
     const outcomes = await Promise.allSettled(Array.from({ length: PARTITION_CONCURRENCY }, worker));
     const failure = outcomes.find(result => result.status === "rejected");
     if (failure?.status === "rejected") throw failure.reason;
-    const rows = partitions.flat();
     await client.query("COMMIT");
-    return groupAccumulationRows(rows);
+    return partitions.flat();
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { destroy = true; }
     throw error;
