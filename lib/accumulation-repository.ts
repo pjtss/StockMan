@@ -8,7 +8,7 @@ import type { Pool, PoolClient } from "pg";
 
 const ACQUIRE_TIMEOUT_MS = 5_000;
 const QUERY_TIMEOUT_MS = 30_000;
-const PARTITIONS = 16;
+export const ACCUMULATION_PARTITIONS = 16;
 const PARTITION_CONCURRENCY = 4;
 /** Bound concurrent database work across both markets in this process. */
 function concurrencyGate(limit: number) {
@@ -130,7 +130,7 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
     const response = await client.query<AccumulationDbRow>({
       name: `accumulation-scan-${region.toLowerCase()}-partition-v5`,
       text: buildPartitionedAccumulationSql(region),
-      values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, PARTITIONS, partition],
+      values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
     });
     await client.query("COMMIT");
     return response.rows;
@@ -154,13 +154,13 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date): Promise<Acc
     const exported = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
     const snapshot = exported.rows[0]?.snapshot;
     if (!snapshot) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
-    const partitions: AccumulationDbRow[][] = new Array(PARTITIONS);
+    const partitions: AccumulationDbRow[][] = new Array(ACCUMULATION_PARTITIONS);
     let next = 0;
     let failed = false;
     const worker = async () => {
       while (!failed) {
         const index = next++;
-        if (index >= PARTITIONS) return;
+        if (index >= ACCUMULATION_PARTITIONS) return;
         try {
           partitions[index] = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index));
         } catch (error) {

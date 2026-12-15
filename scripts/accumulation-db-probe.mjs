@@ -47,11 +47,11 @@ try {
   await client.connect();
   for (const { region, sql, values } of payload) {
     if (!tables[region]) throw new Error("invalid region");
-    // Each sample is independently bounded. The full query is estimated only.
-    for (const size of [1, 50, 0]) {
+    // Each sample and the first production partition are independently bounded.
+    for (const size of [1, 50, "partition", 0]) {
       const started = Date.now();
       try {
-        const statement = size ? sampleSql(sql, region, size) : sql;
+        const statement = typeof size === "number" && size > 0 ? sampleSql(sql, region, size) : sql;
         await client.query("BEGIN READ ONLY");
         await client.query("SET LOCAL statement_timeout = '8000ms'");
         const options = size ? "ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON" : "FORMAT JSON";
