@@ -10,6 +10,7 @@ const DELETE_BATCH_SIZE = 5_000;
 const MAX_BATCHES_PER_TABLE = 3;
 const RUN_BUDGET_MS = 35_000;
 const QUERY_TIMEOUT_MS = 5_000;
+const SMALL_BATCH_TABLES = new Set(["automation_runs", "intraday_detection_runs", "stockman_event_history", "market_rss_articles"]);
 
 type CleanupJob = { table: string; query: string };
 
@@ -157,7 +158,9 @@ export async function POST(request: Request) {
       }
       let tableDeleted = 0;
       try {
-        for (let batch = 0; batch < MAX_BATCHES_PER_TABLE; batch++) {
+        const maxBatches = SMALL_BATCH_TABLES.has(job.table) ? 12 : MAX_BATCHES_PER_TABLE;
+        let batchSize = SMALL_BATCH_TABLES.has(job.table) ? 250 : DELETE_BATCH_SIZE;
+        for (let batch = 0; batch < maxBatches; batch++) {
           if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
             deferred[job.table] = true;
             break;
@@ -167,10 +170,15 @@ export async function POST(request: Request) {
           try {
             await client.query("BEGIN");
             await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
-            result = await client.query(job.query);
+            result = await client.query(job.query.replace(`LIMIT ${DELETE_BATCH_SIZE}`, `LIMIT ${batchSize}`));
             await client.query("COMMIT");
           } catch (error) {
             await client.query("ROLLBACK").catch(() => undefined);
+            if (typeof error === "object" && error !== null && "code" in error && error.code === "57014" && batchSize > 25) {
+              batchSize = 25;
+              batch--;
+              continue;
+            }
             throw error;
           } finally {
             client.release();
@@ -179,8 +187,8 @@ export async function POST(request: Request) {
           const batchDeleted = row?.deleted ?? result.rowCount ?? 0;
           tableDeleted += batchDeleted;
           if (typeof row?.detached === "number") detached[job.table] = (detached[job.table] ?? 0) + row.detached;
-          if (batchDeleted < DELETE_BATCH_SIZE) break;
-          if (batch === MAX_BATCHES_PER_TABLE - 1) deferred[job.table] = true;
+          if (batchDeleted < batchSize) break;
+          if (batch === maxBatches - 1) deferred[job.table] = true;
         }
       } catch (error) {
         const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "RETENTION_QUERY_FAILED";

@@ -38,7 +38,7 @@ describe("database retention", () => {
       expect(query, table).toBeDefined();
       expect(query).toContain("INTERVAL '30 days'");
       expect(query).toContain("SKIP LOCKED");
-      expect(query).toContain("LIMIT 5000");
+      expect(query).toMatch(/LIMIT (5000|250)/);
     }
     expect(queries.find((sql) => sql.includes("DELETE FROM market_rss_llm_analyses"))).toContain("INSERT INTO market_rss_seen_tickers");
     expect(queries.some((sql) => sql.includes("DELETE FROM kr_instrument_universe_candles"))).toBe(false);
@@ -73,5 +73,19 @@ describe("database retention", () => {
     expect(mocks.query).not.toHaveBeenCalled();
     expect(Object.keys(body.deferred).length).toBeGreaterThan(0);
     expect(response.status).toBe(200);
+  });
+
+  it("retries timed-out deletes with a smaller batch", async () => {
+    const limits: number[] = [];
+    mocks.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("DELETE FROM stockman_event_history")) {
+        limits.push(Number(sql.match(/LIMIT (\d+)/)?.[1]));
+        if (limits.length === 1) throw Object.assign(new Error("timeout"), { code: "57014" });
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    const response = await POST(new Request("http://localhost"));
+    expect(response.status).toBe(200);
+    expect(limits).toEqual([250, 25]);
   });
 });
