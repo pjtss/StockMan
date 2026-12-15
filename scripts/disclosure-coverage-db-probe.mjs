@@ -35,6 +35,24 @@ try {
   const locks = (await client.query(`SELECT mode, granted, count(*)::int AS count FROM pg_locks
     WHERE relation='automation_runs'::regclass GROUP BY mode,granted ORDER BY mode,granted`)).rows;
   emit({ name: "automation-locks", locks });
+  // Inspect the latest attempts independently of the public query window.
+  // Return metadata only, even when a run summary contains provider responses.
+  try {
+    await client.query("BEGIN READ ONLY");
+    await client.query("SET LOCAL statement_timeout = '3000ms'");
+    await client.query("SET LOCAL lock_timeout = '1000ms'");
+    const attempts = (await client.query(`WITH wanted(module_key) AS (
+      VALUES ('sec-realtime'), ('sec-edgar'), ('dart-realtime'), ('market-rss')
+    ) SELECT wanted.module_key, r.status, r.started_at, r.finished_at,
+      COALESCE(r.summary ? 'submissionCoverage', false) AS has_submission_coverage
+      FROM wanted LEFT JOIN LATERAL (
+        SELECT status, started_at, finished_at, summary FROM automation_runs
+        WHERE module_key = wanted.module_key ORDER BY started_at DESC, id DESC LIMIT 1
+      ) r ON true ORDER BY wanted.module_key`)).rows;
+    emit({ name: "latest-disclosure-attempts", attempts });
+  } catch (error) {
+    emit({ name: "latest-disclosure-attempts", code: safeCode(error) });
+  } finally { await client.query("ROLLBACK").catch(() => {}); }
   const window = (await client.query(`SELECT
     (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul') AS day_start,
     (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') + interval '1 day') AT TIME ZONE 'Asia/Seoul' AS day_end,
