@@ -5581,6 +5581,11 @@ const activationScriptSource = readFileSync(join(root, "deploy/oci/stockman-acti
 const maintenanceWindowStarts = activationScriptSource.indexOf('stage="quiesce-services"');
 const migrationStageStarts = activationScriptSource.indexOf('stage="flyway-migrate"');
 const preflightScriptSource = readFileSync(join(root, "scripts/oci-flyway-v168-preflight.mjs"), "utf8");
+const retentionIndexMigration = migrationSources.find(({ fileName }) => /^V194__/i.test(fileName))?.contents ?? "";
+if (!retentionIndexMigration || /ON\s+(?:public\.)?scanner_schedule_history\b/i.test(retentionIndexMigration)) {
+  console.error("V194 must not index scanner_schedule_history, which was removed by V43.");
+  process.exit(1);
+}
 if (rssRetentionMigrations.some((migration) => !migration)
   || rssRetentionIndexCounts[0] !== 2
   || rssRetentionIndexCounts[1] !== 4
@@ -5599,7 +5604,7 @@ if (rssRetentionMigrations.some((migration) => !migration)
   || migrationStageStarts <= maintenanceWindowStarts
   || !activationScriptSource.includes("V173__market_rss_72h_retention_indexes.sql")
   || !activationScriptSource.includes("V176__market_rss_query_order_indexes.sql")
-  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192"])')
+  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194"])')
   || !activationScriptSource.includes("FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false")
   || !preflightScriptSource.includes("DROP INDEX ${concurrent}IF EXISTS")) {
   console.error("Operational index migration audit failed; V173/V176/V178/V179 must use the quiesced maintenance window, and OCI preflight must inspect/repair known partial indexes.");

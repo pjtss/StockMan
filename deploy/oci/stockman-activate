@@ -291,7 +291,8 @@ while true; do
         "$TEMP_PATH/db/migration/V178__repair_kis_rate_limit_event_indexes.sql" \
         "$TEMP_PATH/db/migration/V179__repair_public_kis_rate_limit_event_indexes.sql" \
         "$TEMP_PATH/db/migration/V191__kr_accumulation_daily_cover.sql" \
-        "$TEMP_PATH/db/migration/V192__us_accumulation_daily_cover.sql" 2>"$preflight_log")"; then
+        "$TEMP_PATH/db/migration/V192__us_accumulation_daily_cover.sql" \
+        "$TEMP_PATH/db/migration/V194__thirty_day_retention_indexes.sql" 2>"$preflight_log")"; then
     cat "$preflight_log" >&2
     break
   else

@@ -116,7 +116,6 @@ const RETENTION_JOBS: CleanupJob[] = [
   batchedDelete("translation_usage_reservations", "reserved_at < NOW() - INTERVAL '2 hours'", "reserved_at"),
   batchedDelete("request_logs", "created_at < NOW() - INTERVAL '30 days'", "created_at"),
   batchedDelete("us_free_float_refresh_history", "finished_at < NOW() - INTERVAL '30 days'", "finished_at"),
-  batchedDelete("scanner_schedule_history", "updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
   batchedDelete("sec_automation_events", "updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
   batchedDelete("intraday_turnover_observations", "observed_at < NOW() - INTERVAL '30 days'", "observed_at"),
   {

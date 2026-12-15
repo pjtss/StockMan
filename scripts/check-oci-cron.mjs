@@ -388,7 +388,7 @@ for (const [table, interval] of [
   ["intraday_turnover_observations", "30 days"], ["dart_automation_events", "30 days"],
   ["stockman_event_history", "30 days"], ["stockman_event_analyses", "30 days"], ["stockman_event_metrics", "30 days"],
   ["request_logs", "30 days"], ["us_free_float_refresh_history", "30 days"],
-  ["scanner_schedule_history", "30 days"], ["sec_automation_events", "30 days"],
+  ["sec_automation_events", "30 days"],
   ["market_rss_translation_cache", "180 days"], ["us_top_rising_snapshots", "30 days"],
   ["us_intraday_vwap_snapshots", "30 days"],
 ]) {
@@ -624,7 +624,7 @@ if (!workflow.includes("oci-flyway-v168-preflight.mjs")
   || !flywayPreflight.includes("pg_stat_activity")
   || !flywayPreflight.includes("old database snapshots")
   || !flywayPreflight.includes("failedMigrationVersions")
-  || !flywayPreflight.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192"])')
+  || !flywayPreflight.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194"])')
   || !flywayPreflight.includes("market_rss_articles")
   || !flywayPreflight.includes("sec_submissions")
   || !flywayPreflight.includes("refusing automatic repair")) {

@@ -31,7 +31,7 @@ try {
     WHERE success = false
     ORDER BY installed_rank
   `);
-  const repairableFailedVersions = new Set(["168", "170", "173", "176", "178", "179", "191", "192"]);
+  const repairableFailedVersions = new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194"]);
   const unexpectedFailures = failedMigrations.rows.filter(({ version }) => !repairableFailedVersions.has(version));
   if (unexpectedFailures.length > 0) {
     throw new Error("Flyway history contains a failed migration outside the approved index repair set; refusing automatic repair");
@@ -51,7 +51,7 @@ try {
       AND NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = '191' AND success = true)
   `);
   if (abandoned.rowCount > 1) throw new Error("Ambiguous expired V191 index build");
-  if (abandoned.rowCount === 1) {
+  if (abandoned.rowCount === 1 && process.env.OCI_PREFLIGHT_READ_ONLY !== "true") {
     const cancelled = await client.query("SELECT pg_cancel_backend($1) AS cancelled", [abandoned.rows[0].pid]);
     if (!cancelled.rows[0].cancelled) throw new Error("Could not cancel expired V191 index build");
     process.stderr.write("OCI index preflight: cancelled expired V191 waiting build\\n");
