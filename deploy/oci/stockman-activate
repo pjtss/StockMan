@@ -51,7 +51,6 @@ on_exit() {
     echo "Restoring application and scheduler services after failed activation" >&2
     systemctl start stockman.service || true
     systemctl start stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer || true
-    systemctl start stockman-accumulation-snapshot.timer || true
     if ! probe_stockman_health; then
       echo "WARNING: restored Stockman health probe failed" >&2
       collect_service_diagnostics
@@ -113,9 +112,6 @@ required_release_files=(
   scripts/oci-us-minute-obv-adl-cron.sh
   deploy/oci/stockman-us-minute-obv-adl.service
   deploy/oci/stockman-us-minute-obv-adl.timer
-  deploy/oci/stockman-accumulation-snapshot.service
-  deploy/oci/stockman-accumulation-snapshot.timer
-  scripts/oci-accumulation-snapshot.sh
   deploy/oci/stockman-public-daily-export-warm.service
   deploy/oci/stockman-public-daily-export-warm.timer
 )
@@ -149,7 +145,6 @@ for script_path in scripts/oci-cron.sh scripts/oci-fundamentals-cron.sh scripts/
   fi
 done
 chmod +x "$TEMP_PATH/scripts/oci-cron.sh"
-chmod +x "$TEMP_PATH/scripts/oci-accumulation-snapshot.sh"
 chmod +x "$TEMP_PATH/scripts/oci-fundamentals-cron.sh"
 chmod +x "$TEMP_PATH/scripts/oci-us-minute-obv-adl-cron.sh"
 chmod +x "$TEMP_PATH/scripts/oci-rss-cron.sh"
@@ -215,12 +210,6 @@ runuser -u stockman -- env DATABASE_URL="$DATABASE_URL" OCI_PREFLIGHT_READ_ONLY=
     "$TEMP_PATH/db/migration/V168__bounded_non_daily_data_retention.sql"
 stage="quiesce-services"
 SERVICES_QUIESCED=1
-if systemctl is-active --quiet stockman-accumulation-snapshot.timer; then
-  timeout --signal=TERM --kill-after=10s 30s systemctl stop stockman-accumulation-snapshot.timer
-fi
-if systemctl is-active --quiet stockman-accumulation-snapshot.service; then
-  timeout --signal=TERM --kill-after=10s 30s systemctl stop stockman-accumulation-snapshot.service
-fi
 for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do
   if systemctl is-active --quiet "$unit"; then
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
@@ -384,8 +373,6 @@ install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-fundamentals.service" /etc/sys
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-fundamentals.timer" /etc/systemd/system/stockman-fundamentals.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-us-minute-obv-adl.service" /etc/systemd/system/stockman-us-minute-obv-adl.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-us-minute-obv-adl.timer" /etc/systemd/system/stockman-us-minute-obv-adl.timer
-install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-accumulation-snapshot.service" /etc/systemd/system/stockman-accumulation-snapshot.service
-install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-accumulation-snapshot.timer" /etc/systemd/system/stockman-accumulation-snapshot.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-public-daily-export-warm.service" /etc/systemd/system/stockman-public-daily-export-warm.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-public-daily-export-warm.timer" /etc/systemd/system/stockman-public-daily-export-warm.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl daemon-reload
@@ -442,9 +429,6 @@ systemctl is-active --quiet stockman-rss.timer
 systemctl is-active --quiet stockman-fundamentals.timer
 systemctl is-active --quiet stockman-public-daily-export-warm.timer
 systemctl is-active --quiet stockman-us-minute-obv-adl.timer
-timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-accumulation-snapshot.timer
-timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-accumulation-snapshot.timer
-systemctl is-active --quiet stockman-accumulation-snapshot.timer
 SERVICES_QUIESCED=0
 
 # Keep the reverse proxy upload limit in sync with the application release.
