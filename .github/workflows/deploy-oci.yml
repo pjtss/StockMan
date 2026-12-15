@@ -120,6 +120,7 @@ jobs:
           cp scripts/oci-us-minute-obv-adl-cron.sh "$release_dir/scripts/oci-us-minute-obv-adl-cron.sh"
           cp scripts/oci-base-url-route-class.mjs "$release_dir/scripts/oci-base-url-route-class.mjs"
           cp scripts/oci-rss-cron.sh "$release_dir/scripts/oci-rss-cron.sh"
+          cp scripts/oci-disclosure-cron.sh "$release_dir/scripts/oci-disclosure-cron.sh"
           cp scripts/oci-price-detection-cron.sh "$release_dir/scripts/oci-price-detection-cron.sh"
           chmod +x "$release_dir/scripts/oci-cron.sh" "$release_dir/scripts/oci-fundamentals-cron.sh" "$release_dir/scripts/oci-us-minute-obv-adl-cron.sh" "$release_dir/scripts/oci-rss-cron.sh" "$release_dir/scripts/oci-price-detection-cron.sh"
           cp scripts/register-discord-commands.mjs "$release_dir/scripts/register-discord-commands.mjs"
@@ -135,6 +136,8 @@ jobs:
           cp deploy/oci/stockman-cron.service "$release_dir/deploy/oci/stockman-cron.service"
           cp deploy/oci/stockman-cron.timer "$release_dir/deploy/oci/stockman-cron.timer"
           cp deploy/oci/stockman-rss.service "$release_dir/deploy/oci/stockman-rss.service"
+          cp deploy/oci/stockman-disclosure.service "$release_dir/deploy/oci/stockman-disclosure.service"
+          cp deploy/oci/stockman-disclosure.timer "$release_dir/deploy/oci/stockman-disclosure.timer"
           cp deploy/oci/stockman-price-detection.service "$release_dir/deploy/oci/stockman-price-detection.service"
           cp deploy/oci/stockman-rss.timer "$release_dir/deploy/oci/stockman-rss.timer"
           cp deploy/oci/stockman-price-detection.timer "$release_dir/deploy/oci/stockman-price-detection.timer"
@@ -165,6 +168,9 @@ jobs:
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-fundamentals-cron.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-us-minute-obv-adl-cron.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-rss-cron.sh'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-disclosure-cron.sh'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-disclosure.service'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-disclosure.timer'
           tar -tzf stockman-oci.tar.gz | grep -Fx './scripts/oci-price-detection-cron.sh'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman-fundamentals.service'
           tar -tzf stockman-oci.tar.gz | grep -Fx './deploy/oci/stockman.service'

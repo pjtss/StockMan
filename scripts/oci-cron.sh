@@ -113,14 +113,8 @@ run_cron_endpoint "discord-delivery-retry" 50 "/api/cron/discord-delivery-retry"
 # long candle refreshes. A delayed candle job must not block RSS collection.
 run_cron_endpoint "market-rss" 180 "/api/cron/market-rss"
 
-run_cron_endpoint "sync-filings" 50 "/api/cron/sync-filings"
-# sync-filings is DART-only. SEC EDGAR RSS is handled by market-rss below,
-# while SEC Submissions is handled by the separate sec-edgar call.
-
-# The route resolves CIKs from the feature-module settings first and falls
-# back to SEC_SYNC_CIKS. Always call it so stored CIK settings work
-# without requiring a duplicate environment-variable configuration.
-run_cron_endpoint "sec-edgar" 180 "/api/cron/sec-edgar"
+# SEC Submissions and DART run in stockman-disclosure.service so long
+# candle jobs cannot prevent disclosure collection from starting.
 
 run_cron_endpoint "sec-smallcap-share-facts" 900 "/api/cron/sec-smallcap-share-facts"
 
