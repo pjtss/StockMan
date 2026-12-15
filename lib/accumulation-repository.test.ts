@@ -80,7 +80,7 @@ describe("accumulation repository", () => {
     expect(calls.filter(arg => arg === "SET LOCAL statement_timeout = '30000ms'")).toHaveLength(16);
     const statements = calls.filter(arg => typeof arg === "object");
     expect(statements).toHaveLength(16);
-    expect(statements.map(s => s.values.slice(3))).toEqual(Array.from({ length: 16 }, (_, i) => [16, i]));
+    expect(statements.map(s => s.values.slice(3))).toEqual(Array.from({ length: 16 }, (_, i) => [16, i, "{}"]));
     const statement = statements[0];
     const sql = statement.text;
     const params = statement.values;
@@ -88,7 +88,8 @@ describe("accumulation repository", () => {
     expect(sql).toContain("json_agg(json_build_array(x.candle_date");
     expect(sql).toContain("FROM (SELECT c.candle_date");
     expect(sql).toContain("c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2");
-    expect(sql).toContain("ORDER BY c.candle_date DESC LIMIT $3) x) END AS candles");
+    expect(sql).toContain("ORDER BY c.candle_date DESC LIMIT $3) x) END END AS candles");
+    expect(sql).toContain("AS history_reused");
     expect(sql).toContain("CASE WHEN h.market IS NOT NULL THEN COALESCE(h.packed_candles,h.candles) ELSE (SELECT");
     expect(sql).not.toContain("ROW_NUMBER()");
     expect(sql).toContain("c.high >= GREATEST(c.open, c.low, c.close)");

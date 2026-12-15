@@ -12,11 +12,12 @@ export function createAccumulationLoadMetrics(now: () => number = () => performa
     query: { count: 0, totalMs: 0, maxMs: 0 },
     mapping: { count: 0, totalMs: 0, maxMs: 0 },
   };
-  const cache = { hit: 0, packed: 0, fallback: 0 };
+  const cache = { hit: 0, packed: 0, fallback: 0, reused: 0 };
   return {
     start: now,
-    recordCacheRows(rows: Array<{ cache_hit?: boolean; packed_cache_hit?: boolean }>) {
+    recordCacheRows(rows: Array<{ cache_hit?: boolean; packed_cache_hit?: boolean; history_reused?: boolean }>) {
       for (const row of rows) {
+        if (row.history_reused === true) cache.reused++;
         if (row.cache_hit === true) {
           cache.hit++;
           if (row.packed_cache_hit === true) cache.packed++;

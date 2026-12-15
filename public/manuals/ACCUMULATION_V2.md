@@ -126,3 +126,7 @@ V201은 기존 원본 캐시를 유지하면서 밀리초 시각을 담은 별�
 응답의 Server-Timing은 source-pool-sum, source-query-sum, source-map-sum, source-gate-sum으로 원본 로드 단계의 합계를 제공한다. 캐시 적중 시 원본 로드의 계측값이며 보고서 생성 시점의 소요시간은 db-load·evaluate·total로 확인한다. 보고서 캐시 적중 시 이 값도 기존 생성 시점의 값이다.
 
 V203은 JSON 문자열 외부 공백을 저장 시 제거한다. V204는 기존 packed_candles만 100행 단위로 정리한다. 원본 candles와 JSON 구조는 유지한다. 백필 중 WAL 및 쓰기 CPU가 증가할 수 있다. 로컬 전송량은 node scripts/benchmark-accumulation-json-wire.mjs로 측정하며 로컬 ACCUMULATION_TEST_DATABASE_URL이 필요하다.
+
+V205는 캐시 행 변경마다 UUID를 갱신한다. V206은 기존 행을 100개씩 초기화한다. 조회 스냅샷에서 UUID가 일치하는 경우에만 프로세스의 봉 배열을 재사용한다. 기준일이 달라지거나 버전이 없으면 전체 이력을 조회한다. 캐시는 90초 및 전체 80만 봉으로 제한한다. 응답의 sourceLoad.cache.reused로 재사용 건수를 확인한다. 백필 WAL과 프로세스 메모리 비용을 관찰한다.
+
+로컬 테스트 DB에서 node scripts/benchmark-accumulation-revision-wire.mjs로 합성 전송량을 비교할 수 있다. 변경된 행의 이력 재전송도 확인한다.

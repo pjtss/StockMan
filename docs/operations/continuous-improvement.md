@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-073 — 매집 이력 버전 재사용
+
+- 원인: 반복 조회에서도 동일한 이력 전체가 DB에서 전송된다.
+- 변경: 캐시 행 변경마다 UUID를 갱신하고 동일 스냅샷에서 버전이 일치하는 이력만 재사용한다.
+- 재발 감지: KR·US PostgreSQL 동등성 및 변경·무효화 테스트와 전송량 벤치마크를 사용한다.
+- 남은 위험: 캐시 메모리와 백필 WAL이 증가한다. 운영 지연과 재사용률을 확인한다.
+- 공식 근거: [PostgreSQL UUID](https://www.postgresql.org/docs/current/functions-uuid.html), [트랜잭션 격리](https://www.postgresql.org/docs/current/transaction-iso.html).
+
 ## CI-2026-12-16-072 — 매집 캐시 적중 집계 생략
 
 - 원인: 캐시 적중에도 LATERAL 집계가 종목마다 실행됐다. 운영 표본은 4,820건 모두 캐시 적중이었다.

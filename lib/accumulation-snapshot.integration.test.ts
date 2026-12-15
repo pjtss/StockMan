@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ pool: null as Pool | null }));
 vi.mock("./db", () => ({ getPool: () => state.pool }));
-import { buildAccumulationSql, groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+import { buildAccumulationSql, buildRevisionAccumulationSql, getAccumulationSourceLoadTimings, groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
 
 const url = process.env.ACCUMULATION_TEST_DATABASE_URL;
 const schema = "accumulation_test_" + randomUUID().replaceAll("-", "");
@@ -57,6 +57,11 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
     await pool.query(compactBackfill.split("\nCALL backfill_compact_accumulation_json();")[0]);
     await pool.query("CALL backfill_compact_accumulation_json()");
     await pool.query("DROP PROCEDURE backfill_compact_accumulation_json()");
+    await pool.query(readFileSync("db/migration/V205__accumulation_cache_revision.sql", "utf8"));
+    const revisionBackfill = readFileSync("db/migration/V206__backfill_accumulation_cache_revision.sql", "utf8");
+    await pool.query(revisionBackfill.split("\nCALL backfill_accumulation_cache_revision();")[0]);
+    await pool.query("CALL backfill_accumulation_cache_revision()");
+    await pool.query("DROP PROCEDURE backfill_accumulation_cache_revision()");
   }, 60000);
 
   afterAll(async () => {
@@ -79,6 +84,37 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
         .toEqual({ ...beforeCompact[i], packed: JSON.parse(beforeCompact[i].packed) });
     }
   });
+
+  it.each(["KR", "US"] as const)("reuses only matching snapshot revisions in %s", async region => {
+    const asOf = new Date("2026-12-15T12:00:00Z");
+    const first = await loadAccumulationInstruments(region, asOf);
+    const second = await loadAccumulationInstruments(region, asOf);
+    expect(second).toEqual(first);
+    expect(getAccumulationSourceLoadTimings(second)?.cache.reused).toBe(205);
+    expect(getAccumulationSourceLoadTimings(second)?.cache.fallback).toBe(0);
+    const market = region === "KR" ? "KOSPI" : "NAS";
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const revision = (await client.query("SELECT cache_revision::text AS revision FROM accumulation_daily_history_cache WHERE region=$1 AND market=$2 AND code='0001'", [region, market])).rows[0].revision;
+      const partition = (await client.query("SELECT ((hashtext($1 || ':' || '0001')::bigint & 2147483647) % 16)::int AS n", [market])).rows[0].n;
+      const values = [[market], "20261215", 120, 16, partition, JSON.stringify({ [market + ":0001"]: revision })];
+      const sql = buildRevisionAccumulationSql(region);
+      const before = (await client.query(sql, values)).rows.find(row => row.code === "0001");
+      expect(before).toMatchObject({ history_reused: true, candles: null });
+      await client.query("UPDATE accumulation_daily_history_cache SET packed_candles=packed_candles WHERE region=$1 AND market=$2 AND code='0001'", [region, market]);
+      const refreshed = (await client.query(sql, values)).rows.find(row => row.code === "0001");
+      expect(refreshed).toMatchObject({ history_reused: false, cache_hit: true });
+      expect(refreshed.candles).toBeTruthy();
+      expect(refreshed.history_revision).not.toBe(revision);
+      await client.query("UPDATE accumulation_daily_history_cache SET valid=false WHERE region=$1 AND market=$2 AND code='0001'", [region, market]);
+      const after = (await client.query(sql, values)).rows.find(row => row.code === "0001");
+      expect(after).toMatchObject({ history_reused: false, cache_hit: false });
+      expect(after.candles).toBeTruthy();
+      const changed = (await client.query("SELECT cache_revision::text AS revision FROM accumulation_daily_history_cache WHERE region=$1 AND market=$2 AND code='0001'", [region, market])).rows[0].revision;
+      expect(changed).not.toBe(revision);
+    } finally { await client.query("ROLLBACK"); client.release(); }
+  }, 60000);
 
   it("compacts JSON without changing strings, escapes or numeric representations", async () => {
     const input = '{ "a" : ["space , inside", "quote \\" and slash \\\\", 1.2300, null], "b": true }';

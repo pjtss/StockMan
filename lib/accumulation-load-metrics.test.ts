@@ -18,7 +18,7 @@ describe("accumulation load metrics", () => {
       elapsedMs: 20, snapshotGate: { count: 0, totalMs: 0, maxMs: 0 },
       partitionGate: { count: 0, totalMs: 0, maxMs: 0 }, poolWait: { count: 0, totalMs: 0, maxMs: 0 },
       query: { count: 2, totalMs: 30, maxMs: 15 }, mapping: { count: 1, totalMs: 2, maxMs: 2 },
-      cache: { hit: 2, packed: 1, fallback: 1 },
+      cache: { hit: 2, packed: 1, fallback: 1, reused: 0 },
     });
   });
 });

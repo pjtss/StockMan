@@ -6,8 +6,10 @@ import { validDailyCandleSql } from "./candle-sql-quality";
 import { commonStockEligibilitySql } from "./instrument-eligibility";
 import type { Pool, PoolClient } from "pg";
 import { createAccumulationLoadMetrics, type AccumulationLoadMetrics, type AccumulationLoadSnapshot } from "./accumulation-load-metrics";
+import { accumulationRevisionKey, createAccumulationRevisionCache, type AccumulationRevisionPartitions } from "./accumulation-revision-cache";
 
 const sourceLoadTimings = new WeakMap<AccumulationInstrument[], AccumulationLoadSnapshot>();
+const revisionCache = createAccumulationRevisionCache();
 export function getAccumulationSourceLoadTimings(instruments: AccumulationInstrument[]) {
   return sourceLoadTimings.get(instruments);
 }
@@ -83,6 +85,8 @@ export type AccumulationDriverRow = Omit<AccumulationDbRow, "candles"> & {
   candles: AccumulationDbRow["candles"] | PackedAccumulationCandles;
   cache_hit?: boolean;
   packed_cache_hit?: boolean;
+  history_revision?: string | null;
+  history_reused?: boolean;
 };
 const tables = {
   KR: { universe: "kr_common_stock_universe", candles: "kr_instrument_universe_candles",
@@ -193,7 +197,21 @@ export function buildPartitionedAccumulationSql(region: AccumulationRegion): str
   return sql.replace(anchor, anchor + " AND ((hashtext(u.market || ':' || u.code)::bigint & 2147483647) % $4::bigint) = $5::bigint");
 }
 
-async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number, deadline: number, metrics: AccumulationLoadMetrics) {
+/** Omit history only when the same snapshot confirms the cached revision. */
+export function buildRevisionAccumulationSql(region: AccumulationRegion): string {
+  const sql = buildPartitionedAccumulationSql(region);
+  const start = "CASE WHEN h.market IS NOT NULL THEN COALESCE(h.packed_candles,h.candles) ELSE ";
+  const end = " END AS candles";
+  const offset = sql.indexOf(start);
+  const endOffset = sql.indexOf(end, offset);
+  if (offset < 0 || endOffset < 0 || sql.indexOf(start, offset + 1) >= 0) throw new Error("INVALID_ACCUMULATION_SQL");
+  const expression = sql.slice(offset, endOffset + end.length);
+  const reusable = "h.packed_candles IS NOT NULL AND h.cache_revision IS NOT NULL AND ($6::jsonb ->> (e.market || ':' || e.code)) = h.cache_revision::text";
+  return sql.replace(expression, () => "h.cache_revision::text AS history_revision, COALESCE((" + reusable + "),false) AS history_reused, "
+    + "CASE WHEN " + reusable + " THEN NULL ELSE " + expression.replace(/ AS candles$/, "") + " END AS candles");
+}
+
+async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number, deadline: number, metrics: AccumulationLoadMetrics, previous?: AccumulationRevisionPartitions[number]) {
   const config = tables[region];
   const waitStarted = metrics.start();
   let client: PoolClient;
@@ -210,9 +228,10 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
     let response;
     try {
       response = await client.query<AccumulationDriverRow>({
-        name: `accumulation-scan-${region.toLowerCase()}-partition-v7`,
-        text: buildPartitionedAccumulationSql(region),
-        values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
+        name: `accumulation-scan-${region.toLowerCase()}-partition-v8`,
+        text: buildRevisionAccumulationSql(region),
+        values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition,
+          JSON.stringify(Object.fromEntries(Array.from(previous ?? [], ([key, entry]) => [key, entry.revision])))],
       });
     } finally { metrics.finish("query", queryStarted); }
     metrics.recordCacheRows(response.rows);
@@ -262,6 +281,8 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
     const snapshot = exported.rows[0]?.snapshot;
     if (!snapshot) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
     const partitions: AccumulationInstrument[][] = new Array(ACCUMULATION_PARTITIONS);
+    const previous = revisionCache.get(region, cutoff);
+    const nextRevisions: AccumulationRevisionPartitions = Array.from({ length: ACCUMULATION_PARTITIONS }, () => new Map());
     let next = 0;
     let failed = false;
     const worker = async () => {
@@ -274,12 +295,27 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
           const rows = await withPartitionSlot(() => {
             admitted = true;
             metrics.finish("partitionGate", gateStarted);
-            return loadPartition(region, cutoff, snapshot, index, deadline, metrics);
+            return loadPartition(region, cutoff, snapshot, index, deadline, metrics, previous?.[index]);
           }, deadline);
           // Release each raw driver result after mapping instead of retaining all
           // partitions alongside the final instrument objects.
           const mappingStarted = metrics.start();
-          try { partitions[index] = groupAccumulationRows(rows, { deferPackedTimestamps: true }); }
+          try {
+            const mapped = groupAccumulationRows(rows, { deferPackedTimestamps: true });
+            for (let i = 0; i < rows.length; i++) {
+              const row = rows[i], instrument = mapped[i];
+              const key = accumulationRevisionKey(row.market, row.code);
+              if (row.history_reused) {
+                const entry = previous?.[index].get(key);
+                if (!entry || entry.revision !== row.history_revision) throw new Error("INVALID_ACCUMULATION_REVISION");
+                instrument.candles = entry.candles;
+              }
+              if (row.packed_cache_hit && row.history_revision) {
+                nextRevisions[index].set(key, { revision: row.history_revision, candles: instrument.candles });
+              }
+            }
+            partitions[index] = mapped;
+          }
           finally { metrics.finish("mapping", mappingStarted); }
         } catch (error) {
           failed = true;
@@ -292,6 +328,7 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
     const failure = outcomes.find(result => result.status === "rejected");
     if (failure?.status === "rejected") throw failure.reason;
     await client.query("COMMIT");
+    revisionCache.set(region, cutoff, nextRevisions);
     return partitions.flat();
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { destroy = true; }
