@@ -1,0 +1,37 @@
+name: Inspect deployed accumulation plans
+on:
+  push:
+    branches: [codex/accumulation-plan-post-index-20261215]
+    paths: [.github/workflows/accumulation-plan-readonly.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Inspect production query plans without deploying
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/oci_key
+          ssh-keyscan -T 10 -H "$OCI_HOST" >> ~/.ssh/known_hosts
+          ./node_modules/.bin/tsx scripts/prepare-accumulation-db-probe.ts > "$RUNNER_TEMP/payload.json"
+          host="ubuntu@$OCI_HOST"
+          remote=$(ssh -i ~/.ssh/oci_key "$host" 'mktemp -d /tmp/stockman-plan.XXXXXXXX')
+          [[ "$remote" =~ ^/tmp/stockman-plan\.[A-Za-z0-9]+$ ]] || exit 1
+          cleanup() { ssh -i ~/.ssh/oci_key "$host" "rm -f '$remote/probe.mjs' '$remote/payload.json'; rmdir '$remote'" || true; }
+          trap cleanup EXIT
+          scp -i ~/.ssh/oci_key scripts/accumulation-db-probe.mjs "$host:$remote/probe.mjs"
+          scp -i ~/.ssh/oci_key "$RUNNER_TEMP/payload.json" "$host:$remote/payload.json"
+          ssh -i ~/.ssh/oci_key "$host" "cd /opt/stockman/current && sudo -n /usr/bin/node --input-type=module - '$remote/payload.json' < '$remote/probe.mjs'"
