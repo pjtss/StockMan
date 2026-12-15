@@ -1,4 +1,4 @@
-import { calculateDmi } from "./us-dmi";
+import { calculateDmi, latestDmiPoints } from "./us-dmi";
 import { latestMacd } from "./us-macd";
 import { latestMfi } from "./us-mfi";
 
@@ -22,9 +22,9 @@ export function analyzeTechnicalEntry(candles: TechnicalCandle[], options: { min
   const latest = rows.at(-1), previous = rows.at(-2), minCandles = options.minCandles ?? 35;
   const empty = { ema9: null, ema20: null, emaGoldenCross: false, macd: null, dmi: null, mfi: null, rsi: null, stochasticK: null, stochasticD: null, bollingerLower: null, close: latest?.close ?? null, volume: latest?.volume ?? null, volumeRvol: null } as TechnicalEntryResult["indicators"];
   if (rows.length < minCandles) return { qualifies: false, score: 0, state: "INSUFFICIENT_HISTORY", latestDate: latest?.date ?? null, latestUpdatedAt: latest?.updatedAt ?? null, candleCount: rows.length, indicators: empty, goldenCross: [], approaching: [], warnings: ["INSUFFICIENT_HISTORY"], reasons: [] };
-  const closes = rows.map(x => x.close), e9 = ema(closes, 9), e20 = ema(closes, 20), macd = latestMacd(rows), dmi = calculateDmi(rows).at(-1) ?? null, mfi = latestMfi(rows), bbLower = lowerBand(rows), stoch = stochastic(rows), avgVolume = rows.slice(-21, -1).reduce((s, x) => s + x.volume, 0) / 20, rsiValue = rsi(closes);
+  const closes = rows.map(x => x.close), e9 = ema(closes, 9), e20 = ema(closes, 20), macd = latestMacd(rows), dmiPoints = latestDmiPoints(rows), dmi = dmiPoints.at(-1) ?? null, previousDmi = dmiPoints.at(-2), mfi = latestMfi(rows), bbLower = lowerBand(rows), stoch = stochastic(rows), avgVolume = rows.slice(-21, -1).reduce((s, x) => s + x.volume, 0) / 20, rsiValue = rsi(closes);
   const emaCross = Boolean(previous && e9.at(-2)! <= e20.at(-2)! && e9.at(-1)! > e20.at(-1)!);
-  const goldenCross = [emaCross && "EMA_9_20", macd?.goldenCross && "MACD", Boolean(dmi && dmi.plusDi > dmi.minusDi && (calculateDmi(rows).at(-2)?.plusDi ?? 0) <= (calculateDmi(rows).at(-2)?.minusDi ?? 0)) && "DMI",].filter(Boolean) as string[];
+  const goldenCross = [emaCross && "EMA_9_20", macd?.goldenCross && "MACD", Boolean(dmi && dmi.plusDi > dmi.minusDi && (previousDmi?.plusDi ?? 0) <= (previousDmi?.minusDi ?? 0)) && "DMI",].filter(Boolean) as string[];
   const approaching = [e9.at(-1)! <= e20.at(-1)! && e9.at(-1)! > (e9.at(-2) ?? e9.at(-1)!) && "EMA_APPROACHING", macd && !macd.goldenCross && macd.histogramIncreasing && "MACD_APPROACHING",].filter(Boolean) as string[];
   const overbought = (mfi?.value ?? 0) >= 80 || (rsiValue ?? 0) >= 70 || (stoch.k ?? 0) >= 80;
   const rvol = avgVolume > 0 ? latest!.volume / avgVolume : null, warnings = [overbought && "OVERBOUGHT", rvol !== null && rvol < 0.7 && "LOW_VOLUME", dmi && dmi.plusDi > dmi.minusDi && dmi.adx < 20 && "WEAK_TREND"].filter(Boolean) as string[];
