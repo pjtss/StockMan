@@ -110,7 +110,7 @@ function nullablePositive(value: number | string | null): number | null {
   const number = numeric(value);
   return Number.isFinite(number) && number > 0 ? number : null;
 }
-export function groupAccumulationRows(rows: AccumulationDriverRow[]): AccumulationInstrument[] {
+export function groupAccumulationRows(rows: AccumulationDriverRow[], options: { deferPackedTimestamps?: boolean } = {}): AccumulationInstrument[] {
   // Candle JSON repeats timestamps across bars. Reuse conversions for this result only.
   const timestamps = new Map<string, string | null>();
   const days = new Map<number, string>();
@@ -139,12 +139,17 @@ export function groupAccumulationRows(rows: AccumulationDriverRow[]): Accumulati
     if (timestamps.size < 8192) timestamps.set(value, result);
     return result;
   };
+  const candleTimestamp = (value: string | number | null): string | number | null => {
+    if (options.deferPackedTimestamps && typeof value === "number" && Number.isSafeInteger(value)
+      && value >= -2208988800000 && value < 4102444800000) return value;
+    return cachedTimestamp(value);
+  };
   return rows.map(row => ({ market: row.market, code: row.code, name: row.name,
         marketCap: nullablePositive(row.market_cap), listedShares: nullablePositive(row.listed_shares),
         fundamentalObservedAt: cachedTimestamp(row.fundamental_observed_at),
         fundamentalUpdatedAt: cachedTimestamp(row.fundamental_updated_at),
         candles: (row.candles && !Array.isArray(row.candles) ? row.candles.c : row.candles ?? []).map(([date, tradingAt, fetchedAt, open, high, low, close, volume]) => ({
-          date, tradingAt: cachedTimestamp(tradingAt), updatedAt: cachedTimestamp(fetchedAt) ?? "",
+          date, tradingAt: candleTimestamp(tradingAt), updatedAt: candleTimestamp(fetchedAt) ?? "",
           open: numeric(open), high: numeric(high), low: numeric(low), close: numeric(close), volume: numeric(volume),
         })),
   }));
@@ -228,7 +233,7 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
           const rows = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index, deadline), deadline);
           // Release each raw driver result after mapping instead of retaining all
           // partitions alongside the final instrument objects.
-          partitions[index] = groupAccumulationRows(rows);
+          partitions[index] = groupAccumulationRows(rows, { deferPackedTimestamps: true });
         } catch (error) {
           failed = true;
           throw error;
