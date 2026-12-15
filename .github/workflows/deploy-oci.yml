@@ -161,3 +161,12 @@ jobs:
         run: |
           ssh -i ~/.ssh/oci_key -o ServerAliveInterval=30 -o ServerAliveCountMax=15 "ubuntu@${{ secrets.OCI_HOST }}" \
             "sudo -n install -m 0755 '/tmp/stockman-activate-${{ github.sha }}' /usr/local/sbin/stockman-activate && sudo -n /usr/local/sbin/stockman-activate '$OCI_DEPLOY_PATH' '/tmp/stockman-oci-${{ github.sha }}.tar.gz'"
+
+      - name: Diagnose journal read latency
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          bash -n scripts/oci-journal-probe.sh
+          ssh -i ~/.ssh/oci_key -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "ubuntu@${{ secrets.OCI_HOST }}" \
+            'bash -s' < scripts/oci-journal-probe.sh
