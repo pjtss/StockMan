@@ -535,6 +535,9 @@ const rssTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-rss.timer"), 
 const rssService = fs.readFileSync(path.resolve("deploy/oci/stockman-rss.service"), "utf8");
 const rssScript = fs.readFileSync(path.resolve("scripts/oci-rss-cron.sh"), "utf8");
 const rssRoute = fs.readFileSync(path.resolve("app/api/cron/market-rss/route.ts"), "utf8");
+const priceDetectionScript = fs.readFileSync(path.resolve("scripts/oci-price-detection-cron.sh"), "utf8");
+const priceDetectionTimer = fs.readFileSync(path.resolve("deploy/oci/stockman-price-detection.timer"), "utf8");
+const priceDetectionService = fs.readFileSync(path.resolve("deploy/oci/stockman-price-detection.service"), "utf8");
 const priceDetectionRoute = fs.readFileSync(path.resolve("app/api/cron/price-detection/route.ts"), "utf8");
 const rssDiscordPolicy = fs.readFileSync(path.resolve("lib/market-rss-discord-policy.ts"), "utf8");
 const rssTranslationGate = fs.readFileSync(path.resolve("lib/market-rss-notification-translation-gate.ts"), "utf8");
@@ -641,7 +644,7 @@ if (!workflow.includes("terminate-approved-oci-snapshot-holders.mjs")
   || !activation.includes('body.locks.refresh.held === true || body.locks.worker.held === true')
   || !activation.includes('cache_lock_wait_seconds=1800')
   || !activation.includes('cache-lock preflight timed out')
-  || activation.indexOf('for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
+  || activation.indexOf('for unit in stockman-cron.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do') < activation.indexOf('cache-lock preflight timed out')
   || !activation.includes('systemctl stop "$unit"')
   || !activation.includes('preflight_attempt" -ge 20')
   || !activation.includes('sleep 30')
@@ -668,12 +671,19 @@ if (!automationRuns.includes("FUNDAMENTALS_STALE_RUN_AFTER_SECONDS = 5 * 60 * 60
 if (!/OnUnitActiveSec=1min/.test(rssTimer) || !/Persistent=true/.test(rssTimer)) {
   throw new Error("RSS timer must poll every minute and catch up after downtime");
 }
-if (!rssScript.includes("/api/cron/price-detection")
-  || !rssScript.includes('"x-cron-secret: ${CRON_SECRET}"')
+if (rssScript.includes("/api/cron/price-detection")
+  || !priceDetectionScript.includes("/api/cron/price-detection")
+  || !priceDetectionScript.includes("x-cron-secret: %s")
+  || !priceDetectionScript.includes("curl --config -")
+  || !/--max-time 190/.test(priceDetectionScript)
+  || !/OnUnitActiveSec=1min/.test(priceDetectionTimer)
+  || !/TimeoutStartSec=210s/.test(priceDetectionService)
+  || !priceDetectionService.includes("oci-price-detection-cron.sh")
+  || !activation.includes("systemctl restart stockman-price-detection.timer")
+  || !workflow.includes("cp scripts/oci-price-detection-cron.sh")
   || !priceDetectionRoute.includes("isCronRequestAuthorized")
-  || !priceDetectionRoute.includes('withExclusiveAutomationRun("price-detection"')
-  || !/TimeoutStartSec=360s/.test(rssService)) {
-  throw new Error("Price detection must run from the minute OCI scheduler with cron authentication and a bounded service timeout");
+  || !priceDetectionRoute.includes('withExclusiveAutomationRun("price-detection"')) {
+  throw new Error("Price detection must use its own bounded, authenticated minute scheduler");
 }
 if (source.includes('run_cron_endpoint "us-minute-obv-adl"')) {
   throw new Error("US minute OBV/ADL must not be delayed behind the hourly shared cron pipeline");

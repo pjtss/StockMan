@@ -48,6 +48,7 @@ try {
     "oci-us-minute-obv-adl-cron.sh",
     "oci-base-url-route-class.mjs",
     "oci-rss-cron.sh",
+    "oci-price-detection-cron.sh",
     "oci-flyway-v168-preflight.mjs",
     "terminate-approved-oci-snapshot-holders.mjs",
     "oci-nginx-vhost-inventory.mjs",
@@ -172,6 +173,7 @@ try {
     "oci-us-minute-obv-adl-cron.sh",
     "oci-base-url-route-class.mjs",
     "oci-rss-cron.sh",
+    "oci-price-detection-cron.sh",
     "oci-flyway-v168-preflight.mjs",
     "terminate-approved-oci-snapshot-holders.mjs",
     "oci-nginx-vhost-inventory.mjs",
@@ -179,7 +181,7 @@ try {
     cpSync(path.resolve("scripts", filename), path.join(migrationlessRelease, "scripts", filename));
   }
   for (const filename of [
-    "stockman.service", "stockman-cron.service", "stockman-cron.timer", "stockman-rss.service", "stockman-rss.timer",
+    "stockman.service", "stockman-cron.service", "stockman-cron.timer", "stockman-rss.service", "stockman-rss.timer", "stockman-price-detection.service", "stockman-price-detection.timer",
     "stockman-fundamentals.service", "stockman-fundamentals.timer",
     "stockman-us-minute-obv-adl.service", "stockman-us-minute-obv-adl.timer",
     "stockman-public-daily-export-warm.service", "stockman-public-daily-export-warm.timer",
@@ -227,7 +229,7 @@ try {
   writeFileSync(path.join(switchPreviousPath, "release-marker.txt"), "stale-previous-release\n", "utf8");
   writeFileSync(path.join(switchTempPath, "release-marker.txt"), "incoming-release\n", "utf8");
   const activationSource = readFileSync(activationScript, "utf8");
-  const quiesceStart = activationSource.indexOf('for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do');
+  const quiesceStart = activationSource.indexOf('for unit in stockman-cron.timer stockman-rss.timer stockman-price-detection.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do');
   const quiesceEnd = activationSource.indexOf('\nstage="terminate-explicitly-approved-snapshot-pid"', quiesceStart);
   const quiesceBlock = quiesceStart >= 0 && quiesceEnd > quiesceStart ? activationSource.slice(quiesceStart, quiesceEnd) : "";
   if (!quiesceBlock.includes('if systemctl is-active --quiet "$unit"; then')) {
