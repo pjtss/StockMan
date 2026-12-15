@@ -1,4 +1,4 @@
-name: Inspect deployed accumulation plans
+name: Inspect candidate accumulation plans against production
 on:
   push:
     branches: [codex/accumulation-plan-post-index-20261215]

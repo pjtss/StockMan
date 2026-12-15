@@ -71,10 +71,22 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
     + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
     + "c.candles FROM eligible e "
-    + "LEFT JOIN LATERAL (SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles "
-    + "FROM (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM " + config.candles + " c "
-    + "WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
-    + " ORDER BY c.candle_date DESC LIMIT $3) x) c ON true "
+    + `LEFT JOIN LATERAL (
+      WITH recent AS MATERIALIZED (
+        SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM ${config.candles} c
+        WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2
+        ORDER BY c.candle_date DESC LIMIT $3
+      ), valid AS MATERIALIZED (
+        SELECT * FROM recent x WHERE ${validDailyCandleSql("x")}
+      ), older AS (
+        SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM ${config.candles} c
+        WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL
+          AND c.candle_date < (SELECT min(candle_date) FROM recent) AND ${validDailyCandleSql("c")}
+        ORDER BY c.candle_date DESC LIMIT (SELECT greatest(0,$3::bigint-count(*)) FROM valid)
+      )
+      SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles
+      FROM (SELECT * FROM valid UNION ALL SELECT * FROM older) x
+    ) c ON true `
     + "ORDER BY e.market,e.code";
 }
 
@@ -88,7 +100,7 @@ export async function loadAccumulationInstruments(region: AccumulationRegion, as
     await client.query("BEGIN READ ONLY");
     await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
     const response = await client.query<AccumulationDbRow>({
-      name: `accumulation-scan-${region.toLowerCase()}-daily-v4`,
+      name: `accumulation-scan-${region.toLowerCase()}-daily-v5`,
       text: sql,
       values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
     });

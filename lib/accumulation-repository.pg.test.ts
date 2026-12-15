@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release: () => {} }) }) }));
-import { groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+import { buildAccumulationSql, groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+import { validDailyCandleSql } from "./candle-sql-quality";
 import { buildBulkProbeSql } from "../scripts/accumulation-bulk-probe-sql";
 
 const db = new PGlite();
@@ -36,6 +37,20 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("accumulation PostgreSQL queries", () => {
+  it.each(["KR", "US"] as const)("matches the original valid-first query including older replacements in %s", async region => {
+    const table = region === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
+    const sql = buildAccumulationSql(region);
+    const reference = sql.slice(0, sql.indexOf("SELECT e.market")) + `
+      SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at,c.candles
+      FROM eligible e LEFT JOIN LATERAL (
+        SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles
+        FROM (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM ${table} c
+          WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2
+            AND ${validDailyCandleSql("c")} ORDER BY c.candle_date DESC LIMIT $3) x
+      ) c ON true ORDER BY e.market,e.code`;
+    const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];
+    expect((await db.query(sql, values)).rows).toEqual((await db.query(reference, values)).rows);
+  });
   it.each([["kr", "V191__kr_accumulation_daily_cover.sql"], ["us", "V192__us_accumulation_daily_cover.sql"]])("creates a valid covering index for %s", async (region, migration) => {
     const path = `db/migration/${migration}`;
     const sql = readFileSync(path, "utf8");
