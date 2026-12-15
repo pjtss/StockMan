@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-014 — 매집 스캔 중복 조회 및 대기 제한
+
+- 근거: PR #28 이후에도 운영 양 시장 GET이 60초 내 응답하지 않았다. 지연 단계는 미확인이다.
+- 변경: 같은 시장·기준일의 동시 DB 조회를 공유하고 연결 획득 5초, SQL 실행 30초 제한을 적용한다.
+- 재발 감지: 실패 롤백, 늦은 연결 반환, 중복 조회 및 재시도를 테스트한다.
+- 상태: PARTIAL. 운영 지연과 조회 계획은 배포 후 확인해야 한다.
+- 공식 근거: [PostgreSQL statement timeout](https://www.postgresql.org/docs/current/runtime-config-client.html), [node-postgres 트랜잭션](https://node-postgres.com/features/transactions)
+
 ## CI-2026-12-15-013 — 매집 스캔 쿼리 제한 및 실행 검증
 
 - 운영 미국 매집 GET 3회가 각각 45초 내 응답하지 않았다. 기존 SQL은 유효 이력을 전체 순위화했다.

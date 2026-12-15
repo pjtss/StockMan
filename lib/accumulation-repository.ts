@@ -4,6 +4,23 @@ import { cacheDateCutoff, type AccumulationRegion } from "./accumulation-session
 import type { AccumulationInstrument } from "./accumulation-scan";
 import { validDailyCandleSql } from "./candle-sql-quality";
 import { commonStockEligibilitySql } from "./instrument-eligibility";
+import type { Pool, PoolClient } from "pg";
+
+const ACQUIRE_TIMEOUT_MS = 5_000;
+const QUERY_TIMEOUT_MS = 30_000;
+
+/** Release a client that arrives after the caller has stopped waiting. */
+export function acquireAccumulationClient(pool: Pick<Pool, "connect">, timeoutMs = ACQUIRE_TIMEOUT_MS): Promise<PoolClient> {
+  return new Promise((resolve, reject) => {
+    let expired = false;
+    const timer = setTimeout(() => { expired = true; reject(new Error("ACCUMULATION_POOL_TIMEOUT")); }, timeoutMs);
+    pool.connect().then(client => {
+      clearTimeout(timer);
+      if (expired) client.release();
+      else resolve(client);
+    }, error => { clearTimeout(timer); if (!expired) reject(error); });
+  });
+}
 
 export type AccumulationDbRow = {
   market: string; code: string; name: string; market_cap: number | string | null;
@@ -67,10 +84,20 @@ export async function loadAccumulationInstruments(region: AccumulationRegion, as
     + "WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
     + " ORDER BY c.candle_date DESC LIMIT $3) c ON true "
     + "ORDER BY e.market,e.code,c.candle_date";
-  const response = await getPool().query<AccumulationDbRow>({
-    name: `accumulation-scan-${region.toLowerCase()}-daily-v2`,
-    text: sql,
-    values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
-  });
-  return groupAccumulationRows(response.rows);
+  const client = await acquireAccumulationClient(getPool());
+  let destroy = false;
+  try {
+    await client.query("BEGIN READ ONLY");
+    await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
+    const response = await client.query<AccumulationDbRow>({
+      name: `accumulation-scan-${region.toLowerCase()}-daily-v2`,
+      text: sql,
+      values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
+    });
+    await client.query("COMMIT");
+    return groupAccumulationRows(response.rows);
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { destroy = true; }
+    throw error;
+  } finally { client.release(destroy); }
 }
