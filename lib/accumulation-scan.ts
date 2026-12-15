@@ -48,10 +48,13 @@ export type AccumulationResult = ReturnType<typeof toResult>;
 export function evaluateAccumulationScan(region: AccumulationRegion, instruments: AccumulationInstrument[], options: AccumulationOptions = {}) {
   const settings = normalizeAccumulationOptions(options), closed = createClosedCandleCheck(region, settings.asOf);
   const latestDateByMarket: Record<string, string> = {}, storedDateByMarket: Record<string, string> = {};
+  const incompleteCandles = new WeakSet<AccumulationCandle>();
   let unusableBars = 0;
   for (const instrument of instruments) for (const c of instrument.candles) {
     if (c.date > (storedDateByMarket[instrument.market] ?? "") && validTradingDate(c.date)) storedDateByMarket[instrument.market] = c.date;
-    if (!closed(c.date, c.updatedAt) || !validOhlcv(c) || c.volume <= 0) { unusableBars++; continue; }
+    const isClosed = closed(c.date, c.updatedAt);
+    if (!isClosed) incompleteCandles.add(c);
+    if (!isClosed || !validOhlcv(c) || c.volume <= 0) { unusableBars++; continue; }
     if (c.date > (latestDateByMarket[instrument.market] ?? "")) latestDateByMarket[instrument.market] = c.date;
   }
   const excluded: Record<string, number> = {};
@@ -72,7 +75,7 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
     if (!last || last.date !== anchor) { reject("STALE_SYMBOL_DATE"); continue; }
     if (history.length < ACCUMULATION_POLICY.minimumBars) { reject("INSUFFICIENT_HISTORY"); continue; }
     if (history.some((c, i) => !validOhlcv(c) || !validTradingDate(c.date) || (i > 0 && c.date <= history[i - 1].date))) { reject("INVALID_CANDLES"); continue; }
-    if (history.some(c => !closed(c.date, c.updatedAt))) { reject("INCOMPLETE_CANDLES"); continue; }
+    if (history.some(c => incompleteCandles.has(c))) { reject("INCOMPLETE_CANDLES"); continue; }
     if (last.volume <= 0) { reject("ZERO_LATEST_VOLUME"); continue; }
     if (requiredAccumulationSignal(history, settings.minRvol) === false) {
       evaluated++;
