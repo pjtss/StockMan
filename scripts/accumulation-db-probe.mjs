@@ -54,31 +54,35 @@ try {
         emit({ region, size: size || "full-estimate", phase: "error", code: safeCode(error), elapsedMs: Date.now() - started });
       } finally { await client.query("ROLLBACK").catch(() => {}); }
     }
-    // Compare the same named statement under the two PostgreSQL plan-cache modes.
-    // Only fixed market lists and validated numeric/date parameters enter EXECUTE.
-    const [markets, cutoff, bars, partitions, partition] = values;
-    const expectedMarkets = region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"];
-    if (JSON.stringify(markets) !== JSON.stringify(expectedMarkets) || !/^\d{8}$/.test(cutoff)
-      || !Number.isSafeInteger(bars) || bars < 1 || !Number.isSafeInteger(partitions) || partitions < 1
-      || !Number.isSafeInteger(partition) || partition < 0 || partition >= partitions) throw new Error("invalid parameters");
-    const args = "ARRAY[" + expectedMarkets.map(m => "'" + m + "'").join(",") + "]::text[],'"
-      + cutoff + "'," + bars + "," + partitions + "," + partition;
-    for (const mode of ["force_generic_plan", "force_custom_plan"]) {
-      const started = Date.now();
-      try {
-        await client.query("BEGIN READ ONLY");
-        await client.query("SET LOCAL statement_timeout = '8000ms'");
-        await client.query("SET LOCAL plan_cache_mode = " + mode);
-        await client.query("PREPARE accumulation_plan_probe(text[],text,integer,bigint,bigint) AS " + sql);
-        const result = (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) EXECUTE accumulation_plan_probe(" + args + ")")).rows[0]["QUERY PLAN"][0];
-        emit({ region, mode, executionMs: result["Execution Time"], planningMs: result["Planning Time"], nodes: summarize(result.Plan) });
-      } catch (error) {
-        emit({ region, mode, phase: "error", code: safeCode(error), elapsedMs: Date.now() - started });
-      } finally {
-        await client.query("ROLLBACK").catch(() => {});
-        await client.query("DEALLOCATE accumulation_plan_probe").catch(() => {});
+    // EXPLAIN does not transfer result rows. Measure the real driver path for
+    // one partition and emit aggregate sizes only, never instrument data.
+    const started = Date.now();
+    try {
+      await client.query("BEGIN READ ONLY");
+      await client.query("SET LOCAL statement_timeout = '8000ms'");
+      const queryStarted = Date.now();
+      const { rows } = await client.query(sql, values);
+      const queryMs = Date.now() - queryStarted;
+      let bars = 0, repeatedFetchedAt = 0, fetchedAtPresent = 0, tradingAtPresent = 0;
+      for (const row of rows) {
+        const candles = Array.isArray(row.candles) ? row.candles : [];
+        const first = candles[0]?.[2];
+        for (const candle of candles) {
+          bars++;
+          if (candle[1] != null) tradingAtPresent++;
+          if (candle[2] != null) {
+            fetchedAtPresent++;
+            if (candle[2] === first) repeatedFetchedAt++;
+          }
+        }
       }
-    }
+      const sizeStarted = Date.now();
+      const jsonBytes = Buffer.byteLength(JSON.stringify(rows));
+      emit({ region, phase: "driver-payload", instruments: rows.length, bars, fetchedAtPresent,
+        repeatedFetchedAt, tradingAtPresent, jsonBytes, queryMs, sizeMs: Date.now() - sizeStarted });
+    } catch (error) {
+      emit({ region, phase: "driver-payload-error", code: safeCode(error), elapsedMs: Date.now() - started });
+    } finally { await client.query("ROLLBACK").catch(() => {}); }
   }
 } catch (error) {
   emit({ phase: "error", code: safeCode(error) });

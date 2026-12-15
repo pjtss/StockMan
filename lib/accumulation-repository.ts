@@ -94,8 +94,9 @@ export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationIn
     const cached = timestamps.get(value);
     if (cached !== undefined) return cached;
     const result = timestamp(value);
-    if (timestamps.size >= 8192) timestamps.delete(timestamps.keys().next().value!);
-    timestamps.set(value, result);
+    // Once full, stop admitting new values. Evicting on every unique candle
+    // makes the conversion path expensive for histories with distinct times.
+    if (timestamps.size < 8192) timestamps.set(value, result);
     return result;
   };
   return rows.map(row => ({ market: row.market, code: row.code, name: row.name,
