@@ -14,6 +14,17 @@ const ruleLabels: Record<RuleType, string> = {
   CHANGE_RATE_ABOVE: "등락률 이상", CHANGE_RATE_BELOW: "등락률 이하",
 };
 const blankDraft: Draft = { market: "US", exchange: "NAS", code: "", ruleType: "PRICE_ABOVE", threshold: "", enabled: true };
+const saveErrors: Record<string, string> = {
+  INVALID_ORIGIN: "접속 주소를 확인하고 페이지를 새로고침해 주세요.",
+  INVALID_RULE: "종목 코드 또는 기준값을 확인해 주세요.",
+  PRICE_RULE_CREATE_FAILED: "종목 저장 서비스에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요.",
+  PRICE_RULE_UPDATE_FAILED: "종목 수정 서비스에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요.",
+  NOT_FOUND: "이미 삭제된 조건입니다. 목록을 새로고침해 주세요.",
+  INSTRUMENT_NOT_ELIGIBLE: "선택한 거래소의 활성 보통주 마스터에서 확인되지 않습니다. 국내는 시가총액 300억 원 초과 종목만 등록할 수 있습니다.",
+  DUPLICATE_RULE: "같은 조건이 이미 등록되어 있습니다.",
+  RULE_LIMIT_REACHED: "공용 종목 조건은 최대 500개까지 등록할 수 있습니다.",
+  RATE_LIMITED: "요청이 제한됐습니다. 잠시 후 다시 시도해 주세요.",
+};
 const formatTime = (value: string) => new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 
 export function PriceDetectionWorkbench() {
@@ -52,19 +63,47 @@ export function PriceDetectionWorkbench() {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+    const codes = [...new Set(draft.code.trim().toUpperCase().split(/[,\s]+/).filter(Boolean))];
+    if (!codes.length || (editingId && codes.length !== 1) || codes.length > 20) {
+      setMessage({ text: editingId ? "수정할 종목 코드 한 개를 입력하세요." : "한 번에 1~20개 종목 코드를 입력하세요.", error: true });
+      return;
+    }
     setSaving(true); setMessage(null);
-    const payload = { ...draft, code: draft.code.trim(), threshold: Number(draft.threshold) };
+    const failed: string[] = [];
+    const errors: string[] = [];
+    let saved = 0;
     try {
-      const response = await fetch(editingId ? `/api/public/price-detection/rules/${editingId}` : "/api/public/price-detection/rules/write", {
-        method: editingId ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        const errors: Record<string, string> = { INVALID_ORIGIN: "접속 주소를 확인하고 페이지를 새로고침해 주세요.", INVALID_RULE: "시장, 종목 코드와 기준값을 확인해 주세요.", PRICE_RULE_CREATE_FAILED: "종목 저장 서비스에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요.", INSTRUMENT_NOT_ELIGIBLE: "활성 보통주 마스터에서 종목을 확인하지 못했습니다. 국내는 시가총액 300억 원 초과 종목만 등록할 수 있습니다.", DUPLICATE_RULE: "같은 종목·조건·기준값이 이미 등록되어 있습니다.", RULE_LIMIT_REACHED: "공용 종목 조건은 최대 500개까지 등록할 수 있습니다.", RATE_LIMITED: "요청이 잠시 제한됐습니다. 잠시 후 다시 시도해 주세요." };
-        throw new Error(errors[body.error] ?? "저장하지 못했습니다. 입력값을 확인해 주세요.");
+      for (const code of codes) {
+        try {
+          const response = await fetch(editingId ? `/api/public/price-detection/rules/${editingId}` : "/api/public/price-detection/rules/write", {
+            method: editingId ? "PATCH" : "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ ...draft, code, threshold: Number(draft.threshold) }),
+          });
+          const body = await response.json();
+          if (!response.ok || !body.ok) {
+            failed.push(code);
+            errors.push(`${code}: ${saveErrors[body.error] ?? "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."}`);
+            if (body.error === "RATE_LIMITED") {
+              const remaining = codes.slice(codes.indexOf(code) + 1);
+              failed.push(...remaining);
+              break;
+            }
+          } else saved += 1;
+        } catch {
+          failed.push(code);
+          errors.push(`${code}: 응답을 확인하지 못했습니다. 목록을 확인한 뒤 재시도해 주세요.`);
+        }
       }
-      await load(); resetForm(); setMessage({ text: editingId ? "가격 조건을 수정했습니다." : "가격 조건을 추가했습니다." });
-    } catch (error) { setMessage({ text: error instanceof Error ? error.message : "저장하지 못했습니다.", error: true }); }
+      if (saved) await load();
+      if (failed.length) {
+        setDraft(current => ({ ...current, code: failed.join(", ") }));
+        setMessage({ text: [saved ? `${saved}개 등록했습니다.` : "", ...errors].filter(Boolean).join(" "), error: true });
+      } else {
+        resetForm();
+        setMessage({ text: editingId ? "가격 조건을 수정했습니다." : "가격 조건을 추가했습니다." });
+      }
+    } catch { setMessage({ text: "저장하지 못했습니다.", error: true }); }
     finally { setSaving(false); }
   }
 
@@ -109,12 +148,12 @@ export function PriceDetectionWorkbench() {
       <div className={styles.fields}>
         <label>시장<select value={draft.market} onChange={event => { const market = event.target.value as Market; setDraft(current => ({ ...current, market, exchange: market === "KR" ? "KOSPI" : "NAS" })); }}><option value="KR">국내</option><option value="US">미국</option></select></label>
         <label>거래소<select value={draft.exchange} onChange={event => updateDraft("exchange", event.target.value as Exchange)}>{exchanges.map(exchange => <option key={exchange} value={exchange}>{exchange}</option>)}</select></label>
-        <label>종목 코드<input value={draft.code} onChange={event => updateDraft("code", event.target.value.toUpperCase())} placeholder={draft.market === "KR" ? "예: 005930" : "예: AAPL"} maxLength={10} required /></label>
+        <label>종목 코드<input value={draft.code} onChange={event => updateDraft("code", event.target.value.toUpperCase())} placeholder={draft.market === "KR" ? "예: 005930, 000660" : "예: AAPL, MSFT"} maxLength={240} required /></label>
         <label>조건<select value={draft.ruleType} onChange={event => updateDraft("ruleType", event.target.value as RuleType)}>{Object.entries(ruleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>기준값<div className={styles.thresholdInput}><input type="number" value={draft.threshold} onChange={event => updateDraft("threshold", event.target.value)} min={isPercent ? "-99.99" : "0.000001"} max={isPercent ? "10000" : "1000000000000"} step="any" required /><span>{isPercent ? "%" : draft.market === "KR" ? "KRW" : "USD"}</span></div></label>
         <label className={styles.enabledField}><input type="checkbox" checked={draft.enabled} onChange={event => updateDraft("enabled", event.target.checked)} /> 감지 사용</label>
       </div>
-      <p className={styles.formHint}>종목은 공식 활성 보통주 마스터에서 확인합니다. 국내 종목은 시가총액 300억 원 초과 기준이 적용됩니다.</p>
+      <p className={styles.formHint}>새 조건은 쉼표 또는 공백으로 최대 20개 코드를 입력할 수 있습니다. 수정은 한 종목만 가능합니다. 종목은 공식 활성 보통주 마스터에서 확인합니다. 국내 종목은 시가총액 300억 원 초과 기준이 적용됩니다.</p>
       <div className={styles.formFooter}>{message && <p className={message.error ? styles.errorMessage : styles.successMessage} role="status">{message.text}</p>}<button type="submit" disabled={saving}>{saving ? "저장 중…" : editingId ? "변경 저장" : "조건 추가"}</button></div>
     </form>
 
