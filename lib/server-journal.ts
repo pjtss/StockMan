@@ -14,7 +14,8 @@ const MAX_UNITS = SERVER_JOURNAL_UNITS.length;
 const MAX_LINES_PER_UNIT = 100;
 const MAX_MESSAGE_LENGTH = 1_500;
 const MAX_BUFFER_BYTES = 2_097_152;
-const JOURNAL_TIMEOUT_MS = 25_000;
+const JOURNAL_TIMEOUT_MS = 15_000;
+const JOURNAL_TAIL_TIMEOUT_MS = 10_000;
 const PRIORITY_NAMES = ["EMERGENCY", "ALERT", "CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO", "DEBUG"] as const;
 
 export type ServerJournalOptions = { units: string[]; minutes: number; limit: number };
@@ -23,6 +24,7 @@ export type ServerJournalUnitResult = {
   unit: string;
   available: boolean;
   errorCode?: "JOURNALCTL_UNAVAILABLE" | "JOURNAL_ACCESS_DENIED" | "JOURNAL_READ_TIMEOUT" | "JOURNAL_READ_FAILED" | "JOURNAL_OUTPUT_INVALID" | "JOURNAL_UNIT_NOT_ALLOWED";
+  readMode?: "window" | "tail";
   entries: ServerJournalEntry[];
   returnedCount: number;
   truncated: boolean;
@@ -103,41 +105,45 @@ export function parseServerJournalOutput(output: string): { entries: ServerJourn
   return { entries, invalidLineCount };
 }
 
-function readJournalUnit(unit: string, minutes: number, limit: number): Promise<ServerJournalUnitResult> {
+function runJournalCommand(args: string[], timeout: number) {
+  return new Promise<{ error: Error | null; stdout: string; stderr: string }>((resolve) => {
+    execFile("journalctl", args, { encoding: "utf8", timeout, maxBuffer: MAX_BUFFER_BYTES, windowsHide: true },
+      (error, stdout, stderr) => resolve({ error, stdout, stderr }));
+  });
+}
+
+async function readJournalUnit(unit: string, minutes: number, limit: number): Promise<ServerJournalUnitResult> {
   if (!SERVER_JOURNAL_UNITS.includes(unit as typeof SERVER_JOURNAL_UNITS[number])) {
     return Promise.resolve({ unit: "unknown", available: false, errorCode: "JOURNAL_UNIT_NOT_ALLOWED", entries: [], returnedCount: 0, truncated: false });
   }
   const since = new Date(Date.now() - minutes * 60_000).toISOString();
-  const args = buildJournalArgs(unit, since, limit);
-  return new Promise((resolve) => {
-    execFile("journalctl", args, { encoding: "utf8", timeout: JOURNAL_TIMEOUT_MS, maxBuffer: MAX_BUFFER_BYTES, windowsHide: true }, (error, stdout, stderr) => {
-      if (error) {
-        const errorCode = classifyJournalError(error, stderr);
-        resolve({ unit, available: false, errorCode, entries: [], returnedCount: 0, truncated: false });
-        return;
-      }
-      const parsed = parseServerJournalOutput(stdout);
-      const sinceMs = Date.parse(since);
-      const entriesInWindow = parsed.entries.filter((entry) => {
-        if (!entry.timestamp) return false;
-        const timestampMs = Date.parse(entry.timestamp);
-        return Number.isFinite(timestampMs) && timestampMs >= sinceMs && timestampMs <= Date.now();
-      });
-      if (parsed.invalidLineCount > 0) {
-        const entries = entriesInWindow.slice(0, limit).reverse();
-        resolve({ unit, available: false, errorCode: "JOURNAL_OUTPUT_INVALID", entries, returnedCount: entries.length, truncated: entries.length >= limit });
-        return;
-      }
-      const entries = entriesInWindow.slice(0, limit).reverse();
-      resolve({ unit, available: true, entries, returnedCount: entries.length, truncated: entries.length >= limit });
-    });
-  });
+  let readMode: "window" | "tail" = "window";
+  let result = await runJournalCommand(buildJournalArgs(unit, since, limit), JOURNAL_TIMEOUT_MS);
+  if (result.error && classifyJournalError(result.error, result.stderr) === "JOURNAL_READ_TIMEOUT") {
+    readMode = "tail";
+    result = await runJournalCommand(buildJournalArgs(unit, since, limit, true), JOURNAL_TAIL_TIMEOUT_MS);
+  }
+  if (result.error) {
+    return { unit, available: false, errorCode: classifyJournalError(result.error, result.stderr), entries: [], returnedCount: 0, truncated: false, readMode };
+  }
+  const parsed = parseServerJournalOutput(result.stdout);
+  const sinceMs = Date.parse(since);
+  const entries = parsed.entries.filter((entry) => {
+    if (!entry.timestamp) return false;
+    const timestampMs = Date.parse(entry.timestamp);
+    return Number.isFinite(timestampMs) && timestampMs >= sinceMs && timestampMs <= Date.now();
+  }).slice(0, limit).reverse();
+  if (parsed.invalidLineCount > 0) {
+    return { unit, available: false, errorCode: "JOURNAL_OUTPUT_INVALID", entries, returnedCount: entries.length, truncated: entries.length >= limit, readMode };
+  }
+  return { unit, available: true, entries, returnedCount: entries.length, truncated: entries.length >= limit, readMode };
 }
 
-export function buildJournalArgs(unit: string, since: string, limit: number) {
+export function buildJournalArgs(unit: string, since: string, limit: number, tailOnly = false) {
   const sourceFilter = unit === "nginx-access" ? "--identifier=stockman_nginx_access" : `--unit=${unit}`;
   const scanLimit = Math.min(MAX_LINES_PER_UNIT, limit);
-  return ["--no-pager", "--quiet", "--output=json", "--utc", "--boot", "--reverse", `--since=${since}`, `--lines=${scanLimit}`, sourceFilter];
+  return ["--no-pager", "--quiet", "--output=json", "--output-fields=MESSAGE,PRIORITY,__REALTIME_TIMESTAMP", "--utc", "--boot", "--reverse",
+    ...(tailOnly ? [] : [`--since=${since}`]), `--lines=${scanLimit}`, sourceFilter];
 }
 
 export function classifyJournalError(error: unknown, stderr: string | Buffer | undefined): NonNullable<ServerJournalUnitResult["errorCode"]> {

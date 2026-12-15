@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { buildJournalArgs, classifyJournalError, parseServerJournalOptions, parseServerJournalOutput, redactServerLogMessage } from "./server-journal";
+import { describe, expect, it, vi } from "vitest";
+import { buildJournalArgs, classifyJournalError, parseServerJournalOptions, parseServerJournalOutput, readServerJournal, redactServerLogMessage } from "./server-journal";
+
+const commands = vi.hoisted(() => ({ execFile: vi.fn() }));
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  return { ...actual, default: { ...actual.default, execFile: commands.execFile }, execFile: commands.execFile };
+});
 
 describe("systemd server journal diagnostics", () => {
   it("accepts only bounded lookbacks, line counts, and whitelisted units", () => {
@@ -50,11 +56,28 @@ describe("systemd server journal diagnostics", () => {
     expect(buildJournalArgs("stockman.service", "2026-11-27T00:00:00.000Z", 5)).toContain("--unit=stockman.service");
     expect(buildJournalArgs("nginx-access", "2026-11-27T00:00:00.000Z", 5)).toContain("--identifier=stockman_nginx_access");
     expect(buildJournalArgs("stockman.service", "2026-11-27T00:00:00.000Z", 5)).toEqual([
-      "--no-pager", "--quiet", "--output=json", "--utc", "--boot", "--reverse", "--since=2026-11-27T00:00:00.000Z", "--lines=5", "--unit=stockman.service",
+      "--no-pager", "--quiet", "--output=json", "--output-fields=MESSAGE,PRIORITY,__REALTIME_TIMESTAMP", "--utc", "--boot", "--reverse", "--since=2026-11-27T00:00:00.000Z", "--lines=5", "--unit=stockman.service",
     ]);
     expect(buildJournalArgs("nginx-access", "2026-11-27T00:00:00.000Z", 5)).toContain("--since=2026-11-27T00:00:00.000Z");
     expect(buildJournalArgs("nginx-access", "2026-11-27T00:00:00.000Z", 100)).toContain("--lines=100");
     expect(buildJournalArgs("nginx-access", "2026-11-27T00:00:00.000Z", 100)).toContain("--reverse");
+  });
+
+  it("retries a timed out window with a bounded tail and filters old entries", async () => {
+    type Callback = (error: Error | null, stdout: string, stderr: string) => void;
+    commands.execFile.mockReset();
+    commands.execFile.mockImplementationOnce((_command: string, _args: string[], _options: unknown, callback: Callback) =>
+      callback(Object.assign(new Error("timeout"), { killed: true }), "", ""));
+    commands.execFile.mockImplementationOnce((_command: string, _args: string[], _options: unknown, callback: Callback) => {
+      const line = (ageMs: number) => JSON.stringify({ __REALTIME_TIMESTAMP: String((Date.now() - ageMs) * 1_000), PRIORITY: "3", MESSAGE: "diagnostic" });
+      callback(null, [line(1_000), line(120_000)].join("\n"), "");
+    });
+    const result = await readServerJournal({ units: ["stockman.service"], minutes: 1, limit: 5 });
+    expect(result.units[0]).toMatchObject({ available: true, readMode: "tail", returnedCount: 1 });
+    expect(commands.execFile).toHaveBeenCalledTimes(2);
+    expect(commands.execFile.mock.calls[0][1].some((arg: string) => arg.startsWith("--since="))).toBe(true);
+    expect(commands.execFile.mock.calls[1][1].some((arg: string) => arg.startsWith("--since="))).toBe(false);
+    expect(commands.execFile.mock.calls[1][1]).toContain("--lines=5");
   });
 
   it("classifies journal command failures without returning their raw detail", () => {

@@ -13184,3 +13184,35 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - 배포 상태: 미실행 — 전체 검증 후 PR에서 배포한다.
+## [2026-12-15] 운영 journal 조회 시간 초과 대응
+
+### 목표
+- 보호된 운영 journal 진단의 반복 시간 초과를 줄이고 제한된 최근 기록 조회를 복구 경로로 제공한다.
+
+### 근거
+- 근거: KST 10:12 운영 `stockman.service` 30분/100행 조회가 `JOURNAL_READ_TIMEOUT`이었다. 1분/5행도 27.5초 후 timeout, `stockman-cron.service` 10분/30행도 31.7초 후 timeout이었다.
+- 실제 systemd 내부 지연 원인은 미확정이다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)는 최근 행 제한과 JSON 출력 필드 선택을 지원한다.
+
+### 반영
+- JSON 필드를 메시지·우선순위·시각으로 제한한다. 시간 범위 조회가 15초에 시간 초과하면 최근 100행 이하를 최대 10초 조회하고 기존 시간 범위를 적용한다. 응답에 조회 방식 `readMode`를 제공한다.
+- 권한 오류 등 시간 초과 이외 실패는 재시도하지 않는다. 기존 허용 unit과 메시지 마스킹은 유지한다.
+
+### 보안 검토
+- 고정 unit 허용목록과 인자 배열을 사용한다. 인증 경계, 시간·행 제한, 자격증명 마스킹을 유지한다. 운영 원문과 자격증명은 출력하지 않았다.
+
+### 검증
+- `npx vitest run lib/server-journal.test.ts app/api/debug/daily-cache-status/route.test.ts`: 2 files, 41 tests 통과. 첫 실행의 모의 모듈 export 오류를 수정해 재실행했다.
+- `npm run deploy:verify`: 통과. 빌드, standalone 실행, Vitest 327 files/1,970 tests 통과·3 skipped, Node test, typecheck 및 보안 감사 통과.
+
+### 다음 개선
+- 배포 후 같은 보호 조회의 응답 시간과 `readMode`를 비교한다. 두 방식 모두 timeout이면 호스트의 journal IO 상태를 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-008
+- 성과 판정: PARTIAL
+- 상태: PARTIAL — 로컬 회귀 검증 완료, 운영 복구 효과 미확인.
+- 재발 자동 감지 방법: journal timeout 대체 조회와 시간 필터 테스트를 전체 배포 검증에 포함한다.
+- 남은 위험: tail 조회도 호스트 IO에 따라 시간 초과할 수 있다. 두 명령의 합계 제한은 25초다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 후 현재 PR에서 배포한다.
