@@ -52,6 +52,17 @@ try {
   runBash(["-lc", `tar -xzf '${shellPath(archive)}' -C '${shellPath(unpackDir)}'`]);
   runBash(["-lc", "[[ -x ./scripts/oci-cron.sh && -x ./scripts/oci-fundamentals-cron.sh && -x ./scripts/oci-rss-cron.sh ]] && CRON_SCRIPT_SOURCE_ONLY=1 ./scripts/oci-cron.sh"], { cwd: unpackDir });
   runBash(["-n", "./scripts/oci-disclosure-cron.sh"], { cwd: unpackDir });
+  const disclosureFailure = runBash(["-lc", `
+    curl() { if [[ "$*" == *sync-filings* ]]; then printf '{"ok":false}'; else printf '{"ok":true}'; fi; }
+    export -f curl
+    status=0
+    bash ./scripts/oci-disclosure-cron.sh 2>&1 || status=$?
+    [[ "$status" == 1 ]]
+  `], { cwd: unpackDir });
+  if (!disclosureFailure.includes("sync-filings failed") || !disclosureFailure.includes("sec-edgar success")
+    || !disclosureFailure.includes("total=2 success=1 failed=1")) {
+    throw new Error(`Disclosure cron must run SEC after a DART failure and report the failure: ${disclosureFailure}`);
+  }
   const routeClassOutput = runBash(["-lc", `node ./scripts/oci-base-url-route-class.mjs 'https://user:secret@example.com/path?token=private'`], { cwd: unpackDir });
   if (routeClassOutput !== "external") throw new Error("Packaged route classifier must emit only the safe class and omit URL credentials and query values");
   console.log("OCI cron package smoke OK (all cron entry files, tar contents, extraction, executable modes, helper source)");

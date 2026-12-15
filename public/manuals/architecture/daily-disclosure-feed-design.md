@@ -287,3 +287,5 @@ type DailyDisclosureItem = {
 공개 조회의 `latestAttempt`가 비어 있으면 해당 조회 구간의 실행 기록을 확인한다. OCI 배포의 공시 DB 진단은 SEC Submissions, SEC EDGAR, DART, 시장 RSS의 최근 실행 상태와 시작·종료 시각을 조회한다. `has_submission_coverage`는 요약에 수집 메타데이터가 있는지만 나타낸다. 원문과 요약 본문은 출력하지 않는다. 진단은 읽기 전용 트랜잭션과 3초 쿼리 제한을 사용하며, 실행 기록 부재만으로 원천 공시 부재를 판단하지 않는다.
 
 SEC Submissions와 DART는 `stockman-disclosure.timer`가 매시간 독립 실행한다. 긴 일봉 갱신을 기다리지 않으며 공유 cron에서는 해당 경로를 호출하지 않는다. 배포 시 타이머를 설치·시작하고 기존 작업과 함께 중지한다. 실행 결과는 `stockman-disclosure.service` 및 자동화 이력에서 확인한다.
+
+공개 상태가 계속 미확인이면 OCI 진단의 `disclosure-systemd` 항목에서 타이머 활성 상태와 서비스 종료 코드·실행 시각을 확인한다. 진단은 고정된 systemd 속성만 읽으며 환경변수나 journal 본문을 출력하지 않는다.

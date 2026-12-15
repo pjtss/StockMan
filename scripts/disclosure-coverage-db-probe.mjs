@@ -9,6 +9,18 @@ const safeCode = error => /^[A-Z0-9_]{1,40}$/.test(error?.code ?? "") ? error.co
 let client;
 try {
   if (process.getuid?.() !== 0) throw new Error("root required");
+  for (const unit of ["stockman-disclosure.timer", "stockman-disclosure.service"]) {
+    try {
+      const output = execFileSync("/usr/bin/systemctl", ["show", unit,
+        "--property=ActiveState,SubState,Result,ExecMainStatus,ExecMainStartTimestamp,ExecMainExitTimestamp,LastTriggerUSec,NextElapseUSecRealtime"],
+      { encoding: "utf8", timeout: 3000 });
+      const properties = Object.fromEntries(output.trim().split("\n").filter(Boolean).map(line => {
+        const split = line.indexOf("=");
+        return [line.slice(0, split), line.slice(split + 1)];
+      }));
+      emit({ name: "disclosure-systemd", unit, properties });
+    } catch (error) { emit({ name: "disclosure-systemd", unit, code: safeCode(error) }); }
+  }
   const { DATABASE_URL } = parseEnv(readFileSync("/etc/stockman/stockman.env", "utf8"));
   if (!DATABASE_URL) throw new Error("configuration required");
   const uid = Number(execFileSync("/usr/bin/id", ["-u", "stockman"], { encoding: "utf8" }).trim());
