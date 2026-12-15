@@ -135,8 +135,11 @@ raw response → mapper → domain DTO
 | 원본 조회 | `kis-kr-daily-price.ts`, `kis-us-daily-price.ts`, `kis-chart.ts`, minute 계열 | 원본을 봉 DTO로 변환 |
 | 저장/갱신 | `kr-daily-price-cache.ts`, `us-daily-price-cache.ts`, `*-cache-job.ts`, `*-refresh.ts` | 최신성·upsert·재시도 |
 | 조회 | `chart-candles.ts`, timeframe query | 화면/스캐너에 정렬 봉 제공 |
+
 | 파생 | `daily-to-weekly-upsert.ts`, 지표 계열 | timeframe 변환·입력 생성 |
 | 관측 | `candle-refresh-observability.ts`, failure/retry | duration·누락·재시도 |
+
+봉 정규화는 유효 날짜가 엄격히 증가하면 단일 순회 결과를 반환한다. 중복 또는 역순이 있으면 마지막 유효 봉을 선택해 정렬한다. [ECMAScript 문자열 비교](https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.localecompare)
 
 일·주·월봉 결과는 기준 거래일, 봉 갱신시각, 종목명·코드, cache/fallback 상태를 보존한다. 화면용 최신 조회와 배치 원본 수집을 한 함수에 합치지 않는다.
 
