@@ -1,9 +1,30 @@
 import { Client } from "pg";
 import { describe, expect, it } from "vitest";
-import { hydrateDisclosureRssPage } from "./disclosure-page-hydration";
+import { hydrateDisclosureRssPage, hydrateDisclosureSecPage } from "./disclosure-page-hydration";
 
 const url = process.env.DISCLOSURE_TEST_DATABASE_URL;
 describe.skipIf(!url || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname))("disclosure RSS hydration on PostgreSQL", () => {
+  it("hydrates SEC snapshots only for selected accessions", async () => {
+    const db = new Client({ connectionString: url });
+    await db.connect();
+    try {
+      await db.query(`BEGIN;
+        CREATE TEMP TABLE sec_page_test (accession text PRIMARY KEY, filing_date date NOT NULL, body text NOT NULL) ON COMMIT DROP;
+        INSERT INTO sec_page_test SELECT i::text, date '2026-12-16', repeat('x',2048) FROM generate_series(1,10000) i;`);
+      const keys = (await db.query("SELECT accession FROM sec_page_test ORDER BY filing_date DESC,accession ASC")).rows.map(row => String(row.accession));
+      const selected = keys.slice(9800, 9900);
+      const page = selected.map(key => ({ id: "SEC:" + key, sourceType: "SEC_EDGAR", body: "" }));
+      let loaded = 0;
+      const hydrated = await hydrateDisclosureSecPage(page, keys, async accessions => {
+        const rows = (await db.query("SELECT accession,body FROM sec_page_test WHERE accession=ANY($1::text[])", [accessions])).rows;
+        loaded = rows.length;
+        return rows.map(row => ({ id: "SEC:" + row.accession, sourceType: "SEC_EDGAR", body: row.body }));
+      });
+      expect(loaded).toBe(100);
+      expect(hydrated.map(row => row.id)).toEqual(page.map(row => row.id));
+      expect(hydrated.every(row => row.body.length === 2048)).toBe(true);
+    } finally { await db.query("ROLLBACK"); await db.end(); }
+  }, 60000);
   it("hydrates a mixed deep page with the same content and less driver payload", async () => {
     const db = new Client({ connectionString: url });
     await db.connect();
