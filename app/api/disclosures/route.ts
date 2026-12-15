@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { automationRuns, filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSubmissions } from "@/lib/schema";
+import { disclosureBatchPlan } from "@/lib/disclosure-batch-plan";
 import { latestSecDisclosureSnapshot } from "@/lib/sec-disclosure-snapshot";
 import { createRssTimeWindow, parseRssHours } from "@/lib/rss-time-window";
 import { getSeoulDateKey } from "@/lib/seoul-date";
@@ -105,7 +106,7 @@ export async function GET(request: Request) {
     type SecDisclosureRow = { accession: string; cik: string; form: string; filingDate: string; primaryDocDescription: string | null; filingUrl: string; companyName: string | null; tickers: string[] | null; bodyExcerpt: string | null; snapshotId: string | null; fetchedAt: Date | null };
     const readRssBatch = async (take: number, skip: number): Promise<RssDisclosureRow[]> => {
       if (!includeRss) return [];
-      return tx.select({ id: marketRssArticles.id, sourceSnapshotId: marketRssArticles.sourceSnapshotId, rssTimestampPrecision: marketRssArticles.rssTimestampPrecision, rssPublishedDate: marketRssArticles.rssPublishedDate, source: marketRssArticles.source, externalId: marketRssArticles.externalId, title: marketRssArticles.title, summary: marketRssArticles.summary, content: marketRssArticles.content, link: marketRssArticles.link, publishedAt: marketRssArticles.publishedAt, detectedTicker: marketRssArticles.detectedTicker, fetchedAt: marketRssFetchSnapshots.fetchedAt }).from(marketRssArticles).leftJoin(marketRssFetchSnapshots, eq(marketRssArticles.sourceSnapshotId, marketRssFetchSnapshots.id)).where(rssWhere).orderBy(desc(marketRssArticles.publishedAt), asc(marketRssArticles.externalId)).limit(take).offset(skip);
+      return tx.select({ id: marketRssArticles.id, sourceSnapshotId: marketRssArticles.sourceSnapshotId, rssTimestampPrecision: marketRssArticles.rssTimestampPrecision, rssPublishedDate: marketRssArticles.rssPublishedDate, source: marketRssArticles.source, externalId: marketRssArticles.externalId, title: marketRssArticles.title, summary: marketRssArticles.summary, content: marketRssArticles.content, link: marketRssArticles.link, publishedAt: marketRssArticles.publishedAt, detectedTicker: marketRssArticles.detectedTicker, fetchedAt: marketRssFetchSnapshots.fetchedAt }).from(marketRssArticles).leftJoin(marketRssFetchSnapshots, eq(marketRssArticles.sourceSnapshotId, marketRssFetchSnapshots.id)).where(rssWhere).orderBy(desc(marketRssArticles.publishedAt), asc(marketRssArticles.externalId), asc(marketRssArticles.source), asc(marketRssArticles.id)).limit(take).offset(skip);
     };
     const readFilingBatch = async (take: number, skip: number): Promise<FilingDisclosureRow[]> => {
       if (!includeFilings) return [];
@@ -138,9 +139,13 @@ export async function GET(request: Request) {
     let filingRows: Awaited<ReturnType<typeof readFilingBatch>> = [];
     let secRows: Awaited<ReturnType<typeof readSecBatch>> = [];
     if (allRows) {
-      const batchSize = 500;
-      for (let skip = 0; skip < total; skip += batchSize) {
-        const [rssBatch, filingBatch, secBatch] = await Promise.all([readRssBatch(batchSize, skip), readFilingBatch(batchSize, skip), readSecBatch(batchSize, skip)]);
+      const counts = { rss: Number(rssCount[0]?.total ?? 0), filings: Number(filingCount[0]?.total ?? 0), sec: Number(secSubmissionCount[0]?.total ?? 0) };
+      for (const batch of disclosureBatchPlan(counts)) {
+        const [rssBatch, filingBatch, secBatch] = await Promise.all([
+          batch.rss ? readRssBatch(batch.rss, batch.skip) : [],
+          batch.filings ? readFilingBatch(batch.filings, batch.skip) : [],
+          batch.sec ? readSecBatch(batch.sec, batch.skip) : [],
+        ]);
         rssRows.push(...rssBatch);
         filingRows.push(...filingBatch);
         secRows.push(...secBatch);

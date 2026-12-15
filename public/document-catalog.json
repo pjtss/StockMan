@@ -260,7 +260,7 @@
       "title": "일별 공시·RSS 통합 조회 설계안",
       "category": "architecture",
       "format": "md",
-      "description": "현재 저장소 코드에서는 /api/disclosures가 외부 source를 호출하지 않고 marketrssarticles와 filings에 이미 저장된 행만 조회한다. source=KRXKIND|NEWSIS|MK|HANKYUNG|ETODAY 필터가 있어도 해당 RSS adapter가 주기적으로 DB에 적재된다는 뜻은 아니다. fetchMarketRssSource() wrapper는 domestic adapter 분기를 포함하지만 관리자 /api/admin/market-rss-test는 별도의 MARKETRSSSOURCES allowlist만 허용하므로 국내 5 source는 route에서 거부된다. fetchAllDomesticRss()",
+      "description": "전체 조회는 동일 읽기 전용 스냅샷의 출처별 건수를 기준으로 배치를 요청한다. 소진된 출처는 다시 조회하지 않는다. RSS 배치는 발행시각·외부 ID·출처·행 ID 순으로 정렬해 동률에서도 안정적인 순서를 유지한다. PostgreSQL LIMIT 및 OFFSET",
       "url": "/manuals/architecture/daily-disclosure-feed-design.md",
       "indexUrl": "/manuals/architecture/README.md",
       "relatedPaths": [
