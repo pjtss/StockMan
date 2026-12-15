@@ -11,14 +11,32 @@ beforeEach(() => {
   release.mockReset();
 });
 describe("accumulation repository", () => {
+  it("normalizes UTC timestamps exactly like Date across calendar boundaries", () => {
+    const values: string[] = [];
+    for (const year of ["0000", "1900", "2000", "2024", "2026", "9999"]) {
+      for (let month = 0; month <= 13; month++) for (let day = 0; day <= 32; day++) {
+        const date = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+        for (const time of ["00:00:00", "23:59:59.123456", "24:00:00", "23:59:60"]) values.push(date + "T" + time + "+00:00");
+      }
+    }
+    values.push("2026-09-03T15:30:00+09:00", "invalid");
+    const candles = values.map(value => ["20260903", null, value, 1, 2, 1, 2, 100] as NonNullable<AccumulationDbRow["candles"]>[number]);
+    const actual = groupAccumulationRows([{ ...row, candles }])[0].candles.map(c => c.updatedAt);
+    const expected = values.map(value => {
+      const date = new Date(value);
+      return Number.isFinite(date.getTime()) ? date.toISOString() : "";
+    });
+    expect(actual).toEqual(expected);
+  });
   it("keeps cached timestamp conversions after reaching the cache bound", () => {
-    const times = Array.from({ length: 8193 }, (_, i) => new Date(1700000000000 + i).toISOString());
+    const times = Array.from({ length: 8193 }, (_, i) => new Date(1700000000000 + i).toISOString().replace("Z", "+01:00"));
+    const expected = [...times, times[0], times[8192]].map(time => new Date(time).toISOString());
     const candles = [...times, times[0], times[8192]].map(time =>
       ["20260903", null, time, 1, 2, 1, 2, 100] as NonNullable<AccumulationDbRow["candles"]>[number]);
     const iso = vi.spyOn(Date.prototype, "toISOString");
     try {
       const mapped = groupAccumulationRows([{ ...row, candles }])[0].candles;
-      expect(mapped.map(c => c.updatedAt)).toEqual([...times, times[0], times[8192]]);
+      expect(mapped.map(c => c.updatedAt)).toEqual(expected);
       expect(iso).toHaveBeenCalledTimes(8194);
     } finally { iso.mockRestore(); }
   });
