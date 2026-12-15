@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PushProvider, usePushDebug } from './push-provider';
