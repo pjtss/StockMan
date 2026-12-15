@@ -41,17 +41,20 @@ try {
     (now() AT TIME ZONE 'Asia/Seoul')::date AS filing_date`)).rows[0];
   const probes = [
     ["sec-day-count", "SELECT count(*) FROM sec_submissions WHERE filing_date = $1::date", [window.filing_date]],
-    ["coverage-distinct", `SELECT DISTINCT ON (module_key) module_key,id,status,started_at,finished_at,summary
-      FROM automation_runs WHERE module_key = $1 AND started_at < $2
-        AND (finished_at IS NULL OR finished_at >= $3)
-      ORDER BY module_key,started_at DESC,id DESC`, ["sec-realtime", window.day_end, window.day_start]],
-    ["coverage-lateral", `WITH wanted(module_key) AS (VALUES ($1::text))
+    ["coverage-overlap-index", `WITH wanted(module_key) AS (VALUES ($1::text))
       SELECT wanted.module_key,r.id,r.status,r.started_at,r.finished_at,r.summary
       FROM wanted CROSS JOIN LATERAL (
         SELECT id,status,started_at,finished_at,summary FROM automation_runs
-        WHERE module_key = wanted.module_key AND started_at < $2
-          AND (finished_at IS NULL OR finished_at >= $3)
-        ORDER BY started_at DESC,id DESC LIMIT 1
+        WHERE id = COALESCE(
+          (SELECT id FROM automation_runs WHERE module_key = wanted.module_key
+            AND started_at >= $3 AND started_at < $2
+            AND COALESCE(finished_at, 'infinity'::timestamptz) >= $3
+            ORDER BY started_at DESC,id DESC LIMIT 1),
+          (WITH candidates AS MATERIALIZED (
+            SELECT id,started_at FROM automation_runs WHERE module_key = wanted.module_key
+              AND started_at < $3 AND COALESCE(finished_at, 'infinity'::timestamptz) >= $3
+          ) SELECT id FROM candidates ORDER BY started_at DESC,id DESC LIMIT 1)
+        ) LIMIT 1
       ) r`, ["sec-realtime", window.day_end, window.day_start]],
   ];
   for (const [name, statement, values] of probes) {

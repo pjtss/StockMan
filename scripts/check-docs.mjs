@@ -4085,8 +4085,10 @@ if (existsSync(krArchitecturePath)) {
     || !disclosureApiSource.includes("const coverageModuleKeys = [")
     || !disclosureApiSource.includes("disclosureCoverageQuery(coverageModuleKeys, range.start, range.end)")
     || !disclosureCoverageQuerySource.includes("CROSS JOIN LATERAL")
-    || !disclosureCoverageQuerySource.includes("module_key = wanted.module_key AND started_at <")
-    || !disclosureCoverageQuerySource.includes("finished_at IS NULL OR finished_at >=")
+    || !disclosureCoverageQuerySource.includes("module_key = wanted.module_key AND started_at >=")
+    || !disclosureCoverageQuerySource.includes("WITH candidates AS MATERIALIZED")
+    || !disclosureCoverageQuerySource.includes("started_at < ${from}::timestamptz")
+    || !disclosureCoverageQuerySource.includes("COALESCE(finished_at, 'infinity'::timestamptz) >=")
     || !disclosureCoverageQuerySource.includes("ORDER BY started_at DESC, id DESC LIMIT 1")
     || !disclosureCoverageProjectionSource.includes("function runOverlapsQueryWindow")
     || !disclosureApiSource.includes("from(secSubmissions)")
@@ -5610,7 +5612,7 @@ if (rssRetentionMigrations.some((migration) => !migration)
   || migrationStageStarts <= maintenanceWindowStarts
   || !activationScriptSource.includes("V173__market_rss_72h_retention_indexes.sql")
   || !activationScriptSource.includes("V176__market_rss_query_order_indexes.sql")
-  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198", "207"])')
+  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198", "207", "208"])')
   || !activationScriptSource.includes("FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false")
   || !preflightScriptSource.includes("DROP INDEX ${concurrent}IF EXISTS")) {
   console.error("Operational index migration audit failed; V173/V176/V178/V179 must use the quiesced maintenance window, and OCI preflight must inspect/repair known partial indexes.");

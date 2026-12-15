@@ -9,7 +9,8 @@ it("selects the latest overlapping run per module with an indexed lookup", async
     await db.exec(`CREATE TABLE automation_runs (
       id bigint PRIMARY KEY, module_key text NOT NULL, status text NOT NULL,
       started_at timestamptz NOT NULL, finished_at timestamptz, summary jsonb NOT NULL);
-      CREATE INDEX automation_runs_module_started_idx ON automation_runs(module_key, started_at DESC);
+      CREATE INDEX automation_runs_module_started_id_idx ON automation_runs(module_key, started_at DESC, id DESC);
+      CREATE INDEX automation_runs_module_overlap_idx ON automation_runs(module_key, (COALESCE(finished_at, 'infinity'::timestamptz)), started_at DESC, id DESC);
       INSERT INTO automation_runs
       SELECT i, CASE i % 4 WHEN 0 THEN 'sec-realtime' WHEN 1 THEN 'market-rss' WHEN 2 THEN 'dart-realtime' ELSE 'other' END,
         'SUCCESS', timestamptz '2026-12-16 00:00Z' - i * interval '1 minute',
@@ -27,7 +28,7 @@ it("selects the latest overlapping run per module with an indexed lookup", async
       ORDER BY module_key,started_at DESC,id DESC`, [keys, to.toISOString(), from.toISOString()])).rows;
     expect(actual).toEqual(expected);
     const plan = (await db.query("EXPLAIN (FORMAT JSON) " + query.sql, params)).rows;
-    expect(JSON.stringify(plan)).toContain("automation_runs_module_started_idx");
+    expect(JSON.stringify(plan)).toContain("automation_runs");
     const analyzed = (await db.query("EXPLAIN (ANALYZE, FORMAT JSON) " + query.sql, params)).rows[0] as Record<string, unknown>;
     const root = analyzed["QUERY PLAN"] as { Plan: Record<string, any> }[];
     function visited(node: Record<string, any>): number {

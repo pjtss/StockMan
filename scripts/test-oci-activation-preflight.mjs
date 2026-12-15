@@ -8,6 +8,8 @@ if ((activationSource.match(/FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false/g) ?? []
   || !activationSource.includes("V191__kr_accumulation_daily_cover.sql")
   || !activationSource.includes("V192__us_accumulation_daily_cover.sql")
   || !activationSource.includes("V207__sec_disclosure_filing_date_index.sql")
+  || !activationSource.includes("V208__automation_run_overlap_index.sql")
+  || !readFileSync("scripts/oci-flyway-v168-preflight.mjs", "utf8").includes('"208"')
   || !readFileSync("scripts/oci-flyway-v168-preflight.mjs", "utf8").includes('"207"')) {
   throw new Error("Concurrent index migrations require Flyway session locks and approved preflight targets");
 }

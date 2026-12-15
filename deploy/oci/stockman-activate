@@ -302,7 +302,8 @@ while true; do
         "$TEMP_PATH/db/migration/V194__thirty_day_retention_indexes.sql" \
         "$TEMP_PATH/db/migration/V197__kr_accumulation_valid_daily.sql" \
         "$TEMP_PATH/db/migration/V198__us_accumulation_valid_daily.sql" \
-      "$TEMP_PATH/db/migration/V207__sec_disclosure_filing_date_index.sql" 2>"$preflight_log")"; then
+      "$TEMP_PATH/db/migration/V207__sec_disclosure_filing_date_index.sql" \
+      "$TEMP_PATH/db/migration/V208__automation_run_overlap_index.sql" 2>"$preflight_log")"; then
     cat "$preflight_log" >&2
     break
   else

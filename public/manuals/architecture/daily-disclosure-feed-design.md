@@ -6,6 +6,8 @@ OCI 배포에서 공시 조회 계획 스크립트가 변경되면 SEC 날짜 co
 
 SEC 공시 조회는 accession을 포함한 최신 SUBMISSIONS 스냅샷에서 ID와 수집 시각을 함께 읽는다. 같은 수집 시각에는 ID 내림차순을 적용한다. 스냅샷이 없으면 두 필드는 null이다. PostgreSQL 회귀 테스트는 기존 조회와 결과 및 스캔 반복 횟수를 비교한다. [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL)
 
+수집 상태 조회는 기간 내 시작한 실행을 우선 선택한다. 없을 때만 완료시각 인덱스로 이전에 시작한 겹침 실행을 찾는다. 미완료 실행은 겹침 후보로 유지하며 시작시각과 ID 내림차순으로 선택한다. V208 인덱스와 PostgreSQL 회귀 테스트가 이 경로를 지원한다.
+
 ## 문서 상태
 
 - 상태: 부분 구현, source coverage 및 전체 수집은 미완료
