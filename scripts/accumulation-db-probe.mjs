@@ -29,6 +29,7 @@ try {
     try {
       await client.query("BEGIN READ ONLY");
       await client.query("SET LOCAL statement_timeout = '15000ms'");
+      await client.query("SET LOCAL enable_nestloop = off");
       const estimate = (await client.query("EXPLAIN (FORMAT JSON) " + sql, values)).rows[0]["QUERY PLAN"][0];
       const nodes = [];
       const visit = node => {
@@ -37,9 +38,9 @@ try {
         for (const child of node.Plans ?? []) visit(child);
       };
       visit(estimate.Plan);
-      emit({ region, phase: "estimate", nodes });
+      emit({ region, phase: "estimate-no-nestloop", nodes });
       const actual = (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + sql, values)).rows[0]["QUERY PLAN"][0];
-      emit({ region, phase: "analyze", executionMs: actual["Execution Time"], planningMs: actual["Planning Time"], rows: actual.Plan["Actual Rows"], sharedHits: actual.Plan["Shared Hit Blocks"], sharedReads: actual.Plan["Shared Read Blocks"] });
+      emit({ region, phase: "analyze-no-nestloop", executionMs: actual["Execution Time"], planningMs: actual["Planning Time"], rows: actual.Plan["Actual Rows"], sharedHits: actual.Plan["Shared Hit Blocks"], sharedReads: actual.Plan["Shared Read Blocks"] });
     } catch (error) { emit({ region, phase: "error", code: safeCode(error), elapsedMs: Date.now() - started }); }
     finally { await client.query("ROLLBACK").catch(() => {}); }
   }
