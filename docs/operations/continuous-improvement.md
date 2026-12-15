@@ -1,5 +1,53 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-006 — OCI 배포 사전 검증의 실제 대기 제거
+
+- 발견일: 2026-12-15
+- 영역/API: `scripts/test-oci-activation-preflight.mjs`, `npm run deploy:verify`
+- 문제와 사용자 영향: preflight의 backoff 검사가 실제 sleep을 실행해 모든 배포 검증을 불필요하게 약 80초 지연시켰다.
+- 근본 원인 및 관측 한계: 운영 backoff 조각을 테스트 harness에서 실행하면서 sleep을 대체하지 않았다. 변경 전후 로컬 Windows 각 1회만 측정했다.
+- 우선순위와 이유: 중간. 배포 검증마다 반복되는 지연이며 운영 서비스의 실행 시간에는 영향이 없다.
+- 측정 근거: 변경 전 preflight 91,926ms, 변경 후 11,067ms 통과. 약 80,859ms 단축.
+- 목표 및 수용 기준: 실제 대기 없이 동일한 backoff 배열과 sleep 호출 인자를 검증하고 전체 배포 게이트를 통과한다.
+- 수정 범위: 해당 테스트 harness에서만 sleep을 인자 검증 함수로 대체한다. 운영 activation 코드는 유지한다.
+- 재발 자동 감지 방법: preflight가 delay 배열과 sleep 인자 일치를 검사하며 전체 배포 검증에서 실행된다.
+- 배포 후 비교할 지표: preflight 및 전체 verify 소요 시간, 성공 여부.
+- 상태: PARTIAL — 로컬 전체 deploy verify 통과, preflight 11,312ms. CI/운영 배포 검증 대기.
+- 남은 위험: 다른 실행 환경에서는 전체 시간과 단축 폭이 달라질 수 있다.
+- 후속 개선: 다음 정식 배포의 preflight 시간과 전체 게이트 결과를 확인한다.
+
+## CI-2026-12-15-005 — 운영 health 지연 및 배포 전환 5xx 재현성 조사
+
+- 발견일: 2026-12-15
+- 영역/API: 운영 공개 `GET /api/health`, `/health-check`, OCI 배포 activation
+- 문제와 사용자 영향: health에서 10,056ms 단일 응답과 배포 활성화 중 502 한 번이 관측되어 운영 health 지연 또는 전환 중단이 반복될 경우 감시·화면 요청에 영향을 줄 수 있다.
+- 근본 원인 및 관측 한계: 두 이상 표본의 원인은 확인되지 않았다. 반복 8회는 모두 `ok` (server p50/p95 181/380ms), 추가 6회도 모두 `ok` (120/197ms)였고, 502는 배포 activation 중 한 번 발생한 뒤 약 15초 내 복구됐다. 임시 지연 원인을 DB, 네트워크, cold start 중 하나로 단정할 수 없다.
+- 우선순위와 이유: 중간. 증상은 일시적이고 자동 복구됐으나, 재현되면 health/API 요청에 장시간 대기 또는 짧은 실패를 줄 수 있다.
+- 측정 근거: 2026-12-15 UTC 00:05–00:14 운영 API 표본, PR #20 activation 시각, 배포 SHA `0213262a8dc5b46e8b5b9a87206c93b8cc76af82`; 상세 결과는 `DEVELOPMENT_LOG.md` 최신 날짜 항목.
+- 목표 및 수용 기준: 같은 배포 전환을 포함한 반복 표본에서 health 5xx 재발 여부를 확인한다. 지속 지연이 같은 운영 조건에서 재현될 경우에만 구체적인 서버 병목 증거를 확보해 수정한다.
+- 수정 범위: 현재 코드 변경 없음. 공개 health GET을 순차 측정하고 health status/SHA를 대조했다.
+- 재발 자동 감지 방법: OCI 배포 workflow의 activation 검증과 `/api/health`·`/health-check` 운영 확인, 동일 URL의 6–8회 순차 응답시간 표본을 사용한다. 반복 5xx 또는 높은 지연 시 protected logs와 서버 측 metrics로 조사한다.
+- 배포 후 비교할 지표: API status, server `responseTimeMs` p50/p95/max, client duration, deploy activation 중 5xx 횟수, 복구 시간, deployed SHA.
+- 상태: PARTIAL — 단일 이상 표본은 연속 측정에서 재현되지 않았다. 원인 판별을 위한 server trace와 장기 자료는 없다.
+- 남은 위험: 간헐적 cold instance 또는 DB/네트워크 구간 지연을 배제하지 못했다. 다음 활성 scan 구간을 포함한 배포 샘플이 필요하다.
+- 후속 개선: 이후 배포의 health 표본 및 활성 구간 journal과 함께 재발 여부를 비교하고, 동일 원인이 확인되면 해당 경로만 수정한다.
+
+## CI-2026-12-15-004 — 분당 OBV/ADL journal 운영 지표 접근성
+
+- 발견일: 2026-12-15
+- 영역/API: 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`
+- 문제와 사용자 영향: 공개 health만으로 분당 runner의 실제 cadence, 오류 분류, scanner 지연을 확인할 수 없어 배포 기능의 운영 효과 및 재발 여부를 측정할 수 없었다.
+- 근본 원인 및 관측 한계: 기존 보호 journal unit allowlist에 전용 service가 빠져 있었고, 로컬 실행 환경에 `CRON_SECRET`/`.env.local`이 없어 인증된 운영 조회도 수행할 수 없었다. 기존 구간은 기능 활성 시간 전의 공개 health 표본뿐이다.
+- 우선순위와 이유: 높음. 주기 실행의 유효성 및 실제 병목·실패 원인을 확인해야 기능 완성 여부와 안전한 성능 개선을 판단할 수 있다.
+- 측정 근거: 2026-12-15 UTC 00:06–00:14의 공개 health 14회가 모두 `ok`; 첫 8회 server p50/p95 181/380ms, 이어진 6회 p50/p95 120/197ms. 별도 단일 표본 10,056ms는 재현되지 않았다. PR #20 배포 활성화 중 502 한 번 뒤 약 15초 내 `ok`로 복구됐고 `/health-check` SHA와 배포 SHA가 일치했다. 모든 표본은 KST 17:00 시작 전이다.
+- 목표 및 수용 기준: 활성 구간에서 인증된 journal의 연속 실행 시각, 실행 duration, 실패 코드, fetch p50/p95를 모아 실제 운용·성능 여부를 판단한다. 같은 운영 기간과 scanner 대상 기준으로 반복 가능한 병목이 확인돼야 코드 개선을 승격한다.
+- 수정 범위: 기존 보호 read-only journal 경로의 정확한 systemd unit을 허용하고 UI/API의 지원 unit 목록을 공통화했다. 이번 health 표본만으로 코드는 변경하지 않았다.
+- 재발 자동 감지 방법: `server-journal.test.ts`가 unit 허용과 lookback/line bound를 검증한다. 배포 후 공개 health와 health SHA로 서비스 상태/적용 버전을 확인하고, 다음 활성 구간의 보호 journal로 cadence와 실패/지연 통계를 감시한다.
+- 배포 후 비교할 지표: trigger 시작 간격, 실행 duration, overlap, success/failure count, failure category, fetch p50/p95, health status 및 배포 전환 중 5xx 복구 여부.
+- 상태: PARTIAL — journal 진단 경로와 배포/health SHA를 확인했으나 활성 시간 운영 지표는 미측정이다. health의 10초 단일 지연은 반복되지 않았고 일시 502 원인은 특정되지 않았다.
+- 남은 위험: CRON_SECRET/SSH 접근이 없으면 보호 journal을 읽을 수 없다. 다음 활성 구간 지표가 없는 상태에서 KIS 부하나 minute timer 성능 개선을 주장할 수 없다.
+- 후속 개선: KST 17:00 이후 보호 journal 접근을 확보해 실제 실행 자료를 수집하고, 반복 확인된 오류·병목만 수정·재측정한다.
+
 ## CI-2026-12-15-003 — 미국 1분 OBV/ADL 예약 주기와 내부 실행 인증
 
 - 발견일: 2026-12-15

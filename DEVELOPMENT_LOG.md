@@ -1,3 +1,73 @@
+## [2026-12-15] OCI 배포 사전 검증의 실제 대기 제거
+
+### 목표
+- 배포 검증의 재시도 지연 검사에서 불필요한 실제 sleep을 제거해 배포 시간을 줄인다.
+
+### 근거
+- 근거: `npm run deploy:verify`의 OCI activation preflight가 91,926ms 걸렸다. 테스트가 운영 backoff 조각을 10회 실행하면서 실제 `sleep`을 호출하는 것이 원인이다.
+- 이 대기는 운영 배포의 재시도 정책과 무관한 테스트 시간이며, 변경 후 동일 preflight는 11,067ms에 통과했다. 단일 로컬 표본 기준 약 80.9초 단축이다.
+
+### 반영
+- `scripts/test-oci-activation-preflight.mjs`의 해당 harness에서만 `sleep`을 대체한다. 호출 인자와 계산된 delay가 같은지 검사하며 기존 delay 배열 검증은 유지한다. 운영 activation 스크립트는 변경하지 않았다.
+
+### 보안 검토
+- 테스트 harness의 대기 대체만 변경했다. 운영 재시도, 권한, 네트워크 요청 및 비밀정보 처리에는 영향이 없다. 변경 diff에서 비밀정보 추가 여부를 검토한다.
+
+### 검증
+- `node scripts/test-oci-activation-preflight.mjs`: 통과, 11,067ms. 변경 전 `deploy:verify` 내 동일 preflight 91,926ms.
+- `npm run deploy:verify`: 통과. preflight 11,312ms, production build 56 pages, standalone HTTP smoke, Vitest 327 files/1,962 tests 통과·3 skipped, Node test 1 통과, typecheck 및 보안/cron audit 통과.
+
+### 다음 개선
+- 이후 배포에서 preflight 시간을 비교하고, 운영 backoff 동작은 기존 구조 검사로 유지한다. 분당 OBV/ADL 활성 구간 지표는 보호 journal 접근 후 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-006
+- 성과 판정: IMPROVED
+- 상태: PARTIAL — 로컬 사전 검증과 전체 deploy verify 통과, 정식 배포 대기.
+- 재발 자동 감지 방법: 기존 preflight의 backoff 배열 및 `sleep` 인자 검증으로 정책을 검사한다. 전체 deploy verify가 activation 회귀를 차단한다.
+- 남은 위험: 실행 시간은 단일 Windows 측정이며 CI의 개선 폭은 다를 수 있다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 후 현재 PR에서 배포한다.
+
+## [2026-12-15] 운영 health 지연 표본 재확인
+
+### 목표
+- 배포된 분당 OBV/ADL 관찰 경로의 다음 활성 구간 전 운영 상태와 health 응답 지연을 확인한다.
+
+### 근거
+- 근거: 운영 `/api/health` 한 요청에서 server `responseTimeMs=10056`이 관측되어 일시 장애와 반복 병목 여부를 구분할 필요가 있었다.
+- UTC 00:06 무렵 순차 8회는 모두 `ok`; server p50 181ms, nearest-rank p95/max 380ms였다. 이어진 순차 6회도 6/6 `ok`; p50 120ms, p95/max 197ms였다. 클라이언트 시간은 server 시간보다 컸고 추가 10초 응답은 재현되지 않았다.
+- 배포 활성화 중 `/api/health`에서 502 1회가 관측됐고, 약 15초 뒤 `ok`로 복구됐다. 그 후 연속 6회 health는 모두 `ok`였다. 이 502는 workflow가 `Activate release` 중인 구간에 발생했다.
+- PR #20 deploy workflow `49425717596`의 `Verify deployment`, 패키징, 업로드, 활성화가 모두 성공했다. 운영 `/health-check` SHA `0213262a8dc5b46e8b5b9a87206c93b8cc76af82` 및 `/api/health` 상태 `ok`를 확인했다.
+- 관측은 KST 약 09:06–09:14로 미국 분당 scanner 활성 window(17:00–02:00 KST) 전이었다. 실제 분당 timer cadence, scan duration, failure categories 및 KIS 부하는 측정하지 않았다.
+- 현재 세션에는 `CRON_SECRET` 및 `.env.local`이 없어 인증된 read-only journal query를 하지 않았다. secret 값은 읽거나 출력하지 않았다.
+
+### 반영
+- 코드 변경 없음. 재현되지 않은 단일 지연 표본만으로 서버 코드를 바꾸지 않고, 활성화 시 502와 이후 정상화 및 반복 표본을 개선 기록에 추가한다.
+
+### 보안 검토
+- 공개 read-only health GET만 사용했으며 인증 정보, webhook 주소, 내부 journal 또는 사용자 데이터는 요청·출력하지 않았다. 요청 빈도는 짧은 순차 표본으로 제한했다.
+
+### 검증
+- 공개 `/api/health` 14회: 최초 8회와 추가 6회 모두 HTTP 성공/`ok`.
+- 배포 전환 중 502 1회 후 15초 이내 `ok`; 최종 `/health-check` SHA가 `0213262a8dc5b46e8b5b9a87206c93b8cc76af82`로 현재 배포와 일치.
+- `npm run docs:check` 및 `npm run deploy:verify` 결과는 이 문서 변경 PR 검증 결과로 기록한다.
+
+### 다음 개선
+- 오늘 17:00 KST 이후 활성 window에 인증된 보호 journal을 조회해 trigger 간격, 실행 duration, failure category, fetch p50/p95를 수집한다. 반복 지연이나 오류가 재현될 때만 측정된 경로를 수정한다.
+
+### 개선 과제
+- **CI-2026-12-15-005 — 운영 health 지연 및 배포 전환 5xx 재현성 조사**
+- 개선 과제 ID: CI-2026-12-15-005
+- 성과 판정: PARTIAL
+- 상태: PARTIAL
+- 재발 자동 감지 방법: 운영 상태는 기존 배포 health 검증 및 health API로 확인하고, 배포 전환 5xx는 workflow와 운영 health 대조로 감지한다. 지연 표본은 동일 경로 연속 요청으로 재현성을 확인한다.
+- 남은 위험: 10,056ms health 지연 및 배포 활성화 중 502의 근본 원인은 미확정이다. 단일 502가 지속 장애로 이어지지는 않았으나 반복 시 사용자 영향이 가능하다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — PR #20 `0213262a8dc5b46e8b5b9a87206c93b8cc76af82`는 배포 성공 및 health SHA 확인. 이번 기록의 배포는 현재 PR에서 수행한다.
+
 ## [2026-12-15] 분당 OBV/ADL 운영 journal 진단 경로 보강
 
 ### 목표

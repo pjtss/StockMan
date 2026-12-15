@@ -376,10 +376,12 @@ try {
   if (!healthFailureCapture.includes("http://127.0.0.1:3000/api/health")) {
     throw new Error("Activation readiness loop did not probe the local Stockman health endpoint");
   }
-  const backoffSnippet = activationSource.match(/retry_delay=\$\(\(attempt < 6 \? attempt \* 2 : 10\)\)\r?\n\s*sleep "\$retry_delay"/)?.[0];
+  let backoffSnippet = activationSource.match(/retry_delay=\$\(\(attempt < 6 \? attempt \* 2 : 10\)\)\r?\n\s*sleep "\$retry_delay"/)?.[0];
   if (!backoffSnippet || !healthFailureCapture.includes("http://127.0.0.1:3000/api/health")) {
     throw new Error("Readiness loop did not define its bounded retry backoff after the health probe");
   }
+  // Verify the requested delay without waiting through the real retry schedule.
+  backoffSnippet = 'sleep() { [ "$#" -eq 1 ] && [ "$1" = "$retry_delay" ]; }\n' + backoffSnippet;
   const retryDelayHarness = path.join(tempRootResolved, "activation-retry-delay-harness.sh");
   const retryDelayCapturePath = path.join(tempRootResolved, "activation-retry-delays.txt");
   writeFileSync(retryDelayHarness, `set -euo pipefail\nDIAGNOSTIC_CAPTURE='${shellPath(retryDelayCapturePath)}'\nfor attempt in $(seq 1 10); do\n${backoffSnippet}\n  printf '%s\\n' "$retry_delay" >> "$DIAGNOSTIC_CAPTURE"\ndone\n`, "utf8");
