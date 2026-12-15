@@ -13,6 +13,33 @@ vi.mock("@/lib/market-rss-translation-configuration", () => ({
 import { getHealthSnapshot } from "./health-check";
 
 describe("health snapshot database query concurrency", () => {
+  it("shares only the current inspection and starts a fresh one after completion", async () => {
+    let finish!: (value: unknown) => void;
+    const schema = {
+      connectionOk: false, schemaReady: false, flywayVersion: null, checkedTables: [],
+      missingTables: [], operationalTables: [], missingOperationalTables: [], missingOperationalColumns: [],
+      retiredTablesPresent: [], latencyMs: 1,
+    };
+    mocks.inspectSchema.mockReset().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValue(schema);
+    const first = getHealthSnapshot();
+    const second = getHealthSnapshot();
+    expect(first).toBe(second);
+    expect(mocks.inspectSchema).toHaveBeenCalledTimes(1);
+    finish(schema);
+    await first;
+    await getHealthSnapshot();
+    expect(mocks.inspectSchema).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the shared inspection after rejection", async () => {
+    mocks.inspectSchema.mockReset().mockRejectedValueOnce(new Error("inspection failed"))
+      .mockRejectedValueOnce(new Error("inspection retried"));
+    await expect(getHealthSnapshot()).rejects.toThrow("inspection failed");
+    await expect(getHealthSnapshot()).rejects.toThrow("inspection retried");
+    expect(mocks.inspectSchema).toHaveBeenCalledTimes(2);
+  });
+
   it("uses indexed per-module lookups and starts the independent health reads together", async () => {
     const resolveQueries: Array<(value: { rows: never[] }) => void> = [];
     mocks.query.mockImplementationOnce(async () => ({ rows: [] }))

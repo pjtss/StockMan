@@ -81,7 +81,7 @@ function buildInfo(): BuildInfo {
   };
 }
 
-export async function getHealthSnapshot() {
+async function collectHealthSnapshot() {
   const startedAt = Date.now();
   const runtimeVersions = getRuntimeVersions();
   const schema = await inspectDatabaseSchema();
@@ -167,4 +167,16 @@ export async function getHealthSnapshot() {
     checks,
     environment: Object.fromEntries(optionalIntegrations.map((key) => [key, Boolean(process.env[key]?.trim())])),
   };
+}
+
+// Share only an in-flight inspection. Completed health results are never cached.
+let healthInspection: ReturnType<typeof collectHealthSnapshot> | null = null;
+
+export function getHealthSnapshot() {
+  if (healthInspection) return healthInspection;
+  const inspection = collectHealthSnapshot().finally(() => {
+    if (healthInspection === inspection) healthInspection = null;
+  });
+  healthInspection = inspection;
+  return inspection;
 }
