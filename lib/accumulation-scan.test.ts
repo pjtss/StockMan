@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { accumulationAsOf as asOf, accumulationInstrument as instrument } from "./accumulation-test-fixtures";
 import { evaluateAccumulationScan as scan, normalizeAccumulationOptions } from "./accumulation-scan";
 import { cacheDateCutoff, createClosedCandleCheck } from "./accumulation-session";
@@ -78,6 +78,22 @@ describe("shared market scan and freshness", () => {
 });
 
 describe("closed candle checks", () => {
+  it("reuses parsed timestamps, including invalid values, without caching the as-of decision", () => {
+    const asOf = new Date("2026-07-01T19:59:00Z");
+    const closed = createClosedCandleCheck("US", asOf);
+    closed("20260701", "2026-07-01T19:59:00Z");
+    const parse = vi.spyOn(Date, "parse");
+    try {
+      const updatedAt = "2026-07-01T20:00:00Z";
+      expect(closed("20260701", updatedAt)).toBe(false);
+      asOf.setTime(Date.parse("2026-07-01T20:00:00Z"));
+      expect(closed("20260701", updatedAt)).toBe(true);
+      expect(closed("20260701", "invalid")).toBe(false);
+      expect(closed("20260701", "invalid")).toBe(false);
+      expect(parse.mock.calls.filter(([value]) => value === updatedAt)).toHaveLength(2);
+      expect(parse.mock.calls.filter(([value]) => value === "invalid")).toHaveLength(1);
+    } finally { parse.mockRestore(); }
+  });
   it.each([
     ["US", "20260701", "2026-07-01T19:59:00Z", false],
     ["US", "20260701", "2026-07-01T20:00:00Z", true],
