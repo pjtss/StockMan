@@ -17,3 +17,18 @@ export async function hydrateDisclosureRssPage<T extends PageItem>(
     return hydrated;
   });
 }
+
+export type DisclosureRssPageKey = RssKey & {
+  rssTimestampPrecision: string; rssPublishedDate: string | null; publishedAt: Date | null;
+};
+
+/** Keep only the fields required for merging until selected rows are hydrated. */
+export function projectDisclosureRssKey(key: DisclosureRssPageKey) {
+  const instant = key.rssTimestampPrecision === "INSTANT";
+  return {
+    id: key.source + ":" + key.externalId, source: key.source, externalId: key.externalId,
+    sourceType: "RSS" as const, publishedAt: instant ? key.publishedAt : null,
+    filedAt: key.rssPublishedDate, fetchedAt: null,
+    sortBasis: instant && key.publishedAt ? "PUBLISHED_INSTANT" as const : "UNKNOWN" as const,
+  };
+}
