@@ -1,3 +1,26 @@
+## [2026-12-15] OCI 동시 인덱스 배포 잠금 보완
+
+### 목표
+- API 매뉴얼 개선 배포가 Flyway 단계에서 반복 중단될 위험을 줄인다.
+
+### 반영
+- 이전 OCI 실행 #1886은 Flyway migrate가 2400초 제한으로 종료됐다. V191·V192에 CREATE INDEX CONCURRENTLY가 있고 PostgreSQL 세션 잠금 설정이 누락됐다.
+- [Flyway 공식 문서](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-postgresql-namespace/flyway-postgresql-transactional-lock-setting)에 따라 migrate 컨테이너에 세션 잠금을 지정한다. 실제 DB 대기 원인은 직접 확인하지 못했다.
+
+### 검증
+- `npm run deploy:verify` 전체 통과. 운영 DB 직접 연결은 거절됐다. `node scripts/test-oci-activation-preflight.mjs` 통과. 최초 `npm run deploy:verify`는 로그 형식 검사에서 실패해 측정 기록을 보완했다.
+
+### 다음 개선
+- 배포 후 Flyway 버전과 health를 확인하고, 재발하면 DB 인덱스 진행·잠금 상태를 운영 권한으로 진단한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-022
+- 성과 판정: PARTIAL
+- 근거: 공식 설정을 적용했으며 운영 마이그레이션 성공은 미확인이다.
+
+### 커밋·푸시·배포
+- 배포 상태 미실행 — 검증 후 OCI workflow를 확인한다.
+
 ## [2026-12-15] API 매뉴얼 검색 인덱스 개선
 
 ### 목표

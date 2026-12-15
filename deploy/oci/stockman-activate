@@ -295,6 +295,7 @@ if [[ "$preflight_output" == *'"repairRequired":true'* ]]; then
 fi
 stage="flyway-migrate"
 timeout --signal=TERM --kill-after=30s 2400s docker run --rm --network host \
+  -e FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false \
   -v "$TEMP_PATH/db/migration:/flyway/sql:ro" \
   "$FLYWAY_IMAGE" \
   -url="$FLYWAY_JDBC_URL" \

@@ -52,6 +52,11 @@ try {
   if (archiveResult.status !== 0) throw new Error(`Unable to prepare invalid activation archive: ${archiveResult.stderr || archiveResult.stdout}`);
 
   const activationScript = path.resolve("deploy/oci/stockman-activate");
+  const activationConfig = readFileSync(activationScript, "utf8");
+  const migrateCommand = activationConfig.split('stage="flyway-migrate"').at(-1)?.split('  migrate')[0] ?? "";
+  if (!migrateCommand.includes("docker run") || !migrateCommand.includes("-e FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false")) {
+    throw new Error("Flyway concurrent index migrations require PostgreSQL session-level locks");
+  }
   const result = runBash(["-lc", `bash '${shellPath(activationScript)}' '${shellPath(deployPath)}' '${shellPath(archive)}'`]);
   if (result.status === 0) throw new Error("Activation unexpectedly accepted a release with no server.js");
   const failureOutput = `${result.stdout}\n${result.stderr}`;
