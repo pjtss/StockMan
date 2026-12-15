@@ -45,9 +45,20 @@ export function calculateSma(values: number[], period: number): number[] {
   });
 }
 
+// Calendar validity is independent of the scan instant. Bound the shared cache
+// because callers can supply arbitrary dates.
+const tradingDateValidity = new Map<string, boolean>();
+const MAX_TRADING_DATE_CACHE = 4096;
+
 export function validTradingDate(date: string): boolean {
+  if (typeof date !== "string" || date.length !== 8) return false;
+  const cached = tradingDateValidity.get(date);
+  if (cached !== undefined) return cached;
   const parsed = parseCompactCalendarDate(date);
-  return parsed !== null && ![0, 6].includes(parsed.getUTCDay());
+  const valid = parsed !== null && ![0, 6].includes(parsed.getUTCDay());
+  if (tradingDateValidity.size >= MAX_TRADING_DATE_CACHE) tradingDateValidity.delete(tradingDateValidity.keys().next().value!);
+  tradingDateValidity.set(date, valid);
+  return valid;
 }
 
 export function validOhlcv(c: Pick<AccumulationCandle, "open" | "high" | "low" | "close" | "volume">): boolean {

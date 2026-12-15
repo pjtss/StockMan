@@ -2,6 +2,21 @@ import { describe, expect, it } from "vitest";
 import { accumulationAsOf as asOf, accumulationInstrument as instrument } from "./accumulation-test-fixtures";
 import { evaluateAccumulationScan as scan, normalizeAccumulationOptions } from "./accumulation-scan";
 import { cacheDateCutoff, createClosedCandleCheck } from "./accumulation-session";
+import { validTradingDate } from "./accumulation-screener-core";
+import { parseCompactCalendarDate } from "./calendar-date-quality.mjs";
+
+it("preserves calendar validation across repeated and diverse date inputs", () => {
+  const dates = ["20240229", "20230229", "00000101", "00010101", "20260704", "20261301", "abcdefgh", ""];
+  for (let i = 0; i < 5000; i++) {
+    dates.push(String(1000 + i).padStart(4, "0") + "0101");
+  }
+  for (const date of [...dates, ...dates.slice(0, 8)]) {
+    const parsed = parseCompactCalendarDate(date);
+    const expected = parsed !== null && ![0, 6].includes(parsed.getUTCDay());
+    expect(validTradingDate(date)).toBe(expected);
+    expect(validTradingDate(date)).toBe(expected);
+  }
+});
 
 describe("shared market scan and freshness", () => {
   it.each([null, NaN, Infinity, 30000000000, 29999999999])("enforces the strict KR cap floor for %s", cap => {
