@@ -1,26 +1,17 @@
 import { loadAccumulationInstruments } from "./accumulation-repository";
+import { createAccumulationLoadCache } from "./accumulation-load-cache";
 import { evaluateAccumulationScan, normalizeAccumulationOptions, type AccumulationOptions } from "./accumulation-scan";
-import { cacheDateCutoff, type AccumulationRegion } from "./accumulation-session";
+import type { AccumulationRegion } from "./accumulation-session";
 
 type AccumulationRun = ReturnType<typeof evaluateAccumulationScan> & { timings: { loadMs: number; evaluateMs: number; totalMs: number } };
 const activeScans = new Map<string, Promise<AccumulationRun>>();
-const activeLoads = new Map<string, ReturnType<typeof loadAccumulationInstruments>>();
+const loadSharedInstruments = createAccumulationLoadCache(loadAccumulationInstruments, process.env.NODE_ENV === "test" ? 0 : 15_000);
 const completedScans = new Map<string, { expiresAt: number; report: AccumulationRun }>();
 const RESULT_CACHE_TTL_MS = 15_000;
 const RESULT_CACHE_MAX_ENTRIES = 32;
 
 function scanKey(region: AccumulationRegion, settings: ReturnType<typeof normalizeAccumulationOptions>) {
   return [region, settings.limit, settings.minRvol, settings.minScore, Math.floor(settings.asOf.getTime() / 60000)].join(":");
-}
-
-function loadSharedInstruments(region: AccumulationRegion, asOf: Date) {
-  // Repository parameters depend on the market and cutoff date, not scan filters.
-  const key = `${region}:${cacheDateCutoff(region, asOf)}`;
-  const existing = activeLoads.get(key);
-  if (existing) return existing;
-  const work = loadAccumulationInstruments(region, asOf).finally(() => { activeLoads.delete(key); });
-  activeLoads.set(key, work);
-  return work;
 }
 
 export async function runAccumulationScreener(region: AccumulationRegion, options: AccumulationOptions = {}): Promise<AccumulationRun> {
