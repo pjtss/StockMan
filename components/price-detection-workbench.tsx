@@ -13,7 +13,7 @@ const ruleLabels: Record<RuleType, string> = {
   PRICE_ABOVE: "가격 이상", PRICE_BELOW: "가격 이하", CROSS_ABOVE: "가격 상향 돌파", CROSS_BELOW: "가격 하향 돌파",
   CHANGE_RATE_ABOVE: "등락률 이상", CHANGE_RATE_BELOW: "등락률 이하",
 };
-const blankDraft: Draft = { market: "KR", exchange: "KOSPI", code: "", ruleType: "PRICE_ABOVE", threshold: "", enabled: true };
+const blankDraft: Draft = { market: "US", exchange: "NAS", code: "", ruleType: "PRICE_ABOVE", threshold: "", enabled: true };
 const formatTime = (value: string) => new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 
 export function PriceDetectionWorkbench() {
@@ -60,7 +60,7 @@ export function PriceDetectionWorkbench() {
       });
       const body = await response.json();
       if (!response.ok) {
-        const errors: Record<string, string> = { INSTRUMENT_NOT_ELIGIBLE: "활성 보통주 마스터에서 종목을 확인하지 못했습니다. 국내는 시가총액 300억 원 초과 종목만 등록할 수 있습니다.", DUPLICATE_RULE: "같은 종목·조건·기준값이 이미 등록되어 있습니다.", RULE_LIMIT_REACHED: "공용 종목 조건은 최대 500개까지 등록할 수 있습니다.", RATE_LIMITED: "요청이 잠시 제한됐습니다. 잠시 후 다시 시도해 주세요." };
+        const errors: Record<string, string> = { INVALID_ORIGIN: "접속 주소를 확인하고 페이지를 새로고침해 주세요.", INVALID_RULE: "시장, 종목 코드와 기준값을 확인해 주세요.", PRICE_RULE_CREATE_FAILED: "종목 저장 서비스에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요.", INSTRUMENT_NOT_ELIGIBLE: "활성 보통주 마스터에서 종목을 확인하지 못했습니다. 국내는 시가총액 300억 원 초과 종목만 등록할 수 있습니다.", DUPLICATE_RULE: "같은 종목·조건·기준값이 이미 등록되어 있습니다.", RULE_LIMIT_REACHED: "공용 종목 조건은 최대 500개까지 등록할 수 있습니다.", RATE_LIMITED: "요청이 잠시 제한됐습니다. 잠시 후 다시 시도해 주세요." };
         throw new Error(errors[body.error] ?? "저장하지 못했습니다. 입력값을 확인해 주세요.");
       }
       await load(); resetForm(); setMessage({ text: editingId ? "가격 조건을 수정했습니다." : "가격 조건을 추가했습니다." });
