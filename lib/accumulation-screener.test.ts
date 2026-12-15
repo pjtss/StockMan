@@ -19,6 +19,22 @@ describe("accumulation shared orchestration", () => {
     expect(first).toBe(second);
     expect(load).toHaveBeenCalledOnce();
   });
+  it("keeps distinct explicit instants separate within the same minute", async () => {
+    const instrument = accumulationInstrument();
+    instrument.candles.at(-1)!.updatedAt = "2026-09-05T00:00:30.000Z";
+    load.mockResolvedValue([instrument]);
+    const earlier = new Date("2026-09-05T00:00:15.000Z");
+    const later = new Date("2026-09-05T00:00:45.000Z");
+    const [first, second] = await Promise.all([
+      runAccumulationScreener("US", { asOf: earlier }),
+      runAccumulationScreener("US", { asOf: later }),
+    ]);
+    expect(first.checkedAt).toBe(earlier.toISOString());
+    expect(second.checkedAt).toBe(later.toISOString());
+    expect(first.count).toBe(0);
+    expect(second.count).toBe(1);
+    expect(load).toHaveBeenCalledOnce();
+  });
   it("shares the database load across different filters while evaluating each separately", async () => {
     load.mockImplementation(async () => { await new Promise(resolve => setTimeout(resolve, 10)); return [accumulationInstrument()]; });
     const [first, second] = await Promise.all([
