@@ -72,7 +72,7 @@ jobs:
         timeout-minutes: 3
         env:
           DISCLOSURE_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
-        run: npx vitest run lib/sec-disclosure-snapshot.test.ts lib/disclosure-batch-plan.integration.test.ts lib/disclosure-page-hydration.integration.test.ts
+        run: npx vitest run lib/sec-disclosure-snapshot.test.ts lib/disclosure-batch-plan.integration.test.ts lib/disclosure-page-hydration.integration.test.ts lib/disclosure-hydration-query.integration.test.ts
 
       - name: Verify disclosure overlap lookup on PostgreSQL
         timeout-minutes: 3

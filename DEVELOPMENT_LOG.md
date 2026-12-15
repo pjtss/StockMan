@@ -1,3 +1,29 @@
+## [2026-12-16] 공시 RSS 본문 복원 쿼리 간소화
+
+### 목표
+- 선택된 RSS 본문 복원에서 검색 조건과 정렬을 중복 실행하는 비용을 줄인다.
+
+### 반영
+- 같은 읽기 전용 repeatable-read 트랜잭션에서 얻은 RSS ID로 본문을 조회한다. 페이지 순서는 복원 모듈이 결정한다.
+- 최초 키·전체 조회의 검색 조건과 권한은 유지한다. ID는 요청 입력이 아닌 같은 스냅샷의 조회 결과다.
+- 공시 API·PostgreSQL 회귀 테스트·OCI 검증·설계 문서를 변경했다. [PostgreSQL 격리 수준](https://www.postgresql.org/docs/current/transaction-iso.html)을 참고했다.
+
+### 검증
+- `npx vitest run lib/disclosure-hydration-query.integration.test.ts lib/disclosure-page-hydration.test.ts`를 통과했다.
+- PostgreSQL 합성 10,000행에서 선택 200행의 결과가 일치했다. 정렬 노드는 1 → 0개, 실행시간은 단일 표본 0.511 → 0.036ms였다.
+- 운영 검색 분포와 캐시 상태에 따라 효과가 달라진다. 운영 hydrate 시간은 배포 후 재측정한다.
+
+### 다음 개선
+- 운영 rows·hydrate와 검색어 유무별 지연을 추가 측정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-094
+- 성과 판정: PARTIAL
+- 근거: 합성 PostgreSQL에서 결과 동등성과 정렬 제거를 확인했다.
+
+### 커밋·푸시·배포
+- 미실행
+
 ## [2026-12-16] SEC 공시 선택 행 조회
 
 ### 목표

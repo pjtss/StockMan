@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-094 — 공시 RSS 본문 복원 쿼리 간소화
+
+- 원인: 선택된 RSS ID 조회에서 검색 조건과 정렬을 반복한다.
+- 변경: 같은 읽기 스냅샷의 내부 ID로 본문을 읽고 기존 페이지 순서로 복원한다.
+- 재발 감지: PostgreSQL 결과 동등성과 정렬 노드 제거를 OCI에서 검사한다.
+- 남은 위험: 운영 데이터의 검색·전송 비용과 hydrate 시간은 별도 측정이 필요하다.
+- 공식 근거: [PostgreSQL repeatable read](https://www.postgresql.org/docs/current/transaction-iso.html).
+
 ## CI-2026-12-16-093 — SEC 공시 선택 행 조회
 
 - 원인: 깊은 페이지 병합 전에 선택되지 않을 SEC 행의 스냅샷까지 조회한다.
