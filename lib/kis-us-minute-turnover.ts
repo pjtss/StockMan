@@ -40,6 +40,7 @@ export type UsMinuteTurnoverResponse = {
   points: UsMinuteTurnoverPoint[];
   pageCount?: number;
   complete?: boolean;
+  paginationStopReason?: "exhausted" | "page_limit" | "invalid_cursor" | "page_error";
 };
 
 function asciiOnly(value: string | undefined | null, fallback = "") {
@@ -49,6 +50,12 @@ function asciiOnly(value: string | undefined | null, fallback = "") {
 
 function parseNumber(value: unknown) {
   return Number(String(value ?? "").replace(/[^0-9.-]/g, "")) || 0;
+}
+
+function parseMinuteVolume(value: unknown): number | undefined {
+  if (value == null || String(value).trim() === "") return undefined;
+  const volume = Number(String(value).replace(/,/g, "").trim());
+  return Number.isFinite(volume) && volume >= 0 ? volume : undefined;
 }
 
 function parseJson(rawText: string) {
@@ -136,7 +143,7 @@ export function parseUsMinuteTurnoverPoints(parsed: any): UsMinuteTurnoverPoint[
       // MVP turnover uses the value traded during this minute. Never fall
       // back to tvol/acml_* here: those are cumulative session fields and
       // summing them across five observations would overstate turnover.
-      volume: parseNumber(row.evol ?? row.volume ?? row.cntg_vol ?? row.cntg_volume) || undefined,
+      volume: parseMinuteVolume(row.evol ?? row.volume ?? row.cntg_vol ?? row.cntg_volume),
       high: parseNumber(row.high ?? row.hprc ?? row.high_price ?? row.hts_high) || undefined,
       low: parseNumber(row.low ?? row.lprc ?? row.low_price ?? row.hts_low) || undefined,
       bid: parseNumber(row.pbid ?? row.bid) || undefined,
@@ -190,13 +197,17 @@ export async function fetchUsMinuteTurnover({ code: rawCode, market: rawMarket =
   let pageCount = 1;
   let cursor = initialResponseOk ? continuation(result.parsed) : { next: "", more: "", hasMore: false };
   let next = cursor.hasMore ? cursor.next : "";
+  let complete = initialResponseOk && !cursor.hasMore;
+  let paginationStopReason: NonNullable<UsMinuteTurnoverResponse["paginationStopReason"]> = !initialResponseOk
+    ? "page_error" : !cursor.hasMore ? "exhausted" : next ? "page_limit" : "invalid_cursor";
   while (next && pageCount < Math.max(1, Math.min(10, Math.floor(maxPages)))) {
     const page = await fetchOnce(token, next);
     const pagePoints = parseUsMinuteTurnoverPoints(page.parsed);
-    if (!page.response.ok || page.parsed?.rt_cd !== "0" || pagePoints.length === 0) break;
+    if (!page.response.ok || page.parsed?.rt_cd !== "0" || pagePoints.length === 0) { paginationStopReason = "page_error"; break; }
     allPoints.push(...pagePoints); pageCount += 1;
     const following = continuation(page.parsed);
-    if (!following.hasMore || !following.next || following.next === next) { next = ""; break; }
+    if (!following.hasMore) { complete = true; paginationStopReason = "exhausted"; break; }
+    if (!following.next || following.next === next) { paginationStopReason = "invalid_cursor"; break; }
     next = following.next;
   }
   if (logDiagnostics) {
@@ -227,6 +238,7 @@ export async function fetchUsMinuteTurnover({ code: rawCode, market: rawMarket =
     response: { rawText: result.rawText, parsed: result.parsed },
     points: allPoints,
     pageCount,
-    complete: !next,
+    complete,
+    paginationStopReason,
   };
 }
