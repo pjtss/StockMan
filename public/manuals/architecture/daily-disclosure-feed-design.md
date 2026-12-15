@@ -1,5 +1,7 @@
 # 일별 공시·RSS 통합 조회 설계안
 
+전체 조회는 동일 읽기 전용 스냅샷의 출처별 건수를 기준으로 배치를 요청한다. 소진된 출처는 다시 조회하지 않는다. RSS 배치는 발행시각·외부 ID·출처·행 ID 순으로 정렬해 동률에서도 안정적인 순서를 유지한다. [PostgreSQL LIMIT 및 OFFSET](https://www.postgresql.org/docs/current/queries-limit.html)
+
 SEC 공시 조회는 accession을 포함한 최신 SUBMISSIONS 스냅샷에서 ID와 수집 시각을 함께 읽는다. 같은 수집 시각에는 ID 내림차순을 적용한다. 스냅샷이 없으면 두 필드는 null이다. PostgreSQL 회귀 테스트는 기존 조회와 결과 및 스캔 반복 횟수를 비교한다. [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL)
 
 ## 문서 상태
