@@ -317,8 +317,14 @@ export async function inspectDatabaseSchema(pool = getPool()): Promise<SchemaHea
   try {
     const indexIntegrityQuery = buildOperationalIndexIntegrityQuery();
     const primaryKeyIntegrityQuery = buildOperationalPrimaryKeyIntegrityQuery();
-    const [connectionResult, tableResult, viewResult, columnResult, primaryKeyResult, indexResult, retiredResult] = await Promise.all([
-      pool.query("SELECT 1"),
+    const [flywayResult, tableResult, viewResult, columnResult, primaryKeyResult, indexResult, retiredResult] = await Promise.all([
+      // Other catalog queries establish connectivity. Probe Flyway concurrently;
+      // a missing history table is already reported by the table inventory.
+      pool.query<{ version: string }>("SELECT version FROM flyway_schema_history WHERE success = TRUE ORDER BY installed_rank DESC LIMIT 1")
+        .catch((error: unknown) => {
+          if (typeof error === "object" && error !== null && "code" in error && error.code === "42P01") return null;
+          throw error;
+        }),
       pool.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name = ANY($1::text[])",
         [OPERATIONAL_SCHEMA_TABLES],
@@ -344,7 +350,6 @@ export async function inspectDatabaseSchema(pool = getPool()): Promise<SchemaHea
         [RETIRED_SCHEMA_TABLES],
       ),
     ]);
-    void connectionResult;
     const checkedTables = tableResult.rows.map((row) => row.table_name);
     const missingTables = getMissingSchemaTables(checkedTables);
     const missingOperationalTables = getMissingSchemaTables(checkedTables, OPERATIONAL_SCHEMA_TABLES);
@@ -362,11 +367,9 @@ export async function inspectDatabaseSchema(pool = getPool()): Promise<SchemaHea
     const operationalPrimaryKeyIssues = primaryKeyResult.rows.map((row) => `${row.table_name}.${row.column_name}:primary_key_invalid`);
     const operationalIndexIssues = getOperationalIndexIssues(indexResult.rows);
     const retiredTablesPresent = retiredResult.rows.map((row) => row.table_name);
-    let flywayVersion: string | null = null;
-    if (!missingTables.includes("flyway_schema_history")) {
-      const flywayResult = await pool.query<{ version: string }>("SELECT version FROM flyway_schema_history WHERE success = TRUE ORDER BY installed_rank DESC LIMIT 1");
-      flywayVersion = flywayResult.rows[0]?.version || null;
-    }
+    const flywayVersion = missingTables.includes("flyway_schema_history")
+      ? null
+      : flywayResult?.rows[0]?.version || null;
     return {
       connectionOk: true,
       schemaReady: missingOperationalTables.length === 0 && missingOperationalViews.length === 0 && missingOperationalColumns.length === 0 && operationalColumnShapeIssues.length === 0 && operationalPrimaryKeyIssues.length === 0 && operationalIndexIssues.length === 0 && retiredTablesPresent.length === 0 && Boolean(flywayVersion),
