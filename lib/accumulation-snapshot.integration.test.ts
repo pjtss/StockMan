@@ -12,6 +12,7 @@ const schema = "accumulation_test_" + randomUUID().replaceAll("-", "");
 let created = false;
 let admin: Pool;
 let pool: Pool;
+let beforeCompact: Array<{ region: string; market: string; code: string; valid: boolean; raw: string; packed: string }>;
 
 describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
   beforeAll(async () => {
@@ -49,6 +50,13 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
     await pool.query(packedBackfill.split("\nCALL backfill_packed_accumulation_candles();")[0]);
     await pool.query("CALL backfill_packed_accumulation_candles()");
     await pool.query("DROP PROCEDURE backfill_packed_accumulation_candles()");
+    beforeCompact = (await pool.query(`SELECT region,market,code,valid,candles::text AS raw,packed_candles::text AS packed
+      FROM accumulation_daily_history_cache WHERE packed_candles IS NOT NULL ORDER BY region,market,code`)).rows;
+    await pool.query(readFileSync("db/migration/V203__compact_accumulation_json.sql", "utf8"));
+    const compactBackfill = readFileSync("db/migration/V204__backfill_compact_accumulation_json.sql", "utf8");
+    await pool.query(compactBackfill.split("\nCALL backfill_compact_accumulation_json();")[0]);
+    await pool.query("CALL backfill_compact_accumulation_json()");
+    await pool.query("DROP PROCEDURE backfill_compact_accumulation_json()");
   }, 60000);
 
   afterAll(async () => {
@@ -58,6 +66,42 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
       try { if (created) await admin.query("DROP SCHEMA " + schema + " CASCADE"); }
       finally { await admin.end(); }
     }
+  });
+
+  it("backfills compact JSON without changing history or validity", async () => {
+    const after = (await pool.query(`SELECT region,market,code,valid,candles::text AS raw,packed_candles::text AS packed
+      FROM accumulation_daily_history_cache WHERE packed_candles IS NOT NULL ORDER BY region,market,code`)).rows;
+    expect(beforeCompact.length).toBeGreaterThan(0);
+    expect(after).toHaveLength(beforeCompact.length);
+    expect(after.some((row, i) => row.packed.length < beforeCompact[i].packed.length)).toBe(true);
+    for (let i = 0; i < after.length; i++) {
+      expect({ ...after[i], packed: JSON.parse(after[i].packed) })
+        .toEqual({ ...beforeCompact[i], packed: JSON.parse(beforeCompact[i].packed) });
+    }
+  });
+
+  it("compacts JSON without changing strings, escapes or numeric representations", async () => {
+    const input = '{ "a" : ["space , inside", "quote \\" and slash \\\\", 1.2300, null], "b": true }';
+    const output = (await pool.query("SELECT compact_accumulation_json($1::json)::text AS value", [input])).rows[0].value as string;
+    expect(JSON.parse(output)).toEqual(JSON.parse(input));
+    expect(output).toContain("1.2300");
+    expect(output.length).toBeLessThan(input.length);
+    expect((await pool.query("SELECT compact_accumulation_json(NULL::json) AS value")).rows[0].value).toBeNull();
+  });
+
+  it("writes compact packed JSON while retaining the original candle data", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(`UPDATE accumulation_daily_history_cache SET candles=candles
+        WHERE candles IS NOT NULL RETURNING candles::text AS raw,packed_candles::text AS packed`);
+      expect(result.rows.length).toBeGreaterThan(0);
+      for (const row of result.rows) {
+        expect(JSON.parse(row.packed).v).toBe(1);
+        expect(row.packed).toBe((await client.query(
+          "SELECT compact_accumulation_json(pack_accumulation_candles($1::json))::text AS value", [row.raw])).rows[0].value);
+      }
+    } finally { await client.query("ROLLBACK"); client.release(); }
   });
 
   it.each(["KR", "US"] as const)("matches the full query across multiple batches for %s", async region => {

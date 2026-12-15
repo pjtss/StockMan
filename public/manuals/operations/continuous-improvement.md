@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-071 — 매집 JSON 저장 공백 제거
+
+- 원인: PostgreSQL JSON 생성 시 배열 구분자 주변 공백이 전송에 포함된다.
+- 변경: 문자열 밖 공백을 쓰기·백필 시 제거한다. 원본 JSON과 구조를 유지한다.
+- 재발 감지: PostgreSQL 문자열·숫자·트리거·백필 일치 테스트와 전송량 벤치마크를 사용한다.
+- 남은 위험: 백필 WAL 및 쓰기 CPU가 증가한다. 운영 응답시간은 추가 확인이 필요하다.
+- 공식 근거: [PostgreSQL JSON](https://www.postgresql.org/docs/current/datatype-json.html), [정규식](https://www.postgresql.org/docs/current/functions-matching.html), [트랜잭션](https://www.postgresql.org/docs/current/plpgsql-transactions.html).
+
 ## CI-2026-12-16-070 — 매집 캐시 적중 집계
 
 - 원인: 쿼리 시간이 길지만 파생 이력 캐시 사용 여부가 관측되지 않았다.

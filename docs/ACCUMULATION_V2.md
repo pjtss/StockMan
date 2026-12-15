@@ -124,3 +124,5 @@ V201은 기존 원본 캐시를 유지하면서 밀리초 시각을 담은 별�
 5초 이상 또는 실패한 로드는 [AccumulationLoad] 집계 로그를 남긴다. 게이트 대기, 연결 획득, 쿼리 왕복(전송·디코딩 포함), 매핑을 구분한다. 병렬 단계의 합계는 전체 경과시간과 다르며 종목·SQL·오류 원문은 기록하지 않는다.
 
 응답의 Server-Timing은 source-pool-sum, source-query-sum, source-map-sum, source-gate-sum으로 원본 로드 단계의 합계를 제공한다. 캐시 적중 시 원본 로드의 계측값이며 보고서 생성 시점의 소요시간은 db-load·evaluate·total로 확인한다. 보고서 캐시 적중 시 이 값도 기존 생성 시점의 값이다.
+
+V203은 JSON 문자열 외부 공백을 저장 시 제거한다. V204는 기존 packed_candles만 100행 단위로 정리한다. 원본 candles와 JSON 구조는 유지한다. 백필 중 WAL 및 쓰기 CPU가 증가할 수 있다. 로컬 전송량은 node scripts/benchmark-accumulation-json-wire.mjs로 측정하며 로컬 ACCUMULATION_TEST_DATABASE_URL이 필요하다.
