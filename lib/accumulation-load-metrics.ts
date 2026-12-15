@@ -12,8 +12,17 @@ export function createAccumulationLoadMetrics(now: () => number = () => performa
     query: { count: 0, totalMs: 0, maxMs: 0 },
     mapping: { count: 0, totalMs: 0, maxMs: 0 },
   };
+  const cache = { hit: 0, packed: 0, fallback: 0 };
   return {
     start: now,
+    recordCacheRows(rows: Array<{ cache_hit?: boolean; packed_cache_hit?: boolean }>) {
+      for (const row of rows) {
+        if (row.cache_hit === true) {
+          cache.hit++;
+          if (row.packed_cache_hit === true) cache.packed++;
+        } else if (row.cache_hit === false) cache.fallback++;
+      }
+    },
     finish(phase: Phase, since: number) {
       const elapsed = Math.max(0, now() - since);
       const entry = phases[phase];
@@ -27,7 +36,7 @@ export function createAccumulationLoadMetrics(now: () => number = () => performa
       });
       return { elapsedMs: Math.round(now() - started), snapshotGate: rounded(phases.snapshotGate),
         partitionGate: rounded(phases.partitionGate), poolWait: rounded(phases.poolWait),
-        query: rounded(phases.query), mapping: rounded(phases.mapping) };
+        query: rounded(phases.query), mapping: rounded(phases.mapping), cache: { ...cache } };
     },
   };
 }

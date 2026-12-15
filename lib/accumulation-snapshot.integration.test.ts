@@ -83,8 +83,10 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
       const dirty = await client.query("SELECT valid FROM accumulation_daily_history_cache WHERE region=$1 AND market=$2 AND code='0001'", [region, market]);
       expect(dirty.rows[0].valid).toBe(false);
       const source = await client.query(sql, [markets, "20261215", 120]);
+      expect(source.rows.find(row => row.code === "0001")).toMatchObject({ cache_hit: false, packed_cache_hit: false });
       await client.query("INSERT INTO accumulation_daily_history_cache(region,market,code,valid,latest_date,candles) SELECT $1,$2,'0001',true,h.latest_date,h.candles FROM accumulation_daily_history($1,$2,'0001') h ON CONFLICT(region,market,code) DO UPDATE SET valid=true,latest_date=EXCLUDED.latest_date,candles=EXCLUDED.candles", [region, market]);
       const rebuilt = await client.query(sql, [markets, "20261215", 120]);
+      expect(rebuilt.rows.find(row => row.code === "0001")).toMatchObject({ cache_hit: true, packed_cache_hit: true });
       expect(groupAccumulationRows(rebuilt.rows)).toEqual(groupAccumulationRows(source.rows));
       if (region === "KR") await client.query("UPDATE instrument_fundamental_snapshots SET fetched_at=$1 WHERE market=$2 AND code=$3", ["2026-12-10T12:00:00Z", market, "0001"]);
       const oldCutoff = await client.query(sql, [markets, "20261210", 120]);

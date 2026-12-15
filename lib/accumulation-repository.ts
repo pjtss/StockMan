@@ -81,6 +81,8 @@ type PackedAccumulationCandles = {
 };
 export type AccumulationDriverRow = Omit<AccumulationDbRow, "candles"> & {
   candles: AccumulationDbRow["candles"] | PackedAccumulationCandles;
+  cache_hit?: boolean;
+  packed_cache_hit?: boolean;
 };
 const tables = {
   KR: { universe: "kr_common_stock_universe", candles: "kr_instrument_universe_candles",
@@ -172,6 +174,7 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
     + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
     + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
+    + "(h.market IS NOT NULL) AS cache_hit, (h.market IS NOT NULL AND h.packed_candles IS NOT NULL) AS packed_cache_hit, "
     + "CASE WHEN h.market IS NOT NULL THEN COALESCE(h.packed_candles,h.candles) ELSE c.candles END AS candles FROM eligible e "
     + "LEFT JOIN accumulation_daily_history_cache h ON h.region='" + region + "' AND h.market=e.market AND h.code=e.code "
     + "AND $3 = 120 AND h.valid AND (h.latest_date IS NULL OR h.latest_date <= $2) "
@@ -212,6 +215,7 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
         values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
       });
     } finally { metrics.finish("query", queryStarted); }
+    metrics.recordCacheRows(response.rows);
     await client.query("COMMIT");
     return response.rows;
   } catch (error) {
