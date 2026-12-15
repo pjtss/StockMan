@@ -14,15 +14,28 @@ type Candle = DayTradeCandle & { updatedAt: string | null };
 const ema = (values: number[], period: number) => { if (!values.length) return null; const k = 2 / (period + 1); let out = values[0]; for (const value of values.slice(1)) out = value * k + out * (1 - k); return out; };
 const bb = (values: number[]) => { if (values.length < 20) return null; const w = values.slice(-20); const mid = w.reduce((a, b) => a + b, 0) / w.length; const sd = Math.sqrt(w.reduce((a, b) => a + (b - mid) ** 2, 0) / w.length); return { mid, lower: mid - 2 * sd, upper: mid + 2 * sd }; };
 const avg = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-const signal = (values: number[], period = 20) => ema(values, period);
 export const calculateDayTradeFlowState = (rows: Candle[]) => {
-  let obv = 0, adl = 0;
-  const obvs: number[] = [], adls: number[] = [];
-  rows.forEach((row, index) => { if (index && row.close !== rows[index - 1].close) obv += row.volume * Math.sign(row.close - rows[index - 1].close); if (index) { const range = row.high - row.low; adl += range > 0 ? row.volume * ((row.close - row.low) - (row.high - row.close)) / range : 0; } obvs.push(obv); adls.push(adl); });
-  const obvSignal = signal(obvs), adlSignal = signal(adls);
-  return { obv: obvs.at(-1) ?? null, obvSignal: obvSignal ?? 0, adl: adls.at(-1) ?? null, adlSignal: adlSignal ?? 0, obvAboveSignal: (obvs.at(-1) ?? 0) > (obvSignal ?? 0), adlAboveSignal: (adls.at(-1) ?? 0) > (adlSignal ?? 0) };
+  let obv = 0, adl = 0, obvSignal = 0, adlSignal = 0;
+  const alpha = 2 / 21;
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index];
+    if (index) {
+      if (row.close !== rows[index - 1].close) obv += row.volume * Math.sign(row.close - rows[index - 1].close);
+      const range = row.high - row.low;
+      adl += range > 0 ? row.volume * ((row.close - row.low) - (row.high - row.close)) / range : 0;
+    }
+    obvSignal = index ? obv * alpha + obvSignal * (1 - alpha) : obv;
+    adlSignal = index ? adl * alpha + adlSignal * (1 - alpha) : adl;
+  }
+  return { obv: rows.length ? obv : null, obvSignal, adl: rows.length ? adl : null, adlSignal, obvAboveSignal: obv > obvSignal, adlAboveSignal: adl > adlSignal };
 };
-export const latestCompletedDailyDate = (groups: Iterable<{ D: Candle[] }>) => [...groups].flatMap((item) => item.D.map((row) => row.date)).sort().at(-1) ?? null;
+export const latestCompletedDailyDate = (groups: Iterable<{ D: Candle[] }>) => {
+  let latest: string | null = null;
+  for (const group of groups) {
+    for (const row of group.D) if (latest === null || row.date > latest) latest = row.date;
+  }
+  return latest;
+};
 const groupCandleRows = (rows: Record<string, unknown>[]) => {
   const grouped = new Map<string, { D: Candle[]; W: Candle[]; M: Candle[] }>();
   for (const row of rows as any[]) {

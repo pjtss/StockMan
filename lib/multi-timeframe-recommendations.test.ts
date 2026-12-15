@@ -304,3 +304,36 @@ describe("multi-timeframe day-trade flow", () => {
     expect(result.status).toBe("PARTIAL");
   });
 });
+
+it("matches array-based flow and date selection for varied histories", () => {
+  for (const size of [0, 1, 2, 21, 140, 1000]) {
+    const rows = Array.from({ length: size }, (_, i) => ({
+      date: String((i * 71) % 997).padStart(4, "0"), open: 100,
+      close: 100 + Math.sin(i), high: i % 7 ? 105 : 95, low: 95,
+      volume: 1000 + i, updatedAt: null,
+    }));
+    const obvs: number[] = [], adls: number[] = [];
+    let obv = 0, adl = 0;
+    rows.forEach((row, i) => {
+      if (i && row.close !== rows[i - 1].close) obv += row.volume * Math.sign(row.close - rows[i - 1].close);
+      if (i) {
+        const range = row.high - row.low;
+        adl += range > 0 ? row.volume * ((row.close - row.low) - (row.high - row.close)) / range : 0;
+      }
+      obvs.push(obv); adls.push(adl);
+    });
+    const ema = (values: number[]) => {
+      if (!values.length) return 0;
+      let value = values[0];
+      const alpha = 2 / 21;
+      for (const next of values.slice(1)) value = next * alpha + value * (1 - alpha);
+      return value;
+    };
+    const os = ema(obvs), as = ema(adls);
+    expect(calculateDayTradeFlowState(rows)).toEqual({
+      obv: obvs.at(-1) ?? null, obvSignal: os, adl: adls.at(-1) ?? null, adlSignal: as,
+      obvAboveSignal: (obvs.at(-1) ?? 0) > os, adlAboveSignal: (adls.at(-1) ?? 0) > as,
+    });
+    expect(latestCompletedDailyDate([{ D: rows }])).toBe(rows.map(row => row.date).sort().at(-1) ?? null);
+  }
+});
