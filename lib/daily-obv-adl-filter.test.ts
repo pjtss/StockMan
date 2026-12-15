@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateObvAdlSignal } from "./daily-obv-adl-filter";
+import { calculateObvAdlSignal, type IndicatorCandle } from "./daily-obv-adl-filter";
 
 describe("daily OBV/ADL signal filter", () => {
   it("calculates both signals and identifies sustained strength", () => {
@@ -24,4 +24,58 @@ describe("daily OBV/ADL signal filter", () => {
     expect(result.obvAboveSignal).toBe(false);
     expect(result.adlAboveSignal).toBe(false);
   });
+});
+
+function ema(values: number[], period: number) {
+  const alpha = 2 / (period + 1);
+  return values.reduce<number[]>((out, value, index) => {
+    out.push(index === 0 ? value : value * alpha + out[index - 1] * (1 - alpha));
+    return out;
+  }, []);
+}
+
+function referenceObvAdlSignal(candles: IndicatorCandle[], obvPeriod = 9, adlPeriod = 9) {
+  const rows = [...candles].filter((row) => Number.isFinite(row.close) && row.close > 0).sort((a, b) => a.date.localeCompare(b.date));
+  if (rows.length < Math.max(obvPeriod, adlPeriod) + 1) return { ready: false, obv: null, obvSignal: null, adl: null, adlSignal: null, obvAboveSignal: false, adlAboveSignal: false };
+  let obvValue = 0;
+  const obv = rows.map((row, index) => {
+    if (index > 0) {
+      const volume = Number.isFinite(row.volume) ? Number(row.volume) : 0;
+      if (row.close > rows[index - 1].close) obvValue += volume;
+      else if (row.close < rows[index - 1].close) obvValue -= volume;
+    }
+    return obvValue;
+  });
+  let adlValue = 0;
+  const adl = rows.map((row) => {
+    const high = Number.isFinite(row.high) ? Number(row.high) : row.close;
+    const low = Number.isFinite(row.low) ? Number(row.low) : row.close;
+    const volume = Number.isFinite(row.volume) ? Number(row.volume) : 0;
+    const range = high - low;
+    adlValue += (range === 0 ? 0 : ((row.close - low) - (high - row.close)) / range) * volume;
+    return adlValue;
+  });
+  const obvLatest = obv.at(-1) ?? 0;
+  const adlLatest = adl.at(-1) ?? 0;
+  const obvSignal = ema(obv, obvPeriod).at(-1) ?? 0;
+  const adlSignal = ema(adl, adlPeriod).at(-1) ?? 0;
+  return { ready: true, obv: obvLatest, obvSignal, adl: adlLatest, adlSignal, obvAboveSignal: obvLatest > obvSignal, adlAboveSignal: adlLatest > adlSignal };
+}
+
+
+it("matches the original calculation for varied and unsorted candles", () => {
+  for (const size of [0, 1, 9, 10, 24, 250]) {
+    const candles = Array.from({ length: size }, (_, i) => ({
+      date: String(i).padStart(6, "0"),
+      close: i % 19 === 0 ? NaN : 100 + Math.sin(i * 0.7) * 8,
+      high: i % 7 ? 115 : undefined,
+      low: i % 11 ? 90 : undefined,
+      volume: i % 13 ? 1000 + i : undefined,
+    })).reverse();
+    const original = [...candles];
+    for (const [obv, adl] of [[1, 1], [3, 9], [9, 9], [20, 5]]) {
+      expect(calculateObvAdlSignal(candles, obv, adl)).toEqual(referenceObvAdlSignal(candles, obv, adl));
+    }
+    expect(candles).toEqual(original);
+  }
 });
