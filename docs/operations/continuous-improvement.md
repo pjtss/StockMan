@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-020 — 매집 일봉 커버링 인덱스
+
+- 근거: 운영 표본에서 종목별 일봉 인덱스 읽기가 반복됐고, 일괄 조회와 중첩 루프 억제도 15초 내 완료하지 못했다.
+- 변경: KR·US 일봉 인덱스에 조회에 필요한 시간·OHLCV를 포함한다. 동시 인덱스 생성과 유효성 검사를 적용한다.
+- 재발 감지: PostgreSQL 호환 인덱스 검사와 배포 후 제한된 실행계획으로 확인한다.
+- 남은 위험: 인덱스 저장 공간과 쓰기 비용이 증가한다. 실제 index-only 효과는 visibility map과 운영 계획에 좌우된다.
+- 공식 근거: [PostgreSQL 커버링 인덱스](https://www.postgresql.org/docs/current/indexes-index-only-scans.html), [동시 인덱스 생성](https://www.postgresql.org/docs/current/sql-createindex.html)
+
 ## CI-2026-12-15-019 — 매집 조인 계획 비교
 
 - PR #34의 일괄 후보도 추정 계획에서 중첩 루프를 선택했고 양 시장 모두 15초 내 완료하지 못했다.
