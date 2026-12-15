@@ -43,6 +43,11 @@ describe("database retention", () => {
     expect(queries.find((sql) => sql.includes("DELETE FROM market_rss_llm_analyses"))).toContain("INSERT INTO market_rss_seen_tickers");
     expect(queries.some((sql) => sql.includes("DELETE FROM kr_instrument_universe_candles"))).toBe(false);
     expect(queries.some((sql) => sql.includes("scanner_schedule_history"))).toBe(false);
+    for (const retired of ["us_trade_intensity_ticks", "us_intraday_vwap_snapshots", "request_logs", "us_free_float_refresh_history"]) {
+      expect(queries.some((sql) => sql.includes(retired))).toBe(false);
+    }
+    expect(queries.find((sql) => sql.includes("DELETE FROM intraday_detection_ticks")))
+      .toContain("transition.tick_id = intraday_detection_ticks.tick_id");
   });
 
   it("limits each table to three batches and reports failures", async () => {

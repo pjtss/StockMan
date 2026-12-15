@@ -304,11 +304,11 @@ const retentionSchemaRequirements = {
   discord_delivery_queue: ["status", "updated_at"], kr_minute_fetch_logs: ["fetched_at"], debug_kis_calls: ["observed_at"],
   debug_run_items: ["completed_at"], automation_runs: ["started_at"], kis_realtime_events: ["observed_at"],
   intraday_detection_transitions: ["observed_at", "tick_id"], intraday_detection_ticks: ["observed_at", "tick_id", "run_id"],
-  intraday_detection_runs: ["finished_at", "run_id"], us_trade_intensity_ticks: ["fetched_at"],
+  intraday_detection_runs: ["finished_at", "run_id"],
   instrument_fundamental_history: ["fetched_at"], kis_rate_limit_events: ["occurred_at"],
   kis_token_issuance_history: ["issued_at"], market_rss_translation_cache: ["updated_at"],
   automation_notification_deliveries: ["delivery_date"], us_top_rising_snapshots: ["collected_at"],
-  us_intraday_vwap_snapshots: ["observed_at"], instrument_universe_sync_runs: ["started_at"],
+  instrument_universe_sync_runs: ["started_at"],
   instrument_candle_cache_failures: ["observed_at"], instrument_candle_cache_retries: ["status", "updated_at"],
   daily_bollinger_cache_retries: ["status", "updated_at"], daily_cache_followup_retries: ["status", "updated_at"],
   translation_usage_reservations: ["reserved_at"],
@@ -387,10 +387,8 @@ for (const [table, interval] of [
   ["kis_token_issuance_history", "30 days"], ["instrument_universe_sync_runs", "30 days"],
   ["intraday_turnover_observations", "30 days"], ["dart_automation_events", "30 days"],
   ["stockman_event_history", "30 days"], ["stockman_event_analyses", "30 days"], ["stockman_event_metrics", "30 days"],
-  ["request_logs", "30 days"], ["us_free_float_refresh_history", "30 days"],
   ["sec_automation_events", "30 days"],
   ["market_rss_translation_cache", "180 days"], ["us_top_rising_snapshots", "30 days"],
-  ["us_intraday_vwap_snapshots", "30 days"],
 ]) {
   const policyPattern = new RegExp(`batchedDelete\\(\\"${table}\\", [^\\n]*INTERVAL '${interval}'`);
   if (!policyPattern.test(retentionRoute)) throw new Error(`Database retention policy is missing or changed for ${table}`);

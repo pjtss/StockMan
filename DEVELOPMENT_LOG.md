@@ -8,7 +8,7 @@
 - 전체 35초 예산과 SQL별 5초 제한을 적용한다. 남은 작업은 deferred로 반환하고 시작 테이블을 시간별로 순환한다.
 
 ### 검증
-- `npm run deploy:verify`와 시간 예산·배치 회귀 테스트로 검사한다.
+- `npm run deploy:verify`, `npm run cron:check`, 시간 예산·배치 회귀 테스트를 통과했다. V195는 tick 참조 확인용 인덱스를 추가한다.
 
 ### 다음 개선
 - 운영 cron 응답과 deferred·failed 수치를 관찰해 느린 테이블을 확인한다.
