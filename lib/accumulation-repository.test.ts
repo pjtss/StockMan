@@ -5,7 +5,11 @@ const { query, release } = vi.hoisted(() => ({ query: vi.fn(), release: vi.fn() 
 vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release }) }) }));
 const row: AccumulationDbRow = { market: "NAS", code: "A", name: "A", market_cap: null, listed_shares: null, fundamental_updated_at: null,
   candles: [["20260903", null, "2026-09-04T00:00:00Z", 1, 2, 1, 2, 100]] };
-beforeEach(() => { query.mockReset().mockResolvedValue({ rows: [] }); release.mockReset(); });
+beforeEach(() => {
+  query.mockReset().mockImplementation(async (statement: string | object) =>
+    statement === "SELECT pg_export_snapshot() AS snapshot" ? { rows: [{ snapshot: "00000003-0000001B-1" }] } : { rows: [] });
+  release.mockReset();
+});
 describe("accumulation repository", () => {
   it("maps aggregated candles and preserves nulls as invalid, not zero", () => {
     const groups = groupAccumulationRows([row, { ...row, market: "NYS", candles: [["20260903", null, null, null, 2, 1, 2, 100]] }, { ...row, code: "EMPTY", candles: null }]);
@@ -13,12 +17,16 @@ describe("accumulation repository", () => {
     expect(groups[1].candles[0].open).toBeNaN();
     expect(groups[0].marketCap).toBeNull(); expect(groups[2].candles).toEqual([]);
   });
-  it.each(["KR", "US"] as const)("uses one bounded read-only snapshot and active common-stock restrictions for %s", async region => {
+  it.each(["KR", "US"] as const)("uses one shared read-only snapshot and active common-stock restrictions for %s", async region => {
     await loadAccumulationInstruments(region, new Date("2026-09-06T00:00:00Z"));
-    expect(query.mock.calls.map(([arg]) => typeof arg === "string" ? arg : "SELECT")).toEqual([
-      "BEGIN READ ONLY", "SET LOCAL statement_timeout = '30000ms'", "SELECT", "COMMIT",
-    ]);
-    const [statement] = query.mock.calls[2];
+    const calls = query.mock.calls.map(([arg]) => arg);
+    expect(calls.filter(arg => arg === "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")).toHaveLength(5);
+    expect(calls.filter(arg => arg === "SET TRANSACTION SNAPSHOT '00000003-0000001B-1'")).toHaveLength(4);
+    expect(calls.filter(arg => arg === "SET LOCAL statement_timeout = '30000ms'")).toHaveLength(4);
+    const statements = calls.filter(arg => typeof arg === "object");
+    expect(statements).toHaveLength(4);
+    expect(statements.map(s => s.values.slice(3))).toEqual([[4, 0], [4, 1], [4, 2], [4, 3]]);
+    const statement = statements[0];
     const sql = statement.text;
     const params = statement.values;
     expect(sql).toContain("u.daily_active = true"); expect(sql).toContain("u.instrument_type = 'COMMON_STOCK'");
@@ -41,9 +49,14 @@ describe("accumulation repository", () => {
     else { expect(sql).not.toContain("f.market_cap >"); for (const flag of ["is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) expect(sql).toContain(`u.${flag}`); }
   });
   it("rolls back and releases the connection on query failure", async () => {
-    query.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("timeout"));
+    query.mockImplementation(async (statement: string | object) => {
+      if (statement === "SELECT pg_export_snapshot() AS snapshot") return { rows: [{ snapshot: "00000003-0000001B-1" }] };
+      if (typeof statement === "object") throw new Error("timeout");
+      return { rows: [] };
+    });
     await expect(loadAccumulationInstruments("US", new Date())).rejects.toThrow("timeout");
     expect(query).toHaveBeenLastCalledWith("ROLLBACK");
+    expect(release).toHaveBeenCalledTimes(5);
     expect(release).toHaveBeenCalledWith(false);
   });
   it("releases a connection acquired after the deadline", async () => {

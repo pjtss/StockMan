@@ -1,10 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release: () => {} }) }) }));
-import { groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildAccumulationSql, buildPartitionedAccumulationSql, groupAccumulationRows, type AccumulationDbRow } from "./accumulation-repository";
 import { buildBulkProbeSql } from "../scripts/accumulation-bulk-probe-sql";
 
 const db = new PGlite();
@@ -31,7 +28,6 @@ beforeAll(async () => {
     INSERT INTO instrument_fundamental_snapshots VALUES
       ('KOSPI','USD',40000000000,100,'2026-12-01','2026-12-15T00:00:00Z','USD');
   `);
-  query.mockImplementation(statement => typeof statement === "string" ? db.query(statement) : db.query(statement.text, statement.values));
 }, 30000);
 afterAll(async () => { await db.close(); });
 
@@ -47,7 +43,8 @@ describe("accumulation PostgreSQL queries", () => {
     expect(result.rows).toEqual([{ valid: true }]);
   });
   it.each(["KR", "US"] as const)("reads up to 120 valid daily bars per eligible stock in %s", async region => {
-    const instruments = await loadAccumulationInstruments(region, new Date("2026-12-15T12:00:00Z"));
+    const result = await db.query<AccumulationDbRow>(buildAccumulationSql(region), [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120]);
+    const instruments = groupAccumulationRows(result.rows);
     expect(instruments.map(i => i.code)).toEqual(["A", "EMPTY"]);
     expect(instruments[0].candles).toHaveLength(120);
     expect(instruments[0].candles.every(c => c.open > 0)).toBe(true);
@@ -55,9 +52,32 @@ describe("accumulation PostgreSQL queries", () => {
     expect(instruments[1].candles).toEqual([]);
   });
   it.each(["KR", "US"] as const)("bulk plan preserves exact history including older fallback in %s", async region => {
-    const expected = await loadAccumulationInstruments(region, new Date("2026-12-15T12:00:00Z"));
-    const statement = query.mock.calls.filter(([arg]) => typeof arg === "object").at(-1)![0];
-    const result = await db.query<AccumulationDbRow>(buildBulkProbeSql(region), [...statement.values, "20260901"]);
+    const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];
+    const expected = groupAccumulationRows((await db.query<AccumulationDbRow>(buildAccumulationSql(region), values)).rows);
+    const result = await db.query<AccumulationDbRow>(buildBulkProbeSql(region), [...values, "20260901"]);
     expect(groupAccumulationRows(result.rows)).toEqual(expected);
+  });
+  it.each(["KR", "US"] as const)("partitions preserve every row and candle exactly once in %s", async region => {
+    const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];
+    await db.exec("BEGIN");
+    try {
+      const table = region === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
+      const market = region === "KR" ? "KOSPI" : "NAS";
+      await db.exec(`INSERT INTO ${table}(market,code,name,enabled,daily_active,instrument_type)
+        SELECT '${market}','T' || i,'T' || i,true,true,'COMMON_STOCK' FROM generate_series(1,64) i`);
+      if (region === "KR") await db.exec(`INSERT INTO instrument_fundamental_snapshots
+        SELECT 'KOSPI','T' || i,40000000000,100,'2026-12-01','2026-12-15T00:00:00Z','KRW' FROM generate_series(1,64) i`);
+      const expected = (await db.query<AccumulationDbRow>(buildAccumulationSql(region), values)).rows;
+      const partitions: AccumulationDbRow[] = [];
+      for (let index = 0; index < 4; index++) {
+        const rows = (await db.query<AccumulationDbRow>(buildPartitionedAccumulationSql(region), [...values, 4, index])).rows;
+        expect(rows.length).toBeGreaterThan(0);
+        partitions.push(...rows);
+      }
+      const order = (rows: AccumulationDbRow[]) => rows.sort((a, b) => a.market.localeCompare(b.market) || a.code.localeCompare(b.code));
+      expect(order(partitions)).toEqual(order(expected));
+    } finally {
+      await db.exec("ROLLBACK");
+    }
   });
 });
