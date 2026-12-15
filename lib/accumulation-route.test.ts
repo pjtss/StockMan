@@ -26,7 +26,14 @@ describe("both accumulation APIs", () => {
     run.mockRejectedValue(new Error("private database credential"));
     const response = await us(new Request("http://localhost/?limit=99999"));
     expect(response.status).toBe(503);
+    expect(response.headers.get("x-scan-failure")).toBe("unavailable");
     expect(await response.json()).toEqual({ ok: false, error: "US_ACCUMULATION_UNAVAILABLE" });
     expect(run).toHaveBeenCalledWith("US", { limit: 1000 });
+  });
+  it("reports a fixed timeout category without exposing database messages", async () => {
+    run.mockRejectedValue(Object.assign(new Error("private SQL"), { code: "57014" }));
+    const response = await kr(new Request("http://localhost/"));
+    expect(response.headers.get("x-scan-failure")).toBe("query-timeout");
+    expect(await response.text()).not.toContain("private SQL");
   });
 });

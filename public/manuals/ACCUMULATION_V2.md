@@ -79,6 +79,7 @@ GET /api/scan/kr-accumulation 및 GET /api/scan/us-accumulation이 같은 계약
 - minRvol: 기본 2, 유한한 0 이상 수.
 - minScore: 기본 0, 유한한 0~100 수.
 - 잘못된 명시 입력은 HTTP 400, DB/처리 실패는 비밀값 없는 시장별 HTTP 503 코드.
+- 503의 `x-scan-failure`는 pool-timeout, query-timeout, lock-timeout, snapshot-or-query, snapshot, connection, unavailable 중 하나다. 원본 DB 오류는 공개하지 않는다.
 - 기존 ok/results/count/criteria 유지. logicVersion, checkedAt, policy, cache, summary, warnings, tickers 추가.
 - summary.matched는 limit 적용 전 전체 통과 수, returned/count는 반환 수이다. eligible = matched + excluded이며 exclusions는 배타적 첫 제외 사유 집계이다. evaluated는 수치 계산 완료 수이고 조건 미달 종목도 포함한다.
 - 각 결과에 종목명·코드·거래소, 최신 봉 날짜·갱신시각, 모든 지표, scoreBreakdown, timeframeMeta.daily 제공.
@@ -95,5 +96,7 @@ GET /api/scan/kr-accumulation 및 GET /api/scan/us-accumulation이 같은 계약
 OHLCV만으로 매수 주체·체결 방향·실제 매물 흡수를 확정할 수 없다. 가격·거래량의 분할 조정, 공급자 오류, 최신 종목 분류, 시총 스냅샷의 시점 차이는 별도 확인이 필요하다. 현재 유니버스와 현재 캐시를 과거 성과 백테스트 데이터로 간주하지 않는다.
 
 ## 검증 범위
+
+필수 OBV·ADL·RVOL 조건에서 탈락이 확정되면 나머지 지표 계산을 생략한다. 특이 수치와 0 기준 거래량은 기존 전체 계산으로 넘겨 오류 판정을 유지한다. 결과의 시각 변환은 요청별 최대 8192개 문자열을 재사용한다.
 
 전용 테스트는 EMA/RVOL 독립 수치 검산, OBV·ADL 변화, TR 갭, 최근 재교차, 전일 대비 하락일, 증거 없는 흡수 가점 금지, 단발 급증 감점, 실제 ATR 가점, NaN/null/중복/0거래량, 최신일 불일치, 장중·미래·DST, KR 시총 경계, KR/US 동일 계산, 전체/제외/반환 집계, API 오류·메타데이터, UI 시장 선택·정렬·봉별 표시를 다룬다. DB 없는 합성 데이터 테스트와 실제 로컬 캐시의 읽기 전용 실행을 분리하여 확인한다. 수익률·예측 정밀도 향상 검증은 이 테스트가 보증하지 않는다.
