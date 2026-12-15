@@ -9,7 +9,7 @@ export function extractSecCik(title: string) {
 
 async function loadRows() {
   if (!cache || Date.now() >= cache.expiresAt) {
-    const promise = fetch(SEC_TICKER_URL, { headers: { "user-agent": process.env.SEC_USER_AGENT || "StockMan research admin@example.com" }, cache: "no-store" })
+    const promise = fetch(SEC_TICKER_URL, { headers: { "user-agent": process.env.SEC_USER_AGENT || "StockMan research admin@example.com" }, cache: "no-store", signal: AbortSignal.timeout(15_000) })
       .then(async (response) => {
         if (!response.ok) throw new Error(`SEC company ticker map failed: ${response.status}`);
         const body = await response.json() as { fields?: string[]; data?: unknown[][] };

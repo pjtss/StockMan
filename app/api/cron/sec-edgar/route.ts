@@ -76,7 +76,16 @@ export async function POST(request: Request) {
     const [settings, rssSettings] = await Promise.all([loadFeatureModuleSettings("sec-realtime"), loadFeatureModuleSettings("sec-edgar")]);
     const realtimeActive = settings.enabled && isWithinSchedule(settings, new Date());
     const runtime = resolveSecEdgarRuntimeConfig(settings.featureSettings);
-    const smallcapTargets = realtimeActive && runtime.smallcapUniverse ? await loadSecSmallcapTickerTargets() : [];
+    let smallcapTargets: Awaited<ReturnType<typeof loadSecSmallcapTickerTargets>> = [];
+    if (realtimeActive && runtime.smallcapUniverse) {
+      try { smallcapTargets = await loadSecSmallcapTickerTargets(); }
+      catch (error) {
+        // Preflight can fail before the normal SEC run begins. Record that failure
+        // so the public coverage view does not silently retain an old attempt.
+        await withAutomationRun("sec-realtime", async () => { throw error; });
+        throw error;
+      }
+    }
     const configuredCiks = realtimeActive ? (runtime.smallcapUniverse ? [...new Set(smallcapTargets.map((target) => target.cik))] : runtime.ciks) : [];
     let rssCandidateRun: SecRssCandidateRun;
     if (!rssSettings.enabled) {
