@@ -81,7 +81,14 @@ export function calculateAccumulationFeatures(candles: AccumulationCandle[]): Ac
     || !validTradingDate(c.date) || (i > 0 && candles[i - 1].date >= c.date))) throw new Error("INVALID_CANDLES");
   const closes = candles.map(c => c.close), volumes = candles.map(c => c.volume);
   const ema9 = calculateEma(closes, 9), ema20 = calculateEma(closes, 20);
-  const volume20 = calculateSma(volumes, 20), volume5 = calculateEma(volumes, 5);
+  const last = candles.length - 1;
+  // Only the five lagged volume windows used by RVOL and persistence are needed.
+  // Preserve the original left-to-right sum for exact threshold behavior.
+  const volumeBaselines = Array.from({ length: 5 }, (_, offset) => {
+    const end = last - 5 + offset;
+    return volumes.slice(end - 19, end + 1).reduce((sum, value) => sum + value, 0) / 20;
+  });
+  const volume5 = calculateEma(volumes, 5);
   const obv: number[] = [], adl: number[] = [], ranges: number[] = [];
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i], previous = candles[Math.max(0, i - 1)];
@@ -89,8 +96,8 @@ export function calculateAccumulationFeatures(candles: AccumulationCandle[]): Ac
     adl.push((adl[i - 1] ?? 0) + (c.high === c.low ? 0 : (2 * c.close - c.low - c.high) / (c.high - c.low) * c.volume));
     ranges.push(Math.max(c.high - c.low, Math.abs(c.high - previous.close), Math.abs(c.low - previous.close)));
   }
-  const last = candles.length - 1, current = candles[last];
-  if (volume20[last - 1] <= 0) throw new Error("ZERO_VOLUME_BASELINE");
+  const current = candles[last];
+  if (volumeBaselines[4] <= 0) throw new Error("ZERO_VOLUME_BASELINE");
   const atr20 = calculateEma(ranges, 20), atr5 = calculateEma(ranges, 5);
   let upVolume = 0, downVolume = 0, totalVolume = 0, absorbedVolume = 0, downDays = 0, elevatedDays = 0;
   for (let i = last - 4; i <= last; i++) {
@@ -102,16 +109,16 @@ export function calculateAccumulationFeatures(candles: AccumulationCandle[]): Ac
       downVolume += c.volume; downDays++;
       if (c.high > c.low && (c.close - c.low) / (c.high - c.low) >= ACCUMULATION_POLICY.absorptionCloseLocation) absorbedVolume += c.volume;
     }
-    if (volume20[i - 1] > 0 && c.volume / volume20[i - 1] >= ACCUMULATION_POLICY.elevatedVolumeRatio) elevatedDays++;
+    if (volumeBaselines[i - (last - 4)] > 0 && c.volume / volumeBaselines[i - (last - 4)] >= ACCUMULATION_POLICY.elevatedVolumeRatio) elevatedDays++;
   }
   const cross = findRecentGoldenCross(ema9, ema20), recent20 = candles.slice(-20);
   const features: AccumulationFeatures = {
     obvChange20: obv[last] - obv[last - 20], adlChange20: adl[last] - adl[last - 20],
-    rvol: current.volume / volume20[last - 1], ema9: ema9[last], ema20: ema20[last],
+    rvol: current.volume / volumeBaselines[4], ema9: ema9[last], ema20: ema20[last],
     emaAligned: ema9[last] > ema20[last], recentGoldenCross: cross !== null,
     goldenCrossDate: cross === null ? null : candles[cross].date, closeAboveEma9: current.close > ema9[last],
     volumeBalance: upVolume + downVolume > 0 ? upVolume / (upVolume + downVolume) : 0,
-    volumeExpansion5: volume20[last - 5] > 0 ? volume5[last] / volume20[last - 5] : 0,
+    volumeExpansion5: volumeBaselines[0] > 0 ? volume5[last] / volumeBaselines[0] : 0,
     elevatedVolumeDays5: elevatedDays, downVolumeRatio: totalVolume > 0 ? downVolume / totalVolume : 0,
     downDays5: downDays, absorptionRatio5: downVolume > 0 ? absorbedVolume / downVolume : null,
     priceRange20: (Math.max(...recent20.map(c => c.high)) - Math.min(...recent20.map(c => c.low))) / current.close,

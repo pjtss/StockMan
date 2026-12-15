@@ -18,6 +18,22 @@ describe("accumulation v2 math", () => {
     c[c.length - 1].volume *= 2;
     expect(features(c).rvol).toBeCloseTo(f.rvol * 2, 12);
   });
+  it("matches full-series volume baselines across varied histories", () => {
+    for (const length of [41, 42, 60, 120, 180]) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const candles = accumulationCandles(length);
+        candles.forEach((c, i) => { c.volume = ((i * 7919 + seed * 104729) % 10007) / 7; });
+        const volumes = candles.map(c => c.volume);
+        const baseline = calculateSma(volumes, 20);
+        const last = length - 1;
+        const result = features(candles);
+        expect(result.rvol).toBe(volumes[last] / baseline[last - 1]);
+        expect(result.volumeExpansion5).toBe(calculateEma(volumes, 5)[last] / baseline[last - 5]);
+        const elevated = candles.slice(-5).filter((c, i) => c.volume / baseline[last - 5 + i] >= P.elevatedVolumeRatio).length;
+        expect(result.elevatedVolumeDays5).toBe(elevated);
+      }
+    }
+  });
   it("matches independently calculated OBV and ADL 20-bar deltas", () => {
     const f = features(accumulationCandles());
     expect(f.obvChange20).toBe(15 * 100 + 4 * 200 + 600);
