@@ -11,6 +11,17 @@ beforeEach(() => {
   release.mockReset();
 });
 describe("accumulation repository", () => {
+  it("keeps cached timestamp conversions after reaching the cache bound", () => {
+    const times = Array.from({ length: 8193 }, (_, i) => new Date(1700000000000 + i).toISOString());
+    const candles = [...times, times[0], times[8192]].map(time =>
+      ["20260903", null, time, 1, 2, 1, 2, 100] as NonNullable<AccumulationDbRow["candles"]>[number]);
+    const iso = vi.spyOn(Date.prototype, "toISOString");
+    try {
+      const mapped = groupAccumulationRows([{ ...row, candles }])[0].candles;
+      expect(mapped.map(c => c.updatedAt)).toEqual([...times, times[0], times[8192]]);
+      expect(iso).toHaveBeenCalledTimes(8194);
+    } finally { iso.mockRestore(); }
+  });
   it("maps aggregated candles and preserves nulls as invalid, not zero", () => {
     const groups = groupAccumulationRows([row, { ...row, market: "NYS", candles: [["20260903", null, null, null, 2, 1, 2, 100]] }, { ...row, code: "EMPTY", candles: null }]);
     expect(groups).toHaveLength(3);
