@@ -56,20 +56,19 @@ export async function loadAccumulationInstruments(region: AccumulationRegion, as
   const config = tables[region];
   const sql = "WITH eligible AS (SELECT u.market,u.code,u.name,f.market_cap,f.listed_shares,f.observed_at AS fundamental_observed_at,f.fetched_at AS fundamental_updated_at "
     + "FROM " + config.universe + " u "
-    + "LEFT JOIN LATERAL (SELECT market_cap,listed_shares,observed_at,fetched_at FROM instrument_fundamental_snapshots f "
+    + "LEFT JOIN LATERAL (SELECT market_cap,listed_shares,observed_at,fetched_at,currency FROM instrument_fundamental_snapshots f "
     + "WHERE f.market=u.market AND f.code=u.code AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
     + "ORDER BY f.observed_at DESC NULLS LAST,f.fetched_at DESC NULLS LAST LIMIT 1) f ON true "
     + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
-    + config.filter + "), ranked_candles AS (SELECT c.market,c.code,c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume, "
-    + "ROW_NUMBER() OVER (PARTITION BY c.market,c.code ORDER BY c.candle_date DESC) AS row_number FROM " + config.candles + " c "
-    + "JOIN eligible e ON e.market=c.market AND e.code=c.code "
-    + "WHERE c.timeframe='D' AND c.candle_date <= $2 AND " + validDailyCandleSql("c") + ") "
+    + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
     + "c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM eligible e "
-    + "LEFT JOIN ranked_candles c ON c.market=e.market AND c.code=e.code AND c.row_number <= $3 "
+    + "LEFT JOIN LATERAL (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM " + config.candles + " c "
+    + "WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
+    + " ORDER BY c.candle_date DESC LIMIT $3) c ON true "
     + "ORDER BY e.market,e.code,c.candle_date";
   const response = await getPool().query<AccumulationDbRow>({
-    name: `accumulation-scan-${region.toLowerCase()}-daily-v1`,
+    name: `accumulation-scan-${region.toLowerCase()}-daily-v2`,
     text: sql,
     values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
   });

@@ -1,3 +1,32 @@
+## [2026-12-15] 매집 스캔 일봉 조회 최적화 및 국내 SQL 오류 수정
+
+### 목표
+- 매집 스캔의 일봉 조회 비용을 줄이고 국내 시총 통화 필터 SQL 오류를 수정한다.
+
+### 반영
+- `lib/accumulation-repository.ts`에서 종목별 LATERAL 조회로 유효 일봉 최대 120개를 선택하고 `currency`를 투영한다. 기존 종목별 인덱스를 활용할 수 있는 형태다.
+- `lib/accumulation-repository.test.ts`의 계약을 갱신하고 `lib/accumulation-repository.pg.test.ts`에 PGlite SQL 실행 테스트를 추가한다. PGlite는 개발 의존성이다.
+
+### 근거
+- 운영 미국 매집 GET 3회가 각각 45초 내 응답하지 않았다. 기존 SQL은 전체 유효 이력을 순위화했다. 실제 운영 병목 비중은 미확인이다.
+- 국내 필터의 `f.currency` 투영 누락을 PostgreSQL 호환 실행으로 확인했다. 합성 데이터에서 기존 쿼리에 해당 컬럼을 보완한 결과와 새 쿼리가 양 시장에서 일치했다.
+- 공식 [PostgreSQL LATERAL 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)와 [PGlite 문서](https://pglite.dev/docs/)를 참고했다.
+
+### 검증
+- `npx vitest run lib/accumulation-repository.test.ts lib/accumulation-repository.pg.test.ts` 통과. 전체 `npm run deploy:verify`를 진행한다.
+- 보통주·통화·시총 필터를 유지한다. 사용자 데이터 쓰기와 인증 변경은 없다.
+
+### 다음 개선
+- 배포 후 운영 응답과 소요 시간을 확인한다. 운영 실행계획과 지연은 아직 미확인이다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-013
+- 성과 판정: PARTIAL
+- 근거: 실제 SQL 실행과 120봉 상한·비보통주·통화 제외 검사를 추가했다.
+
+### 커밋·푸시·배포
+- 배포 상태 미실행 — 전체 검증 후 PR을 통해 배포한다.
+
 ## [2026-12-15] 저장 봉 조회 gzip 옵션 추가
 
 ### 목표
@@ -13334,4 +13363,4 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 배포 검증에서 서버 및 DOM 테스트를 실행한다. 신규 DOM 테스트에는 jsdom 주석을 지정한다.
 
 ### 커밋·푸시·배포
-- 현재 변경의 전체 배포 검증 후 PR을 통해 배포한다.
+- PR #27 배포 완료. 운영 버전 `f84e9b9920a69312224f03f6b887e43ee3e1b7bd`, health `ok` 확인.

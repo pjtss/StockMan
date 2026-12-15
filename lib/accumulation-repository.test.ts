@@ -19,7 +19,10 @@ describe("accumulation repository", () => {
     const sql = statement.text;
     const params = statement.values;
     expect(sql).toContain("u.daily_active = true"); expect(sql).toContain("u.instrument_type = 'COMMON_STOCK'");
-    expect(sql).toContain("LEFT JOIN LATERAL"); expect(sql).toContain("ROW_NUMBER() OVER (PARTITION BY c.market,c.code"); expect(sql).toContain("c.row_number <= $3");
+    expect(sql).toContain("LEFT JOIN LATERAL (SELECT c.candle_date");
+    expect(sql).toContain("c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2");
+    expect(sql).toContain("ORDER BY c.candle_date DESC LIMIT $3) c ON true");
+    expect(sql).not.toContain("ROW_NUMBER()");
     expect(sql).toContain("c.high >= GREATEST(c.open, c.low, c.close)");
     expect(sql).not.toContain("c.volume>0"); expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/);
     expect(params[2]).toBe(120);
