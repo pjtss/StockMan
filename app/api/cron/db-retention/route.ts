@@ -10,6 +10,8 @@ const DELETE_BATCH_SIZE = 5_000;
 const MAX_BATCHES_PER_TABLE = 3;
 const RUN_BUDGET_MS = 35_000;
 const QUERY_TIMEOUT_MS = 5_000;
+// Session-level lock spans batch transactions across application instances.
+const RETENTION_LOCK_KEY = 734920158;
 const SMALL_BATCH_TABLES = new Set(["automation_runs", "intraday_detection_runs", "stockman_event_history", "market_rss_articles"]);
 
 type CleanupJob = { table: string; query: string };
@@ -143,62 +145,81 @@ export async function POST(request: Request) {
   if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   try {
     const pool = getPool();
-    const deadline = Date.now() + RUN_BUDGET_MS;
-    const deleted: Record<string, number> = {};
-    const detached: Record<string, number> = {};
-    const deferred: Record<string, boolean> = {};
-    const failed: Record<string, string> = {};
-    // Rotate the first table each hour so a large backlog cannot starve later jobs.
-    const offset = Math.floor(Date.now() / 3_600_000) % RETENTION_JOBS.length;
-    const jobs = [...RETENTION_JOBS.slice(offset), ...RETENTION_JOBS.slice(0, offset)];
-    for (const job of jobs) {
-      if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
-        deferred[job.table] = true;
-        continue;
-      }
-      let tableDeleted = 0;
-      try {
-        const maxBatches = SMALL_BATCH_TABLES.has(job.table) ? 12 : MAX_BATCHES_PER_TABLE;
-        let batchSize = SMALL_BATCH_TABLES.has(job.table) ? 250 : DELETE_BATCH_SIZE;
-        for (let batch = 0; batch < maxBatches; batch++) {
-          if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
-            deferred[job.table] = true;
-            break;
-          }
-          const client = await pool.connect();
-          let result;
-          try {
-            await client.query("BEGIN");
-            await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
-            result = await client.query(job.query.replace(`LIMIT ${DELETE_BATCH_SIZE}`, `LIMIT ${batchSize}`));
-            await client.query("COMMIT");
-          } catch (error) {
-            await client.query("ROLLBACK").catch(() => undefined);
-            if (typeof error === "object" && error !== null && "code" in error && error.code === "57014" && batchSize > 25) {
-              batchSize = 25;
-              batch--;
-              continue;
-            }
-            throw error;
-          } finally {
-            client.release();
-          }
-          const row = result.rows[0] as { deleted?: number; detached?: number } | undefined;
-          const batchDeleted = row?.deleted ?? result.rowCount ?? 0;
-          tableDeleted += batchDeleted;
-          if (typeof row?.detached === "number") detached[job.table] = (detached[job.table] ?? 0) + row.detached;
-          if (batchDeleted < batchSize) break;
-          if (batch === maxBatches - 1) deferred[job.table] = true;
+    const client = await pool.connect();
+    let locked = false;
+    let lockKnown = false;
+    let discardConnection = false;
+    try {
+      const lock = await client.query("SELECT pg_try_advisory_lock($1) AS locked", [RETENTION_LOCK_KEY]);
+      lockKnown = typeof lock.rows[0]?.locked === "boolean";
+      if (!lockKnown) throw new Error("Retention lock result unavailable");
+      locked = lock.rows[0]?.locked === true;
+      if (!locked) return NextResponse.json({ ok: true, skipped: true, reason: "RETENTION_ALREADY_RUNNING" }, { headers: { "cache-control": "no-store" } });
+      const deadline = Date.now() + RUN_BUDGET_MS;
+      const deleted: Record<string, number> = {};
+      const detached: Record<string, number> = {};
+      const deferred: Record<string, boolean> = {};
+      const failed: Record<string, string> = {};
+      // Rotate the first table each hour so a large backlog cannot starve later jobs.
+      const offset = Math.floor(Date.now() / 3_600_000) % RETENTION_JOBS.length;
+      const jobs = [...RETENTION_JOBS.slice(offset), ...RETENTION_JOBS.slice(0, offset)];
+      for (const job of jobs) {
+        if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
+          deferred[job.table] = true;
+          continue;
         }
-      } catch (error) {
-        const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "RETENTION_QUERY_FAILED";
-        failed[job.table] = code;
-        console.error("[API /cron/db-retention] Table cleanup failed", job.table, code);
+        let tableDeleted = 0;
+        try {
+          const maxBatches = SMALL_BATCH_TABLES.has(job.table) ? 12 : MAX_BATCHES_PER_TABLE;
+          let batchSize = SMALL_BATCH_TABLES.has(job.table) ? 250 : DELETE_BATCH_SIZE;
+          for (let batch = 0; batch < maxBatches; batch++) {
+            if (Date.now() + QUERY_TIMEOUT_MS >= deadline) {
+              deferred[job.table] = true;
+              break;
+            }
+            let result;
+            try {
+              await client.query("BEGIN");
+              await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
+              result = await client.query(job.query.replace(`LIMIT ${DELETE_BATCH_SIZE}`, `LIMIT ${batchSize}`));
+              await client.query("COMMIT");
+            } catch (error) {
+              await client.query("ROLLBACK").catch(() => undefined);
+              if (typeof error === "object" && error !== null && "code" in error && error.code === "57014" && batchSize > 25) {
+                batchSize = 25;
+                batch--;
+                continue;
+              }
+              throw error;
+            }
+            const row = result.rows[0] as { deleted?: number; detached?: number } | undefined;
+            const batchDeleted = row?.deleted ?? result.rowCount ?? 0;
+            tableDeleted += batchDeleted;
+            if (typeof row?.detached === "number") detached[job.table] = (detached[job.table] ?? 0) + row.detached;
+            if (batchDeleted < batchSize) break;
+            if (batch === maxBatches - 1) deferred[job.table] = true;
+          }
+        } catch (error) {
+          const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "RETENTION_QUERY_FAILED";
+          failed[job.table] = code;
+          console.error("[API /cron/db-retention] Table cleanup failed", job.table, code);
+        }
+        deleted[job.table] = tableDeleted;
       }
-      deleted[job.table] = tableDeleted;
+      const ok = Object.keys(failed).length === 0;
+      return NextResponse.json({ ok, deleted, detached, deferred, failed, completedAt: new Date().toISOString() }, { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } });
+    } finally {
+      if (locked) {
+        try {
+          const result = await client.query("SELECT pg_advisory_unlock($1) AS unlocked", [RETENTION_LOCK_KEY]);
+          discardConnection = result.rows[0]?.unlocked !== true;
+        } catch { discardConnection = true; }
+      } else if (!lockKnown) {
+        // A failed lock query may have acquired the lock before the connection failed.
+        discardConnection = true;
+      }
+      client.release(discardConnection ? new Error("Retention lock state uncertain") : undefined);
     }
-    const ok = Object.keys(failed).length === 0;
-    return NextResponse.json({ ok, deleted, detached, deferred, failed, completedAt: new Date().toISOString() }, { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } });
   } catch (error) {
     console.error("[API /cron/db-retention] Cleanup failed", error instanceof Error ? error.message.slice(0, 1000) : "unknown error");
     return NextResponse.json({ ok: false, error: "DB_RETENTION_FAILED" }, { status: 503 });

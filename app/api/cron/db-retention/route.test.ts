@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ authorized: vi.fn(), query: vi.fn() }));
+const mocks = vi.hoisted(() => ({ authorized: vi.fn(), query: vi.fn(), lock: vi.fn(), unlock: vi.fn(), release: vi.fn() }));
 vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: mocks.authorized }));
 vi.mock("@/lib/db", () => ({ getPool: () => ({
   connect: async () => ({
     query: async (sql: string) => {
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK" || sql.startsWith("SET LOCAL")) return { rows: [], rowCount: 0 };
+      if (sql.includes("pg_try_advisory_lock")) return mocks.lock();
+      if (sql.includes("pg_advisory_unlock")) return mocks.unlock();
       return mocks.query(sql);
     },
-    release: () => undefined,
+    release: mocks.release,
   }),
 }) }));
 import { POST } from "./route";
@@ -19,6 +21,8 @@ describe("database retention", () => {
     vi.resetAllMocks();
     mocks.authorized.mockReturnValue(true);
     mocks.query.mockResolvedValue({ rows: [], rowCount: 0 });
+    mocks.lock.mockResolvedValue({ rows: [{ locked: true }] });
+    mocks.unlock.mockResolvedValue({ rows: [{ unlocked: true }] });
   });
 
   it("rejects unauthorized requests before opening the database", async () => {
@@ -26,6 +30,29 @@ describe("database retention", () => {
     const response = await POST(new Request("http://localhost"));
     expect(response.status).toBe(401);
     expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it("skips overlapping runs without issuing deletes", async () => {
+    mocks.lock.mockResolvedValue({ rows: [{ locked: false }] });
+    const response = await POST(new Request("http://localhost"));
+    expect(await response.json()).toMatchObject({ ok: true, skipped: true, reason: "RETENTION_ALREADY_RUNNING" });
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.unlock).not.toHaveBeenCalled();
+    expect(mocks.release).toHaveBeenCalledWith(undefined);
+  });
+
+  it("discards a connection when unlocking fails", async () => {
+    mocks.unlock.mockRejectedValue(new Error("connection lost"));
+    await POST(new Request("http://localhost"));
+    expect(mocks.release).toHaveBeenCalledWith(expect.any(Error));
+  });
+
+  it("discards a connection when acquiring the lock fails", async () => {
+    mocks.lock.mockRejectedValue(new Error("connection lost"));
+    const response = await POST(new Request("http://localhost"));
+    expect(response.status).toBe(503);
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.release).toHaveBeenCalledWith(expect.any(Error));
   });
 
   it("applies 30-day policies and preserves ticker state before deleting RSS analyses", async () => {
