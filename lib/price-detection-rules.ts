@@ -62,6 +62,17 @@ async function resolveEligibleInstrument(input: PriceRuleInput) {
   return result.rows[0] ?? null;
 }
 
+/** Return only officially eligible US exchanges for an exact ticker. */
+export async function findEligiblePriceRuleExchanges(input: PriceRuleInput): Promise<string[]> {
+  if (input.market !== "US") return [];
+  const result = await getPool().query(
+    `SELECT DISTINCT u.market FROM us_common_stock_universe u
+      WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+        AND (u.code = $1 OR u.realtime_symbol = $1)
+        AND u.market IN ('NAS','NYS','AMS') ORDER BY u.market`, [input.code]);
+  return result.rows.map(row => String(row.market));
+}
+
 export async function getPriceRules() {
   if (cache && cache.expiresAt > Date.now()) return cache.rules;
   if (inflight) return inflight;

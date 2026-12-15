@@ -8,11 +8,11 @@ const POLICIES = {
   write: { perClient: 20, perClientWindowMs: 10 * 60_000, global: 300, globalWindowMs: 10 * 60_000 },
 } as const;
 
-function take(key: string, limit: number, durationMs: number, now: number) {
+function take(key: string, limit: number, durationMs: number, now: number, cost: number) {
   const current = windows.get(key);
-  if (!current || now - current.startedAt >= durationMs) { windows.set(key, { startedAt: now, count: 1 }); return { allowed: true, retryAfterSeconds: 0 }; }
-  if (current.count >= limit) return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((durationMs - (now - current.startedAt)) / 1000)) };
-  current.count += 1;
+  if (!current || now - current.startedAt >= durationMs) { windows.set(key, { startedAt: now, count: cost }); return { allowed: true, retryAfterSeconds: 0 }; }
+  if (current.count + cost > limit) return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((durationMs - (now - current.startedAt)) / 1000)) };
+  current.count += cost;
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
@@ -23,11 +23,12 @@ function prune(now: number) {
 }
 
 /** Single-process guard for public reads and writes; only a one-way IP key is retained in memory. */
-export function consumePriceDetectionPublicLimit(kind: keyof typeof POLICIES, clientKey: string, now = Date.now()) {
+export function consumePriceDetectionPublicLimit(kind: keyof typeof POLICIES, clientKey: string, now = Date.now(), cost = 1) {
   prune(now);
   const policy = POLICIES[kind];
   const keyHash = createHash("sha256").update(clientKey || "unknown").digest("hex");
-  const client = take(`${kind}:client:${keyHash}`, policy.perClient, policy.perClientWindowMs, now);
+  const units = Math.max(1, Math.min(policy.perClient, Math.trunc(cost) || 1));
+  const client = take(`${kind}:client:${keyHash}`, policy.perClient, policy.perClientWindowMs, now, units);
   if (!client.allowed) return client;
-  return take(`${kind}:global`, policy.global, policy.globalWindowMs, now);
+  return take(`${kind}:global`, policy.global, policy.globalWindowMs, now, units);
 }

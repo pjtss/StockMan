@@ -780,7 +780,7 @@
       "title": "국내·해외 일·주·월봉 캐시 운영 설계",
       "category": "architecture",
       "format": "md",
-      "description": "상태: 구현 완료·운영 중  ",
+      "description": "공개 일봉 일괄 응답은 조회 결과를 종목 코드별로 한 번 색인한다. 요청 코드와 거래소의 순서, 봉 시각 및 갱신 메타데이터는 유지한다.",
       "url": "/manuals/architecture/periodic-candle-cache.md",
       "indexUrl": "/manuals/architecture/README.md",
       "relatedPaths": [],

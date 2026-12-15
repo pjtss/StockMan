@@ -8,6 +8,7 @@ type Exchange = "KOSPI" | "KOSDAQ" | "NAS" | "NYS" | "AMS";
 type RuleType = "PRICE_ABOVE" | "PRICE_BELOW" | "CROSS_ABOVE" | "CROSS_BELOW" | "CHANGE_RATE_ABOVE" | "CHANGE_RATE_BELOW";
 type Rule = { id: string; market: Market; exchange: Exchange; code: string; name: string; ruleType: RuleType; threshold: number; enabled: boolean; createdAt: string; updatedAt: string };
 type Draft = { market: Market; exchange: Exchange; code: string; ruleType: RuleType; threshold: string; enabled: boolean };
+type RegistrationResult = { code: string; ok: boolean; error?: string; suggestedExchanges?: Exchange[] };
 
 const ruleLabels: Record<RuleType, string> = {
   PRICE_ABOVE: "가격 이상", PRICE_BELOW: "가격 이하", CROSS_ABOVE: "가격 상향 돌파", CROSS_BELOW: "가격 하향 돌파",
@@ -35,6 +36,7 @@ export function PriceDetectionWorkbench() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [suggestions, setSuggestions] = useState<Array<{ code: string; exchange: Exchange }>>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,7 +61,7 @@ export function PriceDetectionWorkbench() {
     setMessage(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  function resetForm() { setEditingId(null); setDraft(blankDraft); }
+  function resetForm() { setEditingId(null); setDraft(blankDraft); setSuggestions([]); }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,11 +71,41 @@ export function PriceDetectionWorkbench() {
       setMessage({ text: editingId ? "수정할 종목 코드 한 개를 입력하세요." : "한 번에 1~20개 종목 코드를 입력하세요.", error: true });
       return;
     }
-    setSaving(true); setMessage(null);
+    setSaving(true); setMessage(null); setSuggestions([]);
     const failed: string[] = [];
     const errors: string[] = [];
     let saved = 0;
     try {
+      if (!editingId) {
+        const response = await fetch("/api/public/price-detection/rules/write", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ items: codes.map(code => ({ ...draft, code, threshold: Number(draft.threshold) })) }),
+        });
+        const body = await response.json();
+        if (!response.ok || !body.ok || !Array.isArray(body.results)) {
+          setMessage({ text: saveErrors[body.error] ?? "등록 결과를 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요.", error: true });
+          return;
+        }
+        const results = body.results as RegistrationResult[];
+        for (const result of results) {
+          if (result.ok) saved += 1;
+          else {
+            failed.push(result.code);
+            errors.push(`${result.code}: ${saveErrors[result.error ?? ""] ?? "저장하지 못했습니다."}`);
+          }
+        }
+        setSuggestions(results.flatMap(result => !result.ok && result.suggestedExchanges?.length === 1
+          ? [{ code: result.code, exchange: result.suggestedExchanges[0] }] : []));
+        if (saved) await load();
+        if (failed.length) {
+          setDraft(current => ({ ...current, code: failed.join(", ") }));
+          setMessage({ text: [saved ? `${saved}개 등록했습니다.` : "", ...errors].filter(Boolean).join(" "), error: true });
+        } else {
+          resetForm();
+          setMessage({ text: "가격 조건을 추가했습니다." });
+        }
+        return;
+      }
       for (const code of codes) {
         try {
           const response = await fetch(editingId ? `/api/public/price-detection/rules/${editingId}` : "/api/public/price-detection/rules/write", {
@@ -103,7 +135,7 @@ export function PriceDetectionWorkbench() {
         resetForm();
         setMessage({ text: editingId ? "가격 조건을 수정했습니다." : "가격 조건을 추가했습니다." });
       }
-    } catch { setMessage({ text: "저장하지 못했습니다.", error: true }); }
+    } catch { setMessage({ text: "응답을 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요.", error: true }); }
     finally { setSaving(false); }
   }
 
@@ -155,6 +187,11 @@ export function PriceDetectionWorkbench() {
       </div>
       <p className={styles.formHint}>새 조건은 쉼표 또는 공백으로 최대 20개 코드를 입력할 수 있습니다. 수정은 한 종목만 가능합니다. 종목은 공식 활성 보통주 마스터에서 확인합니다. 국내 종목은 시가총액 300억 원 초과 기준이 적용됩니다.</p>
       <div className={styles.formFooter}>{message && <p className={message.error ? styles.errorMessage : styles.successMessage} role="status">{message.text}</p>}<button type="submit" disabled={saving}>{saving ? "저장 중…" : editingId ? "변경 저장" : "조건 추가"}</button></div>
+      {suggestions.map(({ code, exchange }) => <button key={code} type="button" className={styles.secondaryButton} onClick={() => {
+        setDraft(current => ({ ...current, market: "US", exchange }));
+        setSuggestions([]);
+        setMessage({ text: `${code}의 거래소를 ${exchange}로 선택했습니다. 조건 추가를 눌러 주세요.` });
+      }}>{code} · {exchange} 선택</button>)}
     </form>
 
     <div className={styles.listSection}>

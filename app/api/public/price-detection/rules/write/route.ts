@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createPriceRule, parsePriceRuleInput } from "@/lib/price-detection-rules";
+import { parsePriceRuleInput } from "@/lib/price-detection-rules";
+import { registerPriceRule, registerPriceRules } from "@/lib/price-detection-registration";
 import { consumePriceDetectionPublicLimit } from "@/lib/price-detection-public-rate-limit";
 import { hasSameOrigin, priceDetectionClientKey, readBoundedJson } from "@/lib/price-detection-request";
 
@@ -7,24 +8,25 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const json = (body: unknown, status = 200, extraHeaders: HeadersInit = {}) => NextResponse.json(body, { status, headers: { "cache-control": "no-store", ...extraHeaders } });
 
-function rejectRateLimit(retryAfterSeconds: number) { return json({ ok: false, error: "RATE_LIMITED" }, 429, { "retry-after": String(retryAfterSeconds) }); }
-
 export async function POST(request: Request) {
-  const limit = consumePriceDetectionPublicLimit("write", priceDetectionClientKey(request).slice(0, 128));
-  if (!limit.allowed) return rejectRateLimit(limit.retryAfterSeconds);
   if (!hasSameOrigin(request)) return json({ ok: false, error: "INVALID_ORIGIN" }, 403);
-  const parsed = await readBoundedJson(request);
+  const parsed = await readBoundedJson(request, 8192);
+  const batchSize = parsed.ok && parsed.value && typeof parsed.value === "object" && "items" in parsed.value && Array.isArray(parsed.value.items)
+    ? Math.min(20, parsed.value.items.length) : 1;
+  const limit = consumePriceDetectionPublicLimit("write", priceDetectionClientKey(request).slice(0, 128), Date.now(), batchSize);
+  if (!limit.allowed) return json({ ok: false, error: "RATE_LIMITED" }, 429, { "retry-after": String(limit.retryAfterSeconds) });
   if (!parsed.ok) return json({ ok: false, error: parsed.error }, parsed.error === "BODY_TOO_LARGE" ? 413 : 400);
-  const input = parsePriceRuleInput(parsed.value);
-  if (!input) return json({ ok: false, error: "INVALID_RULE" }, 400);
-  try {
-    const rule = await createPriceRule(input);
-    return json({ ok: true, rule }, 201);
-  } catch (error) {
-    const code = error instanceof Error ? error.message : "";
-    if (code === "INSTRUMENT_NOT_ELIGIBLE") return json({ ok: false, error: code }, 422);
-    if (code === "RULE_LIMIT_REACHED") return json({ ok: false, error: code }, 409);
-    if ((error as { code?: string })?.code === "23505") return json({ ok: false, error: "DUPLICATE_RULE" }, 409);
-    return json({ ok: false, error: "PRICE_RULE_CREATE_FAILED" }, 503);
+  const value = parsed.value;
+  if (value && typeof value === "object" && "items" in value) {
+    const items = (value as { items: unknown }).items;
+    if (!Array.isArray(items) || items.length < 1 || items.length > 20) return json({ ok: false, error: "INVALID_RULE" }, 400);
+    return json({ ok: true, results: await registerPriceRules(items) });
   }
+  const input = parsePriceRuleInput(value);
+  if (!input) return json({ ok: false, error: "INVALID_RULE" }, 400);
+  const result = await registerPriceRule(input);
+  if (result.ok) return json(result, 201);
+  const status = result.error === "INSTRUMENT_NOT_ELIGIBLE" ? 422
+    : result.error === "RULE_LIMIT_REACHED" || result.error === "DUPLICATE_RULE" ? 409 : 503;
+  return json(result, status);
 }
