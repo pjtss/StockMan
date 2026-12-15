@@ -8,7 +8,7 @@ const configDirectory = path.dirname(fileURLToPath(import.meta.url))
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: 'jsdom',
+    environment: 'node',
     globals: true,
     setupFiles: './vitest.setup.ts',
     testTimeout: 30000,
