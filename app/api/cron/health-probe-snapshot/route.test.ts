@@ -52,7 +52,7 @@ describe("health probe snapshot cron", () => {
     expect(await response.json()).toMatchObject({ ok: false, recorded: 3, probes: [{ name: "db_connection", ok: true }, { name: "automation_history_latest", ok: false, errorCode: "57014" }, { name: "health_schema", ok: true }] });
     expect(state.query).toHaveBeenCalledTimes(2);
     expect(state.query.mock.calls[0][0]).toContain("INSERT INTO health_probe_history");
-    expect(state.query.mock.calls[1][0]).toContain("14 days");
+    expect(state.query.mock.calls[1][0]).toContain("30 days");
     expect(state.release).toHaveBeenCalledTimes(3);
   });
 });

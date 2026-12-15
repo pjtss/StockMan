@@ -280,13 +280,13 @@ for (const required of [
 }
 const matches = [...source.matchAll(/run_cron_endpoint\s+"([^"]+)"\s+(\d+)\s+"([^"]+)"/g)];
 if (matches.length === 0) throw new Error("No cron endpoints were found");
-if (!source.includes('run_cron_endpoint "db-retention" 60 "/api/cron/db-retention"')) {
+if (!source.includes('run_cron_endpoint "db-retention" 60 "/api/cron/db-retention" "cron-secret"')) {
   throw new Error("The bounded database retention job must run in the shared OCI cron pipeline");
 }
 const retentionRoute = fs.readFileSync(path.resolve("app/api/cron/db-retention/route.ts"), "utf8");
 const healthProbeRoute = fs.readFileSync(path.resolve("app/api/cron/health-probe-snapshot/route.ts"), "utf8");
-if (!healthProbeRoute.includes("DELETE FROM health_probe_history WHERE checked_at < NOW() - INTERVAL '14 days'")) {
-  throw new Error("Health probe history must retain its existing 14-day cleanup path");
+if (!healthProbeRoute.includes("DELETE FROM health_probe_history WHERE checked_at < NOW() - INTERVAL '30 days'")) {
+  throw new Error("Health probe history must retain its 30-day cleanup path");
 }
 if (!retentionRoute.includes("const DELETE_BATCH_SIZE = 5_000")
   || !retentionRoute.includes("const MAX_BATCHES_PER_TABLE = 3")
@@ -382,13 +382,23 @@ for (const index of indexSpecs(retentionMigration)) {
 }
 for (const [table, interval] of [
   ["kr_minute_candles", "30 days"], ["us_minute_candles", "30 days"],
-  ["automation_runs", "90 days"], ["discord_delivery_queue", "30 days"], ["kis_signal_snapshots", "365 days"],
-  ["instrument_fundamental_history", "90 days"], ["kis_rate_limit_events", "90 days"],
+  ["automation_runs", "30 days"], ["discord_delivery_queue", "30 days"], ["kis_signal_snapshots", "30 days"],
+  ["instrument_fundamental_history", "90 days"], ["kis_rate_limit_events", "30 days"],
+  ["kis_token_issuance_history", "30 days"], ["instrument_universe_sync_runs", "30 days"],
+  ["intraday_turnover_observations", "30 days"], ["dart_automation_events", "30 days"],
+  ["stockman_event_history", "30 days"], ["stockman_event_analyses", "30 days"], ["stockman_event_metrics", "30 days"],
+  ["request_logs", "30 days"], ["us_free_float_refresh_history", "30 days"],
+  ["scanner_schedule_history", "30 days"], ["sec_automation_events", "30 days"],
   ["market_rss_translation_cache", "180 days"], ["us_top_rising_snapshots", "30 days"],
   ["us_intraday_vwap_snapshots", "30 days"],
 ]) {
   const policyPattern = new RegExp(`batchedDelete\\(\\"${table}\\", [^\\n]*INTERVAL '${interval}'`);
   if (!policyPattern.test(retentionRoute)) throw new Error(`Database retention policy is missing or changed for ${table}`);
+}
+if (!retentionRoute.includes("INSERT INTO market_rss_seen_tickers")
+  || !retentionRoute.includes("analyzed_at < NOW() - INTERVAL '30 days'")
+  || !retentionRoute.includes("LEAST(expires_at, COALESCE(revoked_at, expires_at)) < NOW() - INTERVAL '30 days'")) {
+  throw new Error("RSS analysis and expired session retention must be bounded to 30 days");
 }
 for (const dailyCandleTable of ["kr_daily_price_candles", "us_daily_price_candles", "kr_latest_daily_candles", "us_latest_daily_candles", "kr_instrument_universe_candles", "us_instrument_universe_candles"]) {
   if (retentionRoute.includes(`batchedDelete("${dailyCandleTable}"`) || retentionRoute.includes(`DELETE FROM ${dailyCandleTable}`)) {

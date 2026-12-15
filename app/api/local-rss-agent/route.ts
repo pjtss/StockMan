@@ -96,13 +96,14 @@ export async function POST(request: Request) {
           if (!eligible.rows[0]) ticker = null;
           else {
             companyName = eligible.rows[0].name;
-            const priorTicker = await pool.query(`SELECT 1 FROM market_rss_llm_analyses WHERE ticker=$1 LIMIT 1`, [ticker]);
+            const priorTicker = await pool.query(`SELECT 1 FROM market_rss_seen_tickers WHERE ticker=$1
+              UNION ALL SELECT 1 FROM market_rss_llm_analyses WHERE ticker=$1 LIMIT 1`, [ticker]);
             tickerStatus = priorTicker.rows.length ? "EXISTING" : "NEW";
           }
         }
         const notify = item.decision === "POSITIVE" && ticker !== null;
         const deliveryStatus = notify ? "PENDING" : "NOT_REQUIRED";
-        const result = await pool.query(`INSERT INTO market_rss_llm_analyses
+        const result = await pool.query(`WITH inserted AS (INSERT INTO market_rss_llm_analyses
           (source, external_id, revision_hash, article_snapshot, decision, ticker, ticker_status, company_name, event_type,
            translated_title_ko, analysis_ko, evidence_quotes, risks_ko, confidence, priority, notify, delivery_status)
           SELECT a.source, a.external_id, $3, jsonb_build_object('title',a.title,'summary',a.summary,'content',a.content,
@@ -114,7 +115,12 @@ export async function POST(request: Request) {
             AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text($10::jsonb) q(value)
               WHERE strpos(lower(concat_ws(' ',a.title,a.summary,a.content)),lower(q.value)) = 0)
           ON CONFLICT (source, external_id, revision_hash) DO NOTHING
-          RETURNING id::text AS id, notify`, [item.source, item.externalId, item.revisionHash, item.decision,
+          RETURNING id, notify, ticker, analyzed_at
+          ), remembered AS (
+            INSERT INTO market_rss_seen_tickers(ticker, first_seen_at)
+            SELECT ticker, analyzed_at FROM inserted WHERE ticker IS NOT NULL
+            ON CONFLICT (ticker) DO NOTHING
+          ) SELECT id::text AS id, notify FROM inserted`, [item.source, item.externalId, item.revisionHash, item.decision,
           ticker, tickerStatus, companyName, item.eventType.slice(0, 120), item.translatedTitleKo.slice(0, 1000), item.analysisKo.slice(0, 6000),
           JSON.stringify(item.evidenceQuotes), item.risksKo.slice(0, 3000), item.confidence, item.priority, notify, deliveryStatus]);
         if (result.rows[0]) stored.push(result.rows[0]);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isCronRequestAuthorized } from "@/lib/cron-auth";
 
 import { getPool } from "@/lib/db";
 
@@ -93,30 +94,55 @@ const RETENTION_JOBS: CleanupJob[] = [
   batchedDelete("kr_minute_fetch_logs", "fetched_at < NOW() - INTERVAL '14 days'", "fetched_at"),
   batchedDelete("debug_kis_calls", "observed_at < NOW() - INTERVAL '30 days'", "observed_at"),
   batchedDelete("debug_run_items", "completed_at < NOW() - INTERVAL '30 days'", "completed_at"),
-  batchedDelete("automation_runs", "started_at < NOW() - INTERVAL '90 days'", "started_at"),
+  batchedDelete("automation_runs", "started_at < NOW() - INTERVAL '30 days' AND finished_at IS NOT NULL", "started_at"),
   batchedDelete("kis_realtime_events", "observed_at < NOW() - INTERVAL '7 days'", "observed_at"),
-  batchedDelete("kis_signal_snapshots", "fetched_at < NOW() - INTERVAL '365 days'", "fetched_at"),
+  batchedDelete("kis_signal_snapshots", "fetched_at < NOW() - INTERVAL '30 days'", "fetched_at"),
   batchedDelete("intraday_detection_transitions", "observed_at < NOW() - INTERVAL '7 days' OR tick_id IN (SELECT tick_id FROM intraday_detection_ticks WHERE observed_at < NOW() - INTERVAL '7 days')", "observed_at"),
   batchedDelete("intraday_detection_ticks", "observed_at < NOW() - INTERVAL '7 days'", "observed_at"),
   batchedDelete("intraday_detection_runs", "finished_at IS NOT NULL AND finished_at < NOW() - INTERVAL '7 days' AND NOT EXISTS (SELECT 1 FROM intraday_detection_ticks AS tick WHERE tick.run_id = intraday_detection_runs.run_id)", "finished_at"),
   batchedDelete("us_trade_intensity_ticks", "fetched_at < NOW() - INTERVAL '7 days'", "fetched_at"),
   batchedDelete("instrument_fundamental_history", "fetched_at < NOW() - INTERVAL '90 days'", "fetched_at"),
-  batchedDelete("kis_rate_limit_events", "occurred_at < NOW() - INTERVAL '90 days'", "occurred_at"),
-  batchedDelete("kis_token_issuance_history", "issued_at < NOW() - INTERVAL '90 days'", "issued_at"),
+  batchedDelete("kis_rate_limit_events", "occurred_at < NOW() - INTERVAL '30 days'", "occurred_at"),
+  batchedDelete("kis_token_issuance_history", "issued_at < NOW() - INTERVAL '30 days'", "issued_at"),
   batchedDelete("market_rss_translation_cache", "updated_at < NOW() - INTERVAL '180 days'", "updated_at"),
   batchedDelete("automation_notification_deliveries", "delivery_date < CURRENT_DATE - 365", "delivery_date"),
   batchedDelete("us_top_rising_snapshots", "collected_at < NOW() - INTERVAL '30 days'", "collected_at"),
   batchedDelete("us_intraday_vwap_snapshots", "observed_at < NOW() - INTERVAL '30 days'", "observed_at"),
-  batchedDelete("instrument_universe_sync_runs", "started_at < NOW() - INTERVAL '365 days'", "started_at"),
+  batchedDelete("instrument_universe_sync_runs", "started_at < NOW() - INTERVAL '30 days' AND completed_at IS NOT NULL", "started_at"),
   batchedDelete("instrument_candle_cache_failures", "observed_at < NOW() - INTERVAL '30 days'", "observed_at"),
   batchedDelete("instrument_candle_cache_retries", "status <> 'PENDING' AND updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
   batchedDelete("daily_bollinger_cache_retries", "status <> 'PENDING' AND updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
   batchedDelete("daily_cache_followup_retries", "status <> 'PENDING' AND updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
   batchedDelete("translation_usage_reservations", "reserved_at < NOW() - INTERVAL '2 hours'", "reserved_at"),
+  batchedDelete("request_logs", "created_at < NOW() - INTERVAL '30 days'", "created_at"),
+  batchedDelete("us_free_float_refresh_history", "finished_at < NOW() - INTERVAL '30 days'", "finished_at"),
+  batchedDelete("scanner_schedule_history", "updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
+  batchedDelete("sec_automation_events", "updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
+  batchedDelete("intraday_turnover_observations", "observed_at < NOW() - INTERVAL '30 days'", "observed_at"),
+  {
+    table: "market_rss_llm_analyses",
+    query: `WITH expired AS (
+      SELECT id, ticker, analyzed_at FROM market_rss_llm_analyses
+      WHERE analyzed_at < NOW() - INTERVAL '30 days'
+      ORDER BY analyzed_at LIMIT ${DELETE_BATCH_SIZE} FOR UPDATE SKIP LOCKED
+    ), remembered AS (
+      INSERT INTO market_rss_seen_tickers(ticker, first_seen_at)
+      SELECT ticker, MIN(analyzed_at) FROM expired WHERE ticker IS NOT NULL GROUP BY ticker
+      ON CONFLICT (ticker) DO NOTHING
+    ), deleted AS (
+      DELETE FROM market_rss_llm_analyses AS target USING expired
+      WHERE target.id = expired.id RETURNING target.id
+    ) SELECT COUNT(*)::int AS deleted FROM deleted`,
+  },
+  batchedDelete("dart_automation_events", "updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
+  batchedDelete("user_sessions", "LEAST(expires_at, COALESCE(revoked_at, expires_at)) < NOW() - INTERVAL '30 days'", "LEAST(expires_at, COALESCE(revoked_at, expires_at))"),
+  batchedDelete("stockman_event_history", "changed_at < NOW() - INTERVAL '30 days'", "changed_at"),
+  batchedDelete("stockman_event_analyses", "created_at < NOW() - INTERVAL '30 days'", "created_at"),
+  batchedDelete("stockman_event_metrics", "created_at < NOW() - INTERVAL '30 days'", "created_at"),
 ];
 
 export async function POST(request: Request) {
-
+  if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   try {
     const pool = getPool();
     const deleted: Record<string, number> = {};

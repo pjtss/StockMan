@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`;
     });
     await pool.query(`INSERT INTO health_probe_history (probe_name, duration_ms, ok, error_code, request_id) VALUES ${tuples.join(", ")}` , values);
-    await pool.query("DELETE FROM health_probe_history WHERE checked_at < NOW() - INTERVAL '14 days'");
+    await pool.query("DELETE FROM health_probe_history WHERE checked_at < NOW() - INTERVAL '30 days'");
   } catch (error) {
     const diagnostics = describeError(error);
     return NextResponse.json({ ok: false, stage: "persist", ...diagnostics, probes: rows }, { status: 503 });

@@ -63,7 +63,7 @@
       "methods": [
         "POST"
       ],
-      "access": "internal-or-operator",
+      "access": "cron-guarded",
       "source": "app/api/cron/db-retention/route.ts"
     },
     {
