@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-062 — 매집 일봉 이력 캐시
+
+- 원인: 종목마다 원본 유효 일봉 인덱스를 반복 조회해 운영 스캔의 읽기 비용이 커졌다.
+- 변경: 공식 활성 보통주의 120봉을 캐시하고 원본 변경 시 무효화한다. 과거 기준일과 캐시 미적중은 원본을 조회한다.
+- 재발 감지: PostgreSQL 통합 테스트에서 캐시·원본 결과와 원본 실행 반복 수를 비교한다. 유효봉과 종목 적격 조건의 SQL 일치도 검사한다.
+- 남은 위험: 초기화 및 저장 비용이 추가된다. 운영 적중률과 응답시간은 배포 후 측정한다.
+- 공식 근거: [PostgreSQL 트리거](https://www.postgresql.org/docs/current/sql-createtrigger.html), [트랜잭션 제어](https://www.postgresql.org/docs/current/plpgsql-transactions.html), [Flyway 스크립트 설정](https://documentation.red-gate.com/flyway/reference/script-configuration).
+
 ## CI-2026-12-15-061 — 매집 연속 갱신시각 파싱 재사용
 
 - 원인: 동일 갱신시각도 봉마다 반복 파싱했다.

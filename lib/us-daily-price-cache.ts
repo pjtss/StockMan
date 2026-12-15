@@ -6,6 +6,7 @@ import { fetchUsDailyPrice, type UsDailyPriceResponse } from "@/lib/kis-us-daily
 import { loadRemoteDailyCandlesBulk } from "@/lib/remote-daily-candle-cache";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { refreshRecentDailyCandleCache } from "@/lib/recent-daily-candle-cache";
+import { refreshAccumulationHistoryCache } from "@/lib/accumulation-history-cache";
 import { isValidCompactCalendarDate } from "./calendar-date-quality.mjs";
 
 const memoryCache = new Map<string, { expiresAt: number; candles: UsDailyCandle[] }>();
@@ -230,6 +231,7 @@ export async function saveUsDailyCandles(market: string, code: string, candles: 
        ORDER BY c.candle_date DESC, c.fetched_at DESC LIMIT 1
       ON CONFLICT (market, code) DO UPDATE SET candle_date=excluded.candle_date, open=excluded.open, high=excluded.high, low=excluded.low, close=excluded.close, volume=excluded.volume, fetched_at=excluded.fetched_at`);
       await refreshRecentDailyCandleCache((statement) => tx.execute(statement), "US", market, code);
+      await refreshAccumulationHistoryCache((statement) => tx.execute(statement), "US", market, code);
     }
     return savedRows.length;
   });

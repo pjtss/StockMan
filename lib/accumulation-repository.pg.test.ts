@@ -10,6 +10,7 @@ const db = new PGlite();
 const flags = ["is_etp", "is_warrant", "is_preferred", "is_suspended", "is_etf", "is_derivative", "is_dr", "is_leveraged", "is_inverse"];
 
 beforeAll(async () => {
+  await db.exec("CREATE TABLE accumulation_daily_history_cache(region text,market text,code text,valid boolean,latest_date text,candles json,PRIMARY KEY(region,market,code))");
   await db.exec("CREATE TABLE instrument_fundamental_snapshots (market text,code text,market_cap numeric,listed_shares numeric,observed_at timestamptz,fetched_at timestamptz,currency text,UNIQUE(market,code))");
   for (const [prefix, market] of [["kr", "KOSPI"], ["us", "NAS"]]) {
     await db.exec(`

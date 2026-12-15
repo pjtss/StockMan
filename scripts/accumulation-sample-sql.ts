@@ -14,5 +14,5 @@ export function buildAccumulationSampleSql(sql: string, region: AccumulationRegi
         AND c.timeframe='D' AND c.candle_date <= $2 AND ${validDailyCandleSql("c")}
     ) ORDER BY e.market,e.code LIMIT ${size}
   ) `;
-  return sql.replace(start, () => sample + start).replace("c.candles FROM eligible e", "c.candles FROM sampled e");
+  return sql.replace(source, "FROM sampled e").replace(start, () => sample + start);
 }

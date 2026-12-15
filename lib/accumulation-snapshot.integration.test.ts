@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -37,6 +38,12 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
           FROM generate_series(1,205) i CROSS JOIN generate_series(0,119) d;
       `);
     }
+    await pool.query(readFileSync("db/migration/V199__accumulation_daily_history_cache.sql", "utf8"));
+    const backfill = readFileSync("db/migration/V200__backfill_accumulation_daily_history.sql", "utf8");
+    const [definition] = backfill.split("\nCALL backfill_accumulation_daily_history();");
+    await pool.query(definition);
+    await pool.query("CALL backfill_accumulation_daily_history()");
+    await pool.query("DROP PROCEDURE backfill_accumulation_daily_history()");
   }, 60000);
 
   afterAll(async () => {
@@ -57,6 +64,67 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
       a.market.localeCompare(b.market) || a.code.localeCompare(b.code);
     // Partition order differs from the full query's order.
     expect(batched.sort(byKey)).toEqual(groupAccumulationRows(full.rows).sort(byKey));
+  }, 60000);
+
+  it.each(["KR", "US"] as const)("invalidates changed history and falls back to source for %s", async region => {
+    const prefix = region.toLowerCase(), market = region === "KR" ? "KOSPI" : "NAS";
+    const markets = [market], sql = buildAccumulationSql(region);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const hit = await client.query("SELECT valid, json_array_length(candles) AS n FROM accumulation_daily_history_cache WHERE region=$1 AND market=$2 AND code='0001'", [region, market]);
+      expect(hit.rows).toEqual([{ valid: true, n: 120 }]);
+      await client.query("UPDATE " + prefix + "_instrument_universe_candles SET close=2.5 WHERE market=$1 AND code='0001' AND candle_date='20261214'", [market]);
+      const dirty = await client.query("SELECT valid FROM accumulation_daily_history_cache WHERE region=$1 AND market=$2 AND code='0001'", [region, market]);
+      expect(dirty.rows[0].valid).toBe(false);
+      const source = await client.query(sql, [markets, "20261215", 120]);
+      await client.query("INSERT INTO accumulation_daily_history_cache(region,market,code,valid,latest_date,candles) SELECT $1,$2,'0001',true,h.latest_date,h.candles FROM accumulation_daily_history($1,$2,'0001') h ON CONFLICT(region,market,code) DO UPDATE SET valid=true,latest_date=EXCLUDED.latest_date,candles=EXCLUDED.candles", [region, market]);
+      const rebuilt = await client.query(sql, [markets, "20261215", 120]);
+      expect(rebuilt.rows).toEqual(source.rows);
+      if (region === "KR") await client.query("UPDATE instrument_fundamental_snapshots SET fetched_at=$1 WHERE market=$2 AND code=$3", ["2026-12-10T12:00:00Z", market, "0001"]);
+      const oldCutoff = await client.query(sql, [markets, "20261210", 120]);
+      expect(oldCutoff.rows[0].candles.at(-1)[0]).toBe("20261210");
+    } finally { await client.query("ROLLBACK"); client.release(); }
+  }, 60000);
+
+  it.each(["KR", "US"] as const)("matches uncached history and skips source scans on hits for %s", async region => {
+    const market = region === "KR" ? "KOSPI" : "NAS";
+    const sql = buildAccumulationSql(region);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const args = [[market], "20261215", 120];
+      const cached = await client.query(sql, args);
+      const explain = async () => (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + sql, args)).rows[0]["QUERY PLAN"][0];
+      const cachedPlan = await explain();
+      const sourceLoops = (plan: any): number =>
+        (plan["Relation Name"] === region.toLowerCase() + "_instrument_universe_candles" ? plan["Actual Loops"] : 0)
+        + (plan.Plans ?? []).reduce((sum: number, child: any) => sum + sourceLoops(child), 0);
+      expect(sourceLoops(cachedPlan.Plan)).toBe(0);
+      await client.query("UPDATE accumulation_daily_history_cache SET valid=false WHERE region=$1", [region]);
+      const source = await client.query(sql, args);
+      const sourcePlan = await explain();
+      expect(sourceLoops(sourcePlan.Plan)).toBeGreaterThan(0);
+      expect(cached.rows).toEqual(source.rows);
+      console.info(JSON.stringify({ region, cachedMs: cachedPlan["Execution Time"], sourceMs: sourcePlan["Execution Time"], sourceLoops: sourceLoops(sourcePlan.Plan) }));
+      const short = await client.query(sql, [[market], "20261215", 10]);
+      expect(short.rows[0].candles).toHaveLength(10);
+    } finally { await client.query("ROLLBACK"); client.release(); }
+  }, 60000);
+
+  it.each(["KR", "US"] as const)("invalidates inserts and deletes without caching non-common stocks for %s", async region => {
+    const prefix = region.toLowerCase(), market = region === "KR" ? "KOSPI" : "NAS";
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("DELETE FROM " + prefix + "_instrument_universe_candles WHERE market=$1 AND code='0002' AND candle_date='20261214'", [market]);
+      await client.query("INSERT INTO " + prefix + "_instrument_universe_candles(market,code,timeframe,candle_date,open,high,low,close,volume) VALUES ($1,'0003','D','20261215',2,3,1,2,100),($1,'ETF','D','20261215',2,3,1,2,100)", [market]);
+      const entries = await client.query("SELECT code,valid FROM accumulation_daily_history_cache WHERE region=$1 AND market=$2 AND code IN ('0002','0003','ETF') ORDER BY code", [region, market]);
+      expect(entries.rows).toEqual([{ code: "0002", valid: false }, { code: "0003", valid: false }]);
+      const rows = await client.query(buildAccumulationSql(region), [[market], "20261215", 120]);
+      expect(rows.rows.find(row => row.code === "0003").candles.at(-1)[0]).toBe("20261215");
+      expect(rows.rows.find(row => row.code === "0002").candles.at(-1)[0]).toBe("20261213");
+    } finally { await client.query("ROLLBACK"); client.release(); }
   }, 60000);
 
   it("shares the loader snapshot even when another connection commits", async () => {

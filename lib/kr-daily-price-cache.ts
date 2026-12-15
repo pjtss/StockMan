@@ -6,6 +6,7 @@ import { fetchKrDailyPrice } from "@/lib/kis-kr-daily-price";
 import { loadRemoteDailyCandlesBulk } from "@/lib/remote-daily-candle-cache";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { refreshRecentDailyCandleCache } from "@/lib/recent-daily-candle-cache";
+import { refreshAccumulationHistoryCache } from "@/lib/accumulation-history-cache";
 import { isValidCompactCalendarDate } from "./calendar-date-quality.mjs";
 
 export type CandleTimeframe = "D" | "W" | "M";
@@ -175,6 +176,7 @@ export async function saveKrDailyCandles(market: string, code: string, candles: 
               AND existing.candle_date > ${latest.date}
           )`);
       await refreshRecentDailyCandleCache((statement) => tx.execute(statement), "KR", market, code);
+      await refreshAccumulationHistoryCache((statement) => tx.execute(statement), "KR", market, code);
     }
     return savedRows.length;
   });
