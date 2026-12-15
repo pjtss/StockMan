@@ -10,6 +10,10 @@ on:
         description: Run bounded host journal diagnostics
         type: boolean
         default: false
+      accumulation_probe:
+        description: Run bounded read-only accumulation query plans
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-oci
@@ -22,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -166,6 +172,27 @@ jobs:
         run: |
           ssh -i ~/.ssh/oci_key -o ServerAliveInterval=30 -o ServerAliveCountMax=15 "ubuntu@${{ secrets.OCI_HOST }}" \
             "sudo -n install -m 0755 '/tmp/stockman-activate-${{ github.sha }}' /usr/local/sbin/stockman-activate && sudo -n /usr/local/sbin/stockman-activate '$OCI_DEPLOY_PATH' '/tmp/stockman-oci-${{ github.sha }}.tar.gz'"
+
+      - name: Diagnose accumulation query plans
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.accumulation_probe == true)
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == push ]] && git diff --quiet HEAD^ HEAD -- scripts/accumulation-db-probe.mjs scripts/prepare-accumulation-db-probe.ts; then
+            echo "Accumulation probe unchanged; skipping"
+            exit 0
+          fi
+          ./node_modules/.bin/tsx scripts/prepare-accumulation-db-probe.ts > "$RUNNER_TEMP/accumulation-payload.json"
+          host="ubuntu@${{ secrets.OCI_HOST }}"
+          remote=$(ssh -i ~/.ssh/oci_key "$host" 'mktemp -d /tmp/stockman-plan.XXXXXXXX')
+          [[ "$remote" =~ ^/tmp/stockman-plan\.[A-Za-z0-9]+$ ]] || exit 1
+          cleanup() { ssh -i ~/.ssh/oci_key "$host" "rm -f '$remote/probe.mjs' '$remote/payload.json'; rmdir '$remote'" || true; }
+          trap cleanup EXIT
+          scp -i ~/.ssh/oci_key scripts/accumulation-db-probe.mjs "$host:$remote/probe.mjs"
+          scp -i ~/.ssh/oci_key "$RUNNER_TEMP/accumulation-payload.json" "$host:$remote/payload.json"
+          ssh -i ~/.ssh/oci_key -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "$host" \
+            "cd /opt/stockman/current && sudo -n /usr/bin/node --input-type=module - '$remote/payload.json' < '$remote/probe.mjs'"
 
       - name: Diagnose journal read latency
         if: github.event_name == 'workflow_dispatch' && inputs.journal_probe == true

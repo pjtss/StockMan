@@ -59,10 +59,10 @@ export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationIn
   }));
 }
 
-/** One SELECT snapshot, no fetch providers or writes. Values remain parameterized. */
-export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
+/** Shared with the read-only production plan probe. */
+export function buildAccumulationSql(region: AccumulationRegion): string {
   const config = tables[region];
-  const sql = "WITH eligible AS (SELECT u.market,u.code,u.name,f.market_cap,f.listed_shares,f.observed_at AS fundamental_observed_at,f.fetched_at AS fundamental_updated_at "
+  return "WITH eligible AS (SELECT u.market,u.code,u.name,f.market_cap,f.listed_shares,f.observed_at AS fundamental_observed_at,f.fetched_at AS fundamental_updated_at "
     + "FROM " + config.universe + " u "
     + "LEFT JOIN LATERAL (SELECT market_cap,listed_shares,observed_at,fetched_at,currency FROM instrument_fundamental_snapshots f "
     + "WHERE f.market=u.market AND f.code=u.code AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
@@ -76,6 +76,12 @@ export async function loadAccumulationInstruments(region: AccumulationRegion, as
     + "WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
     + " ORDER BY c.candle_date DESC LIMIT $3) x) c ON true "
     + "ORDER BY e.market,e.code";
+}
+
+/** One SELECT snapshot, no fetch providers or writes. Values remain parameterized. */
+export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
+  const config = tables[region];
+  const sql = buildAccumulationSql(region);
   const client = await acquireAccumulationClient(getPool());
   let destroy = false;
   try {
