@@ -2,17 +2,38 @@ import { describe, expect, it, vi } from "vitest";
 import { getTableName } from "drizzle-orm";
 import { usCommonStockUniverse } from "./schema";
 import { SEC_SMALLCAP_MAX_USD, loadSecSmallcapTickerTargets } from "./sec-smallcap-universe";
-const state = vi.hoisted(() => ({ condition: null as unknown }));
+const state = vi.hoisted(() => ({
+  condition: null as unknown,
+  rows: [] as Array<{ ticker: string; marketCap: number }>,
+  master: vi.fn(),
+}));
+
+vi.mock("./sec-company-ticker", () => ({ loadSecCompanyTickerMaster: state.master }));
 
 vi.mock("./db", () => ({ getDb: () => ({
   select: () => ({
     from: () => ({
-      innerJoin: () => ({ where: async (condition: unknown) => { state.condition = condition; return []; } }),
+      innerJoin: () => ({ where: async (condition: unknown) => { state.condition = condition; return state.rows; } }),
     }),
   }),
 }) }));
 
 describe("SEC small-cap universe policy", () => {
+  it("indexes the official master once and preserves matching exchange rows in order", async () => {
+    state.rows = [{ ticker: " abc ", marketCap: 10 }, { ticker: "XYZ", marketCap: 0 }, { ticker: "DEF", marketCap: 20 }];
+    state.master.mockResolvedValue([
+      { ticker: "DEF", cik: "2", exchange: "NYSE", name: "D" },
+      { ticker: "ABC", cik: "1", exchange: "Nasdaq", name: "A" },
+      { ticker: "ABC", cik: "1", exchange: "AMEX", name: "A" },
+      { ticker: "ABC", cik: "1", exchange: "OTC", name: "A" },
+      { ticker: "XYZ", cik: "3", exchange: "NYSE", name: "X" },
+    ]);
+    try {
+      const targets = await loadSecSmallcapTickerTargets();
+      expect(targets.map(row => [row.requestedTicker, row.exchange])).toEqual([[" ABC ", "Nasdaq"], [" ABC ", "AMEX"], ["DEF", "NYSE"]]);
+      expect(state.master).toHaveBeenCalledTimes(1);
+    } finally { state.rows = []; state.master.mockReset(); }
+  });
   it("uses the 100 million USD inclusive ceiling", () => {
     expect(SEC_SMALLCAP_MAX_USD).toBe(100_000_000);
   });

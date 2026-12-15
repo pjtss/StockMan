@@ -1,7 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractSecCik, selectPreferredSecCompanyTicker, type SecTickerRow } from "./sec-company-ticker";
 
 const row = (ticker: string, name = "Example Corp."): SecTickerRow => ({ cik: "0000000001", name, ticker, exchange: "NASDAQ" });
+
+afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+
+it("bounds the official master request and retries after failure", async () => {
+  const fetchMock = vi.fn()
+    .mockRejectedValueOnce(new Error("timeout"))
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ fields: ["cik", "name", "ticker", "exchange"], data: [[1, "Example", "ABC", "Nasdaq"]] }) });
+  vi.stubGlobal("fetch", fetchMock);
+  const { loadSecCompanyTickerMaster } = await import("./sec-company-ticker");
+  await expect(loadSecCompanyTickerMaster()).rejects.toThrow("timeout");
+  await expect(loadSecCompanyTickerMaster()).resolves.toMatchObject([{ ticker: "ABC", cik: "0000000001" }]);
+  expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
 
 describe("SEC company ticker selection", () => {
   it("extracts the zero-padded CIK from an RSS title", () => {

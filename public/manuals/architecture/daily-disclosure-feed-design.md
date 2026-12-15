@@ -288,6 +288,8 @@ type DailyDisclosureItem = {
 
 SEC Submissions와 DART는 `stockman-disclosure.timer`가 매시간 독립 실행한다. 긴 일봉 갱신을 기다리지 않으며 공유 cron에서는 해당 경로를 호출하지 않는다. 배포 시 타이머를 설치·시작하고 기존 작업과 함께 중지한다. 실행 결과는 `stockman-disclosure.service` 및 자동화 이력에서 확인한다.
 
+SEC 소형주 후보는 공식 SEC 마스터를 티커별로 한 번 인덱싱한다. 마스터 요청은 15초로 제한하고 사전 조회 실패도 `sec-realtime` 실행 이력에 남긴다.
+
 전용 서비스는 공유 cron의 `cron-response-classifier.sh`를 함께 패키징해야 한다. OCI 압축 검사와 활성화 사전 검사가 누락을 차단한다.
 
 공개 상태가 계속 미확인이면 OCI 진단의 `disclosure-systemd` 항목에서 타이머 활성 상태와 서비스 종료 코드·실행 시각을 확인한다. 진단은 고정된 systemd 속성만 읽으며 환경변수나 journal 본문을 출력하지 않는다.

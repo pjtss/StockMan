@@ -81,6 +81,15 @@ describe("POST /api/cron/sec-edgar RSS candidate coverage", () => {
     mocks.isSchemaError.mockReturnValue(false);
   });
 
+  it("records a failed small-cap preflight before returning an error", async () => {
+    mocks.resolveSecEdgarRuntimeConfig.mockReturnValue(runtime({ smallcapUniverse: true }));
+    mocks.loadSecSmallcapTickerTargets.mockRejectedValueOnce(new Error("master unavailable"));
+    const response = await POST(new Request("https://stockman.example/api/cron/sec-edgar", { method: "POST" }));
+    expect(response.status).toBe(500);
+    expect(mocks.withAutomationRun).toHaveBeenCalledWith("sec-realtime", expect.any(Function));
+    expect(mocks.syncSecCompany).not.toHaveBeenCalled();
+  });
+
   it("preserves successful submission coverage when later processing fails", async () => {
     mocks.resolveSecEdgarRuntimeConfig.mockReturnValue(runtime({ ciks: [CIK_A], syncXbrl: true }));
     mocks.syncSecCompanyFacts.mockRejectedValueOnce(new Error("facts failed"));
