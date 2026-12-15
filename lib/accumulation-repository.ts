@@ -175,13 +175,13 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
     + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
     + "(h.market IS NOT NULL) AS cache_hit, (h.market IS NOT NULL AND h.packed_candles IS NOT NULL) AS packed_cache_hit, "
-    + "CASE WHEN h.market IS NOT NULL THEN COALESCE(h.packed_candles,h.candles) ELSE c.candles END AS candles FROM eligible e "
+    + "CASE WHEN h.market IS NOT NULL THEN COALESCE(h.packed_candles,h.candles) ELSE "
+    + "(SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) "
+    + "FROM (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM " + config.candles + " c "
+    + "WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
+    + " ORDER BY c.candle_date DESC LIMIT $3) x) END AS candles FROM eligible e "
     + "LEFT JOIN accumulation_daily_history_cache h ON h.region='" + region + "' AND h.market=e.market AND h.code=e.code "
     + "AND $3 = 120 AND h.valid AND (h.latest_date IS NULL OR h.latest_date <= $2) "
-    + "LEFT JOIN LATERAL (SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles "
-    + "FROM (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM " + config.candles + " c "
-    + "WHERE h.market IS NULL AND c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
-    + " ORDER BY c.candle_date DESC LIMIT $3) x) c ON true "
     + "ORDER BY e.market,e.code";
 }
 
@@ -210,7 +210,7 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
     let response;
     try {
       response = await client.query<AccumulationDriverRow>({
-        name: `accumulation-scan-${region.toLowerCase()}-partition-v6`,
+        name: `accumulation-scan-${region.toLowerCase()}-partition-v7`,
         text: buildPartitionedAccumulationSql(region),
         values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
       });
