@@ -1,0 +1,23 @@
+name: Recover Stockman from snapshot refresh load
+on:
+  push:
+    branches: [codex/stop-accumulation-refresh-20261215]
+    paths: [.github/workflows/stop-accumulation-refresh.yml]
+permissions: {}
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Stop snapshot refresh and restart application
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$OCI_SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/oci_key
+          ssh-keyscan -T 10 -H "$OCI_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/oci_key -o BatchMode=yes -o ConnectTimeout=15 "ubuntu@$OCI_HOST" \
+            'sudo -n systemctl disable --now stockman-accumulation-snapshot.timer; sudo -n systemctl stop stockman-accumulation-snapshot.service; sudo -n systemctl restart stockman.service; systemctl is-active --quiet stockman.service'
