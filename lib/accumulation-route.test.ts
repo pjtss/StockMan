@@ -5,9 +5,22 @@ import { GET as kr } from "../app/api/scan/kr-accumulation/route";
 import { GET as us } from "../app/api/scan/us-accumulation/route";
 import { evaluateAccumulationScan } from "./accumulation-scan";
 import { accumulationInstrument, accumulationAsOf } from "./accumulation-test-fixtures";
+import { createAccumulationLoadMetrics } from "./accumulation-load-metrics";
 const run = vi.mocked(runAccumulationScreener);
 beforeEach(() => { run.mockReset(); });
 describe("both accumulation APIs", () => {
+  it("exposes aggregate source timings without SQL or identifiers", async () => {
+    let clock = 0;
+    const metrics = createAccumulationLoadMetrics(() => clock);
+    const start = metrics.start();
+    clock = 12;
+    metrics.finish("query", start);
+    const report = evaluateAccumulationScan("US", [], { asOf: accumulationAsOf });
+    run.mockResolvedValue({ ...report, timings: { loadMs: 12, evaluateMs: 1, totalMs: 13, sourceLoad: metrics.snapshot() } });
+    const response = await us(new Request("http://localhost/"));
+    expect(response.headers.get("server-timing")).toContain("source-query-sum;dur=12");
+    expect(response.headers.get("server-timing")).toContain("source-pool-sum;dur=0");
+  });
   it.each([["KR", kr], ["US", us]] as const)("returns v2 evidence, full counts and all used-bar metadata for %s", async (region, handler) => {
     const report = evaluateAccumulationScan(region, [accumulationInstrument()], { asOf: accumulationAsOf });
     run.mockResolvedValue(report);

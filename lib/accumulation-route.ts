@@ -29,9 +29,10 @@ export async function handleAccumulationRequest(request: Request, region: Accumu
   }
   try {
     const report = await runAccumulationScreener(region, { ...values, limit: Math.min(values.limit ?? 100, 1000) });
-    const { loadMs, evaluateMs, totalMs } = report.timings ?? { loadMs: 0, evaluateMs: 0, totalMs: 0 };
+    const { loadMs, evaluateMs, totalMs, sourceLoad } = report.timings ?? { loadMs: 0, evaluateMs: 0, totalMs: 0, sourceLoad: undefined };
+    const sourceTiming = sourceLoad ? `, source-pool-sum;dur=${sourceLoad.poolWait.totalMs}, source-query-sum;dur=${sourceLoad.query.totalMs}, source-map-sum;dur=${sourceLoad.mapping.totalMs}, source-gate-sum;dur=${sourceLoad.snapshotGate.totalMs + sourceLoad.partitionGate.totalMs}` : "";
     return NextResponse.json(report, { headers: {
-      "server-timing": `db-load;dur=${loadMs}, evaluate;dur=${evaluateMs}, total;dur=${totalMs}`,
+      "server-timing": `db-load;dur=${loadMs}, evaluate;dur=${evaluateMs}, total;dur=${totalMs}` + sourceTiming,
       "x-scan-load-ms": String(loadMs),
       "x-scan-evaluate-ms": String(evaluateMs),
       "x-scan-total-ms": String(totalMs),

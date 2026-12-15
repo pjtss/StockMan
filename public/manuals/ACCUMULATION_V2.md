@@ -120,3 +120,7 @@ V201은 기존 원본 캐시를 유지하면서 밀리초 시각을 담은 별�
 매집 조회는 완료된 파티션을 즉시 매핑한다. 결과 캐시는 최대 32개, 전체 봉 메타데이터 240,000개, TTL 15초로 제한한다. 만료 시 타이머로 참조를 해제한다. 캐시에서 제외된 보고서는 다음 요청에서 다시 평가한다.
 
 합성 메모리는 node --expose-gc --import tsx scripts/benchmark-accumulation-partitions.ts 및 scripts/benchmark-accumulation-report-cache.ts로 비교한다. 각각 --incremental, --bounded 옵션을 사용한다. 강제 GC 측정은 운영 지연을 나타내지 않는다.
+
+5초 이상 또는 실패한 로드는 [AccumulationLoad] 집계 로그를 남긴다. 게이트 대기, 연결 획득, 쿼리 왕복(전송·디코딩 포함), 매핑을 구분한다. 병렬 단계의 합계는 전체 경과시간과 다르며 종목·SQL·오류 원문은 기록하지 않는다.
+
+응답의 Server-Timing은 source-pool-sum, source-query-sum, source-map-sum, source-gate-sum으로 원본 로드 단계의 합계를 제공한다. 캐시 적중 시 원본 로드의 계측값이며 보고서 생성 시점의 소요시간은 db-load·evaluate·total로 확인한다. 보고서 캐시 적중 시 이 값도 기존 생성 시점의 값이다.

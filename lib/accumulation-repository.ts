@@ -5,6 +5,12 @@ import type { AccumulationInstrument } from "./accumulation-scan";
 import { validDailyCandleSql } from "./candle-sql-quality";
 import { commonStockEligibilitySql } from "./instrument-eligibility";
 import type { Pool, PoolClient } from "pg";
+import { createAccumulationLoadMetrics, type AccumulationLoadMetrics, type AccumulationLoadSnapshot } from "./accumulation-load-metrics";
+
+const sourceLoadTimings = new WeakMap<AccumulationInstrument[], AccumulationLoadSnapshot>();
+export function getAccumulationSourceLoadTimings(instruments: AccumulationInstrument[]) {
+  return sourceLoadTimings.get(instruments);
+}
 
 const ACQUIRE_TIMEOUT_MS = 5_000;
 const QUERY_TIMEOUT_MS = 30_000;
@@ -184,9 +190,12 @@ export function buildPartitionedAccumulationSql(region: AccumulationRegion): str
   return sql.replace(anchor, anchor + " AND ((hashtext(u.market || ':' || u.code)::bigint & 2147483647) % $4::bigint) = $5::bigint");
 }
 
-async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number, deadline: number) {
+async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number, deadline: number, metrics: AccumulationLoadMetrics) {
   const config = tables[region];
-  const client = await acquireAccumulationClient(getPool(), Math.min(ACQUIRE_TIMEOUT_MS, remainingMs(deadline)));
+  const waitStarted = metrics.start();
+  let client: PoolClient;
+  try { client = await acquireAccumulationClient(getPool(), Math.min(ACQUIRE_TIMEOUT_MS, remainingMs(deadline))); }
+  finally { metrics.finish("poolWait", waitStarted); }
   let destroy = false;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -194,11 +203,15 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
     if (!/^[0-9A-F]+-[0-9A-F]+-[0-9]+$/i.test(snapshot)) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
     await client.query("SET TRANSACTION SNAPSHOT '" + snapshot + "'");
     await client.query(`SET LOCAL statement_timeout = '${Math.min(QUERY_TIMEOUT_MS, remainingMs(deadline))}ms'`);
-    const response = await client.query<AccumulationDriverRow>({
-      name: `accumulation-scan-${region.toLowerCase()}-partition-v6`,
-      text: buildPartitionedAccumulationSql(region),
-      values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
-    });
+    const queryStarted = metrics.start();
+    let response;
+    try {
+      response = await client.query<AccumulationDriverRow>({
+        name: `accumulation-scan-${region.toLowerCase()}-partition-v6`,
+        text: buildPartitionedAccumulationSql(region),
+        values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
+      });
+    } finally { metrics.finish("query", queryStarted); }
     await client.query("COMMIT");
     return response.rows;
   } catch (error) {
@@ -210,12 +223,34 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
 /** Read all partitions from one exported snapshot, without provider calls or writes. */
 export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
   const deadline = Date.now() + SCAN_TIMEOUT_MS;
-  return withSnapshotSlot(() => loadSnapshot(region, asOf, deadline), deadline);
+  const metrics = createAccumulationLoadMetrics();
+  let failed = true;
+  let admitted = false;
+  const gateStarted = metrics.start();
+  try {
+    const result = await withSnapshotSlot(() => {
+      admitted = true;
+      metrics.finish("snapshotGate", gateStarted);
+      return loadSnapshot(region, asOf, deadline, metrics);
+    }, deadline);
+    sourceLoadTimings.set(result, metrics.snapshot());
+    failed = false;
+    return result;
+  } finally {
+    if (!admitted) metrics.finish("snapshotGate", gateStarted);
+    const timing = metrics.snapshot();
+    if (process.env.NODE_ENV !== "test" && (failed || timing.elapsedMs >= 5000)) {
+      console.info("[AccumulationLoad]", JSON.stringify({ region, failed, ...timing }));
+    }
+  }
 }
 
-async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: number): Promise<AccumulationInstrument[]> {
+async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: number, metrics: AccumulationLoadMetrics): Promise<AccumulationInstrument[]> {
   const cutoff = cacheDateCutoff(region, asOf);
-  const client = await acquireAccumulationClient(getPool(), Math.min(ACQUIRE_TIMEOUT_MS, remainingMs(deadline)));
+  const waitStarted = metrics.start();
+  let client: PoolClient;
+  try { client = await acquireAccumulationClient(getPool(), Math.min(ACQUIRE_TIMEOUT_MS, remainingMs(deadline))); }
+  finally { metrics.finish("poolWait", waitStarted); }
   let destroy = false;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -229,15 +264,23 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
       while (!failed) {
         const index = next++;
         if (index >= ACCUMULATION_PARTITIONS) return;
+        const gateStarted = metrics.start();
+        let admitted = false;
         try {
-          const rows = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index, deadline), deadline);
+          const rows = await withPartitionSlot(() => {
+            admitted = true;
+            metrics.finish("partitionGate", gateStarted);
+            return loadPartition(region, cutoff, snapshot, index, deadline, metrics);
+          }, deadline);
           // Release each raw driver result after mapping instead of retaining all
           // partitions alongside the final instrument objects.
-          partitions[index] = groupAccumulationRows(rows, { deferPackedTimestamps: true });
+          const mappingStarted = metrics.start();
+          try { partitions[index] = groupAccumulationRows(rows, { deferPackedTimestamps: true }); }
+          finally { metrics.finish("mapping", mappingStarted); }
         } catch (error) {
           failed = true;
           throw error;
-        }
+        } finally { if (!admitted) metrics.finish("partitionGate", gateStarted); }
       }
     };
     // Keep the exporter alive until all active workers have finished or rolled back.

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("./accumulation-repository", () => ({ loadAccumulationInstruments: vi.fn() }));
+vi.mock("./accumulation-repository", () => ({ loadAccumulationInstruments: vi.fn(), getAccumulationSourceLoadTimings: vi.fn() }));
 import { loadAccumulationInstruments } from "./accumulation-repository";
 import { runAccumulationScreener } from "./accumulation-screener";
 import { accumulationInstrument, accumulationAsOf } from "./accumulation-test-fixtures";

@@ -1,10 +1,11 @@
-import { loadAccumulationInstruments } from "./accumulation-repository";
+import { getAccumulationSourceLoadTimings, loadAccumulationInstruments } from "./accumulation-repository";
+import type { AccumulationLoadSnapshot } from "./accumulation-load-metrics";
 import { createAccumulationLoadCache } from "./accumulation-load-cache";
 import { createAccumulationReportCache } from "./accumulation-report-cache";
 import { evaluateAccumulationScan, normalizeAccumulationOptions, type AccumulationOptions } from "./accumulation-scan";
 import type { AccumulationRegion } from "./accumulation-session";
 
-type AccumulationRun = ReturnType<typeof evaluateAccumulationScan> & { timings: { loadMs: number; evaluateMs: number; totalMs: number } };
+type AccumulationRun = ReturnType<typeof evaluateAccumulationScan> & { timings: { loadMs: number; evaluateMs: number; totalMs: number; sourceLoad?: AccumulationLoadSnapshot } };
 const activeScans = new Map<string, Promise<AccumulationRun>>();
 const loadSharedInstruments = createAccumulationLoadCache(loadAccumulationInstruments, process.env.NODE_ENV === "test" ? 0 : 15_000);
 
@@ -35,9 +36,10 @@ export async function runAccumulationScreener(region: AccumulationRegion, option
   const work = (async () => {
     const instruments = await loadSharedInstruments(region, settings.asOf);
     const loaded = performance.now();
+    const sourceLoad = getAccumulationSourceLoadTimings(instruments);
     const report = evaluateAccumulationScan(region, instruments, settings);
     const finished = performance.now();
-    return { ...report, timings: { loadMs: Math.round(loaded - started), evaluateMs: Math.round(finished - loaded), totalMs: Math.round(finished - started) } };
+    return { ...report, timings: { loadMs: Math.round(loaded - started), evaluateMs: Math.round(finished - loaded), totalMs: Math.round(finished - started), ...(sourceLoad ? { sourceLoad } : {}) } };
   })();
   activeScans.set(key, work);
   try {
