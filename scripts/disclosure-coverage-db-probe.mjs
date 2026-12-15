@@ -21,6 +21,16 @@ try {
       emit({ name: "disclosure-systemd", unit, properties });
     } catch (error) { emit({ name: "disclosure-systemd", unit, code: safeCode(error) }); }
   }
+  try {
+    const journal = execFileSync("/usr/bin/journalctl", ["--unit=stockman-disclosure.service", "--no-pager", "--output=cat", "--lines=30"],
+      { encoding: "utf8", timeout: 3000, maxBuffer: 131072 });
+    const outcomes = [...journal.matchAll(/\[Cron\] (sync-filings|sec-edgar) (success|failed|skipped)(?:-with-deferred)?/g)]
+      .map(match => ({ endpoint: match[1], outcome: match[2] }));
+    const httpStatuses = [...journal.matchAll(/(?:returned error: |HTTP\/\S+"?\s+)([45]\d\d)\b/g)].map(match => Number(match[1]));
+    const categories = ["unbound variable", "No such file or directory", "Permission denied", "command not found"]
+      .filter(value => journal.includes(value));
+    emit({ name: "disclosure-journal-summary", outcomes: outcomes.slice(-8), httpStatuses: httpStatuses.slice(-8), categories });
+  } catch (error) { emit({ name: "disclosure-journal-summary", code: safeCode(error) }); }
   const { DATABASE_URL } = parseEnv(readFileSync("/etc/stockman/stockman.env", "utf8"));
   if (!DATABASE_URL) throw new Error("configuration required");
   const uid = Number(execFileSync("/usr/bin/id", ["-u", "stockman"], { encoding: "utf8" }).trim());
