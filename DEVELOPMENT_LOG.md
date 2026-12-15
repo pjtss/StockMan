@@ -1,3 +1,30 @@
+## [2026-12-16] SEC 공시 접수일 조회 인덱스
+
+### 목표
+- SEC 공시 날짜별 count와 정렬 조회의 전체 테이블 스캔 가능성을 줄인다.
+
+### 반영
+- 기존 인덱스는 CIK 또는 form이 선두여서 filing_date 단독 조건에 적합하지 않다.
+- V207은 filing_date, accession 인덱스를 동시 생성한다. OCI 사전 검사와 실패 인덱스 복구 허용 목록, 패키지 검증에 연결한다.
+- 스키마·배포 설정·회귀 테스트를 갱신했다. [PostgreSQL 인덱스 문서](https://www.postgresql.org/docs/current/sql-createindex.html)를 참고했다.
+
+### 검증
+- npm exec vitest -- run lib/sec-disclosure-filing-index.test.ts 에서 50,000행 PGlite의 인덱스 사용과 결과 일치를 확인했다.
+- node scripts/test-oci-activation-preflight.mjs 통과. 동시 생성과 실패 복구는 운영 PostgreSQL에서 확인한다.
+- 운영 SEC 빈 조회는 변경 전 12~16초였다. 인덱스가 전체 지연의 원인인지는 미확인이다.
+- 보안 검수에서 권한·비밀정보 변경이 없음을 확인했다. 인덱스 생성에 디스크·IO와 대기 비용이 추가된다.
+
+### 다음 개선
+- 배포 후 인덱스 상태와 응답시간을 확인한다. 지연이 지속되면 단계별 SQL 시간을 조사한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-080
+- 성과 판정: PARTIAL
+- 근거: 합성 실행계획에서 날짜 인덱스를 사용한다. 운영 효과는 미확인이다.
+
+### 커밋·푸시·배포
+- 미실행
+
 ## [2026-12-16] 공시 배치 절감 PostgreSQL 검증
 
 ### 목표

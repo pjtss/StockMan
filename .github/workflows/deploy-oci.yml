@@ -167,6 +167,8 @@ jobs:
           tar -tzf stockman-oci.tar.gz | grep -Fx './db/migration/V169__rss_article_retention_indexes.sql.conf'
           tar -tzf stockman-oci.tar.gz | grep -Fx './db/migration/V170__sec_materializer_recent_index.sql'
           tar -tzf stockman-oci.tar.gz | grep -Fx './db/migration/V170__sec_materializer_recent_index.sql.conf'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './db/migration/V207__sec_disclosure_filing_date_index.sql'
+          tar -tzf stockman-oci.tar.gz | grep -Fx './db/migration/V207__sec_disclosure_filing_date_index.sql.conf'
 
       - name: Configure SSH
         timeout-minutes: 3
