@@ -3,7 +3,7 @@
   "info": {
     "title": "StockMan Public API",
     "version": "1.0.0",
-    "description": "외부 무인증 GET 데이터 조회 명세입니다. KIS 공개 시세 GET은 내부 신호 snapshot을 기록할 수 있습니다. 관리자·진단·cron·사용자 세션·승인키 발급 API는 제외했습니다. 별도 문서화된 일봉 캐시 갱신 POST는 포함하지 않습니다.",
+    "description": "외부 무인증 조회 및 명시된 작업 API 명세입니다. KIS 공개 시세 GET은 내부 신호 snapshot을 기록할 수 있습니다. 관리자·진단·cron·사용자 세션·승인키 발급 API는 제외했습니다. 일봉 캐시 갱신과 공용 가격 조건 쓰기는 별도 작업으로 표시합니다.",
     "contact": {
       "name": "StockMan API Documentation",
       "url": "/api-reference.md"
@@ -7089,6 +7089,428 @@
         },
         "x-code-path": "app/api/stock/us/top-rising-chart/route.ts",
         "x-access-classification": "public-read-candidate"
+      }
+    },
+    "/api/public/daily-cache/kr/refresh": {
+      "post": {
+        "tags": [
+          "daily-cache"
+        ],
+        "operationId": "POST_api_public_daily_cache_kr_refresh",
+        "summary": "일봉 캐시 갱신 요청",
+        "description": "호출자 인증 없이 갱신을 요청합니다. 시장별 최소 1시간 간격과 분산 잠금 및 운영 설정이 적용됩니다.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "갱신 요청 접수"
+          },
+          "429": {
+            "description": "요청 간격 제한"
+          },
+          "503": {
+            "description": "갱신 사용 불가"
+          }
+        },
+        "x-code-path": "app/api/public/daily-cache/kr/refresh/route.ts",
+        "x-access-classification": "public-action"
+      }
+    },
+    "/api/public/daily-cache/us/refresh": {
+      "post": {
+        "tags": [
+          "daily-cache"
+        ],
+        "operationId": "POST_api_public_daily_cache_us_refresh",
+        "summary": "일봉 캐시 갱신 요청",
+        "description": "호출자 인증 없이 갱신을 요청합니다. 시장별 최소 1시간 간격과 분산 잠금 및 운영 설정이 적용됩니다.",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "갱신 요청 접수"
+          },
+          "429": {
+            "description": "요청 간격 제한"
+          },
+          "503": {
+            "description": "갱신 사용 불가"
+          }
+        },
+        "x-code-path": "app/api/public/daily-cache/us/refresh/route.ts",
+        "x-access-classification": "public-action"
+      }
+    },
+    "/api/public/price-detection/rules/{id}": {
+      "delete": {
+        "tags": [
+          "price-detection"
+        ],
+        "operationId": "DELETE_api_public_price_detection_rules__id_",
+        "summary": "가격 감지 조건 삭제",
+        "description": "호출자 인증 없이 사용합니다. Origin은 요청 URL과 동일해야 합니다. 요청 제한이 적용됩니다. PUT과 PATCH는 동일하게 전체 조건을 입력합니다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "처리 성공"
+          },
+          "400": {
+            "description": "잘못된 입력"
+          },
+          "403": {
+            "description": "Origin 불일치 또는 누락"
+          },
+          "404": {
+            "description": "조건 없음"
+          },
+          "409": {
+            "description": "중복 또는 조건 수 제한"
+          },
+          "413": {
+            "description": "요청 본문 크기 초과"
+          },
+          "422": {
+            "description": "적격 종목 아님"
+          },
+          "429": {
+            "description": "요청 제한 초과"
+          },
+          "503": {
+            "description": "저장소 사용 불가"
+          }
+        },
+        "x-code-path": "app/api/public/price-detection/rules/[id]/route.ts",
+        "x-access-classification": "public-price-rule-write"
+      },
+      "patch": {
+        "tags": [
+          "price-detection"
+        ],
+        "operationId": "PATCH_api_public_price_detection_rules__id_",
+        "summary": "가격 감지 조건 수정",
+        "description": "호출자 인증 없이 사용합니다. Origin은 요청 URL과 동일해야 합니다. 요청 제한이 적용됩니다. PUT과 PATCH는 동일하게 전체 조건을 입력합니다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "market",
+                  "exchange",
+                  "code",
+                  "ruleType",
+                  "threshold"
+                ],
+                "properties": {
+                  "market": {
+                    "type": "string",
+                    "enum": [
+                      "KR",
+                      "US"
+                    ]
+                  },
+                  "exchange": {
+                    "type": "string",
+                    "enum": [
+                      "KOSPI",
+                      "KOSDAQ",
+                      "NAS",
+                      "NYS",
+                      "AMS"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "국내 6자리 코드 또는 미국 ticker."
+                  },
+                  "ruleType": {
+                    "type": "string",
+                    "enum": [
+                      "PRICE_ABOVE",
+                      "PRICE_BELOW",
+                      "CROSS_ABOVE",
+                      "CROSS_BELOW",
+                      "CHANGE_RATE_ABOVE",
+                      "CHANGE_RATE_BELOW"
+                    ]
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "description": "가격은 0 초과 1조 이하, 등락률은 -99.99~10000."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "처리 성공"
+          },
+          "400": {
+            "description": "잘못된 입력"
+          },
+          "403": {
+            "description": "Origin 불일치 또는 누락"
+          },
+          "404": {
+            "description": "조건 없음"
+          },
+          "409": {
+            "description": "중복 또는 조건 수 제한"
+          },
+          "413": {
+            "description": "요청 본문 크기 초과"
+          },
+          "422": {
+            "description": "적격 종목 아님"
+          },
+          "429": {
+            "description": "요청 제한 초과"
+          },
+          "503": {
+            "description": "저장소 사용 불가"
+          }
+        },
+        "x-code-path": "app/api/public/price-detection/rules/[id]/route.ts",
+        "x-access-classification": "public-price-rule-write"
+      },
+      "put": {
+        "tags": [
+          "price-detection"
+        ],
+        "operationId": "PUT_api_public_price_detection_rules__id_",
+        "summary": "가격 감지 조건 수정",
+        "description": "호출자 인증 없이 사용합니다. Origin은 요청 URL과 동일해야 합니다. 요청 제한이 적용됩니다. PUT과 PATCH는 동일하게 전체 조건을 입력합니다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "market",
+                  "exchange",
+                  "code",
+                  "ruleType",
+                  "threshold"
+                ],
+                "properties": {
+                  "market": {
+                    "type": "string",
+                    "enum": [
+                      "KR",
+                      "US"
+                    ]
+                  },
+                  "exchange": {
+                    "type": "string",
+                    "enum": [
+                      "KOSPI",
+                      "KOSDAQ",
+                      "NAS",
+                      "NYS",
+                      "AMS"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "국내 6자리 코드 또는 미국 ticker."
+                  },
+                  "ruleType": {
+                    "type": "string",
+                    "enum": [
+                      "PRICE_ABOVE",
+                      "PRICE_BELOW",
+                      "CROSS_ABOVE",
+                      "CROSS_BELOW",
+                      "CHANGE_RATE_ABOVE",
+                      "CHANGE_RATE_BELOW"
+                    ]
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "description": "가격은 0 초과 1조 이하, 등락률은 -99.99~10000."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "처리 성공"
+          },
+          "400": {
+            "description": "잘못된 입력"
+          },
+          "403": {
+            "description": "Origin 불일치 또는 누락"
+          },
+          "404": {
+            "description": "조건 없음"
+          },
+          "409": {
+            "description": "중복 또는 조건 수 제한"
+          },
+          "413": {
+            "description": "요청 본문 크기 초과"
+          },
+          "422": {
+            "description": "적격 종목 아님"
+          },
+          "429": {
+            "description": "요청 제한 초과"
+          },
+          "503": {
+            "description": "저장소 사용 불가"
+          }
+        },
+        "x-code-path": "app/api/public/price-detection/rules/[id]/route.ts",
+        "x-access-classification": "public-price-rule-write"
+      }
+    },
+    "/api/public/price-detection/rules/write": {
+      "post": {
+        "tags": [
+          "price-detection"
+        ],
+        "operationId": "POST_api_public_price_detection_rules_write",
+        "summary": "가격 감지 조건 생성",
+        "description": "호출자 인증 없이 사용합니다. Origin은 요청 URL과 동일해야 합니다. 요청 제한이 적용됩니다. PUT과 PATCH는 동일하게 전체 조건을 입력합니다.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "market",
+                  "exchange",
+                  "code",
+                  "ruleType",
+                  "threshold"
+                ],
+                "properties": {
+                  "market": {
+                    "type": "string",
+                    "enum": [
+                      "KR",
+                      "US"
+                    ]
+                  },
+                  "exchange": {
+                    "type": "string",
+                    "enum": [
+                      "KOSPI",
+                      "KOSDAQ",
+                      "NAS",
+                      "NYS",
+                      "AMS"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "국내 6자리 코드 또는 미국 ticker."
+                  },
+                  "ruleType": {
+                    "type": "string",
+                    "enum": [
+                      "PRICE_ABOVE",
+                      "PRICE_BELOW",
+                      "CROSS_ABOVE",
+                      "CROSS_BELOW",
+                      "CHANGE_RATE_ABOVE",
+                      "CHANGE_RATE_BELOW"
+                    ]
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "description": "가격은 0 초과 1조 이하, 등락률은 -99.99~10000."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "처리 성공"
+          },
+          "400": {
+            "description": "잘못된 입력"
+          },
+          "403": {
+            "description": "Origin 불일치 또는 누락"
+          },
+          "404": {
+            "description": "조건 없음"
+          },
+          "409": {
+            "description": "중복 또는 조건 수 제한"
+          },
+          "413": {
+            "description": "요청 본문 크기 초과"
+          },
+          "422": {
+            "description": "적격 종목 아님"
+          },
+          "429": {
+            "description": "요청 제한 초과"
+          },
+          "503": {
+            "description": "저장소 사용 불가"
+          }
+        },
+        "x-code-path": "app/api/public/price-detection/rules/write/route.ts",
+        "x-access-classification": "public-price-rule-write"
       }
     }
   },

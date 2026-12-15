@@ -2,6 +2,28 @@
 
 이 문서는 현재 저장소의 Route Handler 구현을 기준으로 한다. 프로젝트는 Next.js App Router를 사용하며 HTTP 계약은 app/api/**/route.ts에 있다. 공식 표준은 [OpenAPI Specification 3.1.1](https://spec.openapis.org/oas/v3.1.1.html), 프레임워크 동작은 [Next.js 15 Route Handlers 공식 문서](https://nextjs.org/docs/15/app/getting-started/route-handlers-and-middleware)를 따른다.
 
+### 가격 감지 조건 — 무인증 쓰기
+
+| 메서드 | 경로 | 동작 |
+|---|---|---|
+| GET | /api/public/price-detection/rules | 공용 조건 조회 |
+| POST | /api/public/price-detection/rules/write | 조건 생성, 201 |
+| PUT, PATCH | /api/public/price-detection/rules/{id} | 전체 조건 수정, 200 |
+| DELETE | /api/public/price-detection/rules/{id} | 조건 삭제, 200 |
+
+쓰기 요청은 계정 인증 없이 호출하되 `Origin`이 요청 URL의 origin과 같아야 한다. 동일 origin을 제공하지 않으면 403이다. 조건은 모든 사용자가 공유하므로 수정·삭제 시 다른 화면에도 영향을 준다. 요청 제한 시 429와 Retry-After를 확인한다.
+
+POST, PUT, PATCH는 `application/json` 본문에 market(KR/US), exchange(KOSPI/KOSDAQ 또는 NAS/NYS/AMS), code, ruleType, threshold를 전달한다. enabled는 선택이며 기본 true다. ruleType은 PRICE_ABOVE, PRICE_BELOW, CROSS_ABOVE, CROSS_BELOW, CHANGE_RATE_ABOVE, CHANGE_RATE_BELOW 중 하나다. 등락률 임계값은 -99.99~10000이고 가격은 0 초과 1조 이하다. 활성 보통주만 허용한다. PUT과 PATCH 모두 전체 필수 필드를 요구한다.
+
+```sh
+curl -X POST 'https://<host>/api/public/price-detection/rules/write' \
+  -H 'Origin: https://<host>' -H 'Content-Type: application/json' \
+  -d '{"market":"KR","exchange":"KOSPI","code":"005930","ruleType":"PRICE_ABOVE","threshold":80000}'
+```
+
+수정 시 위 본문을 PUT 또는 PATCH로 `/rules/{id}`에 전달한다. 삭제는 같은 경로에 DELETE와 Origin을 전달한다. 400은 입력 오류, 404는 조건 없음, 409는 중복 또는 생성 한도, 413은 본문 크기 초과, 422는 부적격 종목, 503은 저장소 장애다.
+
+
 ## 빠른 시작
 
 - 최신 공개 API 기능·요청·응답 계약은 `GET /api/public/api-manual`에서 검색하고, 기능별 세부 문서는 `GET /api/public/document-catalog` 또는 `/document-catalog.json`에서 찾는다. 문서 원문은 `/manuals/...`에서 제공한다.
@@ -11,7 +33,7 @@
 - HTTPS와 UTF-8 JSON을 사용한다. API base path는 /api다.
 - 외부 서버/AI backend에서 호출할 때 브라우저 CORS는 필요하지 않다. 브라우저에서 직접 호출하는 외부 origin은 지원한다고 보장하지 않는다.
 - 외부 공개 읽기 전용 GET API는 별도 인증 없이 호출한다. 종목·시장 정보와 저장된 캔들 조회를 포함한다.
-- 외부 공개 GET 외에도 무인증으로 호출되는 POST가 있다. 이 매뉴얼의 「무인증 POST API」에 경로와 용도를 모두 기록하며, OpenAPI 읽기 명세에는 POST를 포함하지 않는다.
+- 공개 GET과 가격 조건 쓰기 및 일봉 갱신 작업은 OpenAPI에 포함한다. 그 밖의 운영용 POST는 「무인증 POST API」의 주의사항을 확인한다.
 
 예시:
 
@@ -40,7 +62,7 @@ LLM은 각 작업에서 라이브 OpenAPI·메뉴얼·카탈로그를 다시 조
 | user-session-or-user-data | 금지 | 사용자 세션 또는 개인정보에 연결. |
 | admin-session, internal-or-operator, internal-secret | 금지 | 관리자·진단·내부 관측 전용. |
 | cron-guarded, provider-webhook, write-or-action | 금지 | 예약 실행, callback, 변경/작업 실행 경계. |
-| public-action | 별도 명시된 무인증 POST | 이 문서의 「무인증 POST API」에 기록하며 OpenAPI 읽기 명세에는 포함하지 않는다. |
+| public-action | 별도 명시된 무인증 POST | 일봉 갱신 작업으로 OpenAPI에 포함한다. |
 
 HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이터 GET은 호출자 인증을 요구하지 않으며 사용자·관리자 정보를 반환하지 않는다. `public-kis-data` 경로는 서버 KIS 토큰으로 공개 시세·시장 데이터를 조회하고 내부 신호 snapshot을 기록할 수 있다. KIS 자격증명·계정·주문·realtime 승인키 발급은 포함하지 않는다. 새 공개 GET은 인증 없이 구현하고 `node scripts/api-surface.mjs write` 및 `npm run audit:api-surface`로 계약을 갱신·검증한다. service-bearer GET은 API surface 검증에서 실패한다.
 
@@ -64,7 +86,7 @@ HTTP GET만 보고 읽기 전용이라고 판단하지 않는다. 공개 데이�
 
 ### 무인증 POST API
 
-아래 경로는 요청자 세션이나 API key 없이 호출할 수 있다. Telegram webhook은 아래 표에 적은 secret 설정 여부에 따라 인증 검사가 조건부로 적용된다. `/api/cron/*`도 현재 handler 차원의 요청자 인증이 없어 이 목록에 포함했다. OCI Nginx는 해당 경로를 일반 공개 프록시로 전달하므로, 예약 작업 실행과 같은 쓰기/작업 부수효과를 유의한다. 외부 읽기 전용 명세인 `/openapi.json`에는 POST operation을 싣지 않으므로, 이 표와 각 API 설명을 사용한다. 이 목록은 `docs/api/route-inventory.json` 및 실제 Route Handler를 기준으로 관리한다.
+아래 표에는 요청자 세션이나 API key 없이 호출 가능한 경로도 포함한다. Telegram webhook은 secret 설정 여부에 따라 인증 검사가 조건부로 적용된다. 예약 작업과 내부 경로는 외부 공개 연동에 사용하지 않는다. 공개 작업은 `/openapi.json`의 명시된 operation을 기준으로 한다. 이 목록은 `docs/api/route-inventory.json` 및 실제 Route Handler를 기준으로 관리한다.
 
 | 경로 | 용도 및 요청 요약 | 제한·주의 |
 |---|---|---|
@@ -129,7 +151,7 @@ curl -X POST https://<host>/api/public/daily-cache/us/refresh
 
 완료 여부는 `GET /api/public/daily-candles`와 automation run 결과를 확인한다. 운영 내부 진단 경로와 인증 절차는 공개 API 계약에 포함하지 않으며 내부 운영 runbook을 따른다.
 
-두 일봉 갱신 POST는 외부 읽기 전용 OpenAPI 문서에 들어가지 않는다. 다른 무인증 POST 경로는 위 「무인증 POST API」 표를 참조한다.
+두 일봉 갱신 POST는 OpenAPI에 포함한다. 다른 무인증 POST 경로는 위 「무인증 POST API」 표를 참조한다.
 
 ### 종목명 — GET /api/stock/lookup
 

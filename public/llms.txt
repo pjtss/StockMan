@@ -13,7 +13,7 @@ StockMan is a stock-market monitoring and disclosure application. Its external A
 - Read stored filing-impact events by date and market: /api/public/market-impact-events
 - API root: /api
 - Use documented read-only GET operations for market and disclosure lookups. These GET operations are available without authentication.
-- The only documented public action APIs are POST /api/public/daily-cache/kr/refresh and POST /api/public/daily-cache/us/refresh. They require no authentication, return 202 immediately, and continue the full-market daily-cache refresh in the background, subject to the documented per-market cooldown and operator enable switch.
+- Public action APIs include POST /api/public/daily-cache/kr/refresh and POST /api/public/daily-cache/us/refresh, and price detection rule POST, PUT, PATCH and DELETE operations documented in /api-reference.md and /openapi.json. Price rule writes require a matching Origin and modify shared rules. Daily-cache refresh returns 202 and runs in the background subject to cooldown and operator settings.
 - Do not call administrator, debug, cron, internal, user-session, webhook, or other write/action routes.
 - Do not assume every GET is side-effect free; follow the access classification in OpenAPI.
 - Preserve x-request-id, HTTP status, response source, and data timestamps.

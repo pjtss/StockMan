@@ -16,7 +16,7 @@ const publicDailyCacheActionPaths = new Set([
 ]);
 const publicPriceRuleWritePaths = new Map([
   ["/api/public/price-detection/rules/write", ["POST"]],
-  ["/api/public/price-detection/rules/{id}", ["DELETE", "PATCH"]],
+  ["/api/public/price-detection/rules/{id}", ["DELETE", "PATCH", "PUT"]],
 ]);
 const publicKisDataPaths = new Set([
   "/api/kis/detection-candidates", "/api/kis/detection-scan", "/api/kis/financial-ratios",
@@ -428,12 +428,50 @@ async function makeOpenApi(allRoutes) {
     };
     paths[route.path] = pathItem;
   }
+  const ruleSchema = {
+    type: "object", required: ["market", "exchange", "code", "ruleType", "threshold"],
+    properties: {
+      market: { type: "string", enum: ["KR", "US"] },
+      exchange: { type: "string", enum: ["KOSPI", "KOSDAQ", "NAS", "NYS", "AMS"] },
+      code: { type: "string", description: "국내 6자리 코드 또는 미국 ticker." },
+      ruleType: { type: "string", enum: ["PRICE_ABOVE", "PRICE_BELOW", "CROSS_ABOVE", "CROSS_BELOW", "CHANGE_RATE_ABOVE", "CHANGE_RATE_BELOW"] },
+      threshold: { type: "number", description: "가격은 0 초과 1조 이하, 등락률은 -99.99~10000." },
+      enabled: { type: "boolean", default: true },
+    },
+  };
+  for (const route of allRoutes.filter((item) => item.access === "public-price-rule-write" || item.access === "public-action")) {
+    const pathItem = paths[route.path] ?? {};
+    for (const method of route.methods) {
+      const isRule = route.access === "public-price-rule-write";
+      const lower = method.toLowerCase();
+      const id = method + route.path.replace(/[^a-zA-Z0-9]/g, "_");
+      pathItem[lower] = {
+        tags: [isRule ? "price-detection" : "daily-cache"],
+        operationId: id,
+        summary: isRule ? ({ POST: "가격 감지 조건 생성", PUT: "가격 감지 조건 수정", PATCH: "가격 감지 조건 수정", DELETE: "가격 감지 조건 삭제" })[method] : "일봉 캐시 갱신 요청",
+        description: isRule ? "호출자 인증 없이 사용합니다. Origin은 요청 URL과 동일해야 합니다. 요청 제한이 적용됩니다. PUT과 PATCH는 동일하게 전체 조건을 입력합니다." : "호출자 인증 없이 갱신을 요청합니다. 시장별 최소 1시간 간격과 분산 잠금 및 운영 설정이 적용됩니다.",
+        security: [],
+        ...(route.path.includes("{id}") ? { parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^\\d{1,18}$" } }] } : {}),
+        ...(isRule && method !== "DELETE" ? { requestBody: { required: true, content: { "application/json": { schema: ruleSchema } } } } : {}),
+        responses: isRule ? {
+          [method === "POST" ? "201" : "200"]: { description: "처리 성공" },
+          "400": { description: "잘못된 입력" }, "403": { description: "Origin 불일치 또는 누락" },
+          "404": { description: "조건 없음" }, "409": { description: "중복 또는 조건 수 제한" },
+          "413": { description: "요청 본문 크기 초과" }, "422": { description: "적격 종목 아님" },
+          "429": { description: "요청 제한 초과" }, "503": { description: "저장소 사용 불가" },
+        } : { "202": { description: "갱신 요청 접수" }, "429": { description: "요청 간격 제한" }, "503": { description: "갱신 사용 불가" } },
+        "x-code-path": route.source,
+        "x-access-classification": route.access,
+      };
+    }
+    paths[route.path] = pathItem;
+  }
   return {
     openapi: "3.1.1",
     info: {
       title: "StockMan Public API",
       version: "1.0.0",
-      description: "외부 무인증 GET 데이터 조회 명세입니다. KIS 공개 시세 GET은 내부 신호 snapshot을 기록할 수 있습니다. 관리자·진단·cron·사용자 세션·승인키 발급 API는 제외했습니다. 별도 문서화된 일봉 캐시 갱신 POST는 포함하지 않습니다.",
+      description: "외부 무인증 조회 및 명시된 작업 API 명세입니다. KIS 공개 시세 GET은 내부 신호 snapshot을 기록할 수 있습니다. 관리자·진단·cron·사용자 세션·승인키 발급 API는 제외했습니다. 일봉 캐시 갱신과 공용 가격 조건 쓰기는 별도 작업으로 표시합니다.",
       contact: { name: "StockMan API Documentation", url: "/api-reference.md" },
     },
     servers: [{ url: "/", description: "현재 배포 host 기준 상대 경로" }],
@@ -563,13 +601,13 @@ for (const [path, pathItem] of Object.entries(openApi.paths ?? {})) {
   for (const method of Object.keys(pathItem ?? {}).filter((key) => /^[a-z]+$/.test(key))) {
     const upperMethod = method.toUpperCase();
     if (!route.methods.includes(upperMethod)) failures.push(`OpenAPI method ${upperMethod} is not implemented by ${path}`);
-    if (upperMethod !== "GET") failures.push(`External OpenAPI only documents read-only GET operations: ${upperMethod} ${path}`);
-    if (!["public-read-candidate", "public-kis-data"].includes(route.access)) failures.push(`OpenAPI exposes a restricted route (${route.access}): ${upperMethod} ${path}`);
+    if (upperMethod !== "GET" && !["public-price-rule-write", "public-action"].includes(route.access)) failures.push(`Restricted write operation: ${upperMethod} ${path}`);
+    if (!["public-read-candidate", "public-kis-data", "public-price-rule-write", "public-action"].includes(route.access)) failures.push(`OpenAPI exposes a restricted route (${route.access}): ${upperMethod} ${path}`);
     if (upperMethod === "GET" && Array.isArray(pathItem.security) && pathItem.security.length > 0) failures.push(`External read-only GET must not declare authentication: ${path}`);
   }
 }
 const expectedPublicPaths = routes.filter((route) => route.methods.includes("GET") && ["public-read-candidate", "public-kis-data"].includes(route.access)).map((route) => route.path).sort();
-const documentedPaths = Object.keys(openApi.paths ?? {}).sort();
+const documentedPaths = Object.keys(openApi.paths ?? {}).filter((path) => Object.hasOwn(openApi.paths[path], "get")).sort();
 if (JSON.stringify(expectedPublicPaths) !== JSON.stringify(documentedPaths)) failures.push("OpenAPI public GET paths do not match the current route inventory; regenerate and review access classifications.");
 const expectedOpenApi = await makeOpenApi(routes);
 if (JSON.stringify(expectedOpenApi) !== JSON.stringify(openApi)) failures.push("openapi.json is out of date or manually diverges from generated route parameters/access metadata; run `node scripts/api-surface.mjs write` and review the result.");

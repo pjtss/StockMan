@@ -673,7 +673,8 @@
       "path": "/api/public/price-detection/rules/{id}",
       "methods": [
         "DELETE",
-        "PATCH"
+        "PATCH",
+        "PUT"
       ],
       "access": "public-price-rule-write",
       "source": "app/api/public/price-detection/rules/[id]/route.ts"

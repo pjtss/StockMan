@@ -63,7 +63,7 @@ function responseContract(responses: OpenApiOperation["responses"]) {
 
 function operationList(): Array<Record<string, unknown>> {
   return Object.entries(openApi.paths ?? {}).flatMap(([path, pathItem]) =>
-    Object.entries(pathItem ?? {}).filter(([method]) => method.toUpperCase() === "GET").map(([method, value]) => {
+    Object.entries(pathItem ?? {}).filter(([method]) => ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method.toUpperCase())).map(([method, value]) => {
       const operation = value as OpenApiOperation;
       const parameters = operation.parameters ?? [];
       const documentedPathParameters = parameters.filter((parameter) => parameter.in === "path");
@@ -151,8 +151,8 @@ export function GET(request: NextRequest) {
     items,
     nextCursor,
     notes: [
-      "목록에는 OpenAPI에 등록된 무인증 외부 GET operation만 포함합니다.",
-      "GET 요청은 query/path/header를 사용하며 body는 일반적으로 없습니다. 실제 operation 계약을 확인하세요.",
+      "목록에는 OpenAPI에 등록된 무인증 조회 및 명시된 작업 operation을 포함합니다.",
+      "각 operation의 path/query/header와 요청 body를 확인하세요. 가격 조건 쓰기는 동일 Origin이 필요합니다.",
       "generic-schema 표시는 OpenAPI가 응답 DTO 필드를 완전히 기술하지 않는다는 뜻입니다.",
     ],
   }, { headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" } });

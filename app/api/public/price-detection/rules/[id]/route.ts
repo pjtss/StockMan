@@ -40,3 +40,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     return await deletePriceRule(id) ? json({ ok: true }) : json({ ok: false, error: "NOT_FOUND" }, 404);
   } catch { return json({ ok: false, error: "PRICE_RULE_DELETE_FAILED" }, 503); }
 }
+
+// PUT and PATCH share the same full-rule validation and replacement.
+export const PUT = PATCH;
