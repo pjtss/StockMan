@@ -5,6 +5,7 @@ import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { isValidCompactCalendarDate } from "@/lib/calendar-date-quality.mjs";
 import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL } from "@/lib/us-depositary-receipt-classification";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
+import { buildDailyCandleBulkItems } from "@/lib/daily-candle-bulk-items";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -107,12 +108,7 @@ export async function GET(request: Request) {
         if (validDailyCandle(candle) && row.fetched_at) item.candles.push({ ...candle, fetchedAt: new Date(row.fetched_at as string | Date).toISOString() });
         grouped.set(key, item);
       }
-      return await dailyResponse({ ok: true, source: "OPERATING_DB_CACHE", market, timeframe, items: codes.flatMap((itemCode) => {
-        return [...grouped.values()].filter((item) => item.code === itemCode).map((item) => {
-          const candles = item.candles.reverse();
-          return { market: item.market, code: itemCode, name: item.name, candles, metadata: { latestCandleDate: candles.at(-1)?.date ?? null, dataUpdatedAt: candles.reduce<string | null>((latest, candle) => !latest || candle.fetchedAt > latest ? candle.fetchedAt : latest, null), returnedCount: candles.length } };
-        });
-      }) }, format);
+      return await dailyResponse({ ok: true, source: "OPERATING_DB_CACHE", market, timeframe, items: buildDailyCandleBulkItems(codes, grouped) }, format);
     }
     const result = await getPool().query<{
       market: string;
