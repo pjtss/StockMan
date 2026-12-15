@@ -1,0 +1,87 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ pool: null as Pool | null }));
+vi.mock("./db", () => ({ getPool: () => state.pool }));
+import { buildAccumulationSql, groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+
+const url = process.env.ACCUMULATION_TEST_DATABASE_URL;
+const schema = "accumulation_test_" + randomUUID().replaceAll("-", "");
+let created = false;
+let admin: Pool;
+let pool: Pool;
+
+describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
+  beforeAll(async () => {
+    if (!url || !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Local test database required");
+    admin = new Pool({ connectionString: url });
+    await admin.query("CREATE SCHEMA " + schema);
+    created = true;
+    pool = new Pool({ connectionString: url, options: "-c search_path=" + schema, max: 10 });
+    state.pool = pool;
+    await pool.query("CREATE TABLE instrument_fundamental_snapshots (market text,code text,market_cap numeric,listed_shares numeric,observed_at timestamptz,fetched_at timestamptz,currency text)");
+    const flags = ["is_etp", "is_warrant", "is_preferred", "is_suspended", "is_etf", "is_derivative", "is_dr", "is_leveraged", "is_inverse"];
+    for (const [prefix, market] of [["kr", "KOSPI"], ["us", "NAS"]]) {
+      await pool.query(`
+        CREATE TABLE ${prefix}_common_stock_universe (market text,code text,name text,enabled boolean,daily_active boolean,instrument_type text,${flags.map(f => f + " boolean").join(",")},trading_halt_code text,liquidation_code text,managed_issue_code text);
+        CREATE TABLE ${prefix}_instrument_universe_candles (market text,code text,timeframe text,candle_date text,candle_time timestamptz,fetched_at timestamptz,open numeric,high numeric,low numeric,close numeric,volume numeric,UNIQUE(market,code,timeframe,candle_date));
+        INSERT INTO ${prefix}_common_stock_universe(market,code,name,enabled,daily_active,instrument_type)
+          SELECT '${market}',lpad(i::text,4,'0'),i::text,true,true,'COMMON_STOCK' FROM generate_series(1,205) i;
+        INSERT INTO ${prefix}_common_stock_universe(market,code,name,enabled,daily_active,instrument_type)
+          VALUES ('${market}','ETF','ETF',true,true,'ETF');
+        INSERT INTO instrument_fundamental_snapshots
+          SELECT '${market}',lpad(i::text,4,'0'),40000000000,100,'2026-12-01','2026-12-15T00:00:00Z','KRW' FROM generate_series(1,205) i;
+        INSERT INTO ${prefix}_instrument_universe_candles
+          SELECT '${market}',lpad(i::text,4,'0'),'D',to_char(date '2026-12-14' - d,'YYYYMMDD'),now(),now(),2,3,1,2,100
+          FROM generate_series(1,205) i CROSS JOIN generate_series(0,119) d;
+      `);
+    }
+  }, 60000);
+
+  afterAll(async () => {
+    state.pool = null;
+    await pool?.end();
+    if (admin) {
+      try { if (created) await admin.query("DROP SCHEMA " + schema + " CASCADE"); }
+      finally { await admin.end(); }
+    }
+  });
+
+  it.each(["KR", "US"] as const)("matches the full query across multiple batches for %s", async region => {
+    const markets = region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"];
+    const full = await pool.query<AccumulationDbRow>(buildAccumulationSql(region), [markets, "20261215", 120]);
+    const batched = await loadAccumulationInstruments(region, new Date("2026-12-15T12:00:00Z"));
+    expect(batched).toHaveLength(205);
+    const byKey = (a: { market: string; code: string }, b: { market: string; code: string }) =>
+      a.market.localeCompare(b.market) || a.code.localeCompare(b.code);
+    // Partition order differs from the full query's order.
+    expect(batched.sort(byKey)).toEqual(groupAccumulationRows(full.rows).sort(byKey));
+  }, 60000);
+
+  it("shares the loader snapshot even when another connection commits", async () => {
+    let changed = false;
+    state.pool = {
+      async connect() {
+        const client = await pool.connect();
+        return {
+          async query(statement: any, ...args: any[]) {
+            const result = await client.query(statement, ...args);
+            if (statement === "SELECT pg_export_snapshot() AS snapshot" && !changed) {
+              changed = true;
+              await pool.query("UPDATE us_common_stock_universe SET name='changed' WHERE code='0001'");
+            }
+            return result;
+          },
+          release: (destroy?: boolean) => client.release(destroy),
+        };
+      },
+    } as unknown as Pool;
+    try {
+      const rows = await loadAccumulationInstruments("US", new Date("2026-12-15T12:00:00Z"));
+      expect(changed).toBe(true);
+      expect(rows.find(row => row.code === "0001")?.name).toBe("1");
+      expect((await pool.query("SELECT name FROM us_common_stock_universe WHERE code='0001'")).rows[0].name).toBe("changed");
+    } finally { state.pool = pool; }
+  });
+});

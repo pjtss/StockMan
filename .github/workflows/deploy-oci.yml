@@ -22,6 +22,20 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: stockman_test
+          POSTGRES_PASSWORD: stockman_test
+          POSTGRES_DB: stockman_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stockman_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout
@@ -47,6 +61,12 @@ jobs:
             echo "::error::OCI archive regression checks require GNU tar"
             exit 1
           fi
+
+      - name: Verify accumulation snapshots on PostgreSQL
+        timeout-minutes: 3
+        env:
+          ACCUMULATION_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
+        run: npx vitest run lib/accumulation-snapshot.integration.test.ts
 
       - name: Verify deployment
         timeout-minutes: 15
