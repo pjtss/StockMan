@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildAccumulationSql, buildPartitionedAccumulationSql, groupAccumulationRows, type AccumulationDbRow } from "./accumulation-repository";
 import { buildBulkProbeSql } from "../scripts/accumulation-bulk-probe-sql";
+import { buildAccumulationSampleSql } from "../scripts/accumulation-sample-sql";
 import { validDailyCandleSql } from "./candle-sql-quality";
 
 const db = new PGlite();
@@ -33,6 +34,17 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("accumulation PostgreSQL queries", () => {
+  it.each(["KR", "US"] as const)("samples only eligible instruments with valid history in %s", async region => {
+    const sql = buildAccumulationSql(region);
+    const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];
+    const full = (await db.query<AccumulationDbRow>(sql, values)).rows;
+    const expected = full.filter(row => row.candles?.length);
+    for (const size of [1, 10, 50]) {
+      const sample = (await db.query<AccumulationDbRow>(buildAccumulationSampleSql(sql, region, size), values)).rows;
+      expect(sample).toEqual(expected.slice(0, size));
+    }
+    expect(() => buildAccumulationSampleSql(sql, region, 100)).toThrow();
+  });
   it.each([["kr", "V197__kr_accumulation_valid_daily.sql"], ["us", "V198__us_accumulation_valid_daily.sql"]])("creates the matching valid-candle index for %s", async (region, migration) => {
     const path = `db/migration/${migration}`;
     const sql = readFileSync(path, "utf8");
