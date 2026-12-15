@@ -279,6 +279,8 @@ ticker mapping → translation(title 선택) → analysis queue
 
 ## 공식 참고
 
+시장 RSS 수집은 동일 출처·URL·응답 원문이 일치하면 성공한 XML 파싱 결과를 복제한다. 수집 시각은 요청마다 갱신하며 원문 변경이나 만료 시 다시 파싱한다. 프로세스별 최대 16개·원문 800만 문자·120초로 제한한다. 복제된 객체와 원본은 독립적이다. [Node.js structuredClone](https://nodejs.org/docs/latest-v24.x/api/globals.html#structuredclonevalue-options)
+
 - [OpenDART `list.json` 개발가이드](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019001)
 - [OpenDART API 목록](https://opendart.fss.or.kr/intro/infoApiList.do)
 - [KRX KIND 오늘의공시](https://kind.krx.co.kr/disclosure/todaydisclosure.do?marketType=4&method=searchTodayDisclosureMain)

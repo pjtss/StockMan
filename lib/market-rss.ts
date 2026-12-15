@@ -82,6 +82,34 @@ export function parseMarketRss(xml: string, source: string, url: string): Market
   return { source, url, fetchedAt: new Date().toISOString(), items };
 }
 
+/** Cache only successfully parsed, identical response text. */
+export function createMarketRssParseCache(maxEntries = 16, maxChars = 8_000_000, ttlMs = 120_000, now = Date.now) {
+  const entries = new Map<string, { xml: string; feed: MarketRssFeed; expires: number }>();
+  let chars = 0;
+  function remove(key: string) {
+    const entry = entries.get(key);
+    if (entry) { chars -= entry.xml.length; entries.delete(key); }
+  }
+  return (xml: string, source: string, url: string): MarketRssFeed => {
+    const key = JSON.stringify([source, url]);
+    const entry = entries.get(key);
+    const time = now();
+    if (entry && entry.expires > time && entry.xml === xml) {
+      return { ...structuredClone(entry.feed), fetchedAt: new Date(time).toISOString() };
+    }
+    remove(key);
+    const feed = parseMarketRss(xml, source, url);
+    if (maxEntries > 0 && ttlMs > 0 && xml.length <= maxChars) {
+      while (entries.size && (entries.size >= maxEntries || chars + xml.length > maxChars)) remove(entries.keys().next().value!);
+      entries.set(key, { xml, feed: structuredClone(feed), expires: time + ttlMs });
+      chars += xml.length;
+    }
+    return feed;
+  };
+}
+
+const parseFetchedMarketRss = createMarketRssParseCache();
+
 export async function fetchMarketRss(source: string, url: string, init: RequestInit = {}): Promise<MarketRssFeed> {
   const timeoutMs = Math.max(1_000, Number(process.env.RSS_FETCH_TIMEOUT_MS || 30_000));
   const controller = new AbortController();
@@ -104,7 +132,7 @@ export async function fetchMarketRss(source: string, url: string, init: RequestI
     }
     let parsed: MarketRssFeed;
     try {
-      parsed = parseMarketRss(rawPayload, source, url);
+      parsed = parseFetchedMarketRss(rawPayload, source, url);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       const errorCode = /올바른 XML이 아닙니다/.test(message)

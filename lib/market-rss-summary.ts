@@ -28,17 +28,17 @@ function toPlainText(input: string): string {
  * This is extraction/format cleanup, not an AI-generated or inferred summary.
  */
 export function extractMarketRssCoreSummary(input: unknown, fallback = ""): string {
-  const fallbackText = typeof fallback === "string"
+  const fallbackText = () => typeof fallback === "string"
     ? toPlainText(fallback).replace(/\s+\|\s+[A-Z0-9.-]+\s+Stock News$/i, "").replace(/\s+/g, " ").trim()
     : "";
-  if (typeof input !== "string" || !input.trim()) return fallbackText;
+  if (typeof input !== "string" || !input.trim()) return fallbackText();
 
   const text = toPlainText(input);
   const normalizedInput = text
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (METADATA_ONLY_SUMMARY.test(normalizedInput)) return fallbackText;
+  if (METADATA_ONLY_SUMMARY.test(normalizedInput)) return fallbackText();
 
   const lines = normalizedInput
     .split(/\r?\n/)
@@ -51,7 +51,7 @@ export function extractMarketRssCoreSummary(input: unknown, fallback = ""): stri
   }
 
   const body = bodyLines.join(" ").replace(/\s+/g, " ").trim();
-  if (!body) return fallbackText;
+  if (!body) return fallbackText();
 
   const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z“"'])/).map((part) => part.trim()).filter(Boolean);
   const coreSentences: string[] = [];
@@ -66,5 +66,5 @@ export function extractMarketRssCoreSummary(input: unknown, fallback = ""): stri
     const boundary = clipped.lastIndexOf(" ");
     result = clipped.slice(0, boundary > CORE_SUMMARY_MAX_CHARS * 0.6 ? boundary : CORE_SUMMARY_MAX_CHARS).trimEnd();
   }
-  return result || fallbackText;
+  return result || fallbackText();
 }
