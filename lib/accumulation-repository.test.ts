@@ -27,12 +27,12 @@ describe("accumulation repository", () => {
   it.each(["KR", "US"] as const)("uses one shared read-only snapshot and active common-stock restrictions for %s", async region => {
     await loadAccumulationInstruments(region, new Date("2026-09-06T00:00:00Z"));
     const calls = query.mock.calls.map(([arg]) => arg);
-    expect(calls.filter(arg => arg === "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")).toHaveLength(5);
-    expect(calls.filter(arg => arg === "SET TRANSACTION SNAPSHOT '00000003-0000001B-1'")).toHaveLength(4);
-    expect(calls.filter(arg => arg === "SET LOCAL statement_timeout = '30000ms'")).toHaveLength(4);
+    expect(calls.filter(arg => arg === "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")).toHaveLength(17);
+    expect(calls.filter(arg => arg === "SET TRANSACTION SNAPSHOT '00000003-0000001B-1'")).toHaveLength(16);
+    expect(calls.filter(arg => arg === "SET LOCAL statement_timeout = '30000ms'")).toHaveLength(16);
     const statements = calls.filter(arg => typeof arg === "object");
-    expect(statements).toHaveLength(4);
-    expect(statements.map(s => s.values.slice(3))).toEqual([[4, 0], [4, 1], [4, 2], [4, 3]]);
+    expect(statements).toHaveLength(16);
+    expect(statements.map(s => s.values.slice(3))).toEqual(Array.from({ length: 16 }, (_, i) => [16, i]));
     const statement = statements[0];
     const sql = statement.text;
     const params = statement.values;
@@ -55,6 +55,24 @@ describe("accumulation repository", () => {
     }
     else { expect(sql).not.toContain("f.market_cap >"); for (const flag of ["is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) expect(sql).toContain(`u.${flag}`); }
   });
+  it("bounds active partition queries while completing all partitions", async () => {
+    let active = 0, peak = 0, completed = 0;
+    query.mockImplementation(async (statement: string | object) => {
+      if (statement === "SELECT pg_export_snapshot() AS snapshot") return { rows: [{ snapshot: "00000003-0000001B-1" }] };
+      if (typeof statement === "object") {
+        active++;
+        peak = Math.max(peak, active);
+        await new Promise(resolve => setTimeout(resolve, 2));
+        active--;
+        completed++;
+      }
+      return { rows: [] };
+    });
+    await loadAccumulationInstruments("US", new Date());
+    expect(completed).toBe(16);
+    expect(peak).toBe(4);
+  });
+
   it("rolls back and releases the connection on query failure", async () => {
     query.mockImplementation(async (statement: string | object) => {
       if (statement === "SELECT pg_export_snapshot() AS snapshot") return { rows: [{ snapshot: "00000003-0000001B-1" }] };

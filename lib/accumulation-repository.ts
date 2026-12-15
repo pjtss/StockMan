@@ -8,7 +8,8 @@ import type { Pool, PoolClient } from "pg";
 
 const ACQUIRE_TIMEOUT_MS = 5_000;
 const QUERY_TIMEOUT_MS = 30_000;
-const PARTITIONS = 4;
+const PARTITIONS = 16;
+const PARTITION_CONCURRENCY = 4;
 /** Bound concurrent database work across both markets in this process. */
 function concurrencyGate(limit: number) {
   let running = 0;
@@ -24,7 +25,7 @@ function concurrencyGate(limit: number) {
     }
   };
 }
-const withPartitionSlot = concurrencyGate(PARTITIONS);
+const withPartitionSlot = concurrencyGate(PARTITION_CONCURRENCY);
 // Reserve pool capacity for partition clients even when multiple cutoffs are requested.
 const withSnapshotSlot = concurrencyGate(2);
 
@@ -153,11 +154,26 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date): Promise<Acc
     const exported = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
     const snapshot = exported.rows[0]?.snapshot;
     if (!snapshot) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
-    const partitions = await Promise.allSettled(Array.from({ length: PARTITIONS }, (_, index) =>
-      withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index))));
-    const failed = partitions.find(result => result.status === "rejected");
-    if (failed?.status === "rejected") throw failed.reason;
-    const rows = partitions.flatMap(result => result.status === "fulfilled" ? result.value : []);
+    const partitions: AccumulationDbRow[][] = new Array(PARTITIONS);
+    let next = 0;
+    let failed = false;
+    const worker = async () => {
+      while (!failed) {
+        const index = next++;
+        if (index >= PARTITIONS) return;
+        try {
+          partitions[index] = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index));
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      }
+    };
+    // Keep the exporter alive until all active workers have finished or rolled back.
+    const outcomes = await Promise.allSettled(Array.from({ length: PARTITION_CONCURRENCY }, worker));
+    const failure = outcomes.find(result => result.status === "rejected");
+    if (failure?.status === "rejected") throw failure.reason;
+    const rows = partitions.flat();
     await client.query("COMMIT");
     return groupAccumulationRows(rows);
   } catch (error) {

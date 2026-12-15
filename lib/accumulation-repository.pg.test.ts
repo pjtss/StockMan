@@ -69,9 +69,8 @@ describe("accumulation PostgreSQL queries", () => {
         SELECT 'KOSPI','T' || i,40000000000,100,'2026-12-01','2026-12-15T00:00:00Z','KRW' FROM generate_series(1,64) i`);
       const expected = (await db.query<AccumulationDbRow>(buildAccumulationSql(region), values)).rows;
       const partitions: AccumulationDbRow[] = [];
-      for (let index = 0; index < 4; index++) {
-        const rows = (await db.query<AccumulationDbRow>(buildPartitionedAccumulationSql(region), [...values, 4, index])).rows;
-        expect(rows.length).toBeGreaterThan(0);
+      for (let index = 0; index < 16; index++) {
+        const rows = (await db.query<AccumulationDbRow>(buildPartitionedAccumulationSql(region), [...values, 16, index])).rows;
         partitions.push(...rows);
       }
       const order = (rows: AccumulationDbRow[]) => rows.sort((a, b) => a.market.localeCompare(b.market) || a.code.localeCompare(b.code));
