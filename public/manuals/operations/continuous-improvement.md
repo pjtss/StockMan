@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-077 — SEC 공시 스냅샷 중복 조회 제거
+
+- 원인: 스냅샷 ID와 시각의 별도 하위 쿼리가 같은 원문을 반복 검사한다.
+- 변경: 최신 일치 스냅샷에서 두 필드를 함께 조회한다.
+- 재발 감지: PostgreSQL 결과 일치 및 EXPLAIN 스캔 횟수 테스트를 OCI 게이트에서 실행한다.
+- 남은 위험: 원문 JSON 검사 비용과 운영 지연은 추가 확인이 필요하다.
+- 공식 근거: [Drizzle lateral join](https://orm.drizzle.team/docs/joins#left-join-lateral), [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL).
+
 ## CI-2026-12-16-076 — 매집 이력 검사 재사용
 
 - 원인: 동일한 버전의 모든 봉을 반복 검증한다.

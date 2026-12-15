@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { automationRuns, filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSourceSnapshots, secSubmissions } from "@/lib/schema";
+import { automationRuns, filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSubmissions } from "@/lib/schema";
+import { latestSecDisclosureSnapshot } from "@/lib/sec-disclosure-snapshot";
 import { createRssTimeWindow, parseRssHours } from "@/lib/rss-time-window";
 import { getSeoulDateKey } from "@/lib/seoul-date";
 import { projectMarketRssSourceCoverage } from "@/lib/disclosure-source-coverage";
@@ -112,6 +113,7 @@ export async function GET(request: Request) {
     };
     const readSecBatch = async (take: number, skip: number): Promise<SecDisclosureRow[]> => {
       if (!includeSecSubmissions) return [];
+      const snapshot = latestSecDisclosureSnapshot(tx);
       return tx.select({
         accession: secSubmissions.accession,
         cik: secSubmissions.cik,
@@ -122,25 +124,12 @@ export async function GET(request: Request) {
         companyName: secCompanies.name,
         tickers: secCompanies.tickers,
         bodyExcerpt: secFilingEvents.bodyExcerpt,
-        snapshotId: sql<string | null>`(
-          SELECT source_snapshot.id::text
-          FROM ${secSourceSnapshots} AS source_snapshot
-          WHERE source_snapshot.source_type = 'SUBMISSIONS'
-            AND source_snapshot.source_key = ${secSubmissions.cik}
-            AND source_snapshot.raw_payload::jsonb->'filings'->'recent'->'accessionNumber' @> jsonb_build_array(${secSubmissions.accession})
-          ORDER BY source_snapshot.fetched_at DESC
-          LIMIT 1
-        )`.as("snapshotId"),
-        fetchedAt: sql<Date | null>`(
-          SELECT MAX(source_snapshot.fetched_at)
-          FROM ${secSourceSnapshots} AS source_snapshot
-          WHERE source_snapshot.source_type = 'SUBMISSIONS'
-            AND source_snapshot.source_key = ${secSubmissions.cik}
-            AND source_snapshot.raw_payload::jsonb->'filings'->'recent'->'accessionNumber' @> jsonb_build_array(${secSubmissions.accession})
-        )`.as("fetchedAt"),
+        snapshotId: snapshot.snapshotId,
+        fetchedAt: snapshot.fetchedAt,
       }).from(secSubmissions)
         .leftJoin(secCompanies, eq(secCompanies.cik, secSubmissions.cik))
         .leftJoin(secFilingEvents, eq(secFilingEvents.accession, secSubmissions.accession))
+        .leftJoinLateral(snapshot, sql`true`)
         .where(secSubmissionWhere)
         .orderBy(desc(secSubmissions.filingDate), asc(secSubmissions.accession))
         .limit(take).offset(skip);

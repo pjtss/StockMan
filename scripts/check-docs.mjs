@@ -4053,6 +4053,7 @@ if (existsSync(krArchitecturePath)) {
   const dailyDisclosureCoverageArchitecture = readFileSync(join(root, "docs", "architecture", "daily-disclosure-feed-design.md"), "utf8");
   const unifiedDisclosureCoverageArchitecture = readFileSync(join(root, "docs", "architecture", "unified-disclosure-rss-ingestion-design.md"), "utf8");
   const disclosureApiSource = readFileSync(join(root, "app", "api", "disclosures", "route.ts"), "utf8");
+  const secDisclosureSnapshotSource = readFileSync(join(root, "lib", "sec-disclosure-snapshot.ts"), "utf8");
   const disclosureTimestampPrecisionSource = readFileSync(join(root, "lib", "disclosure-timestamp-precision.ts"), "utf8");
   const disclosureCoverageProjectionSource = readFileSync(join(root, "lib", "disclosure-source-coverage.ts"), "utf8");
   const automationRunSource = readFileSync(join(root, "lib", "automation-run.ts"), "utf8");
@@ -4088,8 +4089,11 @@ if (existsSync(krArchitecturePath)) {
     || !disclosureCoverageProjectionSource.includes("function runOverlapsQueryWindow")
     || !disclosureApiSource.includes("from(secSubmissions)")
     || !disclosureApiSource.includes("includeSecSubmissions = hours === null")
-    || !disclosureApiSource.includes("raw_payload::jsonb->'filings'->'recent'->'accessionNumber'")
-    || !disclosureApiSource.includes('snapshotId: sql<string | null>')
+    || !secDisclosureSnapshotSource.includes("rawPayload}::jsonb->'filings'->'recent'->'accessionNumber'")
+    || !disclosureApiSource.includes("latestSecDisclosureSnapshot(tx)")
+    || !disclosureApiSource.includes(".leftJoinLateral(snapshot,")
+    || !disclosureApiSource.includes("snapshotId: snapshot.snapshotId")
+    || !disclosureApiSource.includes("fetchedAt: snapshot.fetchedAt")
     || !disclosureApiSource.includes('sourceSnapshotId: row.snapshotId')
     || !disclosureApiSource.includes('eq(marketRssArticles.rssTimestampPrecision, "INSTANT")')
     || !disclosureApiSource.includes('eq(marketRssArticles.rssTimestampPrecision, "DATE")')
