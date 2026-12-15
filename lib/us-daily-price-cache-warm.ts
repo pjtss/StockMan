@@ -136,10 +136,15 @@ export function resolveUsDailyWarmConcurrency(requested?: number) {
   return Math.max(1, Math.min(Math.floor(value), 8));
 }
 
-export function durationPercentile(samples: number[], percentile: number) {
-  if (samples.length === 0) return null;
+export function durationPercentiles(samples: number[], percentiles: number[]) {
+  if (samples.length === 0) return percentiles.map(() => null);
   const sorted = [...samples].sort((left, right) => left - right);
-  return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(percentile * sorted.length) - 1)]);
+  return percentiles.map((percentile) =>
+    Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(percentile * sorted.length) - 1)]));
+}
+
+export function durationPercentile(samples: number[], percentile: number) {
+  return durationPercentiles(samples, [percentile])[0];
 }
 
 let activeWarm: Promise<Awaited<ReturnType<typeof executeWarm>>> | null = null;
@@ -444,14 +449,16 @@ async function executeWarm(options: WarmOptions = {}) {
   }));
   const completedAt = new Date().toISOString();
   const durationMs = Date.parse(completedAt) - Date.parse(startedAt);
+  const [fetchDurationP50Ms, fetchDurationP95Ms] = durationPercentiles(fetchDurationsMs, [0.5, 0.95]);
+  const [dbWriteDurationP50Ms, dbWriteDurationP95Ms] = durationPercentiles(dbWriteDurationsMs, [0.5, 0.95]);
   const metrics = {
     writtenCandleCount,
     fetchDurationMs,
-    fetchDurationP50Ms: durationPercentile(fetchDurationsMs, 0.5),
-    fetchDurationP95Ms: durationPercentile(fetchDurationsMs, 0.95),
+    fetchDurationP50Ms,
+    fetchDurationP95Ms,
     dbWriteDurationMs,
-    dbWriteDurationP50Ms: durationPercentile(dbWriteDurationsMs, 0.5),
-    dbWriteDurationP95Ms: durationPercentile(dbWriteDurationsMs, 0.95),
+    dbWriteDurationP50Ms,
+    dbWriteDurationP95Ms,
     followupDurationMs,
     ...planningDurations,
   };

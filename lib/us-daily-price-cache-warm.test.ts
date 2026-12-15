@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsGroupedUnderfilledDailyWarmSampleQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery, buildUsWarmEligibilitySql, durationPercentile, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
+import { buildUsGroupedUnderfilledDailyWarmQuery, buildUsGroupedUnderfilledDailyWarmSampleQuery, buildUsUnderfilledDailyWarmQuery, buildUsUnderfilledDailyWarmSampleQuery, buildUsWarmEligibilitySql, durationPercentile, durationPercentiles, resolveUsDailyWarmConcurrency } from "./us-daily-price-cache-warm";
 
 describe("US daily cache warm eligibility", () => {
   it("builds the underfilled history predicate once for worker and EXPLAIN diagnostics", () => {
@@ -102,4 +102,19 @@ describe("US daily cache warm eligibility", () => {
 it("uses the default worker count for non-finite input", () => {
   for (const value of [NaN, Infinity, -Infinity]) expect(resolveUsDailyWarmConcurrency(value)).toBe(4);
   expect(resolveUsDailyWarmConcurrency(2.9)).toBe(2);
+});
+
+it("shares percentile sorting without mutating samples", () => {
+  const samples = [9, 1, 4, 7, 2];
+  expect(durationPercentiles(samples, [0.5, 0.95])).toEqual([4, 9]);
+  expect(samples).toEqual([9, 1, 4, 7, 2]);
+  expect(durationPercentiles([], [0.5, 0.95])).toEqual([null, null]);
+  for (const size of [1, 2, 35, 1000]) {
+    const values = Array.from({ length: size }, (_, i) => (i * 7919) % 997 + 0.4);
+    const expected = [0.5, 0.95].map((p) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]);
+    });
+    expect(durationPercentiles(values, [0.5, 0.95])).toEqual(expected);
+  }
 });
