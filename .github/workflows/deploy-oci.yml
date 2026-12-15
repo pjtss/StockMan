@@ -5,6 +5,11 @@ on:
     branches:
       - oci
   workflow_dispatch:
+    inputs:
+      journal_probe:
+        description: Run bounded host journal diagnostics
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-oci
@@ -163,6 +168,7 @@ jobs:
             "sudo -n install -m 0755 '/tmp/stockman-activate-${{ github.sha }}' /usr/local/sbin/stockman-activate && sudo -n /usr/local/sbin/stockman-activate '$OCI_DEPLOY_PATH' '/tmp/stockman-oci-${{ github.sha }}.tar.gz'"
 
       - name: Diagnose journal read latency
+        if: github.event_name == 'workflow_dispatch' && inputs.journal_probe == true
         timeout-minutes: 3
         continue-on-error: true
         run: |
