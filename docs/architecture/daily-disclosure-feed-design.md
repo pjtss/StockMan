@@ -289,3 +289,5 @@ type DailyDisclosureItem = {
 SEC Submissions와 DART는 `stockman-disclosure.timer`가 매시간 독립 실행한다. 긴 일봉 갱신을 기다리지 않으며 공유 cron에서는 해당 경로를 호출하지 않는다. 배포 시 타이머를 설치·시작하고 기존 작업과 함께 중지한다. 실행 결과는 `stockman-disclosure.service` 및 자동화 이력에서 확인한다.
 
 공개 상태가 계속 미확인이면 OCI 진단의 `disclosure-systemd` 항목에서 타이머 활성 상태와 서비스 종료 코드·실행 시각을 확인한다. 진단은 고정된 systemd 속성만 읽으며 환경변수나 journal 본문을 출력하지 않는다.
+
+`disclosure-journal-summary`는 최근 서비스 journal 30줄에서 호출 결과, HTTP 오류 상태 코드, 고정된 셸 오류 유형만 추출한다. 원문·URL·자격증명은 출력하지 않는다.
