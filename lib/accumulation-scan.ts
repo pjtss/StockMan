@@ -1,6 +1,14 @@
 import { ACCUMULATION_POLICY, calculateAccumulationFeatures, requiredAccumulationSignal, explainAccumulationScore, validOhlcv, validTradingDate, candleTimestampIso, type AccumulationCandle, type AccumulationFeatures } from "./accumulation-screener-core";
 import { createClosedCandleCheck, type AccumulationRegion } from "./accumulation-session";
 
+import { isRevisionHistory } from "./accumulation-history-ownership";
+
+type HistorySummary = {
+  latest: string; stored: string; unusable: number; incomplete: AccumulationCandle[]; maxFetched: number;
+};
+// Weak keys allow revisions to be collected with the bounded repository cache.
+const historySummaries = new WeakMap<AccumulationCandle[], Partial<Record<AccumulationRegion, HistorySummary>>>();
+
 export type AccumulationInstrument = {
   market: string; code: string; name: string; marketCap: number | null;
   listedShares: number | null; fundamentalObservedAt?: string | null; fundamentalUpdatedAt: string | null;
@@ -50,12 +58,38 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
   const latestDateByMarket: Record<string, string> = {}, storedDateByMarket: Record<string, string> = {};
   const incompleteCandles = new WeakSet<AccumulationCandle>();
   let unusableBars = 0;
-  for (const instrument of instruments) for (const c of instrument.candles) {
-    if (c.date > (storedDateByMarket[instrument.market] ?? "") && validTradingDate(c.date)) storedDateByMarket[instrument.market] = c.date;
-    const isClosed = closed(c.date, c.updatedAt);
-    if (!isClosed) incompleteCandles.add(c);
-    if (!isClosed || !validOhlcv(c) || c.volume <= 0) { unusableBars++; continue; }
-    if (c.date > (latestDateByMarket[instrument.market] ?? "")) latestDateByMarket[instrument.market] = c.date;
+  for (const instrument of instruments) {
+    const candles = instrument.candles, market = instrument.market;
+    const owned = isRevisionHistory(candles);
+    let summary = owned ? historySummaries.get(candles)?.[region] : undefined;
+    if (!summary || summary.maxFetched > settings.asOf.getTime()) {
+      let latest = "", stored = "", unusable = 0, maxFetched = -Infinity;
+      const incomplete: AccumulationCandle[] = [];
+      for (const c of candles) {
+        if (c.date > stored && validTradingDate(c.date)) stored = c.date;
+        const isClosed = closed(c.date, c.updatedAt);
+        if (!isClosed) incomplete.push(c);
+        if (owned) {
+          const fetched = typeof c.updatedAt === "number" ? c.updatedAt : Date.parse(c.updatedAt);
+          if (!Number.isFinite(fetched)) maxFetched = Infinity;
+          else maxFetched = Math.max(maxFetched, fetched);
+        }
+        if (!isClosed || !validOhlcv(c) || c.volume <= 0) { unusable++; continue; }
+        if (c.date > latest) latest = c.date;
+      }
+      summary = { latest, stored, unusable, incomplete, maxFetched };
+      // A future fetch may become eligible later. Recompute until all fetches
+      // are at or before this instant, then the summary is stable for later scans.
+      if (owned && maxFetched <= settings.asOf.getTime()) {
+        const byRegion = historySummaries.get(candles) ?? {};
+        byRegion[region] = summary;
+        historySummaries.set(candles, byRegion);
+      }
+    }
+    if (summary.latest > (latestDateByMarket[market] ?? "")) latestDateByMarket[market] = summary.latest;
+    if (summary.stored > (storedDateByMarket[market] ?? "")) storedDateByMarket[market] = summary.stored;
+    unusableBars += summary.unusable;
+    for (const c of summary.incomplete) incompleteCandles.add(c);
   }
   const excluded: Record<string, number> = {};
   const reject = (reason: string) => { excluded[reason] = (excluded[reason] ?? 0) + 1; };

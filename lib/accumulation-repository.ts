@@ -7,6 +7,7 @@ import { commonStockEligibilitySql } from "./instrument-eligibility";
 import type { Pool, PoolClient } from "pg";
 import { createAccumulationLoadMetrics, type AccumulationLoadMetrics, type AccumulationLoadSnapshot } from "./accumulation-load-metrics";
 import { accumulationRevisionKey, createAccumulationRevisionCache, type AccumulationRevisionPartitions } from "./accumulation-revision-cache";
+import { markRevisionHistory } from "./accumulation-history-ownership";
 
 const sourceLoadTimings = new WeakMap<AccumulationInstrument[], AccumulationLoadSnapshot>();
 const revisionCache = createAccumulationRevisionCache();
@@ -311,6 +312,7 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
                 instrument.candles = entry.candles;
               }
               if (row.packed_cache_hit && row.history_revision) {
+                markRevisionHistory(instrument.candles);
                 nextRevisions[index].set(key, { revision: row.history_revision, candles: instrument.candles });
               }
             }
