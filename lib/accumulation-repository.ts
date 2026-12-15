@@ -11,8 +11,7 @@ const QUERY_TIMEOUT_MS = 30_000;
 // Leave headroom below the 60-second public proxy timeout.
 const SCAN_TIMEOUT_MS = 45_000;
 export const ACCUMULATION_PARTITIONS = 16;
-// The default pg pool has 10 slots. Two snapshots plus six partitions leave two slots.
-const PARTITION_CONCURRENCY = 6;
+const PARTITION_CONCURRENCY = 4;
 /** Bound concurrent database work across both markets in this process. */
 function concurrencyGate(limit: number) {
   let running = 0;
