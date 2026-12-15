@@ -24,7 +24,7 @@ describe("accumulation repository", () => {
     expect(sql).toContain("u.daily_active = true"); expect(sql).toContain("u.instrument_type = 'COMMON_STOCK'");
     expect(sql).toContain("json_agg(json_build_array(x.candle_date");
     expect(sql).toContain("FROM (SELECT c.candle_date");
-    expect(sql).toContain("c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2");
+    expect(sql).toContain("c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.close IS NOT NULL AND c.candle_date <= $2");
     expect(sql).toContain("ORDER BY c.candle_date DESC LIMIT $3) x) c ON true");
     expect(sql).not.toContain("ROW_NUMBER()");
     expect(sql).toContain("c.high >= GREATEST(c.open, c.low, c.close)");

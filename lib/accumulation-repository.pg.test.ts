@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
@@ -35,6 +36,16 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("accumulation PostgreSQL queries", () => {
+  it.each([["kr", "V191__kr_accumulation_daily_cover.sql"], ["us", "V192__us_accumulation_daily_cover.sql"]])("creates a valid covering index for %s", async (region, migration) => {
+    const path = `db/migration/${migration}`;
+    const sql = readFileSync(path, "utf8");
+    expect(sql).toContain("CREATE INDEX CONCURRENTLY");
+    expect(readFileSync(path + ".conf", "utf8").trim()).toBe("executeInTransaction=false");
+    // PGlite verifies the index definition and validity check in its in-memory database.
+    await db.exec(sql.replace("CONCURRENTLY ", ""));
+    const result = await db.query<{ valid: boolean }>("SELECT indisvalid AND indisready AS valid FROM pg_index WHERE indexrelid=to_regclass($1)", [`${region}_accumulation_daily_cover_idx`]);
+    expect(result.rows).toEqual([{ valid: true }]);
+  });
   it.each(["KR", "US"] as const)("reads up to 120 valid daily bars per eligible stock in %s", async region => {
     const instruments = await loadAccumulationInstruments(region, new Date("2026-12-15T12:00:00Z"));
     expect(instruments.map(i => i.code)).toEqual(["A", "EMPTY"]);
