@@ -26,9 +26,8 @@ export type AccumulationDbRow = {
   market: string; code: string; name: string; market_cap: number | string | null;
   listed_shares: number | string | null; fundamental_observed_at: Date | string | null;
   fundamental_updated_at: Date | string | null;
-  candle_date: string | null; candle_time: Date | string | null; fetched_at: Date | string | null;
-  open: number | string | null; high: number | string | null; low: number | string | null;
-  close: number | string | null; volume: number | string | null;
+  candles: Array<[string, string | null, string | null, number | string | null, number | string | null,
+    number | string | null, number | string | null, number | string | null]> | null;
 };
 const tables = {
   KR: { universe: "kr_common_stock_universe", candles: "kr_instrument_universe_candles",
@@ -49,23 +48,15 @@ function nullablePositive(value: number | string | null): number | null {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationInstrument[] {
-  const groups = new Map<string, AccumulationInstrument>();
-  for (const row of rows) {
-    const key = row.market + ":" + row.code;
-    let instrument = groups.get(key);
-    if (!instrument) {
-      instrument = { market: row.market, code: row.code, name: row.name,
+  return rows.map(row => ({ market: row.market, code: row.code, name: row.name,
         marketCap: nullablePositive(row.market_cap), listedShares: nullablePositive(row.listed_shares),
         fundamentalObservedAt: timestamp(row.fundamental_observed_at),
-        fundamentalUpdatedAt: timestamp(row.fundamental_updated_at), candles: [] };
-      groups.set(key, instrument);
-    }
-    if (row.candle_date !== null) instrument.candles.push({
-      date: row.candle_date, tradingAt: timestamp(row.candle_time), updatedAt: timestamp(row.fetched_at) ?? "",
-      open: numeric(row.open), high: numeric(row.high), low: numeric(row.low), close: numeric(row.close), volume: numeric(row.volume),
-    });
-  }
-  return [...groups.values()];
+        fundamentalUpdatedAt: timestamp(row.fundamental_updated_at),
+        candles: (row.candles ?? []).map(([date, tradingAt, fetchedAt, open, high, low, close, volume]) => ({
+          date, tradingAt: timestamp(tradingAt), updatedAt: timestamp(fetchedAt) ?? "",
+          open: numeric(open), high: numeric(high), low: numeric(low), close: numeric(close), volume: numeric(volume),
+        })),
+  }));
 }
 
 /** One SELECT snapshot, no fetch providers or writes. Values remain parameterized. */
@@ -79,18 +70,19 @@ export async function loadAccumulationInstruments(region: AccumulationRegion, as
     + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
     + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
-    + "c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM eligible e "
-    + "LEFT JOIN LATERAL (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM " + config.candles + " c "
+    + "c.candles FROM eligible e "
+    + "LEFT JOIN LATERAL (SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles "
+    + "FROM (SELECT c.candle_date,c.candle_time,c.fetched_at,c.open,c.high,c.low,c.close,c.volume FROM " + config.candles + " c "
     + "WHERE c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2 AND " + validDailyCandleSql("c")
-    + " ORDER BY c.candle_date DESC LIMIT $3) c ON true "
-    + "ORDER BY e.market,e.code,c.candle_date";
+    + " ORDER BY c.candle_date DESC LIMIT $3) x) c ON true "
+    + "ORDER BY e.market,e.code";
   const client = await acquireAccumulationClient(getPool());
   let destroy = false;
   try {
     await client.query("BEGIN READ ONLY");
     await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
     const response = await client.query<AccumulationDbRow>({
-      name: `accumulation-scan-${region.toLowerCase()}-daily-v2`,
+      name: `accumulation-scan-${region.toLowerCase()}-daily-v3`,
       text: sql,
       values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
     });

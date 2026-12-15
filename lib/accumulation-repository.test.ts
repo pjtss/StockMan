@@ -4,11 +4,11 @@ import type { Pool } from "pg";
 const { query, release } = vi.hoisted(() => ({ query: vi.fn(), release: vi.fn() }));
 vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release }) }) }));
 const row: AccumulationDbRow = { market: "NAS", code: "A", name: "A", market_cap: null, listed_shares: null, fundamental_updated_at: null,
-  candle_date: "20260903", candle_time: null, fetched_at: "2026-09-04T00:00:00Z", open: 1, high: 2, low: 1, close: 2, volume: 100 };
+  candles: [["20260903", null, "2026-09-04T00:00:00Z", 1, 2, 1, 2, 100]] };
 beforeEach(() => { query.mockReset().mockResolvedValue({ rows: [] }); release.mockReset(); });
 describe("accumulation repository", () => {
-  it("groups by market+code and preserves nulls as invalid, not zero", () => {
-    const groups = groupAccumulationRows([row, { ...row, market: "NYS", open: null }, { ...row, code: "EMPTY", candle_date: null }]);
+  it("maps aggregated candles and preserves nulls as invalid, not zero", () => {
+    const groups = groupAccumulationRows([row, { ...row, market: "NYS", candles: [["20260903", null, null, null, 2, 1, 2, 100]] }, { ...row, code: "EMPTY", candles: null }]);
     expect(groups).toHaveLength(3);
     expect(groups[1].candles[0].open).toBeNaN();
     expect(groups[0].marketCap).toBeNull(); expect(groups[2].candles).toEqual([]);
@@ -22,9 +22,10 @@ describe("accumulation repository", () => {
     const sql = statement.text;
     const params = statement.values;
     expect(sql).toContain("u.daily_active = true"); expect(sql).toContain("u.instrument_type = 'COMMON_STOCK'");
-    expect(sql).toContain("LEFT JOIN LATERAL (SELECT c.candle_date");
+    expect(sql).toContain("json_agg(json_build_array(x.candle_date");
+    expect(sql).toContain("FROM (SELECT c.candle_date");
     expect(sql).toContain("c.market=e.market AND c.code=e.code AND c.timeframe='D' AND c.candle_date <= $2");
-    expect(sql).toContain("ORDER BY c.candle_date DESC LIMIT $3) c ON true");
+    expect(sql).toContain("ORDER BY c.candle_date DESC LIMIT $3) x) c ON true");
     expect(sql).not.toContain("ROW_NUMBER()");
     expect(sql).toContain("c.high >= GREATEST(c.open, c.low, c.close)");
     expect(sql).not.toContain("c.volume>0"); expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/);
