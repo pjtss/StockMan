@@ -81,17 +81,45 @@ function buildInfo(): BuildInfo {
   };
 }
 
+async function collectReadiness() {
+  const startedAt = Date.now();
+  const database = summarizeDatabaseHealth(await inspectDatabaseSchema());
+  const checks = {
+    database: database.ok,
+    databaseConnection: database.connected,
+    schema: database.schemaReady,
+    flyway: database.schemaReady && Boolean(database.flywayVersion),
+    requiredEnv: Boolean(process.env.DATABASE_URL?.trim()),
+  };
+  return {
+    status: Object.values(checks).every(Boolean) ? "ok" : "degraded",
+    checkedAt: new Date().toISOString(),
+    responseTimeMs: Date.now() - startedAt,
+    database,
+    checks,
+  };
+}
+
+// Only concurrent readiness checks share work. Completed results are never cached.
+let readinessInspection: ReturnType<typeof collectReadiness> | null = null;
+
+export function getHealthReadiness() {
+  if (readinessInspection) return readinessInspection;
+  const inspection = collectReadiness().finally(() => {
+    if (readinessInspection === inspection) readinessInspection = null;
+  });
+  readinessInspection = inspection;
+  return inspection;
+}
+
 async function collectHealthSnapshot() {
   const startedAt = Date.now();
   const runtimeVersions = getRuntimeVersions();
-  const schema = await inspectDatabaseSchema();
-  const database = summarizeDatabaseHealth(schema);
+  const { database, checks } = await getHealthReadiness();
 
-  const requiredEnv = ["DATABASE_URL"];
   const optionalIntegrations = ["KIS_APPKEY", "KIS_APPSECRET", "ALPACA_API_KEY", "ALPACA_API_SECRET", "US_TURNOVER_RATIO_NEW_DISCORD_WEBHOOK_URL", "US_TURNOVER_RATIO_INCREASE_DISCORD_WEBHOOK_URL", "US_TURNOVER_RATIO_WATCHLIST_DISCORD_WEBHOOK_URL", "US_DAILY_INDICATORS_DISCORD_WEBHOOK_URL", "NEWS_RADAR_DISCORD_WEBHOOK_URL", "MARKET_RSS_DISCORD_WEBHOOK_URL", "SEC_DISCORD_WEBHOOK_URL", "AUTOMATION_COMPLETION_DISCORD_WEBHOOK_URL", "SEC_USER_AGENT", "ADMIN_DASHBOARD_PASSWORD"];
   const providersConfigured = getMarketRssTranslationProviders();
   const rssTranslation = getMarketRssTranslationConfiguration(true, Boolean(providersConfigured.azure || providersConfigured.google), { azure: Boolean(providersConfigured.azure), google: Boolean(providersConfigured.google), primary: providersConfigured.azure ? "azure-translator" : providersConfigured.google ? "google-cloud-translation" : null });
-  const checks = { database: database.ok, databaseConnection: database.connected, schema: database.schemaReady, flyway: database.schemaReady && Boolean(database.flywayVersion), requiredEnv: requiredEnv.every((key) => Boolean(process.env[key]?.trim())) };
   let automation: Record<string, { status: string; startedAt: string | null; finishedAt: string | null; error: string | null; metrics: Record<string, unknown> }> = {};
   let automationHistoryAvailable = false;
   let automationCoverage: { expected: string[]; observed: string[]; neverRun: string[] } = { expected: [], observed: [], neverRun: [] };

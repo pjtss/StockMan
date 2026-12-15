@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getHealthSnapshot } from "@/lib/health-check";
+import { getHealthReadiness } from "@/lib/health-check";
 import { resolveRequestId, withRequestTrace } from "@/lib/request-trace";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,8 @@ let lastLoggedFailure = "";
 export async function GET(request: Request) {
   const startedAt = Date.now();
   const requestId = resolveRequestId(request);
-  let snapshot: Awaited<ReturnType<typeof getHealthSnapshot>> | null = null;
-  try { snapshot = await getHealthSnapshot(); } catch { /* expose only an availability status publicly */ }
+  let snapshot: Awaited<ReturnType<typeof getHealthReadiness>> | null = null;
+  try { snapshot = await getHealthReadiness(); } catch { /* expose only an availability status publicly */ }
   if (snapshot?.status !== "ok") {
     const diagnostics = snapshot ? {
       checks: snapshot.checks,
