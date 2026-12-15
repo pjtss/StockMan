@@ -20,6 +20,7 @@ export type CommonModuleSettings = {
 };
 
 const defaultsByModule: Record<FeatureModuleKey, CommonModuleSettings> = {
+  "db-retention": { enabled: true, startTime: "00:00", endTime: "23:59", cooldownSeconds: 60, activeDays: [0, 1, 2, 3, 4, 5, 6], featureSettings: { discordFormat: {} } },
   "instrument-fundamentals": { enabled: true, startTime: "00:00", endTime: "23:59", cooldownSeconds: 60, intervalSeconds: 86_400, activeDays: [1, 2, 3, 4, 5, 6, 0] },
   "dart-realtime": { enabled: true, startTime: "00:00", endTime: "23:59", cooldownSeconds: 60, activeDays: [1, 2, 3, 4, 5] },
   "sec-realtime": { enabled: true, startTime: "00:00", endTime: "23:59", cooldownSeconds: 60, activeDays: [1, 2, 3, 4, 5] },

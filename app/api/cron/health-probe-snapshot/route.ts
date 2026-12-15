@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { getPool } from "@/lib/db";
-import { describeError } from "@/lib/error-diagnostics";
+import { describeError, safeErrorMetadata } from "@/lib/error-diagnostics";
+import { reportDataManagementFailure } from "@/lib/data-management-discord";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import type { PoolClient } from "pg";
 
@@ -15,12 +16,27 @@ const PROBES: Probe[] = [
   { name: "health_schema", sql: "SELECT to_regclass('public.health_probe_history') IS NOT NULL AS ready", validate: (rows) => rows[0]?.ready === true },
 ];
 
+async function reportPersistenceFailure(error: unknown, requestId: string | null) {
+  const safe = safeErrorMetadata(error);
+  await reportDataManagementFailure({
+    operation: "health-probe-retention",
+    failures: { health_probe_history: safe.databaseCode ?? safe.errorCode },
+    requestId,
+  }).catch(() => undefined);
+}
+
 export async function POST(request: Request) {
   if (!isCronRequestAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } });
   }
-  const pool = getPool();
   const requestId = request.headers.get("x-request-id")?.replace(/[^a-zA-Z0-9:_.-]/g, "").slice(0, 160) || null;
+  let pool: ReturnType<typeof getPool>;
+  try {
+    pool = getPool();
+  } catch (error) {
+    await reportPersistenceFailure(error, requestId);
+    return NextResponse.json({ ok: false, stage: "persist", error: "DATABASE_UNAVAILABLE" }, { status: 503 });
+  }
   const rows: Array<{ name: string; durationMs: number; ok: boolean; errorCode: string | null }> = [];
   for (const probe of PROBES) {
     const startedAt = Date.now();
@@ -53,6 +69,7 @@ export async function POST(request: Request) {
     await pool.query("DELETE FROM health_probe_history WHERE checked_at < NOW() - INTERVAL '30 days'");
   } catch (error) {
     const diagnostics = describeError(error);
+    await reportPersistenceFailure(error, requestId);
     return NextResponse.json({ ok: false, stage: "persist", ...diagnostics, probes: rows }, { status: 503 });
   }
 

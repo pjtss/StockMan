@@ -1,3 +1,5 @@
+const report = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/data-management-discord", () => ({ reportDataManagementFailure: report }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ query: vi.fn(), clientQuery: vi.fn(), release: vi.fn(), isAuthorized: vi.fn() }));
@@ -8,6 +10,7 @@ import { POST } from "./route";
 
 describe("health probe snapshot cron", () => {
   beforeEach(() => {
+    report.mockReset().mockResolvedValue({ sent: true });
     state.query.mockReset();
     state.clientQuery.mockReset();
     state.release.mockReset();
@@ -55,4 +58,15 @@ describe("health probe snapshot cron", () => {
     expect(state.query.mock.calls[1][0]).toContain("30 days");
     expect(state.release).toHaveBeenCalledTimes(3);
   });
+});
+
+it("reports persistence failures to the debug channel", async () => {
+  state.isAuthorized.mockReturnValue(true);
+  state.query.mockRejectedValue(Object.assign(new Error("database unavailable"), { code: "08006" }));
+  state.clientQuery.mockResolvedValue({ rows: [{ ready: true }], rowCount: 1 });
+  const response = await POST(new Request("http://localhost", { method: "POST" }));
+  expect(response.status).toBe(503);
+  expect(report).toHaveBeenCalledWith(expect.objectContaining({
+    operation: "health-probe-retention", failures: { health_probe_history: "08006" },
+  }));
 });

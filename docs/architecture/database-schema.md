@@ -12,6 +12,8 @@ StockMan 분석·변경 이력·지표 감사 행도 생성 또는 변경 시각
 
 테이블별 삭제는 한 번에 최대 5,000행씩 3회 수행한다. 실행 예산은 35초이고 각 삭제 SQL은 5초의 PostgreSQL 제한을 적용한다. 시간 예산이 부족하면 남은 테이블을 `deferred`로 반환하며 매시간 시작 테이블을 순환한다. `failed`는 운영 점검 대상이다. 용량은 PostgreSQL의 `pg_total_relation_size`로 인덱스와 TOAST를 포함해 측정한다. 일반 VACUUM은 공간 재사용을 돕고 운영체제에 즉시 반환하지 않을 수 있다.
 
+정리 API가 실패하면 `db-retention` 디버깅 웹훅 또는 `STOCKMAN_DEBUG_DISCORD_WEBHOOK_URL`로 실패 테이블과 오류 코드를 전송한다. health probe 이력 저장·정리 실패도 같은 채널을 사용한다. 동일 실패는 프로세스당 15분간 중복 억제한다. 웹훅 장애는 정리 결과에 영향을 주지 않으며 다음 실행에서 재시도한다. 시간 예산에 따른 `deferred`는 실패 알림 대상이 아니다. 설정과 메시지 형식은 [Discord Webhook 공식 문서](https://docs.discord.com/developers/resources/webhook)를 따른다.
+
 ## 연결·저장 원칙
 
 ```text

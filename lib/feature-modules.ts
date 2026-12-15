@@ -25,10 +25,11 @@ export type FeatureModuleDefinition = {
   label: string;
   description: string;
   /** Whether the module is invoked by the OCI cron pipeline. */
-  scheduler: "OCI_CRON" | "OPTIONAL_CRON" | "NOT_SCHEDULED";
+  scheduler: "OCI_CRON" | "OPTIONAL_CRON" | "NOT_SCHEDULED" | "INFRA_CRON";
 };
 
 export const FEATURE_MODULES: FeatureModuleDefinition[] = [
+  { key: "db-retention", label: "DB 데이터 정리", description: "OCI 인프라 예약 데이터 정리 및 실패 디버깅 알림", scheduler: "INFRA_CRON" },
   { key: "instrument-fundamentals", label: "종목 기본정보 갱신", description: "국내·해외 유니버스의 현재가·거래량·거래대금·시가총액 기본정보를 하루 1회 저장", scheduler: "OCI_CRON" },
   { key: "dart-realtime", label: "DART 공시 자동화", description: "OpenDART 수집·평가·알림", scheduler: "OCI_CRON" },
   { key: "sec-realtime", label: "SEC Submissions 자동화", description: "CIK 기반 SEC Submissions·Form/Item·XBRL 수집·알림", scheduler: "OCI_CRON" },

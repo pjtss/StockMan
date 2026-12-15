@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isCronRequestAuthorized } from "@/lib/cron-auth";
 
 import { getPool } from "@/lib/db";
+import { reportDataManagementFailure } from "@/lib/data-management-discord";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -141,7 +142,7 @@ const RETENTION_JOBS: CleanupJob[] = [
   batchedDelete("stockman_event_metrics", "created_at < NOW() - INTERVAL '30 days'", "created_at"),
 ];
 
-export async function POST(request: Request) {
+async function runRetention(request: Request) {
   if (!isCronRequestAuthorized(request)) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   try {
     const pool = getPool();
@@ -224,4 +225,18 @@ export async function POST(request: Request) {
     console.error("[API /cron/db-retention] Cleanup failed", error instanceof Error ? error.message.slice(0, 1000) : "unknown error");
     return NextResponse.json({ ok: false, error: "DB_RETENTION_FAILED" }, { status: 503 });
   }
+}
+
+/** Report only actual cleanup failures after the database lock has been released. */
+export async function POST(request: Request) {
+  const response = await runRetention(request);
+  if (response.status === 503) {
+    const body = await response.clone().json().catch(() => null) as { failed?: Record<string, string> } | null;
+    await reportDataManagementFailure({
+      operation: "db-retention",
+      failures: body?.failed && Object.keys(body.failed).length ? body.failed : { cleanup: "DB_RETENTION_FAILED" },
+      requestId: request.headers.get("x-request-id"),
+    }).catch(() => undefined);
+  }
+  return response;
 }

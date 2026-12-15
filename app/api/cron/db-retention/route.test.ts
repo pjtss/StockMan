@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ authorized: vi.fn(), query: vi.fn(), lock: vi.fn(), unlock: vi.fn(), release: vi.fn() }));
+const mocks = vi.hoisted(() => ({ authorized: vi.fn(), query: vi.fn(), lock: vi.fn(), unlock: vi.fn(), release: vi.fn(), report: vi.fn() }));
+vi.mock("@/lib/data-management-discord", () => ({ reportDataManagementFailure: mocks.report }));
 vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: mocks.authorized }));
 vi.mock("@/lib/db", () => ({ getPool: () => ({
   connect: async () => ({
@@ -19,6 +20,7 @@ describe("database retention", () => {
   afterEach(() => vi.restoreAllMocks());
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.report.mockResolvedValue({ sent: true });
     mocks.authorized.mockReturnValue(true);
     mocks.query.mockResolvedValue({ rows: [], rowCount: 0 });
     mocks.lock.mockResolvedValue({ rows: [{ locked: true }] });
@@ -52,12 +54,14 @@ describe("database retention", () => {
     const response = await POST(new Request("http://localhost"));
     expect(response.status).toBe(503);
     expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.report).toHaveBeenCalledWith(expect.objectContaining({ failures: { cleanup: "DB_RETENTION_FAILED" } }));
     expect(mocks.release).toHaveBeenCalledWith(expect.any(Error));
   });
 
   it("applies 30-day policies and preserves ticker state before deleting RSS analyses", async () => {
     const response = await POST(new Request("http://localhost"));
     expect(response.status).toBe(200);
+    expect(mocks.report).not.toHaveBeenCalled();
     const queries = mocks.query.mock.calls.map(([query]) => String(query));
     for (const table of ["intraday_turnover_observations", "market_rss_llm_analyses", "dart_automation_events",
       "user_sessions", "stockman_event_history", "stockman_event_analyses", "stockman_event_metrics"]) {
@@ -89,6 +93,9 @@ describe("database retention", () => {
     expect(calls).toBe(3);
     expect(body.deferred.intraday_turnover_observations).toBe(true);
     expect(body.failed.user_sessions).toBe("TEST");
+    expect(mocks.report).toHaveBeenCalledWith(expect.objectContaining({
+      operation: "db-retention", failures: { user_sessions: "TEST" },
+    }));
     expect(response.status).toBe(503);
   });
 
