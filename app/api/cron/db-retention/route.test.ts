@@ -33,6 +33,7 @@ describe("database retention", () => {
     }
     expect(queries.find((sql) => sql.includes("DELETE FROM market_rss_llm_analyses"))).toContain("INSERT INTO market_rss_seen_tickers");
     expect(queries.some((sql) => sql.includes("DELETE FROM kr_instrument_universe_candles"))).toBe(false);
+    expect(queries.some((sql) => sql.includes("scanner_schedule_history"))).toBe(false);
   });
 
   it("limits each table to three batches and reports failures", async () => {
