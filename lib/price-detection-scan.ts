@@ -5,6 +5,10 @@ import { fetchKisUsPriceDetail, getKisUsPriceDetailOutput, getKisUsPriceDetailPr
 import { getPriceRules, type PriceRule } from "@/lib/price-detection-rules";
 import { evaluatePriceRule } from "@/lib/price-detection-evaluator";
 import { retryDiscordDeliveries } from "@/lib/discord-delivery-retry";
+import { mapWithConcurrency } from "@/lib/map-with-concurrency";
+
+// The shared KIS throttle still controls request start rate and retries.
+const QUOTE_GROUP_CONCURRENCY = 4;
 
 type Quote = { price: number; changeRate: number | null; name: string; fetchedAt: Date; currency: "KRW" | "USD" };
 type EligibleRule = PriceRule & { id: string };
@@ -135,14 +139,18 @@ export async function runPriceDetectionScan(now = new Date()) {
     bucket.push(rule);
     grouped.set(key, bucket);
   }
-  let checked = 0;
-  let quoteFailures = 0;
-  let matched = 0;
-  for (const group of grouped.values()) {
+  const results = await mapWithConcurrency([...grouped.values()], QUOTE_GROUP_CONCURRENCY, async (group) => {
     const quote = await fetchQuote(group[0]);
-    if (!quote) { quoteFailures += 1; continue; }
-    checked++;
+    if (!quote) return { checked: 0, quoteFailures: 1, matched: 0 };
+    let matched = 0;
+    // Rules sharing a quote retain their original evaluation order.
     for (const rule of group) if (await observeRule(rule, quote)) matched++;
-  }
+    return { checked: 1, quoteFailures: 0, matched };
+  });
+  const { checked, quoteFailures, matched } = results.reduce((total, result) => ({
+    checked: total.checked + result.checked,
+    quoteFailures: total.quoteFailures + result.quoteFailures,
+    matched: total.matched + result.matched,
+  }), { checked: 0, quoteFailures: 0, matched: 0 });
   return { ok: quoteFailures === 0 && delivery.failed === 0 && delivery.permanentFailed === 0 && delivery.persistenceFailed === 0, rules: scheduledRules.length, eligibleRules: eligibleRules.length, checked, quoteFailures, matched, delivery };
 }
