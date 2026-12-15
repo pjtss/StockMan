@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
-import { loadAccumulationInstruments } from "@/lib/accumulation-repository";
+import { loadSharedAccumulationInstruments } from "@/lib/accumulation-shared-loader";
 import { calculateKrBollingerBands } from "@/lib/kr-bollinger-band";
 import type { AccumulationInstrument } from "@/lib/accumulation-scan";
 
@@ -29,7 +29,7 @@ function recentRvolAverage(candles: AccumulationInstrument["candles"], count = 5
 export async function GET() {
   const checkedAt = new Date().toISOString();
   try {
-    const instruments = await loadAccumulationInstruments("KR", new Date());
+    const instruments = await loadSharedAccumulationInstruments("KR", new Date());
     const results = [];
     for (const item of instruments) {
       if (item.marketCap === null || item.marketCap <= 30_000_000_000 || item.candles.length < 41) continue;

@@ -22,6 +22,23 @@ describe("accumulation load cache", () => {
     expect(load).toHaveBeenCalledTimes(4);
   });
 
+  it("coalesces concurrent scanner loads without mixing markets or cutoffs", async () => {
+    let finish!: (rows: ReturnType<typeof accumulationInstrument>[]) => void;
+    const pending = new Promise<ReturnType<typeof accumulationInstrument>[]>(resolve => { finish = resolve; });
+    const load = vi.fn<typeof loadAccumulationInstruments>().mockReturnValue(pending);
+    const cached = createAccumulationLoadCache(load, 15_000);
+    const time = new Date("2026-09-06T00:00:00Z");
+    const requests = Array.from({ length: 4 }, () => cached("KR", time));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(requests.every(request => request === requests[0])).toBe(true);
+    const otherMarket = cached("US", time);
+    const otherDate = cached("KR", new Date("2026-09-08T00:00:00Z"));
+    expect(load).toHaveBeenCalledTimes(3);
+    const rows = [accumulationInstrument()];
+    finish(rows);
+    expect(await Promise.all([...requests, otherMarket, otherDate])).toEqual(Array(6).fill(rows));
+  });
+
   it("does not retain failures or empty results", async () => {
     const load = vi.fn<typeof loadAccumulationInstruments>()
       .mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue([]);
