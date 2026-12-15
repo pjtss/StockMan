@@ -67,4 +67,31 @@ describe("1분봉 OBV·ADL", () => {
     expect(result.failureCodeCounts).toEqual({ KIS_TOKEN_UNAVAILABLE: 1 });
     expect(result.results[0].error).toBe("KIS_TOKEN_UNAVAILABLE");
   });
+
+  it("rejects incomplete pagination before calculating or caching signals", async () => {
+    configureSingleScope();
+    mocks.fetchTurnover.mockResolvedValue({ ok: true, status: 200, complete: false, response: { parsed: { rt_cd: "0" } }, points: [] });
+    const result = await scanUsMinuteObvAdl();
+    expect(result.failureCodeCounts).toEqual({ KIS_INCOMPLETE_PAGINATION: 1 });
+    expect(result.qualifiedCount).toBe(0);
+    expect(mocks.writeCache).not.toHaveBeenCalled();
+    expect(mocks.fetchTurnover).toHaveBeenCalledWith({ code: "AAA", market: "NAS", logDiagnostics: false });
+  });
+
+  it("does not treat missing minute volume as zero volume", async () => {
+    configureSingleScope();
+    mocks.fetchTurnover.mockResolvedValue({ ok: true, status: 200, complete: true, response: { parsed: { rt_cd: "0" } }, points: Array.from({ length: 5 }, (_, i) => ({ time: String(i), price: 10 + i })) });
+    const result = await scanUsMinuteObvAdl();
+    expect(result.failureCodeCounts).toEqual({ INCOMPLETE_1M_VOLUME: 1 });
+    expect(result.results[0].pointCount).toBe(0);
+    expect(mocks.writeCache).not.toHaveBeenCalled();
+  });
+
+  it("accepts the configured page limit as the bounded history window", async () => {
+    configureSingleScope();
+    mocks.fetchTurnover.mockResolvedValue({ ok: true, status: 200, complete: false, paginationStopReason: "page_limit", response: { parsed: { rt_cd: "0" } }, points: Array.from({ length: 5 }, (_, i) => ({ time: String(i), price: 10 + i, volume: 100, high: 11 + i, low: 9 + i })) });
+    const result = await scanUsMinuteObvAdl();
+    expect(result.failureCount).toBe(0);
+    expect(mocks.writeCache).toHaveBeenCalled();
+  });
 });

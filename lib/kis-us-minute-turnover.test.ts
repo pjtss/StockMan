@@ -51,6 +51,15 @@ describe("KIS US minute turnover parsing", () => {
     expect(point.volume).toBe(25);
   });
 
+  it("preserves an explicit zero volume and rejects invalid volume", () => {
+    const points = parseUsMinuteTurnoverPoints({ output: [
+      { kymd: "20260913", khms: "101000", last: "10", evol: "0" },
+      { kymd: "20260913", khms: "101100", last: "10", evol: "invalid" },
+    ] });
+    expect(points[0].volume).toBe(0);
+    expect(points[1].volume).toBeUndefined();
+  });
+
   it("fails closed and discards points when HTTP 200 contains a KIS business error", async () => {
     mocks.fetch.mockResolvedValue(jsonResponse({ rt_cd: "1", msg1: "business error", output: [{ kymd: "20261112", khms: "100000", last: "12.34", evol: "10" }] }));
     await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS" })).resolves.toMatchObject({ ok: false, status: 200, points: [] });
@@ -66,6 +75,28 @@ describe("KIS US minute turnover parsing", () => {
       .mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { next: "cursor-1", more: "1" }, output: [{ kymd: "20261112", khms: "100000", last: "12.34", evol: "10" }] }))
       .mockResolvedValueOnce(jsonResponse({ rt_cd: "1", output: [{ kymd: "20261112", khms: "100100", last: "99.99", evol: "999" }] }));
 
-    await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS" })).resolves.toMatchObject({ ok: true, pageCount: 1, complete: false, points: [{ price: 12.34, volume: 10 }] });
+    await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS" })).resolves.toMatchObject({ ok: true, pageCount: 1, complete: false, paginationStopReason: "page_error", points: [{ price: 12.34, volume: 10 }] });
+  });
+
+  it("marks a repeated or missing continuation cursor as incomplete", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { next: "cursor-1", more: "1" }, output: [{ kymd: "20261112", khms: "100000", last: "12", evol: "10" }] }))
+      .mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { next: "cursor-1", more: "1" }, output: [{ kymd: "20261112", khms: "100100", last: "13", evol: "10" }] }));
+    await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS" })).resolves.toMatchObject({ complete: false, paginationStopReason: "invalid_cursor" });
+    mocks.fetch.mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { more: "1" }, output: [] }));
+    await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS" })).resolves.toMatchObject({ complete: false, paginationStopReason: "invalid_cursor" });
+  });
+
+  it("marks a successfully exhausted continuation as complete", async () => {
+    mocks.fetch
+      .mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { next: "cursor-1", more: "1" }, output: [{ kymd: "20261112", khms: "100000", last: "12", evol: "10" }] }))
+      .mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { more: "0" }, output: [{ kymd: "20261112", khms: "100100", last: "13", evol: "10" }] }));
+    await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS" })).resolves.toMatchObject({ complete: true, pageCount: 2, paginationStopReason: "exhausted" });
+  });
+
+  it("distinguishes the configured page limit from a failed continuation", async () => {
+    mocks.fetch.mockResolvedValueOnce(jsonResponse({ rt_cd: "0", output1: { next: "cursor-1", more: "1" }, output: [{ kymd: "20261112", khms: "100000", last: "12", evol: "10" }] }));
+    await expect(fetchUsMinuteTurnover({ code: "AAA", market: "NAS", maxPages: 1 })).resolves.toMatchObject({ complete: false, paginationStopReason: "page_limit" });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -13150,3 +13150,37 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 변경: `lib/public-daily-export.ts`에서 KR/US `compact-v4`만 gzip level4로 설정하고 다른 market/format은 그대로 둔다. `app/api/public/daily-export/kr/route.test.ts`에 두 시장 v4 level 설정 회귀 검사를 추가했다.
 - 검증/배포: `npm run deploy:verify` 통과(dependency/docs/API/security/KIS/cron gates, production build, standalone/Chrome smoke, 298 files passed/1 skipped, 1,749 tests passed/3 skipped, typecheck). commit `9031b04a`와 OCI workflow [46774244030](https://github.com/pjtss/StockMan/actions/runs/46774244030) Verify/Package/Upload/Activate가 성공했다. 운영 gzip API GET HTTP200/HIT, gzip decode/schema/alignment/max20 통과; KR/US ticker·candle 2,336/46,720 및5,011/98,500, gzip831,719/1,942,937B.
 - 운영 효과/한계: exact stream replay p50은 level7→4 KR43.41→35.30ms, US95.38→78.13ms; gzip +3.16%/+3.45%. 배포 첫 natural timing은 KR906ms/US1,506ms로 기존 level7 단일 표본1,015/1,695ms보다 짧았지만 뒤이은 samples는 DB acquire1–13초 및 wall3–5초인 고부하라 비교에서 제외한다. HIT completion n=10은 KR208.80ms, US411.39ms로 이전 시점의 level7 248.72/435.65ms보다 낮았지만 네트워크/시간 unmatched이므로 인과 근거는 아니다. Level4는 speed-first 후보로 유지하며 다음 low-contention natural cycle에서 fresh generation stage 및 종단 completion을 계속 확인한다. 반복 개선이 없거나 completion 악화가 matched 조건에서 재현되면 level7 rollback도 full verify/deploy한다. 자세한 결과는 `docs/operations/public-daily-export-compact-v2-performance.md` 참조.
+## [2026-12-15] 미국 분봉 감지의 불완전 데이터 차단과 로그 감소
+
+### 목표
+- 미국 분봉 OBV·ADL 계산에 불완전한 페이지와 누락 거래량이 섞이는 오류를 차단하고 종목별 반복 로그를 줄인다.
+
+### 근거
+- 근거: `fetchUsMinuteTurnover`는 후속 페이지 실패나 상한 도달 때도 첫 페이지 성공 상태를 반환하며, 반복 또는 누락 cursor를 완료로 표시할 수 있었다. 감지기는 `complete`를 확인하지 않고 누락 거래량을 0으로 바꿨다.
+- 일부 데이터로 신호를 만들거나 정상 캐시를 덮어쓸 수 있다. 종목별 요청은 각각 진단 로그 두 줄을 남겨 분당 최대 100종목에서 로그량을 늘린다.
+- 보호 journal 조회는 성공했다. KST 09:43 무렵 최근 30행은 skip 중심이고 별도 20분 표본의 요약 3건은 `outside_schedule`이었다. 활성 구간 실행 성능은 아직 확인하지 못했다.
+- 미국 일봉 25종목 제한 `EXPLAIN ANALYZE`는 correlated 886.848ms, grouped 2,744.517ms였다. 각각 1행을 반환했고 grouped로 교체하지 않았다. 단일 표본은 전수 성능을 증명하지 않는다.
+
+### 반영
+- 페이지 종료 원인을 구분해 cursor 누락·반복·실패 시 감지기를 `KIS_INCOMPLETE_PAGINATION`으로 분류하고 신호 및 정상 캐시 저장을 중단한다. 설정된 페이지 상한은 기존의 제한된 이력 범위로 유지한다.
+- 명시된 0 거래량은 보존하고 누락·잘못된 거래량은 `INCOMPLETE_1M_VOLUME`으로 분류해 해당 신호를 차단한다. 감지 호출만 종목별 상세 로그를 끄고 실행 요약과 실패 집계는 유지한다.
+
+### 보안 검토
+- 보호 journal은 기존 인증 경로로 읽고 집계만 확인했다. 자격증명과 journal 원문은 출력하지 않았다. 신규 공개 경로와 권한 변경은 없다.
+
+### 검증
+- `npx vitest run lib/kis-us-minute-turnover.test.ts lib/us-minute-obv-adl.test.ts lib/health-check.test.ts`: 대상 테스트 통과. 페이지 완료·반복·누락·상한, 캐시 미저장, 거래량 누락과 0을 포함한다.
+- `npm run deploy:verify`: 통과. 빌드 56 pages, standalone 실행 smoke, Vitest 327 files/1,969 tests 통과·3 skipped, Node test 1 통과, typecheck 및 보안 감사 통과.
+
+### 다음 개선
+- 활성 구간에서 보호 journal의 실행 간격, 실패 유형, duration 및 fetch p50/p95를 확인한다. 10페이지 상한이 실제 미완료의 주원인이면 데이터 범위 요구와 함께 재검토한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-007
+- 성과 판정: IMPROVED
+- 상태: PARTIAL — 로컬 회귀 검증 완료, 운영 활성 구간 확인 대기.
+- 재발 자동 감지 방법: 페이지 종료 및 감지기 테스트와 전체 deploy verify가 불완전 신호 계산과 상세 로그 재활성화를 검사한다.
+- 남은 위험: 10페이지를 초과한 이력은 기존 상한까지만 사용한다. 활성 구간 실패율과 로그 감소량은 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 전체 검증 후 PR에서 배포한다.

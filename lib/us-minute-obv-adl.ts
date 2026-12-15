@@ -4,7 +4,7 @@ import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { writeKisCache } from "@/lib/kis-cache";
 
 export type UsMinuteObvAdlPolicy = { topN: number; obvSignalPeriod: number; adlSignalPeriod: number; requireRisingSignals: boolean; minChangeRate: number };
-export type UsMinuteObvAdlFailureCode = "KIS_TOKEN_UNAVAILABLE" | "KIS_HTTP_ERROR" | "KIS_PROVIDER_ERROR" | "INSUFFICIENT_1M_CANDLES" | "KIS_TIMEOUT" | "KIS_REQUEST_ERROR";
+export type UsMinuteObvAdlFailureCode = "KIS_TOKEN_UNAVAILABLE" | "KIS_HTTP_ERROR" | "KIS_PROVIDER_ERROR" | "KIS_INCOMPLETE_PAGINATION" | "INCOMPLETE_1M_VOLUME" | "INSUFFICIENT_1M_CANDLES" | "KIS_TIMEOUT" | "KIS_REQUEST_ERROR";
 export type UsMinuteObvAdlResult = { market: string; code: string; name: string; rank: number; changeRate: number | null; pointCount: number; obv: number | null; obvSignal: number | null; adl: number | null; adlSignal: number | null; obvAboveSignal: boolean; adlAboveSignal: boolean; signalsRising: boolean; qualifies: boolean; status: "QUALIFIED" | "NOT_QUALIFIED" | "FAILED"; error?: UsMinuteObvAdlFailureCode; providerMessageCode?: string; requestDurationMs?: number };
 
 function ema(values: number[], period: number) {
@@ -63,7 +63,7 @@ export async function scanUsMinuteObvAdl(options: { policy?: Partial<UsMinuteObv
       if (!scope) return;
       const requestStartedAt = performance.now();
       try {
-        const response = await fetchUsMinuteTurnover({ code: scope.code, market: scope.market });
+        const response = await fetchUsMinuteTurnover({ code: scope.code, market: scope.market, logDiagnostics: false });
         const requestDurationMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
         requestDurationsMs.push(requestDurationMs);
         if (!response) {
@@ -75,13 +75,15 @@ export async function scanUsMinuteObvAdl(options: { policy?: Partial<UsMinuteObv
         let failureCode: UsMinuteObvAdlFailureCode | undefined;
         if (response.status < 200 || response.status >= 300) failureCode = "KIS_HTTP_ERROR";
         else if (!response.ok || String(parsed.rt_cd ?? "0") !== "0") failureCode = "KIS_PROVIDER_ERROR";
+        else if (response.complete === false && response.paginationStopReason !== "page_limit") failureCode = "KIS_INCOMPLETE_PAGINATION";
+        else if (response.points.some((point) => point.price > 0 && (point.volume == null || !Number.isFinite(point.volume) || point.volume < 0))) failureCode = "INCOMPLETE_1M_VOLUME";
 
         if (failureCode) {
           results.push({ market: scope.market, code: scope.code, name: scope.name ?? "", rank: scope.rank ?? 0, changeRate: scope.changeRate ?? null, pointCount: 0, obv: null, obvSignal: null, adl: null, adlSignal: null, obvAboveSignal: false, adlAboveSignal: false, signalsRising: false, qualifies: false, status: "FAILED", error: failureCode, ...(providerMessageCode ? { providerMessageCode } : {}), requestDurationMs });
           continue;
         }
 
-        const points = (response.points ?? []).map((point) => ({ time: point.time, price: point.price, volume: point.volume ?? 0, high: point.high, low: point.low }));
+        const points = (response.points ?? []).map((point) => ({ time: point.time, price: point.price, volume: point.volume ?? NaN, high: point.high, low: point.low }));
         const calculation = calculateMinuteObvAdl(points, policy);
         const qualifies = calculation.ready && calculation.obvAboveSignal && calculation.adlAboveSignal && (!policy.requireRisingSignals || calculation.signalsRising);
         const error = calculation.ready ? undefined : "INSUFFICIENT_1M_CANDLES";
