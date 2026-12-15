@@ -4,11 +4,11 @@ stage="initialise"
 SERVICES_QUIESCED=0
 collect_service_diagnostics() {
   local unit
-  for unit in stockman.service stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer \
-    stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service nginx.service; do
+  for unit in stockman.service stockman-cron.timer stockman-rss.timer stockman-price-detection.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer \
+    stockman-cron.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service nginx.service; do
     systemctl --no-pager --full status "$unit" >&2 || true
   done
-  for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service nginx.service; do
+  for unit in stockman-cron.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service nginx.service; do
     journalctl --no-pager -u "$unit" -n 40 >&2 || true
   done
   journalctl --no-pager -u stockman.service -n 80 >&2 || true
@@ -51,6 +51,9 @@ on_exit() {
     echo "Restoring application and scheduler services after failed activation" >&2
     systemctl start stockman.service || true
     systemctl start stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer || true
+    if systemctl is-enabled --quiet stockman-price-detection.timer 2>/dev/null; then
+      systemctl start stockman-price-detection.timer || true
+    fi
     if ! probe_stockman_health; then
       echo "WARNING: restored Stockman health probe failed" >&2
       collect_service_diagnostics
@@ -99,6 +102,7 @@ required_release_files=(
   scripts/oci-fundamentals-cron.sh
   scripts/oci-base-url-route-class.mjs
   scripts/oci-rss-cron.sh
+  scripts/oci-price-detection-cron.sh
   scripts/oci-flyway-v168-preflight.mjs
   scripts/terminate-approved-oci-snapshot-holders.mjs
   scripts/oci-nginx-vhost-inventory.mjs
@@ -106,7 +110,9 @@ required_release_files=(
   deploy/oci/stockman-cron.service
   deploy/oci/stockman-cron.timer
   deploy/oci/stockman-rss.service
+  deploy/oci/stockman-price-detection.service
   deploy/oci/stockman-rss.timer
+  deploy/oci/stockman-price-detection.timer
   deploy/oci/stockman-fundamentals.service
   deploy/oci/stockman-fundamentals.timer
   scripts/oci-us-minute-obv-adl-cron.sh
@@ -138,7 +144,7 @@ if [ "$versioned_migration_found" != "1" ]; then
   echo "release contains no versioned Flyway SQL migrations: db/migration" >&2
   exit 1
 fi
-for script_path in scripts/oci-cron.sh scripts/oci-fundamentals-cron.sh scripts/oci-us-minute-obv-adl-cron.sh scripts/oci-rss-cron.sh; do
+for script_path in scripts/oci-cron.sh scripts/oci-fundamentals-cron.sh scripts/oci-us-minute-obv-adl-cron.sh scripts/oci-rss-cron.sh scripts/oci-price-detection-cron.sh; do
   if ! bash -n "$TEMP_PATH/$script_path"; then
     echo "release contains invalid Bash syntax: $script_path" >&2
     exit 1
@@ -148,6 +154,7 @@ chmod +x "$TEMP_PATH/scripts/oci-cron.sh"
 chmod +x "$TEMP_PATH/scripts/oci-fundamentals-cron.sh"
 chmod +x "$TEMP_PATH/scripts/oci-us-minute-obv-adl-cron.sh"
 chmod +x "$TEMP_PATH/scripts/oci-rss-cron.sh"
+chmod +x "$TEMP_PATH/scripts/oci-price-detection-cron.sh"
 chmod +x "$TEMP_PATH/scripts/oci-flyway-v168-preflight.mjs"
 chmod +x "$TEMP_PATH/scripts/terminate-approved-oci-snapshot-holders.mjs"
 # Keep hashed static assets from the previous release available for clients
@@ -210,7 +217,7 @@ runuser -u stockman -- env DATABASE_URL="$DATABASE_URL" OCI_PREFLIGHT_READ_ONLY=
     "$TEMP_PATH/db/migration/V168__bounded_non_daily_data_retention.sql"
 stage="quiesce-services"
 SERVICES_QUIESCED=1
-for unit in stockman-cron.timer stockman-rss.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do
+for unit in stockman-cron.timer stockman-rss.timer stockman-price-detection.timer stockman-fundamentals.timer stockman-public-daily-export-warm.timer stockman-us-minute-obv-adl.timer; do
   if systemctl is-active --quiet "$unit"; then
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
   fi
@@ -264,7 +271,7 @@ EOF
   echo "Waiting for daily-cache work to finish; held markets=${held_markets[*]}"
   sleep "$cache_lock_poll_seconds"
 done
-for unit in stockman-cron.service stockman-rss.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do
+for unit in stockman-cron.service stockman-rss.service stockman-price-detection.service stockman-fundamentals.service stockman-public-daily-export-warm.service stockman-us-minute-obv-adl.service stockman.service; do
   if systemctl is-active --quiet "$unit"; then
     timeout --signal=TERM --kill-after=10s 30s systemctl stop "$unit"
   fi
@@ -368,7 +375,9 @@ install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman.service" /etc/systemd/system/s
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-cron.service" /etc/systemd/system/stockman-cron.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-cron.timer" /etc/systemd/system/stockman-cron.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-rss.service" /etc/systemd/system/stockman-rss.service
+install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-price-detection.service" /etc/systemd/system/stockman-price-detection.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-rss.timer" /etc/systemd/system/stockman-rss.timer
+install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-price-detection.timer" /etc/systemd/system/stockman-price-detection.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-fundamentals.service" /etc/systemd/system/stockman-fundamentals.service
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-fundamentals.timer" /etc/systemd/system/stockman-fundamentals.timer
 install -m 0644 "$DEPLOY_PATH/deploy/oci/stockman-us-minute-obv-adl.service" /etc/systemd/system/stockman-us-minute-obv-adl.service
@@ -413,7 +422,9 @@ stage="scheduler-start"
 systemctl enable stockman-cron.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-cron.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-rss.timer
+timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-price-detection.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-rss.timer
+timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-price-detection.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-fundamentals.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl restart stockman-fundamentals.timer
 timeout --signal=TERM --kill-after=10s 30s systemctl enable stockman-public-daily-export-warm.timer
@@ -426,6 +437,7 @@ timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-c
 timeout --signal=TERM --kill-after=10s 30s systemctl start --no-block stockman-fundamentals.service
 systemctl is-active --quiet stockman-cron.timer
 systemctl is-active --quiet stockman-rss.timer
+systemctl is-active --quiet stockman-price-detection.timer
 systemctl is-active --quiet stockman-fundamentals.timer
 systemctl is-active --quiet stockman-public-daily-export-warm.timer
 systemctl is-active --quiet stockman-us-minute-obv-adl.timer

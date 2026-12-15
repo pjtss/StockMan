@@ -74,6 +74,7 @@ OCI 매분 예약 실행 → 적격 보통주 → KIS 현재가 → 가격 판�
 
 - `price-detection-rules`: `lib/price-detection-rules.ts`가 DB repository·규칙 입력 검증·마스터 자격 조회·전역 30초 read-through cache를 소유한다. 동시 cache miss는 single-flight로 합치고 CRUD 뒤 로컬 generation을 올려 오래된 in-flight 조회가 새 값을 덮지 못하게 한다. 다른 프로세스의 갱신은 TTL 만료 뒤 보인다.
 - `price-detection-scan`: DB의 공용 규칙을 불러와 종목별로 그룹화하고 최대 4개 그룹을 동시에 처리한다. 같은 종목의 규칙은 한 번 조회한 시세로 순서대로 판정한다. 공용 KIS 요청 제한을 유지하고 미국 시세의 stale fallback을 허용하지 않는다. 규칙 계산은 네트워크/DB 부수효과 없는 순수 함수로 분리한다.
+- OCI의 `stockman-price-detection.timer`가 전용 서비스를 매분 기동한다. RSS 서비스와 독립적으로 실행하며 요청은 190초, 서비스는 210초로 제한한다. 실행 중 타이머가 만료돼도 systemd는 같은 서비스를 중복 기동하지 않는다. [systemd.timer 문서](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
 - `price-detection-state`: `(market, exchange, code, rule_id)` 기준 마지막 match 상태·마지막 전이·재무장 상태를 관리한다. DB unique key와 트랜잭션/분산 잠금으로 중복 cron 방지.
 - `price-detection-discord`: 전송 DTO와 webhook 호출을 소유한다. webhook URL은 보호 API를 통해 기존 `feature_module_settings`에 저장하고 응답·로그에 출력하지 않는다. 구성 API는 HTTPS `discord.com`의 표준 webhook 주소만 받아들이며 상태 조회는 설정 여부만 돌려준다.
 
