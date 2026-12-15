@@ -13364,3 +13364,142 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - PR #27 배포 완료. 운영 버전 `f84e9b9920a69312224f03f6b887e43ee3e1b7bd`, health `ok` 확인.
+
+## [2026-12-15] 미국 활성 보통주 100봉 이상 압축 조회 API 조사
+
+### 목적·범위
+- 미국 활성 보통주 전체의 저장 일봉을 100봉 이상 압축 조회할 수 있는 기존 API를 코드와 공개 명세에서 확인했다.
+
+### 근거·결과
+- `GET /api/public/daily-candles?market=US&universe=true&offset=0&pageSize=100`은 활성 보통주 목록을 반환한다. `page.nextOffset`으로 끝까지 순회한다.
+- 같은 경로의 `codes` 최대 100개, `timeframe=D&limit=300`으로 종목당 최대 300개 저장 봉을 조회할 수 있다. 유효한 저장 봉이 100개 미만인 종목은 100봉을 보장하지 않는다.
+- `/api/public/daily-export/us`는 명시적 gzip 파일이지만 종목당 20봉 제한이다. 별도 100봉 이상 gzip 파일 export는 코드상 확인되지 않았다. 일반 JSON의 HTTP 압축은 Next.js 기본 설정과 요청의 Accept-Encoding에 의존하므로 운영 응답 헤더 확인이 필요하다.
+- 근거: `app/api/public/daily-candles/route.ts`, `lib/public-daily-export.ts`, `next.config.ts`, `public/api-reference.md`, [Next.js 압축 공식 문서](https://nextjs.org/docs/app/api-reference/config/next-config-js/compress).
+
+### 후속
+- 운영에서 `Accept-Encoding: gzip` 요청의 `Content-Encoding` 및 종목별 반환 수를 확인하면 실제 전송 압축과 100봉 커버리지를 판단할 수 있다. 코드 변경·배포 없음.
+
+
+## [2026-12-15] 활성 국내 보통주 전체 일봉 API 조사
+
+### 목적·범위
+- 20봉 제한 export와 별도로 활성 보통주 전체의 일봉 전체 이력을 제공하는 API가 이미 있는지 확인했다. 코드·라우트 명세·운영 API 작업 문서를 읽기 전용으로 조사했다.
+
+### 근거·결과
+- `GET /api/public/daily-candles?market=KR&universe=true&offset=0&pageSize=100`은 공식 활성 COMMON_STOCK 종목 목록을 페이지 단위로 제공한다. 다음 페이지는 응답의 `page.nextOffset`을 사용한다.
+- 같은 라우트에서 일봉은 종목별 `code` 또는 최대 100개 `codes`로 조회하고 `limit`은 1~300(기본 120)이다. 저장 이력 전체를 돌려주는 별도 전체 이력 API는 아니다.
+- `GET /api/public/daily-export/kr`은 전체 활성 국내 보통주를 gzip JSON으로 반환하지만 종목당 최근 20개 일봉으로 제한한다.
+- 내부 적재 경로의 KIS 초기 조회 기본 구간은 약 400일이며, 기존 보유 자료의 전체 상장 이력 보존이나 완전성을 보장하지 않는다. 공개 API는 DB 캐시의 유효한 저장 봉만 반환한다.
+- 공식 API surface/OpenAPI와 route inventory에 공개 무인증 GET으로 등록돼 있다. 기준: `app/api/public/daily-candles/route.ts`, `lib/public-daily-export.ts`, `lib/kis-kr-daily-price.ts`, `scripts/api-surface.mjs`, `docs/api/route-inventory.json`.
+
+### 후속
+- 결론: 20봉 제한 export와 분리된 전체 보유 일봉 제공 API는 현재 없다. `daily-candles`를 유니버스/코드 배치로 조합해도 요청당 최대 300봉 제한이 남는다. 기능 변경은 요청되지 않아 읽기 전용으로 확인했으며 코드 변경 및 배포는 없다.
+
+## [2026-12-14] 미국 일봉 캐시 운영 갱신
+
+### 목적 및 범위
+- 기존 미국 일봉 캐시 메타데이터를 확인하고 운영 보통주 유니버스에 대해 일봉 갱신을 실행했다.
+
+### 결과
+- 운영 공개 API에서 확인한 미국 유니버스는 5,011종목이며, 갱신 worker가 실제 처리한 활성 보통주는 4,820종목이었다.
+- automation run `487933`은 2026-12-14 03:46:51–04:30:26 UTC에 수행되어 4,819 성공, 1 실패(`NAS:CSIQ`)로 `PARTIAL` 종료했다. 일봉 저장 건수는 481,561이며 전수 시도 결과 실패 0건은 달성하지 못했다.
+- 종료 후 진단에서 AMS 223/223, NAS 2,925/2,926, NYS 1,671/1,671이 거래소별 최신일 `20261214` 봉을 보유했다. NAS의 `CSIQ`는 최신일 봉 누락으로 확인했다.
+- KIS 요청 실패의 구체 원인은 현재 인증 진단 경로에서 제공되지 않아 미확인이다. 실패 종목의 원인·retry queue 저장 여부를 추가 확인하고 다음 자동 갱신에서 CSIQ를 재검증해야 한다.
+- 허용 간격 경과 후 run `488049`을 수동 재접수했다. 2026-12-14 04:47:13–05:20:05 UTC에 종료되어 `SUCCESS`, 실패 0, 처리 성공 4,623/4,820, 일봉 저장 462,300건이었다. 나머지 종목은 이번 실행의 일봉 대상이 아니었다.
+- 최종 진단에서 AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671의 최신일 coverage가 모두 100%이고, NAS `CSIQ`도 `20261214` 봉 및 `2026-12-14T04:58:06.948Z` 갱신시각을 가진 것을 공개 API에서 재확인했다.
+
+### 검증 및 보안
+- `/api/debug/us-daily-cache-status`의 운영 run 이력과 거래소별 coverage를 확인했고, 무인증 공개 일봉 API로 최신 일봉을 대조했다. 운영 run은 PARTIAL로 종료됐으며 일부 coverage는 100%가 아니다.
+- 로컬 cron 진단 설정으로 첫 시도한 Bearer 요청은 401이었고, 이후 프로젝트 규격인 `x-cron-secret` 헤더로 재조회에 성공했다. 비밀값은 로그·문서에 기록하지 않았다.
+- 범위는 운영 데이터 갱신 및 로그 문서화이며 코드 변경·빌드·테스트·커밋·푸시·배포는 수행하지 않았다. `git diff --check -- DEVELOPMENT_LOG.md` 통과.
+
+### 후속 조치
+- 최초 `CSIQ` 실패의 원인은 운영 진단 응답에서 식별되지 않았다. 실패 분류와 retry queue 관측을 위해 운영 일봉 진단 응답에 개별 실패 종목 정보가 제한·마스킹된 형태로 포함되는 개선을 검토한다.
+
+
+## [2026-12-11] 무인증 공용 가격감지 종목 관리 UI
+
+### 목표
+- 사용자가 로그인 없이 웹에서 가격감지 대상 종목과 조건을 추가·조회·수정·삭제하도록 한다.
+
+### 반영
+- `/price-detection` 화면과 국내/미국 시장별 종목·조건 목록 및 편집/활성화/삭제 UI를 추가했다. 공개 공용 목록이며 누구나 변경할 수 있음을 화면에 표시한다.
+- V184 `price_detection_rules` 전진 마이그레이션과 DB repository를 추가했다. DB 원본 설정을 30초 메모리 캐시로 재사용하고 변경 직후 로컬 캐시를 무효화한다.
+- 공개 API 쓰기 범위를 세 CRUD 경로로 제한하고 same-origin 검사, IP 해시 rate limit, 4 KiB 본문 상한, 종목 마스터 검증, 국내 시총 300억 원 초과, 전체 500건 상한을 적용했다. API surface 감사에 예외 경계를 등록했다.
+- 같은 종목에서도 조건 기준값이 다르면 여러 가격 단계를 등록할 수 있도록 DB 중복 키를 종목·조건·기준값 조합으로 좁히고, 화면에 공용 목록임을 명확히 표시했다.
+- 제공된 Discord webhook은 무시된 로컬 `.env.local`의 `PRICE_DETECTION_DISCORD_WEBHOOK_URL`에 설정했다. 소스·API·로그에 비밀값을 포함하지 않았다. scanner와 Discord 전송은 구현하지 않았으므로 이 값은 현재 사용되지 않으며 운영 환경 설정도 확인되지 않았다.
+- `docs/architecture/price-movement-detection-design.md`에 구현/미구현 경계와 후속 작업을 갱신했다. 기존 무관 미추적 파일은 변경하지 않았다.
+
+### 검증
+- `npm run docs:check`: 통과. API surface 115 route/60 public GET, 문서 카탈로그 174건, 문서 진입점 36개, migration 184개/V184 최신 확인.
+- `npm run build`: 통과. `/price-detection`과 세 public API가 생성됐다. 빌드에서 타입 검증 포함.
+- `npm run typecheck`: 통과. `git diff --check`: 통과.
+- `npm run deploy:verify` 전체 게이트에서 Vitest 1,750개 통과·3개 생략, standalone/browser smoke 및 타입검사를 통과했다.
+- 배포 대상 확인을 위해 `origin/oci`를 fetch한 뒤 읽기 전용 비교했다. 현재 작업 HEAD는 대상보다 467커밋 뒤이며, 최신 `oci`는 V187까지 migration을 포함한다. 현재 브랜치에서 만든 V184는 대상에 이미 다른 migration이 있으므로 그대로 배포할 수 없다. 승인 전에는 통합·푸시하지 않는다.
+- 보안 검수: webhook은 ignored local env에만 보관. 공개 쓰기는 명시된 CRUD 경로로 한정했으나 인증 없는 공용 데이터이므로 누구나 설정을 변경/삭제할 수 있다.
+
+### 다음 개선
+- 운영 migration 및 배포 전 `npm run deploy:verify`, 보안 검수, 실제 적용 버전·health 확인을 수행한다.
+- scanner/예약 실행/Discord outbox 전송을 구현하고 webhook 운영 환경 주입 및 알림 수신을 별도 검증한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-11-003
+- 성과 판정: PARTIAL
+- 근거: 화면·CRUD와 API 공개 경계가 빌드 및 문서 감사에서 통과했다. 운영 적용·실제 사용 측정·Discord 알림 경로는 아직 없다.
+- 남은 위험: 공용 무인증 CRUD의 악성 변경 위험, DB migration 미적용, 다른 인스턴스 캐시 최대 30초 지연, scanner·Discord 발송 미구현과 운영 webhook 미설정 여부.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. 운영 migration과 배포 게이트가 완료되지 않았다.
+
+## [2026-12-11] 국내·미국 가격 조건 탐지 설계
+
+### 목표
+- 가격 기반 국내·미국 종목 탐지 기능을 프로젝트 기존 시세·유니버스 구조에 맞춰 설계하고, 사용자 추가 요구(Discord 알림, DB 설정 및 메모리 재사용)를 반영한다.
+
+### 반영
+- `lib/kis-kr-price-detail.ts`, `lib/kis-us-price-detail.ts`, `lib/user-watchlist.ts`, watchlist API, 일봉 캐시 설계, 외부 요청 경계, DB schema와 프로젝트 규칙을 조사했다.
+- `docs/architecture/price-movement-detection-design.md`에 제안 범위, API/모듈 계약, 가격 판정, 메모리 설정 캐시, Discord durable outbox/dedupe, 보통주·시총·시세 신선도 불변식, 운영·보안·성능 위험과 미결 선택지를 기록했다.
+- `docs/architecture/README.md`와 `docs/architecture/database-schema.md`에 설계 및 제안 관계를 연결했다. 코드·DB migration·API 구현은 수행하지 않았다.
+- 공식 KIS Developers 카탈로그에서 국내 기본시세 및 실시간 시세 카테고리를 확인했다. 개별 API 호출량·필드·세션 제한은 실제 구현 전 상세 공식 명세로 확인해야 한다.
+
+### 검증
+- `npm run docs:check`: 로그 계약을 보정한 뒤 통과했다. API surface 112 route/59 public GET 감사, 문서 카탈로그 174건, 문서·마이그레이션 점검(183 migrations, 최신 V183)이 성공했다. 최초 실행은 로그 필수 제목/검증 계약 오류로 실패했으며 형식 수정 후 재검증했다. 테스트·빌드·배포는 실행하지 않았다.
+- 설계 문서는 UTF-8로 작성했다. 현재 작업 트리에 이 요청과 무관한 다수 미추적 자료가 있어 이를 수정·정리하지 않았다.
+- 공식 근거: [KIS Developers API 카탈로그](https://apiportal.koreainvestment.com/apiservice-category).
+
+### 다음 개선
+- 사용자와 첫 버전 규칙 종류, 전수 유니버스/관심종목 범위, 가격 관측 빈도·장외 세션, Discord 목적지·재알림 정책을 확정한다.
+- 설계 승인 뒤에만 migration·API·관리자 설정·scanner·Discord 전송 경로를 구현하고 배포 절차를 수행한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-11-002
+- 성과 판정: UNMEASURED
+- 남은 위험: 전 종목 주기 조회의 KIS 호출량/지연과 Discord 전송 보장은 운영 측정 전이다. 설정 변경 캐시 일관성은 TTL 기반 제안이며 허용 지연 합의가 필요하다.
+
+### 커밋·푸시·배포
+- 커밋·푸시·배포: 미실행. 설계 문서화 요청이며 구현 승인·운영 적용은 포함되지 않는다.
+
+## [2026-12-15] 미커밋 변경 배포 정합성 검증
+
+### 목표
+- 로컬 변경을 최신 OCI 브랜치와 대조해 안전하게 배포한다.
+
+### 반영
+- 일봉 gzip, 가격 감지, DST 변경은 최신 원격에 이미 반영되어 후속 수정과 V188~V190 마이그레이션을 유지했다.
+- 원격에 없던 조사·설계 기록을 보존하고 배포 검증용 Next.js 타입 경로를 추가했다. 임시 캐시·토큰·별도 작업 트리는 배포에서 제외했다.
+- 문서 생성 검사에서 API 목록과 공개 문서의 기존 생성물 차이를 동기화했다.
+
+### 검증 및 보안
+- 운영 배포 run 49451278686의 활성화 성공과 Flyway V190, 운영 health ok를 확인했다.
+- 격리 작업 트리에서 npm run deploy:verify 통과. 테스트 1,974개 통과·3개 생략, 빌드·실행·타입·문서·인증 감사 통과.
+- 공개 가격 조건 쓰기는 공용 데이터 변경 위험이 있어 기존 입력 제한과 동일 출처·요청 제한 경계를 유지했다. 비밀값과 로컬 임시 파일은 포함하지 않았다.
+
+### 후속 조치
+- 원격 최신 상태를 재확인하고 정식 배포 후 운영 버전과 health를 확인한다.
+
+### 개선 과제
+- 성과 판정: PARTIAL — 운영 적용 확인 대기.
+- 남은 위험: 배포 중 원격 변경 또는 운영 장애가 발생할 수 있다. 배포 게이트와 readiness로 감지한다.
+
+### 커밋·푸시·배포
+- 검증 완료, 배포 진행 전.

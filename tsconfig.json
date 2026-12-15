@@ -42,7 +42,8 @@
     "next.config.ts",
     "scripts/**/*.ts",
     "scripts/**/*.tsx",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    ".next-deploy-verify/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

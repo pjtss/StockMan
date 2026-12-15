@@ -1,5 +1,140 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-013 — 매집 스캔 쿼리 제한 및 실행 검증
+
+- 운영 미국 매집 GET 3회가 각각 45초 내 응답하지 않았다. 기존 SQL은 유효 이력을 전체 순위화했다.
+- 종목별 인덱스 조건을 사용하는 LATERAL 조회에서 유효 일봉 최대 120개를 선택한다. 국내 쿼리의 시총 통화 필터에 필요한 `currency` 투영 누락도 수정했다.
+- [PostgreSQL LATERAL 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)와 [PGlite 실행 문서](https://pglite.dev/docs/)를 근거로 양 시장 SQL 실행 테스트를 추가했다.
+- 재발 감지에 SQL 실제 실행과 유효봉 상한·보통주 필터 테스트를 사용한다. 합성 데이터에서 기존 순위 조회와 결과가 일치했다.
+- 상태: PARTIAL — 운영 쿼리 계획과 응답 지연은 배포 후 확인이 필요하다.
+
+## CI-2026-12-15-012 — 테스트 환경 초기화 비용 감소
+
+- 문제: 서버 및 순수 로직 테스트까지 jsdom을 초기화해 전체 테스트 실행 비용이 커졌다.
+- 근거: 이전 전체 테스트 260.81초, 환경 분리 후 61.78초가 관측됐다. 실행 부하가 달라 수치는 단일 관측값이다.
+- 변경: 기본 환경은 node로 설정하고 DOM 컴포넌트 테스트는 파일별 jsdom 주석을 사용한다. DOM 매처는 DOM 환경에서만 로드한다.
+- 재발 자동 감지: 전체 테스트와 배포 검증에서 DOM 및 서버 테스트를 모두 실행한다.
+- 남은 위험: 신규 DOM 테스트에는 `@vitest-environment jsdom` 지정이 필요하다.
+- 공식 근거: [Vitest 테스트 환경 문서](https://vitest.dev/guide/environment.html)
+
+## CI-2026-12-15-011 — journal 진단 배포 비용 제한
+
+- 근거: PR #25 운영 측정에서 root 조회 4건은 모두 시간 초과했고 stockman 조회 4건은 종료 코드 1이었다. 정확한 권한 실패 원인은 확인되지 않았다.
+- 변경: `journal_probe`를 수동 workflow 실행 시에만 선택하도록 제한한다. 일반 배포에서는 진단을 건너뛴다.
+- 재발 자동 감지: workflow 조건과 수동 실행 입력을 검토한다. 운영 health 검증은 기존대로 수행한다.
+- 남은 위험: journal 조회 지연은 지속된다. 수동 진단도 조회당 최대 8초가 필요하다.
+
+## CI-2026-12-15-010 — OCI 호스트 journal 조회 진단
+
+- 발견일: 2026-12-15
+- 영역/API: OCI 배포 workflow, `scripts/oci-journal-probe.sh`
+- 문제와 사용자 영향: 보호 journal 조회가 시간 초과해 운영 오류와 지연 원인을 확인하기 어렵다.
+- 근본 원인 및 관측 한계: main 대체 조회는 0건, cron 대체 조회는 시간 초과였다. 호스트 권한과 journal IO 원인은 아직 미확정이다.
+- 우선순위와 이유: 높음. 운영 성능 개선 효과를 확인하는 데 필요한 진단 경로다.
+- 측정 근거: PR #24 배포 후 main 30분/100행 36.2초, cron 10분/30행 28.2초.
+- 목표 및 수용 기준: 호스트에서 권한과 검색 방식별 성공 여부 및 시간을 확보해 다음 조치를 결정한다.
+- 수정 범위: 배포 SSH에서 고정 unit과 두 조회 방식의 읽기 전용 probe를 실행한다. 우선순위만 읽고 시간·종료 코드·행 수만 출력한다.
+- 재발 자동 감지 방법: 배포 workflow의 `JournalProbe` 결과를 확인한다.
+- 상태: PARTIAL — PR #25 배포에서 root 조회 시간 초과 4건, stockman 종료 코드 1이 4건 확인됐다.
+- 남은 위험: probe당 8초 제한으로 최대 약 64초가 추가될 수 있고 모든 조회가 실패할 수 있다.
+- 후속 개선: 측정 결과에 따라 journal 접근 권한 또는 조회 부하를 개선한다.
+
+## CI-2026-12-15-009 — journal 서비스 필드 직접 조회
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/server-journal.ts`, 보호된 journal 진단 GET
+- 문제와 사용자 영향: 기존 대체 조회 배포 후에도 main과 cron journal이 시간 초과해 장애 분석이 지연됐다.
+- 근본 원인 및 관측 한계: 두 경로 모두 `--unit` 검색을 사용했다. 호스트 IO 원인은 미확정이다.
+- 우선순위와 이유: 높음. 운영 오류 조사와 복구에 필요한 기록 접근이 막힌다.
+- 측정 근거: PR #23 배포 후 main 30분/100행 34.5초, main 1분/5행 44.9초, cron 10분/30행 35.2초에 모두 timeout.
+- 목표 및 수용 기준: 대체 조회의 성공 여부와 시간 범위를 확인하고 반환 범위를 명시한다.
+- 수정 범위: 대체 조회에 고정 unit의 `_SYSTEMD_UNIT` 필드 검색과 `--system`을 사용한다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
+- 재발 자동 감지 방법: 대체 조회 인자, 시간 필터, sourceScope 회귀 테스트를 실행한다.
+- 배포 후 비교할 지표: 응답 시간, available, readMode, sourceScope, 오류 코드.
+- 상태: PARTIAL — 운영 재측정 대기.
+- 남은 위험: 대체 조회는 서비스 자체 메시지만 포함한다. 호스트 IO 문제가 지속되면 시간 초과할 수 있다.
+- 후속 개선: 동일 요청을 재측정해 호스트 진단 필요 여부를 판단한다.
+
+## CI-2026-12-15-008 — 운영 journal 조회 시간 초과 대응
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/server-journal.ts`, 보호된 journal 진단 GET
+- 문제와 사용자 영향: 운영 main 및 cron journal 조회가 반복 시간 초과해 오류 원인을 조사하기 어렵다.
+- 근본 원인 및 관측 한계: 제한 행·시간을 줄여도 timeout이 반복됐다. 호스트 journal IO나 systemd 내부 원인은 아직 확인되지 않았다.
+- 우선순위와 이유: 높음. 운영 오류 분석과 성능 측정에 직접 영향을 준다.
+- 측정 근거: main 30분/100행 timeout, main 1분/5행 27.5초 후 timeout, cron 10분/30행 31.7초 후 timeout.
+- 목표 및 수용 기준: 시간 범위 조회 실패 시 제한된 최근 기록으로 복구하고 지정 시간 범위 밖의 항목은 반환하지 않는다.
+- 수정 범위: JSON 출력 필드를 제한하고 15초 timeout 뒤 최대 10초의 최근 기록 조회를 수행한다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
+- 재발 자동 감지 방법: 조회 인자, timeout 대체 경로, 시간 필터 및 기존 마스킹 회귀 테스트를 실행한다.
+- 배포 후 비교할 지표: 조회 소요 시간, `readMode`, `available`, 오류 코드.
+- 상태: PARTIAL — 운영 재측정 대기.
+- 남은 위험: 호스트 IO 문제가 지속되면 두 조회 방식 모두 실패할 수 있다.
+- 후속 개선: 배포 후 동일 unit의 조회 결과를 비교하고 필요하면 호스트 journal 상태를 조사한다.
+
+## CI-2026-12-15-007 — 미국 분봉 감지 데이터 완전성 및 로그 감소
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/kis-us-minute-turnover.ts`, `lib/us-minute-obv-adl.ts`
+- 문제와 사용자 영향: 후속 페이지 실패와 누락 거래량이 신호 계산에 사용되어 잘못된 알림과 캐시가 생길 수 있다. 종목별 요청 로그도 반복된다.
+- 근본 원인 및 관측 한계: 첫 응답의 성공과 전체 페이지 완료를 분리하지 않았고 누락 거래량을 0으로 변환했다. 운영에서 잘못된 알림 발생 여부는 확인되지 않았다.
+- 우선순위와 이유: 높음. 거래량 기반 신호의 정확성과 분당 로그량에 영향을 준다.
+- 측정 근거: KIS 조회 코드와 감지기 경로에서 누락을 확인했다. 보호 journal은 KST 09:43 무렵 skip 중심이었고 별도 요약 3건은 `outside_schedule`이었다.
+- 목표 및 수용 기준: 불완전한 페이지에서 신호와 캐시가 생성되지 않고, 누락 거래량을 0으로 계산하지 않으며, 감지의 종목별 상세 로그를 줄인다.
+- 수정 범위: 페이지 종료 상태와 누락 거래량을 분류하고 감지기의 실패 처리 및 로그 옵션을 변경한다. 명시된 0 거래량은 유지한다.
+- 재발 자동 감지 방법: 페이지 종료, 감지 실패, 캐시 미저장 및 로그 옵션 테스트를 전체 배포 게이트에서 실행한다.
+- 배포 후 비교할 지표: 활성 구간 failureCodeCounts, 실행 duration, fetch p50/p95, journal 로그량.
+- 상태: PARTIAL — 로컬 검증 완료, 운영 활성 구간 관찰 대기.
+- 남은 위험: 기존 10페이지 상한은 유지한다. 실제 페이지 실패 빈도와 로그 감소량은 미확인이다.
+- 후속 개선: 활성 시간 journal에서 실패 유형과 지연을 측정하고 원인별로 개선한다.
+
+## CI-2026-12-15-006 — OCI 배포 사전 검증의 실제 대기 제거
+
+- 발견일: 2026-12-15
+- 영역/API: `scripts/test-oci-activation-preflight.mjs`, `npm run deploy:verify`
+- 문제와 사용자 영향: preflight의 backoff 검사가 실제 sleep을 실행해 모든 배포 검증을 불필요하게 약 80초 지연시켰다.
+- 근본 원인 및 관측 한계: 운영 backoff 조각을 테스트 harness에서 실행하면서 sleep을 대체하지 않았다. 변경 전후 로컬 Windows 각 1회만 측정했다.
+- 우선순위와 이유: 중간. 배포 검증마다 반복되는 지연이며 운영 서비스의 실행 시간에는 영향이 없다.
+- 측정 근거: 변경 전 preflight 91,926ms, 변경 후 11,067ms 통과. 약 80,859ms 단축.
+- 목표 및 수용 기준: 실제 대기 없이 동일한 backoff 배열과 sleep 호출 인자를 검증하고 전체 배포 게이트를 통과한다.
+- 수정 범위: 해당 테스트 harness에서만 sleep을 인자 검증 함수로 대체한다. 운영 activation 코드는 유지한다.
+- 재발 자동 감지 방법: preflight가 delay 배열과 sleep 인자 일치를 검사하며 전체 배포 검증에서 실행된다.
+- 배포 후 비교할 지표: preflight 및 전체 verify 소요 시간, 성공 여부.
+- 상태: PARTIAL — 로컬 전체 deploy verify 통과, preflight 11,312ms. CI/운영 배포 검증 대기.
+- 남은 위험: 다른 실행 환경에서는 전체 시간과 단축 폭이 달라질 수 있다.
+- 후속 개선: 다음 정식 배포의 preflight 시간과 전체 게이트 결과를 확인한다.
+
+## CI-2026-12-15-005 — 운영 health 지연 및 배포 전환 5xx 재현성 조사
+
+- 발견일: 2026-12-15
+- 영역/API: 운영 공개 `GET /api/health`, `/health-check`, OCI 배포 activation
+- 문제와 사용자 영향: health에서 10,056ms 단일 응답과 배포 활성화 중 502 한 번이 관측되어 운영 health 지연 또는 전환 중단이 반복될 경우 감시·화면 요청에 영향을 줄 수 있다.
+- 근본 원인 및 관측 한계: 두 이상 표본의 원인은 확인되지 않았다. 반복 8회는 모두 `ok` (server p50/p95 181/380ms), 추가 6회도 모두 `ok` (120/197ms)였고, 502는 배포 activation 중 한 번 발생한 뒤 약 15초 내 복구됐다. 임시 지연 원인을 DB, 네트워크, cold start 중 하나로 단정할 수 없다.
+- 우선순위와 이유: 중간. 증상은 일시적이고 자동 복구됐으나, 재현되면 health/API 요청에 장시간 대기 또는 짧은 실패를 줄 수 있다.
+- 측정 근거: 2026-12-15 UTC 00:05–00:14 운영 API 표본, PR #20 activation 시각, 배포 SHA `0213262a8dc5b46e8b5b9a87206c93b8cc76af82`; 상세 결과는 `DEVELOPMENT_LOG.md` 최신 날짜 항목.
+- 목표 및 수용 기준: 같은 배포 전환을 포함한 반복 표본에서 health 5xx 재발 여부를 확인한다. 지속 지연이 같은 운영 조건에서 재현될 경우에만 구체적인 서버 병목 증거를 확보해 수정한다.
+- 수정 범위: 현재 코드 변경 없음. 공개 health GET을 순차 측정하고 health status/SHA를 대조했다.
+- 재발 자동 감지 방법: OCI 배포 workflow의 activation 검증과 `/api/health`·`/health-check` 운영 확인, 동일 URL의 6–8회 순차 응답시간 표본을 사용한다. 반복 5xx 또는 높은 지연 시 protected logs와 서버 측 metrics로 조사한다.
+- 배포 후 비교할 지표: API status, server `responseTimeMs` p50/p95/max, client duration, deploy activation 중 5xx 횟수, 복구 시간, deployed SHA.
+- 상태: PARTIAL — 단일 이상 표본은 연속 측정에서 재현되지 않았다. 원인 판별을 위한 server trace와 장기 자료는 없다.
+- 남은 위험: 간헐적 cold instance 또는 DB/네트워크 구간 지연을 배제하지 못했다. 다음 활성 scan 구간을 포함한 배포 샘플이 필요하다.
+- 후속 개선: 이후 배포의 health 표본 및 활성 구간 journal과 함께 재발 여부를 비교하고, 동일 원인이 확인되면 해당 경로만 수정한다.
+
+## CI-2026-12-15-004 — 분당 OBV/ADL journal 운영 지표 접근성
+
+- 발견일: 2026-12-15
+- 영역/API: 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`
+- 문제와 사용자 영향: 공개 health만으로 분당 runner의 실제 cadence, 오류 분류, scanner 지연을 확인할 수 없어 배포 기능의 운영 효과 및 재발 여부를 측정할 수 없었다.
+- 근본 원인 및 관측 한계: 기존 보호 journal unit allowlist에 전용 service가 빠져 있었고, 로컬 실행 환경에 `CRON_SECRET`/`.env.local`이 없어 인증된 운영 조회도 수행할 수 없었다. 기존 구간은 기능 활성 시간 전의 공개 health 표본뿐이다.
+- 우선순위와 이유: 높음. 주기 실행의 유효성 및 실제 병목·실패 원인을 확인해야 기능 완성 여부와 안전한 성능 개선을 판단할 수 있다.
+- 측정 근거: 2026-12-15 UTC 00:06–00:14의 공개 health 14회가 모두 `ok`; 첫 8회 server p50/p95 181/380ms, 이어진 6회 p50/p95 120/197ms. 별도 단일 표본 10,056ms는 재현되지 않았다. PR #20 배포 활성화 중 502 한 번 뒤 약 15초 내 `ok`로 복구됐고 `/health-check` SHA와 배포 SHA가 일치했다. 모든 표본은 KST 17:00 시작 전이다.
+- 목표 및 수용 기준: 활성 구간에서 인증된 journal의 연속 실행 시각, 실행 duration, 실패 코드, fetch p50/p95를 모아 실제 운용·성능 여부를 판단한다. 같은 운영 기간과 scanner 대상 기준으로 반복 가능한 병목이 확인돼야 코드 개선을 승격한다.
+- 수정 범위: 기존 보호 read-only journal 경로의 정확한 systemd unit을 허용하고 UI/API의 지원 unit 목록을 공통화했다. 이번 health 표본만으로 코드는 변경하지 않았다.
+- 재발 자동 감지 방법: `server-journal.test.ts`가 unit 허용과 lookback/line bound를 검증한다. 배포 후 공개 health와 health SHA로 서비스 상태/적용 버전을 확인하고, 다음 활성 구간의 보호 journal로 cadence와 실패/지연 통계를 감시한다.
+- 배포 후 비교할 지표: trigger 시작 간격, 실행 duration, overlap, success/failure count, failure category, fetch p50/p95, health status 및 배포 전환 중 5xx 복구 여부.
+- 상태: PARTIAL — journal 진단 경로와 배포/health SHA를 확인했으나 활성 시간 운영 지표는 미측정이다. health의 10초 단일 지연은 반복되지 않았고 일시 502 원인은 특정되지 않았다.
+- 남은 위험: CRON_SECRET/SSH 접근이 없으면 보호 journal을 읽을 수 없다. 다음 활성 구간 지표가 없는 상태에서 KIS 부하나 minute timer 성능 개선을 주장할 수 없다.
+- 후속 개선: KST 17:00 이후 보호 journal 접근을 확보해 실제 실행 자료를 수집하고, 반복 확인된 오류·병목만 수정·재측정한다.
+
 ## CI-2026-12-15-003 — 미국 1분 OBV/ADL 예약 주기와 내부 실행 인증
 
 - 발견일: 2026-12-15
