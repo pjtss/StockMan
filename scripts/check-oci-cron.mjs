@@ -625,7 +625,7 @@ if (!workflow.includes("oci-flyway-v168-preflight.mjs")
   || !flywayPreflight.includes("pg_stat_activity")
   || !flywayPreflight.includes("old database snapshots")
   || !flywayPreflight.includes("failedMigrationVersions")
-  || !flywayPreflight.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194"])')
+  || !flywayPreflight.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198"])')
   || !flywayPreflight.includes("market_rss_articles")
   || !flywayPreflight.includes("sec_submissions")
   || !flywayPreflight.includes("refusing automatic repair")) {

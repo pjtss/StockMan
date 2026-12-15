@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildAccumulationSql, buildPartitionedAccumulationSql, groupAccumulationRows, type AccumulationDbRow } from "./accumulation-repository";
 import { buildBulkProbeSql } from "../scripts/accumulation-bulk-probe-sql";
+import { validDailyCandleSql } from "./candle-sql-quality";
 
 const db = new PGlite();
 const flags = ["is_etp", "is_warrant", "is_preferred", "is_suspended", "is_etf", "is_derivative", "is_dr", "is_leveraged", "is_inverse"];
@@ -32,6 +33,15 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("accumulation PostgreSQL queries", () => {
+  it.each([["kr", "V197__kr_accumulation_valid_daily.sql"], ["us", "V198__us_accumulation_valid_daily.sql"]])("creates the matching valid-candle index for %s", async (region, migration) => {
+    const path = `db/migration/${migration}`;
+    const sql = readFileSync(path, "utf8");
+    expect(sql.replaceAll("\r\n", "\n")).toContain(validDailyCandleSql("c").replaceAll("c.", "").replaceAll("\r\n", "\n"));
+    expect(readFileSync(path + ".conf", "utf8").trim()).toBe("executeInTransaction=false");
+    await db.exec(sql.replace("CONCURRENTLY ", ""));
+    const result = await db.query<{ valid: boolean }>("SELECT indisvalid AND indisready AS valid FROM pg_index WHERE indexrelid=to_regclass($1)", [`${region}_accumulation_valid_daily_idx`]);
+    expect(result.rows).toEqual([{ valid: true }]);
+  });
   it.each([["kr", "V191__kr_accumulation_daily_cover.sql"], ["us", "V192__us_accumulation_daily_cover.sql"]])("creates a valid covering index for %s", async (region, migration) => {
     const path = `db/migration/${migration}`;
     const sql = readFileSync(path, "utf8");
