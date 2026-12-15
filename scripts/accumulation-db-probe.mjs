@@ -20,7 +20,7 @@ function summarize(plan) {
   const nodes = [];
   const visit = node => {
     if (nodes.length >= 40) return;
-    nodes.push({ type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"],
+    nodes.push({ type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"], join: node["Join Type"],
       estimatedRows: node["Plan Rows"], rows: node["Actual Rows"], loops: node["Actual Loops"],
       removed: node["Rows Removed by Filter"], hits: node["Shared Hit Blocks"], reads: node["Shared Read Blocks"] });
     for (const child of node.Plans ?? []) visit(child);

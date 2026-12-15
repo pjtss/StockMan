@@ -95,9 +95,9 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
   const config = tables[region];
   return "WITH eligible AS (SELECT u.market,u.code,u.name,f.market_cap,f.listed_shares,f.observed_at AS fundamental_observed_at,f.fetched_at AS fundamental_updated_at "
     + "FROM " + config.universe + " u "
-    + "LEFT JOIN LATERAL (SELECT market_cap,listed_shares,observed_at,fetched_at,currency FROM instrument_fundamental_snapshots f "
-    + "WHERE f.market=u.market AND f.code=u.code AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
-    + "ORDER BY f.observed_at DESC NULLS LAST,f.fetched_at DESC NULLS LAST LIMIT 1) f ON true "
+    // The snapshot table has a unique (market, code) constraint.
+    + "LEFT JOIN instrument_fundamental_snapshots f ON f.market=u.market AND f.code=u.code "
+    + "AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
     + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
     + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "

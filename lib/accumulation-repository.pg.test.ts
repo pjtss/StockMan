@@ -8,7 +8,7 @@ const db = new PGlite();
 const flags = ["is_etp", "is_warrant", "is_preferred", "is_suspended", "is_etf", "is_derivative", "is_dr", "is_leveraged", "is_inverse"];
 
 beforeAll(async () => {
-  await db.exec("CREATE TABLE instrument_fundamental_snapshots (market text,code text,market_cap numeric,listed_shares numeric,observed_at timestamptz,fetched_at timestamptz,currency text)");
+  await db.exec("CREATE TABLE instrument_fundamental_snapshots (market text,code text,market_cap numeric,listed_shares numeric,observed_at timestamptz,fetched_at timestamptz,currency text,UNIQUE(market,code))");
   for (const [prefix, market] of [["kr", "KOSPI"], ["us", "NAS"]]) {
     await db.exec(`
       CREATE TABLE ${prefix}_common_stock_universe (market text,code text,name text,enabled boolean,daily_active boolean,instrument_type text,${flags.map(f => f + " boolean").join(",")},trading_halt_code text,liquidation_code text,managed_issue_code text);
@@ -56,6 +56,22 @@ describe("accumulation PostgreSQL queries", () => {
     const expected = groupAccumulationRows((await db.query<AccumulationDbRow>(buildAccumulationSql(region), values)).rows);
     const result = await db.query<AccumulationDbRow>(buildBulkProbeSql(region), [...values, "20260901"]);
     expect(groupAccumulationRows(result.rows)).toEqual(expected);
+  });
+  it.each(["KR", "US"] as const)("direct fundamental join matches the previous lookup in %s", async region => {
+    const sql = buildAccumulationSql(region);
+    const direct = "LEFT JOIN instrument_fundamental_snapshots f ON f.market=u.market AND f.code=u.code "
+      + "AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') ";
+    const previous = "LEFT JOIN LATERAL (SELECT market_cap,listed_shares,observed_at,fetched_at,currency FROM instrument_fundamental_snapshots f "
+      + "WHERE f.market=u.market AND f.code=u.code AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
+      + "ORDER BY f.observed_at DESC NULLS LAST,f.fetched_at DESC NULLS LAST LIMIT 1) f ON true ";
+    expect(sql).toContain(direct);
+    const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];
+    for (const cutoff of ["20261130", "20261215"]) {
+      const params = [...values]; params[1] = cutoff;
+      const actual = await db.query<AccumulationDbRow>(sql, params);
+      const expected = await db.query<AccumulationDbRow>(sql.replace(direct, previous), params);
+      expect(actual.rows).toEqual(expected.rows);
+    }
   });
   it.each(["KR", "US"] as const)("partitions preserve every row and candle exactly once in %s", async region => {
     const values = [region === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "NYS", "AMS"], "20261215", 120];

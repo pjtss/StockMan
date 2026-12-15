@@ -20,7 +20,7 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
     created = true;
     pool = new Pool({ connectionString: url, options: "-c search_path=" + schema, max: 10 });
     state.pool = pool;
-    await pool.query("CREATE TABLE instrument_fundamental_snapshots (market text,code text,market_cap numeric,listed_shares numeric,observed_at timestamptz,fetched_at timestamptz,currency text)");
+    await pool.query("CREATE TABLE instrument_fundamental_snapshots (market text,code text,market_cap numeric,listed_shares numeric,observed_at timestamptz,fetched_at timestamptz,currency text,UNIQUE(market,code))");
     const flags = ["is_etp", "is_warrant", "is_preferred", "is_suspended", "is_etf", "is_derivative", "is_dr", "is_leveraged", "is_inverse"];
     for (const [prefix, market] of [["kr", "KOSPI"], ["us", "NAS"]]) {
       await pool.query(`
