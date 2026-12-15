@@ -6,15 +6,7 @@ import { parseEnv } from "node:util";
 // Runs on OCI via the deployment SSH connection. Emit only plan metrics.
 const emit = data => console.log("[AccumulationPlan] " + JSON.stringify(data));
 const safeCode = error => /^[A-Z0-9_]{1,40}$/.test(error?.code ?? "") ? error.code : "PROBE_FAILED";
-const tables = { KR: "kr_common_stock_universe", US: "us_common_stock_universe" };
-
-function sampleSql(sql, region, size) {
-  const anchor = "AND u.market=ANY($1::text[])";
-  if (sql.split(anchor).length !== 2 || !tables[region] || ![1, 50].includes(size)) throw new Error("invalid sample");
-  return sql.replace(anchor, anchor + " AND (u.market,u.code) IN (SELECT market,code FROM " + tables[region]
-    + " WHERE market=ANY($1::text[]) AND enabled=true AND daily_active=true AND instrument_type='COMMON_STOCK'"
-    + " ORDER BY market,code LIMIT " + size + ")");
-}
+const regions = new Set(["KR", "US"]);
 
 function summarize(plan) {
   const nodes = [];
@@ -22,7 +14,8 @@ function summarize(plan) {
     if (nodes.length >= 40) return;
     nodes.push({ type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"], join: node["Join Type"],
       estimatedRows: node["Plan Rows"], rows: node["Actual Rows"], loops: node["Actual Loops"],
-      removed: node["Rows Removed by Filter"], hits: node["Shared Hit Blocks"], reads: node["Shared Read Blocks"] });
+      removed: node["Rows Removed by Filter"], heapFetches: node["Heap Fetches"],
+      hits: node["Shared Hit Blocks"], reads: node["Shared Read Blocks"] });
     for (const child of node.Plans ?? []) visit(child);
   };
   visit(plan);
@@ -45,13 +38,12 @@ try {
   const local = ["localhost", "127.0.0.1"].includes(new URL(DATABASE_URL).hostname);
   client = new Client({ connectionString: DATABASE_URL, connectionTimeoutMillis: 5000, ...(local ? {} : { ssl: { rejectUnauthorized: false } }) });
   await client.connect();
-  for (const { region, sql, values } of payload) {
-    if (!tables[region]) throw new Error("invalid region");
-    // Each sample and the first production partition are independently bounded.
-    for (const size of [1, 50, "partition", 0]) {
+  for (const { region, sql, samples, values } of payload) {
+    if (!regions.has(region) || !Array.isArray(samples) || samples.length !== 3) throw new Error("invalid region or samples");
+    // Samples contain eligible instruments with valid candles, selected before history loading.
+    for (const { size, sql: statement } of [...samples, { size: "partition", sql }, { size: 0, sql }]) {
       const started = Date.now();
       try {
-        const statement = typeof size === "number" && size > 0 ? sampleSql(sql, region, size) : sql;
         await client.query("BEGIN READ ONLY");
         await client.query("SET LOCAL statement_timeout = '8000ms'");
         const options = size ? "ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON" : "FORMAT JSON";
