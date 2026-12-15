@@ -23,10 +23,18 @@ try {
   await client.connect();
   const visit = node => ({
     type: node["Node Type"], relation: node["Relation Name"], index: node["Index Name"],
+    cost: node["Total Cost"], estimatedRows: node["Plan Rows"],
     rows: node["Actual Rows"], loops: node["Actual Loops"], removed: node["Rows Removed by Filter"],
     hits: node["Shared Hit Blocks"], reads: node["Shared Read Blocks"],
     children: (node.Plans ?? []).map(visit),
   });
+  const indexes = (await client.query(`SELECT c.relname AS name, i.indisvalid AS valid, i.indisready AS ready
+    FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+    WHERE i.indrelid='automation_runs'::regclass ORDER BY c.relname`)).rows;
+  emit({ name: "automation-indexes", indexes });
+  const locks = (await client.query(`SELECT mode, granted, count(*)::int AS count FROM pg_locks
+    WHERE relation='automation_runs'::regclass GROUP BY mode,granted ORDER BY mode,granted`)).rows;
+  emit({ name: "automation-locks", locks });
   const window = (await client.query(`SELECT
     (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul') AS day_start,
     (date_trunc('day', now() AT TIME ZONE 'Asia/Seoul') + interval '1 day') AT TIME ZONE 'Asia/Seoul' AS day_end,
@@ -51,6 +59,9 @@ try {
     try {
       await client.query("BEGIN READ ONLY");
       await client.query("SET LOCAL statement_timeout = '8000ms'");
+      await client.query("SET LOCAL lock_timeout = '1000ms'");
+      const estimate = (await client.query("EXPLAIN (FORMAT JSON) " + statement, values)).rows[0]["QUERY PLAN"][0];
+      emit({ name, estimate: visit(estimate.Plan) });
       const result = (await client.query("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + statement, values)).rows[0]["QUERY PLAN"][0];
       emit({ name, executionMs: result["Execution Time"], planningMs: result["Planning Time"], plan: visit(result.Plan) });
     } catch (error) {
