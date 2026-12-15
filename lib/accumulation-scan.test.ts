@@ -19,6 +19,14 @@ it("preserves calendar validation across repeated and diverse date inputs", () =
 });
 
 describe("shared market scan and freshness", () => {
+  it("returns identical reports and provenance for packed millisecond timestamps", () => {
+    const raw = instrument();
+    const packed = { ...raw, candles: raw.candles.map(c => ({
+      ...c, updatedAt: Date.parse(String(c.updatedAt)),
+      tradingAt: c.tradingAt === null ? null : Date.parse(String(c.tradingAt)),
+    })) };
+    expect(scan("US", [packed], { asOf })).toEqual(scan("US", [raw], { asOf }));
+  });
   it.each([null, NaN, Infinity, 30000000000, 29999999999])("enforces the strict KR cap floor for %s", cap => {
     const row = instrument("005930", "KOSPI"); row.marketCap = cap;
     expect(scan("KR", [row], { asOf }).summary.exclusions.MARKET_CAP_TOO_SMALL_OR_UNKNOWN).toBe(1);
@@ -78,6 +86,16 @@ describe("shared market scan and freshness", () => {
 });
 
 describe("closed candle checks", () => {
+  it.each([
+    ["US", "20260701", "2026-07-01T19:59:59.999Z"],
+    ["US", "20260701", "2026-07-01T20:00:00.000Z"],
+    ["US", "20260105", "2026-01-05T21:00:00.000Z"],
+    ["KR", "20260701", "2026-07-01T06:30:00.000Z"],
+    ["US", "19991231", "2000-01-01T00:00:00.000Z"],
+  ] as const)("matches ISO close checks for packed timestamps in %s", (region, date, iso) => {
+    const check = createClosedCandleCheck(region, asOf);
+    expect(check(date, Date.parse(iso))).toBe(check(date, iso));
+  });
   it("reuses parsed timestamps, including invalid values, without caching the as-of decision", () => {
     const asOf = new Date("2026-07-01T19:59:00Z");
     const closed = createClosedCandleCheck("US", asOf);

@@ -48,6 +48,17 @@ describe("accumulation repository", () => {
       [date, new Date(trading).toISOString(), new Date(fetched).toISOString(), ...values] as NonNullable<AccumulationDbRow["candles"]>[number]) }]);
     expect(packed).toEqual(raw);
   });
+  it("defers only safe packed timestamps without changing their ISO representation", () => {
+    const times = [-2208988800000, -1, 0, 1767225600999, 4102444799999, 4102444800000, 1.5];
+    const candles = times.map(time => ["20261215", time, time, 1, 2, 1, 2, 100] as [string, number, number, number, number, number, number, number]);
+    const input = [{ ...row, candles: { v: 1 as const, c: candles } }];
+    const deferred = groupAccumulationRows(input, { deferPackedTimestamps: true })[0].candles;
+    expect(deferred.slice(0, 5).map(c => c.updatedAt)).toEqual(times.slice(0, 5));
+    expect(deferred.slice(5).map(c => c.updatedAt)).toEqual(times.slice(5).map(t => new Date(t).toISOString()));
+    const eager = groupAccumulationRows(input)[0].candles;
+    expect(deferred.map(c => typeof c.updatedAt === "number" ? new Date(c.updatedAt).toISOString() : c.updatedAt))
+      .toEqual(eager.map(c => c.updatedAt));
+  });
   it("maps aggregated candles and preserves nulls as invalid, not zero", () => {
     const groups = groupAccumulationRows([row, { ...row, market: "NYS", candles: [["20260903", null, null, null, 2, 1, 2, 100]] }, { ...row, code: "EMPTY", candles: null }]);
     expect(groups).toHaveLength(3);

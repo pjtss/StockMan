@@ -68,7 +68,7 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
     const byKey = (a: { market: string; code: string }, b: { market: string; code: string }) =>
       a.market.localeCompare(b.market) || a.code.localeCompare(b.code);
     // Partition order differs from the full query's order.
-    expect(batched.sort(byKey)).toEqual(groupAccumulationRows(full.rows).sort(byKey));
+    expect(batched.sort(byKey)).toEqual(groupAccumulationRows(full.rows, { deferPackedTimestamps: true }).sort(byKey));
   }, 60000);
 
   it.each(["KR", "US"] as const)("invalidates changed history and falls back to source for %s", async region => {

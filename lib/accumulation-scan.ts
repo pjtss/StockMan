@@ -1,4 +1,4 @@
-import { ACCUMULATION_POLICY, calculateAccumulationFeatures, requiredAccumulationSignal, explainAccumulationScore, validOhlcv, validTradingDate, type AccumulationCandle, type AccumulationFeatures } from "./accumulation-screener-core";
+import { ACCUMULATION_POLICY, calculateAccumulationFeatures, requiredAccumulationSignal, explainAccumulationScore, validOhlcv, validTradingDate, candleTimestampIso, type AccumulationCandle, type AccumulationFeatures } from "./accumulation-screener-core";
 import { createClosedCandleCheck, type AccumulationRegion } from "./accumulation-session";
 
 export type AccumulationInstrument = {
@@ -29,9 +29,9 @@ function toResult(instrument: AccumulationInstrument, candles: AccumulationCandl
     fundamentalObservedAt: instrument.fundamentalObservedAt ?? null,
     fundamentalUpdatedAt: instrument.fundamentalUpdatedAt, currency: region === "KR" ? "KRW" : "USD",
     logicVersion: ACCUMULATION_POLICY.version, candleDate: last.date, latestDate: last.date,
-    candleFetchedAt: last.updatedAt, ...f, score, scoreBreakdown,
+    candleFetchedAt: candleTimestampIso(last.updatedAt), ...f, score, scoreBreakdown,
     turnoverRatio: instrument.marketCap && instrument.marketCap > 0 ? f.turnoverEma5 / instrument.marketCap : null,
-    timeframeMeta: { daily: { date: last.date, tradingAt: last.tradingAt, updatedAt: last.updatedAt, usedCandles: [] as Pick<AccumulationCandle, "date" | "tradingAt" | "updatedAt">[] } },
+    timeframeMeta: { daily: { date: last.date, tradingAt: last.tradingAt === null ? null : candleTimestampIso(last.tradingAt), updatedAt: candleTimestampIso(last.updatedAt), usedCandles: [] as { date: string; tradingAt: string | null; updatedAt: string }[] } },
     metrics: {
       "D.rvol": f.rvol, "D.obv.change20": f.obvChange20, "D.adl.change20": f.adlChange20,
       "D.close": last.close, "D.ema9": f.ema9, "D.ema20": f.ema20,
@@ -99,7 +99,7 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
   const selected = results.slice(0, settings.limit).map((row, index) => ({
     ...row, rank: index + 1,
     timeframeMeta: { daily: { ...row.timeframeMeta.daily,
-      usedCandles: histories.get(row)!.map(c => ({ date: c.date, tradingAt: c.tradingAt, updatedAt: c.updatedAt })),
+      usedCandles: histories.get(row)!.map(c => ({ date: c.date, tradingAt: c.tradingAt === null ? null : candleTimestampIso(c.tradingAt), updatedAt: candleTimestampIso(c.updatedAt) })),
     } },
   }));
   const warnings = [

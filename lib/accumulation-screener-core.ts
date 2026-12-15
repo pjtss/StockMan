@@ -16,9 +16,13 @@ export const ACCUMULATION_POLICY = {
 } as const;
 
 export type AccumulationCandle = {
-  date: string; updatedAt: string; tradingAt: string | null;
+  date: string; updatedAt: string | number; tradingAt: string | number | null;
   open: number; high: number; low: number; close: number; volume: number;
 };
+/** Convert packed database timestamps only when returning selected candles. */
+export function candleTimestampIso(value: string | number): string {
+  return typeof value === "number" ? new Date(value).toISOString() : value;
+}
 export type AccumulationFeatures = {
   obvChange20: number; adlChange20: number; rvol: number;
   ema9: number; ema20: number; emaAligned: boolean; recentGoldenCross: boolean;
