@@ -20,6 +20,8 @@
 
 재무 스냅샷은 (market, code) 유일 제약을 이용한 LEFT JOIN으로 조회하며 관측일 상한을 조인 조건에 둔다. 재무값이 없는 해외 종목도 유지한다.
 
+전체 DB 스캔 예산은 45초다. 대기 중 예산이 소진되면 새 분할을 시작하지 않으며 각 SQL 제한도 남은 예산 이하로 설정한다. 네트워크·응답 직렬화 시간까지 보장하지는 않는다.
+
 동일한 PostgreSQL 읽기 스냅샷에서 16개 분할을 최대 4개씩 조회해 종목별 최신 저장 일봉 최대 120개를 읽고, 적어도 41개를 요구한다. 기준일 뒤 placeholder가 있으면 실제 계산 봉 수는 120개보다 작을 수 있다. 각 EMA의 초기값은 사용 구간 첫 관측값이며, 서로 다른 길이의 시계열이나 다른 시드 정책을 사용하는 차트와 값이 다를 수 있다.
 
 검증 항목:
@@ -81,7 +83,7 @@ GET /api/scan/kr-accumulation 및 GET /api/scan/us-accumulation이 같은 계약
 - minRvol: 기본 2, 유한한 0 이상 수.
 - minScore: 기본 0, 유한한 0~100 수.
 - 잘못된 명시 입력은 HTTP 400, DB/처리 실패는 비밀값 없는 시장별 HTTP 503 코드.
-- 503의 `x-scan-failure`는 pool-timeout, query-timeout, lock-timeout, snapshot-or-query, snapshot, connection, unavailable 중 하나다. 원본 DB 오류는 공개하지 않는다.
+- 503의 `x-scan-failure`는 scan-timeout, pool-timeout, query-timeout, lock-timeout, snapshot-or-query, snapshot, connection, unavailable 중 하나다. 원본 DB 오류는 공개하지 않는다.
 - 기존 ok/results/count/criteria 유지. logicVersion, checkedAt, policy, cache, summary, warnings, tickers 추가.
 - summary.matched는 limit 적용 전 전체 통과 수, returned/count는 반환 수이다. eligible = matched + excluded이며 exclusions는 배타적 첫 제외 사유 집계이다. evaluated는 수치 계산 완료 수이고 조건 미달 종목도 포함한다.
 - 각 결과에 종목명·코드·거래소, 최신 봉 날짜·갱신시각, 모든 지표, scoreBreakdown, timeframeMeta.daily 제공.

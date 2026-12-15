@@ -30,6 +30,12 @@ describe("both accumulation APIs", () => {
     expect(await response.json()).toEqual({ ok: false, error: "US_ACCUMULATION_UNAVAILABLE" });
     expect(run).toHaveBeenCalledWith("US", { limit: 1000 });
   });
+  it("reports an expired scan budget", async () => {
+    run.mockRejectedValue(new Error("ACCUMULATION_SCAN_TIMEOUT"));
+    const response = await us(new Request("http://localhost/"));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("x-scan-failure")).toBe("scan-timeout");
+  });
   it("reports a fixed timeout category without exposing database messages", async () => {
     run.mockRejectedValue(Object.assign(new Error("private SQL"), { code: "57014" }));
     const response = await kr(new Request("http://localhost/"));

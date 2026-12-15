@@ -8,22 +8,41 @@ import type { Pool, PoolClient } from "pg";
 
 const ACQUIRE_TIMEOUT_MS = 5_000;
 const QUERY_TIMEOUT_MS = 30_000;
+// Leave headroom below the 60-second public proxy timeout.
+const SCAN_TIMEOUT_MS = 45_000;
 export const ACCUMULATION_PARTITIONS = 16;
 const PARTITION_CONCURRENCY = 4;
 /** Bound concurrent database work across both markets in this process. */
 function concurrencyGate(limit: number) {
   let running = 0;
   const waiting: Array<() => void> = [];
-  return async function run<T>(work: () => Promise<T>): Promise<T> {
-    if (running >= limit) await new Promise<void>(resolve => waiting.push(resolve));
-    else running++;
-    try { return await work(); }
-    finally {
+  return async function run<T>(work: () => Promise<T>, deadline: number): Promise<T> {
+    if (Date.now() >= deadline) throw new Error("ACCUMULATION_SCAN_TIMEOUT");
+    if (running >= limit) {
+      await new Promise<void>((resolve, reject) => {
+        const resume = () => { clearTimeout(timer); resolve(); };
+        const timer = setTimeout(() => {
+          const index = waiting.indexOf(resume);
+          if (index >= 0) waiting.splice(index, 1);
+          reject(new Error("ACCUMULATION_SCAN_TIMEOUT"));
+        }, Math.max(1, deadline - Date.now()));
+        waiting.push(resume);
+      });
+    } else running++;
+    try {
+      if (Date.now() >= deadline) throw new Error("ACCUMULATION_SCAN_TIMEOUT");
+      return await work();
+    } finally {
       const next = waiting.shift();
       if (next) next();
       else running--;
     }
   };
+}
+function remainingMs(deadline: number) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) throw new Error("ACCUMULATION_SCAN_TIMEOUT");
+  return remaining;
 }
 const withPartitionSlot = concurrencyGate(PARTITION_CONCURRENCY);
 // Reserve pool capacity for partition clients even when multiple cutoffs are requested.
@@ -117,16 +136,16 @@ export function buildPartitionedAccumulationSql(region: AccumulationRegion): str
   return sql.replace(anchor, anchor + " AND ((hashtext(u.market || ':' || u.code)::bigint & 2147483647) % $4::bigint) = $5::bigint");
 }
 
-async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number) {
+async function loadPartition(region: AccumulationRegion, cutoff: string, snapshot: string, partition: number, deadline: number) {
   const config = tables[region];
-  const client = await acquireAccumulationClient(getPool());
+  const client = await acquireAccumulationClient(getPool(), Math.min(ACQUIRE_TIMEOUT_MS, remainingMs(deadline)));
   let destroy = false;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     // PostgreSQL requires a literal for SET TRANSACTION SNAPSHOT.
     if (!/^[0-9A-F]+-[0-9A-F]+-[0-9]+$/i.test(snapshot)) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
     await client.query("SET TRANSACTION SNAPSHOT '" + snapshot + "'");
-    await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
+    await client.query(`SET LOCAL statement_timeout = '${Math.min(QUERY_TIMEOUT_MS, remainingMs(deadline))}ms'`);
     const response = await client.query<AccumulationDbRow>({
       name: `accumulation-scan-${region.toLowerCase()}-partition-v5`,
       text: buildPartitionedAccumulationSql(region),
@@ -142,12 +161,13 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
 
 /** Read all partitions from one exported snapshot, without provider calls or writes. */
 export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
-  return withSnapshotSlot(() => loadSnapshot(region, asOf));
+  const deadline = Date.now() + SCAN_TIMEOUT_MS;
+  return withSnapshotSlot(() => loadSnapshot(region, asOf, deadline), deadline);
 }
 
-async function loadSnapshot(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
+async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: number): Promise<AccumulationInstrument[]> {
   const cutoff = cacheDateCutoff(region, asOf);
-  const client = await acquireAccumulationClient(getPool());
+  const client = await acquireAccumulationClient(getPool(), Math.min(ACQUIRE_TIMEOUT_MS, remainingMs(deadline)));
   let destroy = false;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -162,7 +182,7 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date): Promise<Acc
         const index = next++;
         if (index >= ACCUMULATION_PARTITIONS) return;
         try {
-          partitions[index] = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index));
+          partitions[index] = await withPartitionSlot(() => loadPartition(region, cutoff, snapshot, index, deadline), deadline);
         } catch (error) {
           failed = true;
           throw error;

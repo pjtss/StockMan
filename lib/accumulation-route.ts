@@ -4,6 +4,7 @@ import type { AccumulationRegion } from "./accumulation-session";
 
 /** Expose only a fixed category, never database messages or connection details. */
 export function accumulationFailureCategory(error: unknown): string {
+  if (error instanceof Error && error.message === "ACCUMULATION_SCAN_TIMEOUT") return "scan-timeout";
   if (error instanceof Error && error.message === "ACCUMULATION_POOL_TIMEOUT") return "pool-timeout";
   if (error instanceof Error && error.message === "INVALID_ACCUMULATION_SNAPSHOT") return "snapshot";
   const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";

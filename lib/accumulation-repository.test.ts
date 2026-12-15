@@ -55,6 +55,24 @@ describe("accumulation repository", () => {
     }
     else { expect(sql).not.toContain("f.market_cap >"); for (const flag of ["is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) expect(sql).toContain(`u.${flag}`); }
   });
+  it("stops scheduling partitions when the scan budget expires and releases the snapshot", async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      query.mockImplementation(async (statement: string | object) => {
+        if (statement === "SELECT pg_export_snapshot() AS snapshot") {
+          clock.mockReturnValue(now + 45_001);
+          return { rows: [{ snapshot: "00000003-0000001B-1" }] };
+        }
+        return { rows: [] };
+      });
+      await expect(loadAccumulationInstruments("US", new Date("2026-09-06T00:00:00Z"))).rejects.toThrow("ACCUMULATION_SCAN_TIMEOUT");
+      expect(query.mock.calls.some(([statement]) => typeof statement === "object")).toBe(false);
+      expect(query).toHaveBeenCalledWith("ROLLBACK");
+      expect(release).toHaveBeenCalled();
+    } finally { clock.mockRestore(); }
+  });
+
   it("bounds active partition queries while completing all partitions", async () => {
     let active = 0, peak = 0, completed = 0;
     query.mockImplementation(async (statement: string | object) => {
