@@ -36,6 +36,18 @@ beforeAll(async () => {
 afterAll(async () => { await db.close(); });
 
 describe("accumulation PostgreSQL queries", () => {
+  it.each(["KR", "US"] as const)("pages the complete eligible universe without loss in %s", async region => {
+    const asOf = new Date("2026-12-15T12:00:00Z");
+    const expected = await loadAccumulationInstruments(region, asOf);
+    const actual = [];
+    let market = "", code = "";
+    for (let n = 0; n < 10; n++) {
+      const page = await loadAccumulationInstruments(region, asOf, { market, code, size: 1 });
+      if (!page.length) break;
+      actual.push(...page); ({ market, code } = page[0]);
+    }
+    expect(actual).toEqual(expected);
+  });
   it.each([["kr", "V191__kr_accumulation_daily_cover.sql"], ["us", "V192__us_accumulation_daily_cover.sql"]])("creates a valid covering index for %s", async (region, migration) => {
     const path = `db/migration/${migration}`;
     const sql = readFileSync(path, "utf8");

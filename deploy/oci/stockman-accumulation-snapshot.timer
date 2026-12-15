@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Stockman accumulation snapshots every 15 minutes
+
+[Timer]
+OnActiveSec=30s
+OnUnitInactiveSec=15min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target
