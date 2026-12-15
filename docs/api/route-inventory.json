@@ -59,6 +59,14 @@
       "source": "app/api/collection-status/route.ts"
     },
     {
+      "path": "/api/cron/accumulation-snapshot",
+      "methods": [
+        "POST"
+      ],
+      "access": "cron-guarded",
+      "source": "app/api/cron/accumulation-snapshot/route.ts"
+    },
+    {
       "path": "/api/cron/db-retention",
       "methods": [
         "POST"

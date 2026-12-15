@@ -60,7 +60,7 @@ export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationIn
 }
 
 /** Shared with the read-only production plan probe. */
-export function buildAccumulationSql(region: AccumulationRegion): string {
+export function buildAccumulationSql(region: AccumulationRegion, paged = false): string {
   const config = tables[region];
   return "WITH eligible AS (SELECT u.market,u.code,u.name,f.market_cap,f.listed_shares,f.observed_at AS fundamental_observed_at,f.fetched_at AS fundamental_updated_at "
     + "FROM " + config.universe + " u "
@@ -68,7 +68,7 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
     + "WHERE f.market=u.market AND f.code=u.code AND f.observed_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day') "
     + "ORDER BY f.observed_at DESC NULLS LAST,f.fetched_at DESC NULLS LAST LIMIT 1) f ON true "
     + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
-    + config.filter + ") "
+    + config.filter + (paged ? " AND (u.market,u.code) > ($4::text,$5::text) ORDER BY u.market,u.code LIMIT $6" : "") + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
     + "c.candles FROM eligible e "
     + "LEFT JOIN LATERAL (SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles "
@@ -79,18 +79,18 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
 }
 
 /** One SELECT snapshot, no fetch providers or writes. Values remain parameterized. */
-export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date): Promise<AccumulationInstrument[]> {
+export async function loadAccumulationInstruments(region: AccumulationRegion, asOf: Date, page?: { market: string; code: string; size: number }): Promise<AccumulationInstrument[]> {
   const config = tables[region];
-  const sql = buildAccumulationSql(region);
+  const sql = buildAccumulationSql(region, Boolean(page));
   const client = await acquireAccumulationClient(getPool());
   let destroy = false;
   try {
     await client.query("BEGIN READ ONLY");
     await client.query(`SET LOCAL statement_timeout = '${QUERY_TIMEOUT_MS}ms'`);
     const response = await client.query<AccumulationDbRow>({
-      name: `accumulation-scan-${region.toLowerCase()}-daily-v4`,
+      name: `accumulation-scan-${region.toLowerCase()}-daily-${page ? "page-v1" : "v4"}`,
       text: sql,
-      values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars],
+      values: [config.markets, cacheDateCutoff(region, asOf), ACCUMULATION_POLICY.historyBars, ...(page ? [page.market, page.code, page.size] : [])],
     });
     await client.query("COMMIT");
     return groupAccumulationRows(response.rows);
