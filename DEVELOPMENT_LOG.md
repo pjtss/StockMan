@@ -186,7 +186,7 @@
 
 ### 검증
 - `lib/market-time.test.ts`, `lib/scanner-hours.test.ts`, `lib/schedule-time.test.ts`: 12/12 통과. 겨울/여름 UTC 변환, 기본·사용자 지정 창, 세션/주말 경계를 검증했다.
-- 최신 `origin/oci` worktree에서 `npm run deploy:verify` 통과: Vitest 1,945 passed/3 skipped, Node test 1 passed, typecheck, docs/API/KIS/auth/cron 감사, production build, standalone·Chrome smoke 포함.
+- 최신 `origin/oci` worktree에서 `npm run deploy:verify` 통과: Vitest 1,962 passed/3 skipped, Node test 1 passed, typecheck, docs/API/KIS/auth/cron 감사, production build, standalone·Chrome smoke 포함.
 - 보안 검수 결과 외부 입력·권한 경계 변경 없음.
 
 ### 다음 개선
@@ -195,12 +195,12 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-14-002
 - 성과 판정: PARTIAL
-- 근거: 최신 OCI 기준의 전체 배포 검증까지 통과했지만 운영 배포 및 장중 관측 전이다.
+- 근거: PR #4 병합 및 OCI Deploy #1865(run `49422375189`, merge/deployed SHA `65c63e4370c1b96002a76e04fce44878b92dc9f4`) 성공. 운영 `/api/health` HTTP 200/status `ok`, `/health-check`에 동일 SHA가 표시됨을 확인했다. 미국 DST 장중 경계·분 거래대금의 실제 관측 전이므로 성과 판정은 PARTIAL이다.
 - 재발 자동 감지: 겨울/여름 DST unit tests 및 deploy:verify.
-- 남은 위험: 저장된 정책값은 default 1분/1%와 다를 수 있고 실제 운영 `us-scanners` 값/장중 관측은 배포 후 확인해야 한다.
+- 남은 위험: 저장된 정책값은 default 1분/1%와 다를 수 있다. 미국 DST 적용 장중 시간대의 worker tick 및 거래대금 관측을 후속 확인한다.
 
 ### 커밋·푸시·배포
-- 커밋·푸시·배포: 미완료. 커밋 `1038a0a0`을 `codex/market-time-dst-20261214`에 push했고 [PR #4](https://github.com/pjtss/StockMan/pull/4)가 최신 `oci`를 대상으로 열려 있다. merge와 OCI 운영 배포·health 확인은 사용자 검토 후 진행한다.
+- 커밋·푸시·배포: 완료. [PR #4](https://github.com/pjtss/StockMan/pull/4)가 squash merge 되었고 Deploy OCI #1865가 성공했다. 운영 health와 배포 SHA를 검증했다. 장중 관측은 다음 미국 DST 적용 장중 구간에서 진행한다.
 
 
 ## [2026-12-14] 일봉 캐시 단계 정체 관측 및 planning 지표 보존
