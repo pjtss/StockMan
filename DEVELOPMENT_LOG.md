@@ -6,11 +6,13 @@
 ### 원인 및 영향
 - 운영 공개 POST에 실제 Origin과 빈 JSON을 보내 쓰기 없이 확인한 결과 `403 INVALID_ORIGIN`이었다. nginx 뒤 Next.js 내부 요청 URL과 공개 HTTPS Origin 비교로 정상 요청이 차단됐다.
 - 운영 중 매집 인덱스 배포가 앱을 중지해 health 502가 발생했다. 별도 복구 작업으로 기존 서비스를 시작해 health 200을 확인했다. 인덱스 배포 결과는 확인 중이다.
+- V191은 2400초 후 실패했고 인덱스가 old snapshots 대기 중이었다. [Flyway 공식 문서](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-postgresql-namespace/flyway-postgresql-transactional-lock-setting)는 동시 인덱스에서 세션 잠금을 권장한다.
 
 ### 반영 및 재발 방지
 - canonical Host와 HTTPS Origin을 함께 검증하고 내부 URL과 불일치해도 정상 요청을 허용한다. 외부 Origin과 위조된 forwarded host는 허용하지 않는다.
 - 신규 및 초기화 폼 기본값을 US/NAS로 변경하고 저장 오류별 안내를 보강했다.
 - `lib/price-detection-request.test.ts`에 프록시 정상 요청, 외부 Origin 거부, 로컬 요청 회귀 테스트를 추가했다.
+- 배포에서 Flyway 세션 잠금을 적용하고 V191·V192 실패 인덱스를 사전 점검한다. 진행 중인 인덱스는 정리하지 않는다.
 
 ### 검증
 - 대상 회귀 테스트 5개와 `npm run deploy:verify`의 빌드·테스트·실행 검증을 통과했다. 커밋·푸시·정식 배포 후 운영 응답을 확인한다. 운영 등록 데이터는 검증 과정에서 생성하지 않는다.
