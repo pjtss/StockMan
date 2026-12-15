@@ -1,5 +1,13 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-15-067 — 매집 일봉 전송 시각 압축
+
+- 원인: 운영 US 표본에서 갱신시각 대부분이 고유해 반복 문자열 제거만으로는 전송량 감소가 제한적이었다.
+- 변경: 별도 캐시 열에 시각을 밀리초로 저장한다. 원본 열과 미변환 값의 조회 경로를 유지한다.
+- 재발 감지: PostgreSQL 왕복 결과 일치 및 JSON 크기 테스트, 합성 전송량·매핑 벤치마크를 사용한다.
+- 남은 위험: 저장 공간과 갱신 비용이 증가한다. 운영 응답시간 개선은 미확인이다.
+- 공식 근거: [PostgreSQL 날짜 함수](https://www.postgresql.org/docs/current/functions-datetime.html), [JSON 함수](https://www.postgresql.org/docs/current/functions-json.html), [트랜잭션 제어](https://www.postgresql.org/docs/current/plpgsql-transactions.html).
+
 ## CI-2026-12-15-066 — 매집 UTC 시각 변환
 
 - 근거: 운영 US 표본은 갱신시각 대부분이 고유했다.

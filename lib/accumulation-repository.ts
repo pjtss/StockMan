@@ -68,6 +68,14 @@ export type AccumulationDbRow = {
   candles: Array<[string, string | null, string | null, number | string | null, number | string | null,
     number | string | null, number | string | null, number | string | null]> | null;
 };
+type PackedAccumulationCandles = {
+  v: 1;
+  c: Array<[string, string | number | null, string | number | null, number | string | null, number | string | null,
+    number | string | null, number | string | null, number | string | null]>;
+};
+export type AccumulationDriverRow = Omit<AccumulationDbRow, "candles"> & {
+  candles: AccumulationDbRow["candles"] | PackedAccumulationCandles;
+};
 const tables = {
   KR: { universe: "kr_common_stock_universe", candles: "kr_instrument_universe_candles",
     markets: ["KOSPI", "KOSDAQ"], filter: "AND f.currency = 'KRW' AND f.market_cap > 30000000000 AND f.fetched_at >= (to_date($2, 'YYYYMMDD') + INTERVAL '1 day' - INTERVAL '24 hours') AND f.fetched_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day')" },
@@ -76,7 +84,7 @@ const tables = {
 } as const;
 const utcTimestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(?:Z|\+00:00)$/;
 const monthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-function timestamp(value: Date | string | null): string | null {
+function timestamp(value: Date | string | number | null): string | null {
   if (value === null) return null;
   if (typeof value === "string") {
     const match = utcTimestampPattern.exec(value);
@@ -102,10 +110,26 @@ function nullablePositive(value: number | string | null): number | null {
   const number = numeric(value);
   return Number.isFinite(number) && number > 0 ? number : null;
 }
-export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationInstrument[] {
+export function groupAccumulationRows(rows: AccumulationDriverRow[]): AccumulationInstrument[] {
   // Candle JSON repeats timestamps across bars. Reuse conversions for this result only.
   const timestamps = new Map<string, string | null>();
-  const cachedTimestamp = (value: Date | string | null): string | null => {
+  const days = new Map<number, string>();
+  const parts = Array.from({ length: 1000 }, (_, i) => String(i).padStart(3, "0"));
+  const pairs = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+  const numericTimestamp = (value: number): string | null => {
+    if (!Number.isSafeInteger(value) || value < -2208988800000 || value >= 4102444800000) return timestamp(value);
+    const day = Math.floor(value / 86400000);
+    let prefix = days.get(day);
+    if (prefix === undefined) {
+      prefix = new Date(day * 86400000).toISOString().slice(0, 10);
+      if (days.size < 4096) days.set(day, prefix);
+    }
+    const time = value - day * 86400000;
+    return prefix + "T" + pairs[Math.floor(time / 3600000)] + ":" + pairs[Math.floor(time / 60000) % 60]
+      + ":" + pairs[Math.floor(time / 1000) % 60] + "." + parts[time % 1000] + "Z";
+  };
+  const cachedTimestamp = (value: Date | string | number | null): string | null => {
+    if (typeof value === "number") return numericTimestamp(value);
     if (typeof value !== "string") return timestamp(value);
     const cached = timestamps.get(value);
     if (cached !== undefined) return cached;
@@ -119,7 +143,7 @@ export function groupAccumulationRows(rows: AccumulationDbRow[]): AccumulationIn
         marketCap: nullablePositive(row.market_cap), listedShares: nullablePositive(row.listed_shares),
         fundamentalObservedAt: cachedTimestamp(row.fundamental_observed_at),
         fundamentalUpdatedAt: cachedTimestamp(row.fundamental_updated_at),
-        candles: (row.candles ?? []).map(([date, tradingAt, fetchedAt, open, high, low, close, volume]) => ({
+        candles: (row.candles && !Array.isArray(row.candles) ? row.candles.c : row.candles ?? []).map(([date, tradingAt, fetchedAt, open, high, low, close, volume]) => ({
           date, tradingAt: cachedTimestamp(tradingAt), updatedAt: cachedTimestamp(fetchedAt) ?? "",
           open: numeric(open), high: numeric(high), low: numeric(low), close: numeric(close), volume: numeric(volume),
         })),
@@ -137,7 +161,7 @@ export function buildAccumulationSql(region: AccumulationRegion): string {
     + "WHERE " + commonStockEligibilitySql(region, "u") + " AND u.market=ANY($1::text[]) "
     + config.filter + ") "
     + "SELECT e.market,e.code,e.name,e.market_cap,e.listed_shares,e.fundamental_observed_at,e.fundamental_updated_at, "
-    + "CASE WHEN h.market IS NOT NULL THEN h.candles ELSE c.candles END AS candles FROM eligible e "
+    + "CASE WHEN h.market IS NOT NULL THEN COALESCE(h.packed_candles,h.candles) ELSE c.candles END AS candles FROM eligible e "
     + "LEFT JOIN accumulation_daily_history_cache h ON h.region='" + region + "' AND h.market=e.market AND h.code=e.code "
     + "AND $3 = 120 AND h.valid AND (h.latest_date IS NULL OR h.latest_date <= $2) "
     + "LEFT JOIN LATERAL (SELECT json_agg(json_build_array(x.candle_date,x.candle_time,x.fetched_at,x.open,x.high,x.low,x.close,x.volume) ORDER BY x.candle_date) AS candles "
@@ -165,8 +189,8 @@ async function loadPartition(region: AccumulationRegion, cutoff: string, snapsho
     if (!/^[0-9A-F]+-[0-9A-F]+-[0-9]+$/i.test(snapshot)) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
     await client.query("SET TRANSACTION SNAPSHOT '" + snapshot + "'");
     await client.query(`SET LOCAL statement_timeout = '${Math.min(QUERY_TIMEOUT_MS, remainingMs(deadline))}ms'`);
-    const response = await client.query<AccumulationDbRow>({
-      name: `accumulation-scan-${region.toLowerCase()}-partition-v5`,
+    const response = await client.query<AccumulationDriverRow>({
+      name: `accumulation-scan-${region.toLowerCase()}-partition-v6`,
       text: buildPartitionedAccumulationSql(region),
       values: [config.markets, cutoff, ACCUMULATION_POLICY.historyBars, ACCUMULATION_PARTITIONS, partition],
     });
@@ -193,7 +217,7 @@ async function loadSnapshot(region: AccumulationRegion, asOf: Date, deadline: nu
     const exported = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
     const snapshot = exported.rows[0]?.snapshot;
     if (!snapshot) throw new Error("INVALID_ACCUMULATION_SNAPSHOT");
-    const partitions: AccumulationDbRow[][] = new Array(ACCUMULATION_PARTITIONS);
+    const partitions: AccumulationDriverRow[][] = new Array(ACCUMULATION_PARTITIONS);
     let next = 0;
     let failed = false;
     const worker = async () => {

@@ -40,6 +40,14 @@ describe("accumulation repository", () => {
       expect(iso).toHaveBeenCalledTimes(8194);
     } finally { iso.mockRestore(); }
   });
+  it("normalizes packed milliseconds exactly like ISO timestamps", () => {
+    const times = [-2208988800000, -86400001, -1, 0, 1, 951782400123, 1767225600999, 4102444799999, 4102444800000];
+    const candles = times.map(time => ["20261215", time, time, 1, 2, 1, 2, 100] as [string, number, number, number, number, number, number, number]);
+    const packed = groupAccumulationRows([{ ...row, candles: { v: 1, c: candles } }]);
+    const raw = groupAccumulationRows([{ ...row, candles: candles.map(([date, trading, fetched, ...values]) =>
+      [date, new Date(trading).toISOString(), new Date(fetched).toISOString(), ...values] as NonNullable<AccumulationDbRow["candles"]>[number]) }]);
+    expect(packed).toEqual(raw);
+  });
   it("maps aggregated candles and preserves nulls as invalid, not zero", () => {
     const groups = groupAccumulationRows([row, { ...row, market: "NYS", candles: [["20260903", null, null, null, 2, 1, 2, 100]] }, { ...row, code: "EMPTY", candles: null }]);
     expect(groups).toHaveLength(3);

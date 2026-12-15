@@ -65,7 +65,7 @@ try {
       const queryMs = Date.now() - queryStarted;
       let bars = 0, repeatedFetchedAt = 0, fetchedAtPresent = 0, tradingAtPresent = 0;
       for (const row of rows) {
-        const candles = Array.isArray(row.candles) ? row.candles : [];
+        const candles = Array.isArray(row.candles) ? row.candles : row.candles?.v === 1 ? row.candles.c : [];
         const first = candles[0]?.[2];
         for (const candle of candles) {
           bars++;

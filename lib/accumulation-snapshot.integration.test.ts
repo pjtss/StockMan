@@ -44,6 +44,11 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
     await pool.query(definition);
     await pool.query("CALL backfill_accumulation_daily_history()");
     await pool.query("DROP PROCEDURE backfill_accumulation_daily_history()");
+    await pool.query(readFileSync("db/migration/V201__pack_accumulation_candles.sql", "utf8"));
+    const packedBackfill = readFileSync("db/migration/V202__backfill_packed_accumulation_candles.sql", "utf8");
+    await pool.query(packedBackfill.split("\nCALL backfill_packed_accumulation_candles();")[0]);
+    await pool.query("CALL backfill_packed_accumulation_candles()");
+    await pool.query("DROP PROCEDURE backfill_packed_accumulation_candles()");
   }, 60000);
 
   afterAll(async () => {
@@ -80,7 +85,7 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
       const source = await client.query(sql, [markets, "20261215", 120]);
       await client.query("INSERT INTO accumulation_daily_history_cache(region,market,code,valid,latest_date,candles) SELECT $1,$2,'0001',true,h.latest_date,h.candles FROM accumulation_daily_history($1,$2,'0001') h ON CONFLICT(region,market,code) DO UPDATE SET valid=true,latest_date=EXCLUDED.latest_date,candles=EXCLUDED.candles", [region, market]);
       const rebuilt = await client.query(sql, [markets, "20261215", 120]);
-      expect(rebuilt.rows).toEqual(source.rows);
+      expect(groupAccumulationRows(rebuilt.rows)).toEqual(groupAccumulationRows(source.rows));
       if (region === "KR") await client.query("UPDATE instrument_fundamental_snapshots SET fetched_at=$1 WHERE market=$2 AND code=$3", ["2026-12-10T12:00:00Z", market, "0001"]);
       const oldCutoff = await client.query(sql, [markets, "20261210", 120]);
       expect(oldCutoff.rows[0].candles.at(-1)[0]).toBe("20261210");
@@ -105,7 +110,7 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
       const source = await client.query(sql, args);
       const sourcePlan = await explain();
       expect(sourceLoops(sourcePlan.Plan)).toBeGreaterThan(0);
-      expect(cached.rows).toEqual(source.rows);
+      expect(groupAccumulationRows(cached.rows)).toEqual(groupAccumulationRows(source.rows));
       console.info(JSON.stringify({ region, cachedMs: cachedPlan["Execution Time"], sourceMs: sourcePlan["Execution Time"], sourceLoops: sourceLoops(sourcePlan.Plan) }));
       const short = await client.query(sql, [[market], "20261215", 10]);
       expect(short.rows[0].candles).toHaveLength(10);
@@ -125,6 +130,40 @@ describe.skipIf(!url)("PostgreSQL accumulation snapshots", () => {
       expect(rows.rows.find(row => row.code === "0003").candles.at(-1)[0]).toBe("20261215");
       expect(rows.rows.find(row => row.code === "0002").candles.at(-1)[0]).toBe("20261213");
     } finally { await client.query("ROLLBACK"); client.release(); }
+  }, 60000);
+
+  it("preserves millisecond timestamps and candle values through packing", async () => {
+    const row: AccumulationDbRow = { market: "NAS", code: "A", name: "A", market_cap: null, listed_shares: null,
+      fundamental_observed_at: null, fundamental_updated_at: null,
+      candles: [["20261215", "2026-12-15T15:30:00.123456+09:00", "1969-12-31T23:59:59.999900Z", 1, 2, 1, 2, 100],
+        ["20261216", null, null, "1.25", 2, 1, 2, 0]] };
+    const packed = (await pool.query("SELECT pack_accumulation_candles($1::json) AS candles", [JSON.stringify(row.candles)])).rows[0].candles;
+    expect(packed.v).toBe(1);
+    expect(groupAccumulationRows([{ ...row, candles: packed }])).toEqual(groupAccumulationRows([row]));
+    expect(packed.c[0][2]).toBe(-1);
+  });
+
+  it("reduces PostgreSQL JSON payload for distinct timestamps without changing mapped values", async () => {
+    const raw = (await pool.query(`
+      SELECT i AS code, json_agg(json_build_array(
+        to_char(date '2026-12-15' - d,'YYYYMMDD'), NULL,
+        timestamptz '2026-12-15 12:00:00Z' - (i*120+d)*interval '1 second',
+        123.4567,125.5,120.5,124.125,1234567) ORDER BY d DESC) AS candles
+      FROM generate_series(1,286) i CROSS JOIN generate_series(0,119) d GROUP BY i ORDER BY i
+    `)).rows;
+    const packed = (await pool.query(`
+      SELECT i AS code, pack_accumulation_candles(json_agg(json_build_array(
+        to_char(date '2026-12-15' - d,'YYYYMMDD'), NULL,
+        timestamptz '2026-12-15 12:00:00Z' - (i*120+d)*interval '1 second',
+        123.4567,125.5,120.5,124.125,1234567) ORDER BY d DESC)) AS candles
+      FROM generate_series(1,286) i CROSS JOIN generate_series(0,119) d GROUP BY i ORDER BY i
+    `)).rows;
+    const bytes = (rows: unknown) => Buffer.byteLength(JSON.stringify(rows));
+    expect(bytes(packed)).toBeLessThan(bytes(raw));
+    const map = (rows: any[]) => groupAccumulationRows(rows.map(row => ({ ...row, market: "NAS", name: String(row.code),
+      code: String(row.code), market_cap: null, listed_shares: null, fundamental_observed_at: null, fundamental_updated_at: null })));
+    expect(map(packed)).toEqual(map(raw));
+    console.info(JSON.stringify({ rawBytes: bytes(raw), packedBytes: bytes(packed) }));
   }, 60000);
 
   it("shares the loader snapshot even when another connection commits", async () => {
