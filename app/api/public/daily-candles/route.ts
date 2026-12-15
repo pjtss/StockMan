@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { gzip } from "node:zlib";
 import { getPool } from "@/lib/db";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { isValidCompactCalendarDate } from "@/lib/calendar-date-quality.mjs";
@@ -6,6 +7,20 @@ import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL } from "@/lib/us-depositary-receip
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+async function dailyResponse(body: unknown, format: string) {
+  if (format !== "gzip") return NextResponse.json(body, { headers: { "cache-control": "no-store" } });
+  const compressed = await new Promise<Buffer>((resolve, reject) => {
+    gzip(Buffer.from(JSON.stringify(body), "utf8"), (error, data) => error ? reject(error) : resolve(data));
+  });
+  return new Response(new Uint8Array(compressed), { headers: {
+    "content-type": "application/gzip",
+    "content-disposition": 'attachment; filename="daily-candles.json.gz"',
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  } });
+}
 
 type DailyCandle = { date: string; open: number; high: number; low: number; close: number; volume: number; tradingValue: number };
 
@@ -32,10 +47,11 @@ export async function GET(request: Request) {
   const offset = Number(params.get("offset") ?? "0");
   const pageSize = Number(params.get("pageSize") ?? "100");
   const timeframe = (params.get("timeframe") ?? "D").trim().toUpperCase();
+  const format = (params.get("format") ?? "json").trim().toLowerCase();
   const parsedLimit = Number(params.get("limit") ?? "120");
   const limit = Number.isInteger(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 300) : 0;
 
-  if (!MARKETS.has(market) || (!universe && !code && !codes.length) || (universe && (code || codes.length || !Number.isInteger(offset) || offset < 0 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100)) || code.length > 32 || codes.length > 100 || codes.some((value) => value.length > 32) || !TIMEFRAMES.has(timeframe) || !limit) {
+  if (!['json', 'gzip'].includes(format) || !MARKETS.has(market) || (!universe && !code && !codes.length) || (universe && (code || codes.length || !Number.isInteger(offset) || offset < 0 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100)) || code.length > 32 || codes.length > 100 || codes.some((value) => value.length > 32) || !TIMEFRAMES.has(timeframe) || !limit) {
     return NextResponse.json({ ok: false, error: "INVALID_QUERY" }, { status: 400 });
   }
 
@@ -57,7 +73,7 @@ export async function GET(request: Request) {
       const totalResult = await getPool().query(`SELECT COUNT(*)::int AS total FROM ${universeTable} u WHERE ${marketPredicate} AND ${stockEligibility}`, [market]);
       const total = Number(totalResult.rows[0]?.total ?? 0);
       const nextOffset = offset + result.rows.length < total ? offset + result.rows.length : null;
-      return NextResponse.json({ ok: true, source: "OPERATING_OFFICIAL_UNIVERSE", market, items: result.rows.map((row) => ({ market: row.market, code: row.code, name: row.name })), page: { offset, pageSize, total, nextOffset } }, { headers: { "cache-control": "no-store" } });
+      return await dailyResponse({ ok: true, source: "OPERATING_OFFICIAL_UNIVERSE", market, items: result.rows.map((row) => ({ market: row.market, code: row.code, name: row.name })), page: { offset, pageSize, total, nextOffset } }, format);
     }
     if (codes.length > 0) {
       const result = await getPool().query(`
@@ -91,12 +107,12 @@ export async function GET(request: Request) {
         if (validDailyCandle(candle) && row.fetched_at) item.candles.push({ ...candle, fetchedAt: new Date(row.fetched_at as string | Date).toISOString() });
         grouped.set(key, item);
       }
-      return NextResponse.json({ ok: true, source: "OPERATING_DB_CACHE", market, timeframe, items: codes.flatMap((itemCode) => {
+      return await dailyResponse({ ok: true, source: "OPERATING_DB_CACHE", market, timeframe, items: codes.flatMap((itemCode) => {
         return [...grouped.values()].filter((item) => item.code === itemCode).map((item) => {
           const candles = item.candles.reverse();
           return { market: item.market, code: itemCode, name: item.name, candles, metadata: { latestCandleDate: candles.at(-1)?.date ?? null, dataUpdatedAt: candles.reduce<string | null>((latest, candle) => !latest || candle.fetchedAt > latest ? candle.fetchedAt : latest, null), returnedCount: candles.length } };
         });
-      }) }, { headers: { "cache-control": "no-store" } });
+      }) }, format);
     }
     const result = await getPool().query<{
       market: string;
@@ -151,7 +167,7 @@ export async function GET(request: Request) {
       return !latest || value > latest ? value : latest;
     }, null);
 
-    return NextResponse.json({
+    return await dailyResponse({
       ok: true,
       source: "OPERATING_DB_CACHE",
       market,
@@ -164,7 +180,7 @@ export async function GET(request: Request) {
         dataUpdatedAt: fetchedAt,
         returnedCount: candles.length,
       },
-    }, { headers: { "cache-control": "no-store" } });
+    }, format);
   } catch (error) {
     console.error("[API /public/daily-candles] Error:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ ok: false, error: "DAILY_CACHE_UNAVAILABLE" }, { status: 503 });

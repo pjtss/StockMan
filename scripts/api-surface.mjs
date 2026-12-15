@@ -88,6 +88,7 @@ function queryParameters(source, path) {
       codes: { type: "string", description: "쉼표로 구분한 최대 100개 종목 코드." },
       timeframe: { type: "string", enum: ["D", "W", "M"], default: "D" },
       limit: { type: "integer", minimum: 1, maximum: 300, default: 120 },
+      format: { type: "string", enum: ["json", "gzip"], default: "json", description: "gzip은 UTF-8 JSON을 application/gzip 파일로 반환합니다. 오류 응답은 JSON입니다." },
     },
     "/api/public/price-detection/rules": {},
     "/api/public/instrument-fundamentals": {
@@ -408,7 +409,7 @@ async function makeOpenApi(allRoutes) {
       responses: {
         "200": route.path.startsWith("/api/public/daily-export/")
           ? { description: "다운로드 가능한 gzip 압축 JSON 파일. 압축 해제 후 각 종목 항목에는 ticker, marketCap, daily만 포함됩니다.", content: { "application/gzip": { schema: { type: "string", format: "binary" } } } }
-          : { description: route.path === "/api/public/us-stock-metadata" ? "종목 식별·보통주 분류·회사 연결·저장 시세 스냅샷 및 데이터 신선도 반환." : "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.", content: { "application/json": { schema: responseSchema(route.path) } } },
+          : { description: route.path === "/api/public/us-stock-metadata" ? "종목 식별·보통주 분류·회사 연결·저장 시세 스냅샷 및 데이터 신선도 반환." : "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.", content: { "application/json": { schema: responseSchema(route.path) }, ...(route.path === "/api/public/daily-candles" ? { "application/gzip": { schema: { type: "string", format: "binary" }, description: "format=gzip일 때 UTF-8 JSON gzip 파일." } } : {}) } },
         ...(route.path === "/api/scan/daytrade" ? { "202": { description: "limit 2~100 전체 후보 스캔이 백그라운드에서 진행 중입니다. Retry-After 후 같은 URL을 다시 호출하세요.", headers: { "Retry-After": { schema: { type: "integer" }, description: "권장 재조회 대기 초." } }, content: { "application/json": { schema: { type: "object", required: ["status", "market", "scanId", "retryAfterSeconds", "results"], properties: { ok: { type: "boolean", const: false }, status: { type: "string", const: "SCANNING" }, market: { type: "string", enum: ["KR", "US"] }, mode: { type: "string", const: "scalp" }, requestedResultLimit: { type: "integer", minimum: 2, maximum: 100 }, scanId: { type: "string", format: "uuid" }, scanStartedAt: { type: "string", format: "date-time" }, retryAfterSeconds: { type: "integer" }, results: { type: "array", maxItems: 0 } }, additionalProperties: true } } } } } : {}),
         "400": { description: "입력값 검증 실패(해당 endpoint에 한함)." },
         "429": { description: "요청 제한 초과(해당 endpoint에 한함)." },

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gunzipSync } from "node:zlib";
 
 const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getPool: () => ({ query: queryMock }) }));
@@ -6,6 +7,20 @@ vi.mock("@/lib/db", () => ({ getPool: () => ({ query: queryMock }) }));
 import { GET } from "./route";
 
 describe("GET /api/public/daily-candles market aliases", () => {
+  it("returns US daily candle batches as a gzip file on request", async () => {
+    queryMock.mockReset().mockResolvedValue({ rows: [{ market: "NAS", code: "AAPL", name: "Apple", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00Z" }] });
+    const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&codes=AAPL&timeframe=D&limit=300&format=gzip"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/gzip");
+    const body = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
+    expect(body).toMatchObject({ ok: true, market: "US", timeframe: "D", items: [{ code: "AAPL", candles: [{ date: "20261014" }], metadata: { returnedCount: 1 } }] });
+  });
+
+  it("rejects unknown output formats", async () => {
+    const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&code=AAPL&format=zip"));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, error: "INVALID_QUERY" });
+  });
   beforeEach(() => {
     vi.stubEnv("DAILY_CACHE_READ_API_KEY", "test-key");
     queryMock.mockReset().mockResolvedValue({ rows: [{ candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00.000Z" }] });

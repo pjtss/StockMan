@@ -2809,6 +2809,21 @@
             "description": "쉼표로 구분한 최대 100개 종목 코드."
           },
           {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "gzip"
+              ],
+              "default": "json",
+              "description": "gzip은 UTF-8 JSON을 application/gzip 파일로 반환합니다. 오류 응답은 JSON입니다."
+            },
+            "description": "gzip은 UTF-8 JSON을 application/gzip 파일로 반환합니다. 오류 응답은 JSON입니다."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -3118,6 +3133,13 @@
                     }
                   ]
                 }
+              },
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                },
+                "description": "format=gzip일 때 UTF-8 JSON gzip 파일."
               }
             }
           },
