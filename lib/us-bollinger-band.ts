@@ -1,3 +1,4 @@
+import { bollingerWindowStatistics } from "@/lib/bollinger-window-statistics";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import type { UsDailyCandle } from "@/lib/kis-us-daily-price";
 import { createUsDailyScanContext, type UsDailyScanContext } from "@/lib/us-daily-scan-context";
@@ -71,9 +72,7 @@ export function calculateBollingerBands(candles: UsDailyCandle[], period = DEFAU
     .sort((a, b) => a.date.localeCompare(b.date));
   const points: BollingerPoint[] = [];
   for (let index = period - 1; index < rows.length; index += 1) {
-    const window = rows.slice(index - period + 1, index + 1).map((candle) => candle.close);
-    const middle = window.reduce((sum, value) => sum + value, 0) / period;
-    const variance = window.reduce((sum, value) => sum + (value - middle) ** 2, 0) / period;
+    const { middle, variance } = bollingerWindowStatistics(rows, index, period);
     const deviation = Math.sqrt(variance);
     const lower = middle - stdDevMultiplier * deviation;
     const upper = middle + stdDevMultiplier * deviation;

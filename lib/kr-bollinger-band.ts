@@ -1,3 +1,4 @@
+import { bollingerWindowStatistics } from "@/lib/bollinger-window-statistics";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { loadStoredKrInstrumentScopes } from "@/lib/kr-instruments";
 import {
@@ -105,11 +106,8 @@ export function calculateKrBollingerBands(
     .sort((a, b) => a.date.localeCompare(b.date));
   const points: any[] = [];
   for (let i = period - 1; i < rows.length; i++) {
-    const w = rows.slice(i - period + 1, i + 1).map((c) => c.close);
-    const middle = w.reduce((a, b) => a + b, 0) / period;
-    const dev = Math.sqrt(
-      w.reduce((a, b) => a + (b - middle) ** 2, 0) / period,
-    );
+    const { middle, variance } = bollingerWindowStatistics(rows, i, period);
+    const dev = Math.sqrt(variance);
     const lower = middle - multiplier * dev;
     const upper = middle + multiplier * dev;
     const widthPercent = middle === 0 ? 0 : Number((((upper - lower) / Math.abs(middle)) * 100).toFixed(4));
