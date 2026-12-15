@@ -1,3 +1,29 @@
+## [2026-12-16] 일봉 최신 조회 범위 제한
+
+### 목표
+- 일봉 API의 종목별 전체 이력 순회 비용을 줄인다.
+
+### 반영
+- V67의 시장·코드·주기·날짜 유일 제약을 활용해 중복 날짜 순위 계산을 제거하고 날짜 역순 LIMIT 조회를 적용했다.
+- 단일·일괄 API가 공통 SQL을 사용한다. 유효성 필터와 응답 메타데이터를 유지한다.
+- SQL 테이블과 코드 참조는 허용목록으로 제한한다. 사용자 입력은 기존 매개변수로 전달한다.
+- PostgreSQL 공식 [인덱스 정렬](https://www.postgresql.org/docs/current/indexes-ordering.html) 및 [유일 제약](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)을 참고했다.
+
+### 검증
+- 로컬 PostgreSQL 10종목 × 5,000행에서 기존 결과와 새 결과가 일치했다. EXPLAIN ANALYZE 원본 방문 행은 50,000 → 1,300으로 97.4% 감소했다.
+- `npx vitest run lib/daily-candle-latest-sql.test.ts`와 API 테스트를 통과했다. 운영 지연 개선은 미측정이다.
+
+### 다음 개선
+- 운영 데이터 분포와 조회 지연을 별도 측정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-086
+- 성과 판정: PARTIAL
+- 근거: 합성 PostgreSQL에서 방문 행 감소와 결과 동등성을 확인했다.
+
+### 커밋·푸시·배포
+- 미실행
+
 ## [2026-12-16] 시세 감지 복수 종목 등록 개선
 
 ### 목표

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { gzip } from "node:zlib";
 import { getPool } from "@/lib/db";
-import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { latestDailyCandlesSql } from "@/lib/daily-candle-latest-sql";
 import { isValidCompactCalendarDate } from "@/lib/calendar-date-quality.mjs";
 import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL } from "@/lib/us-depositary-receipt-classification";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
@@ -57,7 +57,6 @@ export async function GET(request: Request) {
   }
 
   const isKrMarket = market === "KR" || market === "KOSPI" || market === "KOSDAQ";
-  const dailyTradingValueSql = "COALESCE(c.trading_value, c.close * c.volume)";
   const table = isKrMarket
     ? "kr_instrument_universe_candles"
     : "us_instrument_universe_candles";
@@ -82,19 +81,7 @@ export async function GET(request: Request) {
                cached.low, cached.close, cached.volume, cached.trading_value, cached.fetched_at
           FROM unnest($2::text[]) AS requested(code)
           JOIN ${universeTable} u ON u.code=requested.code AND ${marketPredicate} AND ${stockEligibility}
-          CROSS JOIN LATERAL (
-            SELECT candle_date, open, high, low, close, volume, trading_value, fetched_at
-              FROM (
-                SELECT c.market, c.candle_date, c.open, c.high, c.low, c.close, c.volume, ${dailyTradingValueSql} AS trading_value, c.fetched_at,
-                       ROW_NUMBER() OVER (PARTITION BY c.candle_date ORDER BY c.fetched_at DESC) AS rn
-                  FROM ${table} c
-                 WHERE c.market=u.market AND c.code = requested.code AND c.timeframe = $3
-                   AND ${validDailyCandleSql("c")}
-              ) latest
-             WHERE rn = 1
-             ORDER BY candle_date DESC
-             LIMIT $4
-          ) cached
+          CROSS JOIN LATERAL (${latestDailyCandlesSql(table, "requested.code")}) cached
          ORDER BY requested.code, cached.candle_date DESC`,
         [market, codes, timeframe, limit],
       );
@@ -124,19 +111,7 @@ export async function GET(request: Request) {
     }>(
       `SELECT u.market, u.name, latest.candle_date, latest.open, latest.high, latest.low, latest.close, latest.volume, latest.trading_value, latest.fetched_at
          FROM ${universeTable} u
-         LEFT JOIN LATERAL (
-           SELECT candle_date, open, high, low, close, volume, trading_value, fetched_at
-             FROM (
-           SELECT c.candle_date, c.open, c.high, c.low, c.close, c.volume, ${dailyTradingValueSql} AS trading_value, c.fetched_at,
-                  ROW_NUMBER() OVER (PARTITION BY c.candle_date ORDER BY c.fetched_at DESC) AS rn
-             FROM ${table} c
-            WHERE c.market=u.market AND c.code = u.code AND c.timeframe = $3
-              AND ${validDailyCandleSql("c")}
-           ) latest
-            WHERE rn=1
-            ORDER BY candle_date DESC
-            LIMIT $4
-         ) latest ON TRUE
+         LEFT JOIN LATERAL (${latestDailyCandlesSql(table, "u.code")}) latest ON TRUE
         WHERE ${marketPredicate} AND u.code = $2 AND ${stockEligibility}
         ORDER BY u.market, latest.candle_date DESC`,
       [market, code, timeframe, limit],

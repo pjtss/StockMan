@@ -50,6 +50,10 @@ KIS 응답을 timeframe별 캐시 테이블에 upsert
 - 해외 기간봉은 현재 사용 중인 KIS API 요청에 기준일(`BYMD`)만 있어 국내처럼 날짜 시작 범위를 지정할 수 없다. API가 반환한 유효한 행 전체를 유지한다. [KIS 공식 해외 기간봉 샘플](https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/overseas_stock/dailyprice/dailyprice.py)
 - 처리 행 감소는 KIS 호출 수를 줄이지 않으므로 총 실행 시간 개선율은 배포 후 fetch/DB write 단계 계측으로 판정한다.
 
+## 일봉 공개 조회
+
+일봉 API는 V67의 시장·코드·주기·날짜 유일 제약을 전제로 유효 봉을 날짜 역순으로 제한 조회한다. 단일·일괄 조회는 같은 SQL과 유효성 조건을 사용한다. PostgreSQL 회귀 테스트는 기존 순위 조회와 결과 및 방문 행을 비교한다.
+
 ## 현재 구현 및 남은 작업
 
 - 신규 유니버스 적재·무결성 디버깅 API: 완료
