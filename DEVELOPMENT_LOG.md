@@ -1,3 +1,32 @@
+## [2026-12-15] 매집 스캔 중복 조회 및 DB 대기 제한
+
+### 목표
+- 운영 매집 API의 장기 대기와 중복 DB 부하를 줄인다.
+
+### 반영
+- 같은 시장·기준일의 동시 요청은 필터가 달라도 하나의 DB 조회를 공유한다. 결과 평가는 각 요청의 조건을 사용한다.
+- 연결 획득은 5초로 제한하고 늦게 획득한 연결은 반환한다. 읽기 전용 트랜잭션에서 해당 조회에만 30초 statement timeout을 적용한다.
+- 실패 시 롤백하고 연결을 반환한다. 롤백 실패 시 연결을 폐기한다.
+
+### 근거
+- PR #28 배포 후 운영 국내·미국 매집 GET이 각각 60초 내 응답하지 않았다. DB와 계산 단계 중 지연 원인은 아직 확인하지 못했다.
+- [PostgreSQL timeout](https://www.postgresql.org/docs/current/runtime-config-client.html)과 [node-postgres 트랜잭션](https://node-postgres.com/features/transactions) 문서를 참고했다.
+
+### 검증
+- `npx vitest run lib/accumulation-repository.test.ts lib/accumulation-repository.pg.test.ts lib/accumulation-screener.test.ts` 및 `npm run typecheck` 통과.
+- 연결 시간 초과 후 반환, 롤백, 필터별 결과 및 실패 후 재시도를 검사한다. 트랜잭션은 해당 읽기에만 적용하며 인증과 데이터 쓰기는 변경하지 않는다.
+
+### 다음 개선
+- 운영 응답과 지연을 확인하고 조회 제한에 도달하면 DB 실행계획과 계산 시간을 추가 조사한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-15-014
+- 성과 판정: PARTIAL
+- 근거: 중복 조회와 무제한 DB 대기를 테스트로 제한했다. 운영 응답 개선은 미확인이다.
+
+### 커밋·푸시·배포
+- 배포 상태 미실행 — 전체 검증 후 PR로 배포한다.
+
 ## [2026-12-15] 매집 스캔 일봉 조회 최적화 및 국내 SQL 오류 수정
 
 ### 목표
@@ -25,7 +54,7 @@
 - 근거: 실제 SQL 실행과 120봉 상한·비보통주·통화 제외 검사를 추가했다.
 
 ### 커밋·푸시·배포
-- 배포 상태 미실행 — 전체 검증 후 PR을 통해 배포한다.
+- PR #28 배포 완료. 운영 버전 `cf8bae6e0ed2be19f1d6e85af5009cc02121c78b`, health `ok` 확인. 양 시장 스캔은 60초 내 응답하지 않았다.
 
 ## [2026-12-15] 저장 봉 조회 gzip 옵션 추가
 

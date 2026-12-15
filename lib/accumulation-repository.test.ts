@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("./db", () => ({ getPool: () => ({ query }) }));
+import { acquireAccumulationClient, groupAccumulationRows, loadAccumulationInstruments, type AccumulationDbRow } from "./accumulation-repository";
+import type { Pool } from "pg";
+const { query, release } = vi.hoisted(() => ({ query: vi.fn(), release: vi.fn() }));
+vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release }) }) }));
 const row: AccumulationDbRow = { market: "NAS", code: "A", name: "A", market_cap: null, listed_shares: null, fundamental_updated_at: null,
   candle_date: "20260903", candle_time: null, fetched_at: "2026-09-04T00:00:00Z", open: 1, high: 2, low: 1, close: 2, volume: 100 };
-beforeEach(() => { query.mockReset().mockResolvedValue({ rows: [] }); });
+beforeEach(() => { query.mockReset().mockResolvedValue({ rows: [] }); release.mockReset(); });
 describe("accumulation repository", () => {
   it("groups by market+code and preserves nulls as invalid, not zero", () => {
     const groups = groupAccumulationRows([row, { ...row, market: "NYS", open: null }, { ...row, code: "EMPTY", candle_date: null }]);
@@ -14,8 +15,10 @@ describe("accumulation repository", () => {
   });
   it.each(["KR", "US"] as const)("uses one bounded read-only snapshot and active common-stock restrictions for %s", async region => {
     await loadAccumulationInstruments(region, new Date("2026-09-06T00:00:00Z"));
-    expect(query).toHaveBeenCalledTimes(1);
-    const [statement] = query.mock.calls[0];
+    expect(query.mock.calls.map(([arg]) => typeof arg === "string" ? arg : "SELECT")).toEqual([
+      "BEGIN READ ONLY", "SET LOCAL statement_timeout = '30000ms'", "SELECT", "COMMIT",
+    ]);
+    const [statement] = query.mock.calls[2];
     const sql = statement.text;
     const params = statement.values;
     expect(sql).toContain("u.daily_active = true"); expect(sql).toContain("u.instrument_type = 'COMMON_STOCK'");
@@ -35,5 +38,19 @@ describe("accumulation repository", () => {
       expect(sql).toContain("f.fetched_at < (to_date($2, 'YYYYMMDD') + INTERVAL '1 day')");
     }
     else { expect(sql).not.toContain("f.market_cap >"); for (const flag of ["is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) expect(sql).toContain(`u.${flag}`); }
+  });
+  it("rolls back and releases the connection on query failure", async () => {
+    query.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("timeout"));
+    await expect(loadAccumulationInstruments("US", new Date())).rejects.toThrow("timeout");
+    expect(query).toHaveBeenLastCalledWith("ROLLBACK");
+    expect(release).toHaveBeenCalledWith(false);
+  });
+  it("releases a connection acquired after the deadline", async () => {
+    let complete!: (client: { release: typeof release }) => void;
+    const pool = { connect: () => new Promise(resolve => { complete = resolve; }) } as unknown as Pool;
+    await expect(acquireAccumulationClient(pool, 1)).rejects.toThrow("ACCUMULATION_POOL_TIMEOUT");
+    complete({ release });
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledOnce();
   });
 });

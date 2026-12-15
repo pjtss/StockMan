@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock("./db", () => ({ getPool: () => ({ query }) }));
+vi.mock("./db", () => ({ getPool: () => ({ connect: async () => ({ query, release: () => {} }) }) }));
 import { loadAccumulationInstruments } from "./accumulation-repository";
 
 const db = new PGlite();
@@ -29,7 +29,7 @@ beforeAll(async () => {
     INSERT INTO instrument_fundamental_snapshots VALUES
       ('KOSPI','USD',40000000000,100,'2026-12-01','2026-12-15T00:00:00Z','USD');
   `);
-  query.mockImplementation(({ text, values }) => db.query(text, values));
+  query.mockImplementation(statement => typeof statement === "string" ? db.query(statement) : db.query(statement.text, statement.values));
 }, 30000);
 afterAll(async () => { await db.close(); });
 
