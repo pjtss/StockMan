@@ -706,14 +706,8 @@ for (const required of [
 }
 for (const required of [
   "oci-us-minute-obv-adl-cron.sh", "stockman-us-minute-obv-adl.service", "stockman-us-minute-obv-adl.timer",
-  "oci-accumulation-snapshot.sh", "stockman-accumulation-snapshot.service", "stockman-accumulation-snapshot.timer",
 ]) {
   if (!workflow.includes(required)) throw new Error(`OCI release packaging is missing ${required}`);
-}
-for (const required of ["stockman-accumulation-snapshot.service", "stockman-accumulation-snapshot.timer",
-  "enable stockman-accumulation-snapshot.timer", "restart stockman-accumulation-snapshot.timer",
-  "is-active --quiet stockman-accumulation-snapshot.timer"]) {
-  if (!activation.includes(required)) throw new Error(`Snapshot activation is missing ${required}`);
 }
 if (!/const MARKET_RSS_BATCH_SIZE = 20/.test(rssRoute)) {
   throw new Error("RSS application route must bound each translation and notification batch at 20 candidates");

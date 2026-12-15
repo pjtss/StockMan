@@ -46,7 +46,6 @@ try {
     "cron-response-classifier.sh",
     "oci-fundamentals-cron.sh",
     "oci-us-minute-obv-adl-cron.sh",
-    "oci-accumulation-snapshot.sh",
     "oci-base-url-route-class.mjs",
     "oci-rss-cron.sh",
     "oci-flyway-v168-preflight.mjs",
@@ -171,7 +170,6 @@ try {
     "cron-response-classifier.sh",
     "oci-fundamentals-cron.sh",
     "oci-us-minute-obv-adl-cron.sh",
-    "oci-accumulation-snapshot.sh",
     "oci-base-url-route-class.mjs",
     "oci-rss-cron.sh",
     "oci-flyway-v168-preflight.mjs",
@@ -184,7 +182,6 @@ try {
     "stockman.service", "stockman-cron.service", "stockman-cron.timer", "stockman-rss.service", "stockman-rss.timer",
     "stockman-fundamentals.service", "stockman-fundamentals.timer",
     "stockman-us-minute-obv-adl.service", "stockman-us-minute-obv-adl.timer",
-    "stockman-accumulation-snapshot.service", "stockman-accumulation-snapshot.timer",
     "stockman-public-daily-export-warm.service", "stockman-public-daily-export-warm.timer",
   ]) {
     writeFileSync(path.join(migrationlessRelease, "deploy", "oci", filename), "test unit\n", "utf8");
