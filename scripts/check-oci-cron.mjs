@@ -655,7 +655,7 @@ if (!workflow.includes("terminate-approved-oci-snapshot-holders.mjs")
   || !fs.readFileSync(path.resolve("scripts/terminate-approved-oci-snapshot-holders.mjs"), "utf8").includes("const MIN_SNAPSHOT_AGE_SECONDS = 3_600;")
   || !fs.readFileSync(path.resolve("scripts/terminate-approved-oci-snapshot-holders.mjs"), "utf8").includes("application_name = 'PostgreSQL JDBC Driver'")
   || !fs.readFileSync(path.resolve("scripts/terminate-approved-oci-snapshot-holders.mjs"), "utf8").includes("state = 'idle in transaction'")
-  || !activation.includes('if [ "$SERVICES_QUIESCED" = "1" ]')) {
+  || !activation.includes('if [ "$code" -ne 0 ] && [ "${SERVICES_QUIESCED:-0}" = "1" ]')) {
   throw new Error("V168 activation must pause DB services, target only the explicitly approved PID, and restore services on failure");
 }
 for (const required of [

@@ -60,6 +60,13 @@ try {
 
   const activationScript = path.resolve("deploy/oci/stockman-activate");
   const activationConfig = readFileSync(activationScript, "utf8");
+  const exitHandler = activationConfig.split("on_exit() {")[1]?.split("trap on_exit EXIT")[0] ?? "";
+  if (activationConfig.indexOf("OCI_PREFLIGHT_READ_ONLY=true") < 0 || activationConfig.indexOf("OCI_PREFLIGHT_READ_ONLY=true") > activationConfig.indexOf('stage="quiesce-services"')) {
+    throw new Error("Read-only preflight must run before service quiescence");
+  }
+  if (!exitHandler.includes('SERVICES_QUIESCED') || !exitHandler.includes("systemctl start stockman.service") || !exitHandler.includes("probe_stockman_health")) {
+    throw new Error("Activation EXIT must restore and probe the service after failed quiescence");
+  }
   const migrateCommand = activationConfig.split('stage="flyway-migrate"').at(-1)?.split('  migrate')[0] ?? "";
   if (!migrateCommand.includes("docker run") || !migrateCommand.includes("-e FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false")) {
     throw new Error("Flyway concurrent index migrations require PostgreSQL session-level locks");

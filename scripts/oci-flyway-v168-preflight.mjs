@@ -112,24 +112,28 @@ try {
     ORDER BY index_class.relname
   `, [indexNames, schema.rows[0].schema_name]);
 
-  for (const { index_name: indexName } of invalidIndexes.rows) {
-    if (!indexNames.includes(indexName)) throw new Error("Unexpected invalid index in OCI preflight");
-    const activeBuild = await client.query("SELECT 1 FROM pg_stat_progress_create_index WHERE index_relid = to_regclass($1) AND datname = current_database()", [`${quoteIdentifier(schema.rows[0].schema_name)}.${quoteIdentifier(indexName)}`]);
-    if (activeBuild.rowCount) throw new Error(`Index build still active: ${indexName}; refusing cleanup`);
-    process.stderr.write(`OCI index preflight: dropping invalid index ${indexName}\n`);
-    const concurrent = concurrentIndexNames.has(indexName) ? "CONCURRENTLY " : "";
-    await client.query(`DROP INDEX ${concurrent}IF EXISTS ${quoteIdentifier(schema.rows[0].schema_name)}.${quoteIdentifier(indexName)}`);
-  }
+  if (process.env.OCI_PREFLIGHT_READ_ONLY === "true") {
+    process.stdout.write(JSON.stringify({ readOnly: true, invalidIndexCount: invalidIndexes.rowCount }) + "\n");
+  } else {
+    for (const { index_name: indexName } of invalidIndexes.rows) {
+      if (!indexNames.includes(indexName)) throw new Error("Unexpected invalid index in OCI preflight");
+      const activeBuild = await client.query("SELECT 1 FROM pg_stat_progress_create_index WHERE index_relid = to_regclass($1) AND datname = current_database()", [`${quoteIdentifier(schema.rows[0].schema_name)}.${quoteIdentifier(indexName)}`]);
+      if (activeBuild.rowCount) throw new Error(`Index build still active: ${indexName}; refusing cleanup`);
+      process.stderr.write(`OCI index preflight: dropping invalid index ${indexName}\n`);
+      const concurrent = concurrentIndexNames.has(indexName) ? "CONCURRENTLY " : "";
+      await client.query(`DROP INDEX ${concurrent}IF EXISTS ${quoteIdentifier(schema.rows[0].schema_name)}.${quoteIdentifier(indexName)}`);
+    }
 
-  const finalFailures = await client.query("SELECT version FROM flyway_schema_history WHERE success = false ORDER BY installed_rank");
-  if (finalFailures.rows.some(({ version }) => !repairableFailedVersions.has(version))) {
-    throw new Error("Flyway history changed to include an unapproved failure");
+    const finalFailures = await client.query("SELECT version FROM flyway_schema_history WHERE success = false ORDER BY installed_rank");
+    if (finalFailures.rows.some(({ version }) => !repairableFailedVersions.has(version))) {
+      throw new Error("Flyway history changed to include an unapproved failure");
+    }
+    process.stdout.write(`${JSON.stringify({
+      invalidIndexesRemoved: invalidIndexes.rowCount,
+      repairRequired: finalFailures.rowCount > 0,
+      failedMigrationVersions: finalFailures.rows.map(({ version }) => version),
+    })}\n`);
   }
-  process.stdout.write(`${JSON.stringify({
-    invalidIndexesRemoved: invalidIndexes.rowCount,
-    repairRequired: finalFailures.rowCount > 0,
-    failedMigrationVersions: finalFailures.rows.map(({ version }) => version),
-  })}\n`);
 } finally {
   await client.end();
 }
