@@ -5,7 +5,7 @@ import { filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secF
 import { disclosureCoverageQuery } from "@/lib/disclosure-coverage-query";
 import { disclosureBatchPlan } from "@/lib/disclosure-batch-plan";
 import { createDisclosureResponseTiming } from "@/lib/disclosure-response-timing";
-import { hydrateDisclosureRssPage, projectDisclosureRssKey } from "@/lib/disclosure-page-hydration";
+import { hydrateDisclosureRssPage, hydrateDisclosureSecPage, projectDisclosureRssKey } from "@/lib/disclosure-page-hydration";
 import { latestSecDisclosureSnapshot } from "@/lib/sec-disclosure-snapshot";
 import { createRssTimeWindow, parseRssHours } from "@/lib/rss-time-window";
 import { getSeoulDateKey } from "@/lib/seoul-date";
@@ -127,7 +127,7 @@ export async function GET(request: Request) {
       if (!includeFilings) return [];
       return tx.select({ id: filings.id, source: filings.source, externalId: filings.externalId, title: filings.title, summary: filings.summary, link: filings.link, publishedAt: filings.publishedAt, filedAt: filings.publishedDateSeoul, company: filings.company, fetchedAt: sql<Date | null>`NULL::timestamptz`.as("fetchedAt") }).from(filings).where(filingWhere).orderBy(asc(filings.externalId)).limit(take).offset(skip);
     };
-    const readSecBatch = async (take: number, skip: number): Promise<SecDisclosureRow[]> => {
+    const readSecBatch = async (take: number, skip: number, accessions?: string[]): Promise<SecDisclosureRow[]> => {
       if (!includeSecSubmissions) return [];
       const snapshot = latestSecDisclosureSnapshot(tx);
       return tx.select({
@@ -146,14 +146,22 @@ export async function GET(request: Request) {
         .leftJoin(secCompanies, eq(secCompanies.cik, secSubmissions.cik))
         .leftJoin(secFilingEvents, eq(secFilingEvents.accession, secSubmissions.accession))
         .leftJoinLateral(snapshot, sql`true`)
-        .where(secSubmissionWhere)
+        .where(accessions ? inArray(secSubmissions.accession, accessions) : secSubmissionWhere)
         .orderBy(desc(secSubmissions.filingDate), asc(secSubmissions.accession))
         .limit(take).offset(skip);
+    };
+    const readSecKeys = async (take: number) => {
+      if (!includeSecSubmissions || take < 1) return [];
+      return tx.select({ accession: secSubmissions.accession, filingDate: secSubmissions.filingDate })
+        .from(secSubmissions).leftJoin(secCompanies, eq(secCompanies.cik, secSubmissions.cik))
+        .leftJoin(secFilingEvents, eq(secFilingEvents.accession, secSubmissions.accession))
+        .where(secSubmissionWhere).orderBy(desc(secSubmissions.filingDate), asc(secSubmissions.accession)).limit(take);
     };
     let rssRows: Awaited<ReturnType<typeof readRssBatch>> = [];
     let rssKeys: Awaited<ReturnType<typeof readRssKeys>> = [];
     let filingRows: Awaited<ReturnType<typeof readFilingBatch>> = [];
     let secRows: Awaited<ReturnType<typeof readSecBatch>> = [];
+    let secKeys: Awaited<ReturnType<typeof readSecKeys>> = [];
     if (allRows) {
       const counts = { rss: Number(rssCount[0]?.total ?? 0), filings: Number(filingCount[0]?.total ?? 0), sec: Number(secSubmissionCount[0]?.total ?? 0) };
       for (const batch of disclosureBatchPlan(counts)) {
@@ -168,7 +176,7 @@ export async function GET(request: Request) {
       }
     } else {
       if (offset) {
-        [rssKeys, filingRows, secRows] = await Promise.all([readRssKeys(offset + pageSize), readFilingBatch(offset + pageSize, 0), readSecBatch(offset + pageSize, 0)]);
+        [rssKeys, filingRows, secKeys] = await Promise.all([readRssKeys(offset + pageSize), readFilingBatch(offset + pageSize, 0), readSecKeys(offset + pageSize)]);
       } else {
         [rssRows, filingRows, secRows] = await Promise.all([readRssBatch(pageSize, 0), readFilingBatch(pageSize, 0), readSecBatch(pageSize, 0)]);
       }
@@ -179,11 +187,13 @@ export async function GET(request: Request) {
       const sortBasis = row.publishedAt && rssTimestampPrecision === "INSTANT" ? "PUBLISHED_INSTANT" as const : "UNKNOWN" as const;
       return { ...publicRow, id: `${row.source}:${row.externalId}`, sourceSnapshotId: row.sourceSnapshotId === null ? null : String(row.sourceSnapshotId), sourceType: "RSS" as const, publishedAt: rssTimestampPrecision === "INSTANT" ? row.publishedAt : null, filedAt: rssPublishedDate, filedAtPrecision: rssTimestampPrecision === "DATE" ? "DATE" as const : "UNKNOWN" as const, sortBasis, companyNames: [], tickers: row.detectedTicker ? [row.detectedTicker] : [], contentStatus: row.content ? "FULL" as const : "METADATA_ONLY" as const };
     };
+    const mapSec = (row: SecDisclosureRow) => ({ id: `SEC:${row.accession}`, source: "SEC", sourceType: "SEC_EDGAR" as const, externalId: row.accession, title: row.primaryDocDescription || row.form, summary: null, content: row.bodyExcerpt || null, contentStatus: row.bodyExcerpt ? "EXCERPT" as const : "METADATA_ONLY" as const, link: row.filingUrl, publishedAt: null, filedAt: row.filingDate, filedAtPrecision: "DATE" as const, sortBasis: "FILED_DATE" as const, fetchedAt: row.fetchedAt, sourceSnapshotId: row.snapshotId, companyNames: row.companyName ? [row.companyName] : [], tickers: row.tickers || [], formType: row.form });
     const merged = [
       ...rssRows.map(mapRss),
       ...rssKeys.map(projectDisclosureRssKey),
       ...filingRows.map(row => ({ ...row, id: `${row.source}:${row.externalId}`, sourceSnapshotId: null, publishedAt: null, sourceType: "DART" as const, filedAtPrecision: "DATE" as const, sortBasis: "FILED_DATE" as const, companyNames: [row.company], tickers: [], content: null, contentStatus: "METADATA_ONLY" as const })),
-      ...secRows.map(row => ({ id: `SEC:${row.accession}`, source: "SEC", sourceType: "SEC_EDGAR" as const, externalId: row.accession, title: row.primaryDocDescription || row.form, summary: null, content: row.bodyExcerpt || null, contentStatus: row.bodyExcerpt ? "EXCERPT" as const : "METADATA_ONLY" as const, link: row.filingUrl, publishedAt: null, filedAt: row.filingDate, filedAtPrecision: "DATE" as const, sortBasis: "FILED_DATE" as const, fetchedAt: row.fetchedAt, sourceSnapshotId: row.snapshotId, companyNames: row.companyName ? [row.companyName] : [], tickers: row.tickers || [], formType: row.form })),
+      ...secRows.map(mapSec),
+      ...secKeys.map(row => ({ id: `SEC:${row.accession}`, source: "SEC", sourceType: "SEC_EDGAR" as const, externalId: row.accession, filedAt: row.filingDate, publishedAt: null, fetchedAt: null, sortBasis: "FILED_DATE" as const })),
     ];
     type SortableDisclosure = { sortBasis: string; filedAt: string | null; publishedAt: Date | null; fetchedAt: Date | null };
     const sortValue = (item: SortableDisclosure) => item.sortBasis === "FILED_DATE"
@@ -205,6 +215,10 @@ export async function GET(request: Request) {
         const full = await readRssBatch(ids.length, 0, ids);
         return full.map(mapRss);
       });
+    }
+    if (!allRows && offset && secKeys.length) {
+      items = await hydrateDisclosureSecPage(items, secKeys.map(row => row.accession), async accessions =>
+        (await readSecBatch(accessions.length, 0, accessions)).map(mapSec));
     }
     timing.mark("hydrate");
     const result = NextResponse.json({ ok: true, queryStatus: total === 0 ? "NO_MATCHING_STORED_ROWS" : "DB_QUERY_COMPLETE", sourceCoverage, date: hours === null ? date : null, displayTimezone: "Asia/Seoul", queryWindow, window: hours === null ? null : { hours, from: range.start.toISOString(), to: range.end.toISOString() }, source, q: searchQuery || null, sort: "timestamp_precision_group_desc", sortTieBreak: "source_externalId_asc", page: allRows ? null : page, pageSize: allRows ? null : pageSize, items, total, hasMore: allRows ? false : offset + items.length < total });
