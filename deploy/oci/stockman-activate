@@ -99,6 +99,7 @@ tar -xzf "$RELEASE" -C "$TEMP_PATH"
 required_release_files=(
   server.js
   scripts/oci-cron.sh
+  scripts/cron-response-classifier.sh
   scripts/oci-fundamentals-cron.sh
   scripts/oci-base-url-route-class.mjs
   scripts/oci-rss-cron.sh

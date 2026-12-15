@@ -6008,11 +6008,17 @@
       "url": "/manuals/ERROR_HANDLING.md",
       "indexUrl": "/manuals/operations/README.md",
       "relatedPaths": [
+        "docs/architecture/daily-disclosure-feed-design.md",
         "docs/operations/daily-candle-snapshot-20261116-run.md",
         "docs/operations/screener-performance.md"
       ],
       "sourcePath": "docs/ERROR_HANDLING.md",
       "related": [
+        {
+          "title": "일별 공시·RSS 통합 조회 설계안",
+          "url": "/manuals/architecture/daily-disclosure-feed-design.md",
+          "sourcePath": "docs/architecture/daily-disclosure-feed-design.md"
+        },
         {
           "title": "ㄷㅊㅇ5·ㄷㅊㅇ6 실행 점검 — 2026-11-16",
           "url": "/manuals/operations/daily-candle-snapshot-20261116-run.md",

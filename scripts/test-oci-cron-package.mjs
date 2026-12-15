@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
@@ -23,6 +23,11 @@ function runBash(args, options = {}) {
 }
 
 const tempRoot = mkdtempSync(path.join(os.tmpdir(), "stockman-cron-package-"));
+const workflow = readFileSync(path.resolve(".github/workflows/deploy-oci.yml"), "utf8");
+if (!workflow.includes('cp scripts/cron-response-classifier.sh "$release_dir/scripts/cron-response-classifier.sh"')
+  || !workflow.includes("grep -Fx './scripts/cron-response-classifier.sh'")) {
+  throw new Error("OCI workflow must package and verify the shared cron response classifier");
+}
 const tempRootResolved = path.resolve(tempRoot);
 const tempBaseResolved = path.resolve(os.tmpdir());
 const tempRelativePath = path.relative(tempBaseResolved, tempRootResolved);
