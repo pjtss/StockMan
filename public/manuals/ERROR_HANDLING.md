@@ -5,6 +5,16 @@
 - 동일 실패는 프로세스당 15분간 억제한다. 웹훅 전송 실패는 서버 경고로 남기고 다음 실행에서 재시도한다.
 - 회귀 시험은 부분 실패, 연결 실패, 정상·지연 처리, 비밀값 제거 및 중복 억제를 검사한다. 웹훅 미설정 시 운영 설정을 확인한다.
 
+## OCI activation 중 장기 PostgreSQL snapshot 차단 (2026-12-16)
+
+- 증상과 영향: Deploy OCI #1981은 Verify, 패키징 및 업로드를 통과했지만 Activate release가 read-only Flyway/index preflight에서 종료됐다. 해당 버전이 활성화됐다고 볼 수 없고 스캔 성능의 운영 비교도 미완료다.
+- 근거: preflight는 PostgreSQL 연결 및 인덱스 조회 후 old snapshot holder 3개를 발견했다. 가장 오래된 client backend는 active/DataFileRead, transaction age 약 1,375초였고 parallel worker가 함께 있었으며 다른 active client transaction age는 약 47초였다. raw SQL, credentials 및 연결 문자열은 수집·기록하지 않았다.
+- 근본 원인 범위: 데이터 파일 읽기 작업이 snapshot을 장시간 유지하고 있어 사전조건이 충족되지 않았다. 상위 API 요청, worker 또는 개별 SQL 중 어떤 작업이 holder를 만들었는지는 이 로그만으로 확정하지 않는다.
+- 보호 동작과 영향: `scripts/oci-flyway-v168-preflight.mjs`가 오래된 snapshot이 있는 동안 인덱스 정리를 거부했고 `stockman-activate`는 `read-only-flyway-preflight`에서 중단했다. 세션을 임의 취소하거나 인덱스/migration을 강제 실행하지 않았다.
+- 재발 자동 감지: Deploy OCI의 `Activate release` 결과와 sanitized preflight의 holder count, state, wait event, transaction age를 확인한다. holder가 하나라도 남거나 조회가 실패하면 activation을 차단한다.
+- 복구 절차: workload를 강제 종료하지 않고 인증된 read-only status/DB 진단으로 holder가 자연 종료됐는지 확인한다. count 0을 확인한 뒤에만 새 activation run을 실행하고 Flyway version, `/api/health`, `/health-check` SHA를 검증한다. status/health 응답만으로 배포 SHA를 추정하지 않는다.
+- 남은 위험: 2026-12-16 04:21 UTC 공개 `/api/health`는 HTTP 200/status=ok였으나 내부 responseTimeMs 6,300ms였고 `/health-check` GET은 20초 timeout됐다. 보호 상세 health 및 DB holder의 현재 상태는 별도 인증 read-only 관측 전까지 미확인이다.
+
 ## 운영 semver 의존성 취약점 (2026-12-16)
 
 - 증상: `npm audit --omit=dev --audit-level=moderate`가 배포를 차단한다.

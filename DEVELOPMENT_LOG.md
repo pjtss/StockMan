@@ -13,11 +13,13 @@
 - 병합 이후 `npm run docs:check`는 최신 작업 로그의 필수 `반영`/`검증` headings 누락을 검출했다. 이를 보완했고 generated API/catalog 및 매뉴얼 출력은 재동기화했다.
 - 통합 후 `npm run deploy:verify` 통과: 367 test files passed/6 skipped, 2,142 tests passed/26 skipped, typecheck, production build, standalone/runtime smoke, Chrome desktop/mobile, dependency audit 0건, docs/API/KIS/auth/cron/OCI activation checks.
 - 보안 검토: scan/feed 변경은 문서화된 계산·수집 범위에 한정된다. 병합된 KIS queue waiter expiry는 대기 요청을 취소하면서 slot/credential boundary를 보존하고, Retry-After UI는 유한한 양수 헤더만 사용한다. 외부 route 인증, DB schema, secret 출력은 추가 변경하지 않았다.
+- OCI push 및 배포 결과: merge commit `00e79b106be0ee240dca1a53c499ccd88132c7cc`를 `oci`에 push했다. Deploy OCI #1981의 PostgreSQL regression checks, Verify deployment, package, upload 단계는 성공했으나 activation은 read-only Flyway/index preflight에서 snapshot holder 3개를 발견해 차단됐다. sanitized 근거: active client/DataFileRead ~1,375초, parallel worker, 다른 active client ~47초. SQL·credentials를 기록하지 않았고 세션을 종료하지 않았다.
+- 배포 후 공개 경로 재확인: `/api/health` HTTP 200/status=ok, 내부 responseTimeMs 6,300ms. `/health-check` GET은 20초 timeout됐다. 이 결과로 후보 SHA가 적용됐다고 판정하지 않는다.
 
 ### 결과 및 검증
 - 정량 개선은 `c4d035bb`에 커밋한 뒤 `origin/oci`와 merge했다. source 충돌은 없었고 문서 충돌은 양측 기록을 보존해 해결했다. generated 매뉴얼과 catalog를 정본에서 재생성했다.
-- 최신 OCI 기준은 Deploy run #1980 성공 SHA `dd052aff267df97670c8225d401f0b308f55afc4`이며 lock clear/Flyway V208/health 200을 read-only로 확인했다. US rebound GET은 30초 timeout으로 운영 병목 원인은 여전히 미확정이다.
-- 최종 full verify 통과 뒤 merge commit과 OCI push를 수행하고 workflow의 보호 lock/readiness 검사, 운영 적용 SHA/Flyway/health 및 대표 scan을 확인한다.
+- OCI 기준 run #1980 SHA `dd052aff267df97670c8225d401f0b308f55afc4`는 lock clear/Flyway V208/health 200이었다. 최신 push의 run #1981은 activation이 old snapshot holder로 차단됐으며, 공개 health는 200이지만 내부 6,300ms, `/health-check`는 20초 timeout이다. US rebound GET 이전 측정도 30초 timeout이었고 원인은 미확정이다.
+- 보호된 read-only 진단에서 PostgreSQL snapshot holder count가 0임을 확인하고 `/health-check`가 응답할 때까지 추가 OCI activation을 보류한다. 이후 fresh Deploy OCI run의 활성 SHA·Flyway·health와 대표 scan 경로를 측정한다.
 
 ### 다음 개선
 - 신규 KIS waiter expiry와 Retry-After UI, 정량 scan/feed 개선을 함께 통합한 전체 검증 결과를 확인하고 운영 readiness·health·대표 scan·적용 SHA를 순서대로 대조한다.
@@ -25,10 +27,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-16-134
 - 성과 판정: PARTIAL
-- 근거: 최신 OCI base에 변경을 통합하고 전체 `deploy:verify`를 통과했으나 운영 반영 및 종단 성능 비교는 아직 완료하지 않았다.
+- 근거: 최신 OCI base에 변경을 통합하고 전체 `deploy:verify`를 통과했다. OCI workflow도 Verify/package/upload에 성공했지만 run #1981 activation은 장기 snapshot 조건으로 차단됐으며 운영 반영·종단 성능 비교는 미완료다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 — 검증 후 OCI workflow 배포 및 운영 적용 버전·health 확인을 진행한다.
+- 배포 상태: 차단 — run #1981 read-only Flyway/index preflight가 active snapshot holder 3개를 감지했다. holder count 0과 정상 detailed health를 인증된 read-only 관측으로 확인한 뒤 새 workflow activation을 진행한다.
 
 ## [2026-12-16] 반등 스캔 미통과 후보 배열 제거
 

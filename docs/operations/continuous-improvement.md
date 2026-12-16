@@ -9,6 +9,19 @@
 - 상태: IMPROVING
 - 다음 개선: 배포 후 화면 안내를 확인하고 실제 사용자 실패 ticker 및 오류 문구와 대조한다.
 
+## CI-2026-12-16-135 — Flyway 사전검사의 장기 snapshot 안전 차단
+
+- 발견일: 2026-12-16
+- 영역: OCI Deploy #1981, `scripts/oci-flyway-v168-preflight.mjs`, `stockman-activate`
+- 문제와 영향: Verify·패키징·업로드 성공 후 activation이 read-only index preflight에서 중단되어 후보 SHA가 운영에 적용되지 않았다.
+- 근본 원인 범위: preflight가 old snapshot holder 3개를 발견했다. 한 active client backend는 `DataFileRead` 대기와 약 1,375초 transaction age를 보였고 parallel worker가 함께 있었다. 다른 active client는 약 47초였다. 호출 요청·SQL 원인은 확정하지 않는다.
+- 수용 기준: snapshot holder가 없을 때만 activation이 migration/index 작업에 도달하며, holder가 있으면 운영 프로세스를 강제 종료하지 않고 안전하게 차단한다.
+- 영향/보안 검토: workflow의 기존 fail-closed 동작이 작동했다. DB write, session termination, migration 및 credential 처리는 수행되지 않았다. 로그에 raw SQL·secret은 포함하지 않았다.
+- 재발 자동 감지 방법: Deploy OCI activation의 read-only preflight 결과와 exit stage를 확인한다. holder count가 0이 아니거나 진단 실패면 release activation을 진행하지 않는다.
+- 후속 조치: 보호된 read-only 진단으로 holder 자연 해제를 확인하고 0건일 때 새 run으로 재시도한다. 활성 SHA·Flyway·health를 확인하기 전 성능 개선 배포 완료로 판정하지 않는다.
+- 상태: BLOCKED
+- 남은 위험: 04:21 UTC 공개 `/api/health`는 200/status=ok, 내부 responseTimeMs 6,300ms였으나 `/health-check`는 20초 timeout됐다. 보호된 현재 snapshot count와 배포 SHA는 미확인이다. 원인 확인 전 session 종료 및 추가 activation은 보류한다.
+
 ## CI-2026-12-16-132 — KIS 요청 대기열 만료
 
 - 원인: KIS 요청 대기열에는 최대 크기가 있었지만 in-flight 슬롯 대기 시간 제한이 없어 네트워크 전송 전에 장시간 정체할 수 있었다.
