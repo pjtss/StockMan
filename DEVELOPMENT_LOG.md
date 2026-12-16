@@ -16012,6 +16012,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - Runbook에는 실제 상태 재확인 시각, coverage, 세션의 `idle/ClientRead` 관찰과 해석 한계를 기록했다. US의 누적 fetch/write 수치는 병렬 작업 합이므로 wall time이 아니다. D/W/M 순차 lane은 추가 측정이 필요한 성능 가설로 표시했다.
 - 02:47 UTC에도 US lock은 해제 상태, KR 실행 `492783`은 RUNNING/refresh·worker lock held였다. KOSDAQ 최신 fetchedAt은 이전보다 갱신되어 실행이 진행 중일 가능성이 확인됐지만, 배포 lock-free 조건은 충족하지 않는다.
 - 02:52 UTC KR run `492783`은 `SUCCESS`로 종료(18분 20초), `processedCount=2,313`, 실패 0, KOSPI/KOSDAQ 최신일 coverage 완료, lock 해제를 확인했다. 이어 US `POST_CLOSE_CATCHUP` run `492808`이 시작돼 02:53 UTC까지 RUNNING/refresh·worker lock held였다. Deploy OCI run `49703356460`도 별도 upstream commit으로 Activate release 진행 중임을 확인했다.
+- 02:57 UTC에도 US run `492808`은 RUNNING이며 refresh/worker lock held였고 KR lock은 모두 해제였다. Deploy OCI #1979는 계속 Activate release 단계라 동시 push를 피한다.
 
 ### 다음 개선
 - 인증된 운영 KR/US cache status를 반복 조회해 실행 `492808` 종료와 모든 refresh/worker 잠금 해제를 확인한다.
