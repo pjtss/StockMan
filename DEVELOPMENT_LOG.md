@@ -1,4 +1,49 @@
+## [2026-12-16] 시장 시간 공통 모듈 적용 범위 보완
+
+### 목표
+- DST 처리가 필요한 시장 시간 계산에서 공통 `market-time` 모듈을 사용하도록 남은 직접 변환 경로를 연결한다.
+
+### 반영
+- `accumulation-session`의 KST/미국 현지 날짜·시각 변환을 공통 `getZonedDateParts`로 통합했다. 뉴욕 시간은 IANA `America/New_York` 규칙으로 DST를 반영한다.
+- `us-market-date`의 미국 거래일/요일 계산도 같은 helper를 사용한다. 주말 금요일 기준일 처리와 API 동작은 유지한다.
+- 스캐너 기본 창의 DST 보정과 사용자 지정 KST 창 유지, 장중 worker 날짜 처리는 기존 공용 모듈 경로를 유지한다.
+- 보안 검토: 시간대 변환만 변경했으며 인증, 입력 경계, 데이터 접근, 비밀정보에 영향이 없다.
+
+### 검증
+- `npx vitest run lib/market-time.test.ts lib/scanner-hours.test.ts lib/us-market-date.test.ts`: 3개 파일 10개 테스트 통과.
+- `npm run deploy:verify`: 최신 OCI 원격 기준의 격리 작업트리에서 성공. dependency audit 0건, activation preflight, 문서/API/security/cron 검사, production build, standalone HTTP와 Chrome 데스크톱·모바일 smoke, Vitest 367개 통과/6개 건너뜀(2,142 passed/26 skipped), Node 테스트 1개, typecheck를 확인했다.
+- 첫 격리 빌드는 기존 작업트리의 공유 `node_modules`에 OCI lockfile의 `pg-cursor`가 없어 실패했다. 임시 junction을 제거하고 격리 작업트리에서 `npm ci --no-audit --no-fund` 실행 후 전체 검증을 재통과했다.
+- 별도 소스 실행 경로를 위한 재발 감지: DST 계절 경계·미국 거래일 테스트 및 전체 `npm run deploy:verify`.
+
+### 다음 개선
+- 운영 반영 후 미국 스캐너 tick과 KIS 기준 거래일을 DST 전후 경계에서 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-136
+- 성과 판정: PARTIAL
+- 근거: 구현과 전체 로컬 배포 검증은 통과했으나 운영 배포·health 확인 전이다.
+
+### 커밋·푸시·배포
+- 미완료: 검증된 코드 커밋을 만들었다. 토픽 브랜치 push·PR 생성, OCI 적용과 운영 health 확인이 남아 있다.
+
 ## [2026-12-16] 정량 개선 묶음과 최신 OCI 변경 통합
+
+### 다중 시간봉 candle grouping 개선
+- 두 multi-timeframe 스캐너의 `${market}:${code}` 문자열 key와 반복 Map 저장을 market→instrument nested Map 공통 helper로 바꿨다. SQL, 정렬, candle 변환, eligibility, scoring, 응답 계약은 유지한다.
+- Node v24.14.0, 480,000개 합성 row, 7회 교대 benchmark에서 median 39.90→25.56ms(35.9% 감소), 전체 변환 SHA-256 `e3a8b7bed32043547aacd2f1d303ec3b1963aae02cc82f7fb38ad2c12129a8ae` 일치. 합성 CPU kernel 수치로 운영 latency를 뜻하지 않는다.
+- focused grouping test 1개와 typecheck를 통과했다. 전체 배포 검증은 아래 최종 결과를 따른다. SQL/auth/DB scope/secrets/logging에는 영향이 없다.
+
+### 이전 디스크 부족 및 로그 복구 기록
+- C: 잔여공간 0바이트일 때 기록 저장 실패로 작업 로그가 0바이트가 된 것을 확인했다. Git HEAD의 2,121,391-byte 원본 blob을 복구한 후 조사 결과와 benchmark를 재구성했다.
+- 사용 가능 공간 회복 후 기록 파일 2,137,922 bytes를 확인하고 전체 배포 검증을 다시 수행했다. 예방 조치로 full verify 전 최소 3GB 여유를 확인한다. 캐시 삭제 우회 및 비밀정보 접근은 없었다.
+- accumulation feature benchmark는 4,820×120봉에서 101.46→17.10ms(83.1%)와 digest parity, RSS full extractor는 486.40→193.57ms(60.2%) parity를 확인했다. 둘 다 합성 측정이다.
+
+### 최신 원격 시간대 변경 및 배포 상태
+- 원격 `origin/oci`의 `1efc0170`에 `accumulation-session`과 `us-market-date` DST helper 변경을 보존해 통합했다. 원격 CI-136은 이 변경이므로 candle grouping을 CI-137로 식별한다.
+- Deploy OCI #1983에서 read-only preflight는 invalid index 0, KR/US cache refresh 및 worker lock clear, snapshot holder 없음, Flyway V208을 확인했다. Activate 단계가 성공했으나 Nginx localhost canonical HTTPS probe는 실패 경고를 남겼다.
+- 외부 GET에서 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 asset SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462` 일치를 확인했다. Nginx 경고는 후속 조사 대상으로 남긴다.
+- 최종 병합 후 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery smoke, API/docs/security/KIS/auth/cron 검사, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 368 test files passed/6 skipped, 2,143 tests passed/26 skipped, Node 테스트 1 passed, typecheck 통과. verify 내부 standalone runtime smoke를 실행 증거로 삼았다.
+- 보안 검토: 변경은 시간대 계산 호출 경로와 in-memory grouping 최적화, 회귀 검사·문서에 한정된다. 비밀정보, 인증, SQL, DB schema, 외부 요청 경계 변경은 없다. 운영 배포는 커밋 후 공식 OCI workflow 결과로 확인한다.
 
 ### 목표 및 범위
 - 기존 정량 개선 stack을 최신 `origin/oci` (`dd052aff`)와 통합하고 양쪽 변경을 보존한다.
@@ -28,10 +73,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-16-134
 - 성과 판정: PARTIAL
-- 근거: 최신 OCI base에 변경을 통합하고 전체 `deploy:verify`를 통과했다. OCI workflow도 Verify/package/upload에 성공했지만 run #1981 activation은 장기 snapshot 조건으로 차단됐다. 04:27 UTC 운영 health-check SHA가 여전히 이전 버전이므로 운영 반영·종단 성능 비교는 미완료다.
+- 근거: 최신 OCI base에 변경을 통합하고 전체 `deploy:verify`를 통과했다. run #1983의 activation과 외부 health/SHA 확인은 성공했으나 이 개선분은 아직 배포되지 않았고 Nginx localhost route probe 경고 원인이 미확정이라 종단 성능 비교는 미완료다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 차단 — run #1981 read-only Flyway/index preflight가 active snapshot holder 3개를 감지했다. holder count 0과 정상 detailed health를 인증된 read-only 관측으로 확인한 뒤 새 workflow activation을 진행한다.
+- 배포 상태: 최신 운영 base run #1983에서 activation 성공, Flyway V208과 후속 공개 health/SHA 확인. Nginx localhost canonical HTTPS probe 경고 원인 조사 및 이번 grouping 변경의 별도 배포가 남아 있다.
 
 ## [2026-12-16] 반등 스캔 미통과 후보 배열 제거
 

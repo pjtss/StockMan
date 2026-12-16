@@ -1,5 +1,33 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-137 — 다중 시간봉 candle grouping 할당 축소
+
+- 발견일: 2026-12-16
+- 영역: `lib/multi-timeframe-bb-rebound.ts`, `lib/multi-timeframe-bb-pullback.ts`, `lib/multi-timeframe-candle-grouping.ts`
+- 문제와 영향: 두 스캐너가 DB candle row마다 `${market}:${code}` key를 만들고 기존 그룹도 매번 Map에 재저장했다.
+- 근본 원인: 복합 identity 문자열 생성과 최초 그룹 생성 후 불필요한 Map write가 row 단위로 반복됐다.
+- 변경: market→instrument nested Map helper를 공유하고 그룹은 최초 row에서만 등록한다. 정렬, 변환, SQL, eligibility, 응답 계약은 유지한다.
+- 측정 근거: Node v24.14.0, 2 markets × 300 instruments × D420/W260/M120, 480,000 rows, 7회 교대 median 39.90→25.56ms(35.9% 감소), 전체 candle transform SHA-256 `e3a8b7bed32043547aacd2f1d303ec3b1963aae02cc82f7fb38ad2c12129a8ae` 일치. 합성 CPU kernel로 운영 API latency는 포함하지 않는다.
+- 재발 감지: grouping 테스트에서 market/code/timeframe 분리, 순서와 1회 변환을 확인하고 `npm run benchmark:multi-timeframe-candle-grouping`에서 변환 digest parity를 검사한다.
+- 보안 검토: SQL, auth, 종목 적격성, 시총 하한, 응답 DTO, secret logging 변경 없음.
+- 남은 위험과 다음 개선: 운영 row volume·scan latency·heap은 미측정이다. 운영 활성 SHA 확인 후 동일 universe의 p50/p95와 heap을 비교한다.
+- 상태: IMPLEMENTED; 배포 확인은 CI-135 후속과 함께 추적.
+
+## CI-2026-12-16-136 — 시장 시간 공통 모듈 적용 범위 보완
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/accumulation-session.ts`, `lib/us-market-date.ts`
+- 문제와 사용자 영향: 시장 시간/DST 공통 모듈이 스캐너 기본 일정과 장중 worker에는 연결되어 있지만, 누적 스크리너와 미국 일봉 기준일은 개별 `Intl.DateTimeFormat` 인스턴스를 사용했다.
+- 근본 원인: 기존 함수별 시간대 변환이 정상적으로 DST를 처리했지만 공통 helper가 추가된 후 호출 경로가 완전히 통합되지 않았다.
+- 우선순위와 이유: 보통. 동일 IANA 시간대 정책을 공용 모듈 한 곳에서 검증·재사용해야 시간 처리 회귀를 일관되게 감지할 수 있다.
+- 측정 근거: 두 경로가 독립 formatter를 생성하고 있었으며 공용 `getZonedDateParts`는 같은 zone ID를 처리한다.
+- 목표 및 수용 기준: 미국 기준 날짜·요일·장마감 로컬시각이 이전 결과와 같고, 공용 모듈의 DST/날짜 경계 테스트 및 전체 deploy verify를 통과한다.
+- 수정 범위: 두 모듈을 `getZonedDateParts`에 연결하고 기존 업무 동작을 유지한다.
+- 재발 자동 감지 방법: `us-market-date.test.ts`, `market-time.test.ts`, 누적 세션 관련 테스트 및 `npm run deploy:verify`.
+- 배포 후 비교할 지표: KST/뉴욕 현지 날짜·장마감 판정과 미국 일봉 기준일의 DST 전후 운영 결과.
+- 상태: IMPLEMENTED
+- 남은 위험: 거래소 휴장일과 조기 폐장 일정은 이 시간대 helper의 책임이 아니며 기존 범위대로 별도 캘린더가 필요하다. 운영 배포와 실시간 관찰 전이다.
+
 ## CI-2026-12-16-133 — 시세감지 등록 제한 안내
 
 - 원인: 공개 등록 API는 per-client 요청 제한과 `Retry-After`를 제공하지만 화면에서 대기 시간을 숨겨 재시도 시점을 알기 어려웠다.
@@ -19,9 +47,11 @@
 - 영향/보안 검토: workflow의 기존 fail-closed 동작이 작동했다. DB write, session termination, migration 및 credential 처리는 수행되지 않았다. 로그에 raw SQL·secret은 포함하지 않았다.
 - 재발 자동 감지 방법: Deploy OCI activation의 read-only preflight 결과와 exit stage를 확인한다. holder count가 0이 아니거나 진단 실패면 release activation을 진행하지 않는다.
 - 후속 조치: 보호된 read-only 진단으로 holder 자연 해제를 확인하고 0건일 때 새 run으로 재시도한다. 활성 SHA·Flyway·health를 확인하기 전 성능 개선 배포 완료로 판정하지 않는다.
-- 상태: BLOCKED
+- 상태: RESOLVED FOR DEPLOY #1983; localhost Nginx route probe warning remains
 - 04:27 UTC 재확인: `/api/health` HTTP 200/status=ok/3,504ms, `/health-check` HTTP 200/5,195ms이며 정적 asset SHA는 이전 운영 버전 `dd052aff267df97670c8225d401f0b308f55afc4`다. 보호 daily-cache status GET은 HTTP 401, `.env.local`과 OCI/CRON environment credentials, SSH private key 및 local PostgreSQL endpoint가 없어서 snapshot count를 확인할 수 없다.
-- 남은 위험: activation run #1981 preflight의 holder 관측 이후 현재 holder count가 미확인이고 candidate SHA는 미적용이다. 보호 read-only status 경로가 회복되고 모든 lock 및 snapshot holder 해제를 확인하기 전에는 추가 activation을 시도하지 않는다.
+- 08:41 UTC run #1983: preflight는 invalid index 0, KR/US cache refresh·worker lock clear 및 snapshot holder 없음, Flyway V208을 확인했고 activation 성공했다. 세션 종료는 없었다.
+- 08:43 UTC run #1983: localhost Nginx canonical HTTPS route probe는 실패 경고를 냈지만 release는 active로 남았다. 후속 외부 GET은 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200이며 asset SHA가 `1efc017025c7cff5e66b6b3c9e59a751abec8462`와 일치했다. 경고 원인은 미확정이며 Nginx 내부 route 점검이 남는다.
+- 남은 위험: 보호 상태는 activation 시점에만 확인됐다. route probe 경고를 해결할 원인 자료와 운영 관찰이 필요하며 외부 health 성공만으로 localhost Nginx probe를 설명하지 않는다.
 
 ## CI-2026-12-16-132 — KIS 요청 대기열 만료
 
