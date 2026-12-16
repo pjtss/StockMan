@@ -15992,7 +15992,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 ## [2026-12-16] KIS 요청 대기열 장기 정체 제한
 
 ### 목표
-- KIS 요청이 슬롯 대기열에서 무기한 대기해 시세감지 등록과 일봉 캐시 worker를 붙잡는 문제를 제한한다.
+- KIS 요청이 슬롯 대기열에서 무기한 기다리는 문제를 제한하고 일봉 cache worker drain 관찰을 개선한다.
 - 종목 등록 기본값 미국/NAS를 현재 배포본에서 확인한다.
 
 ### 반영
@@ -16013,12 +16013,14 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 02:47 UTC에도 US lock은 해제 상태, KR 실행 `492783`은 RUNNING/refresh·worker lock held였다. KOSDAQ 최신 fetchedAt은 이전보다 갱신되어 실행이 진행 중일 가능성이 확인됐지만, 배포 lock-free 조건은 충족하지 않는다.
 - 02:52 UTC KR run `492783`은 `SUCCESS`로 종료(18분 20초), `processedCount=2,313`, 실패 0, KOSPI/KOSDAQ 최신일 coverage 완료, lock 해제를 확인했다. 이어 US `POST_CLOSE_CATCHUP` run `492808`이 시작돼 02:53 UTC까지 RUNNING/refresh·worker lock held였다. Deploy OCI run `49703356460`도 별도 upstream commit으로 Activate release 진행 중임을 확인했다.
 - 02:57 UTC에도 US run `492808`은 RUNNING이며 refresh/worker lock held였고 KR lock은 모두 해제였다. Deploy OCI #1979는 계속 Activate release 단계라 동시 push를 피한다.
+- 등록 API 코드를 추적해 확인한 결과 `POST /api/public/price-detection/rules/write`는 KIS를 호출하지 않고 DB universe/시총 적격성 검사, 중복·500건 한도 및 per-client 20 ticker/10분 in-memory rate limit을 사용한다. 최근 15분 production journal 조회는 45초 timeout되어 티커별 운영 오류는 미확인이다. 따라서 KIS queue timeout은 등록 실패의 직접 원인으로 간주하지 않는다.
 
 ### 다음 개선
 - 인증된 운영 KR/US cache status를 반복 조회해 실행 `492808` 종료와 모든 refresh/worker 잠금 해제를 확인한다.
 - upstream Deploy OCI run `49703356460`의 terminal 상태 및 운영 health/SHA를 확인한 뒤, 별도 branch 변경의 다음 push 시점을 판단한다.
 - 진단 endpoint 응답 지연과 `executionHealth=null` 원인을 별도 route/DB load 분석으로 좁힌다.
 - `docs/operations/daily-candle-cache-refresh-diagnosis.md`의 진행 지표·D/W/M 실행 순서 측정 과제를 구현 근거와 함께 검토한다.
+- 등록 실패를 분류하려면 사용자가 입력한 ticker와 화면의 오류 문구/HTTP 응답이 필요하다. 운영 로그 접근이 복구되면 route 실패 유형을 대조한다.
 - 조건이 충족되면 변경분만 커밋·푸시·배포하고 health 및 적용 SHA를 확인한다.
 - queue timeout 및 cache worker 시간 관측으로 120초 기본값의 적정성을 재평가한다.
 
