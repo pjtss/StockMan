@@ -1,3 +1,48 @@
+## [2026-12-17] 일봉 bulk metadata 순회 비용 축소
+
+### 목표
+- 일봉 bulk 응답 구성에서 반복되는 metadata 산출 비용을 합성 workload로 측정하고, 결과 parity를 유지하면서 실제 코드 경로의 작업량을 낮춘다.
+
+### 반영
+- `dataUpdatedAt` 최대 timestamp 산출을 callback 기반 reduce에서 단일 indexed loop로 바꾸고, 비정렬 fetchedAt 회귀 fixture와 reduce-vs-loop benchmark를 추가했다.
+
+### 원인과 영향
+- 기존 `buildDailyCandleBulkItems`는 결과 그룹의 모든 candle에 `Array.reduce` callback을 호출해 `dataUpdatedAt` 최댓값을 계산했다. 300개 그룹 × 120봉이면 응답마다 36,000개 candle timestamp 비교가 필요하다.
+- 기능 오류나 잘못된 metadata는 관측되지 않았다. 영향은 대량 bulk 응답 구성의 CPU 작업량에 한정되며 운영 종단 지연 기여도는 아직 미측정이다.
+
+### 변경
+- `lib/daily-candle-bulk-items.ts`에서 `reduce`를 단일 indexed loop로 교체하고, `Array.at(-1)` 대신 동등한 마지막 원소 접근을 사용했다. 정렬, 종목/거래소 순서, reverse 동작과 API DTO는 유지한다.
+- `lib/daily-candle-bulk-items.test.ts`의 fetchedAt 값을 날짜 순서와 다르게 두어 timestamp 최댓값이 올바르게 유지되는지 검사한다.
+- `scripts/benchmark-daily-candle-bulk-items.ts`에 기존 indexed reduce와 새 loop의 parity 및 교대 timing 비교를 추가했다.
+
+### 정량 결과
+- Node v24.14.0, 100 requested codes, 300 groups, group당 120 candles, 30회/round, 5회 교대 측정이다.
+- 수정된 benchmark harness에서 세 구현의 실행 순서를 회전한 세 번 측정 결과 indexed reduce는 15/13/15ms, 단일 loop는 11/9/10ms다. 각 표본의 중앙값은 15ms→10ms, 33.3% 감소다. 기존 scan baseline은 33/26/30ms이며, 이를 개선폭 산출에 섞지 않았다.
+- indexed reduce와 새 helper 사이의 전체 출력 deep equality 및 focused test 2개가 통과했다. 합성 microbenchmark이므로 운영 API latency 개선으로 해석하지 않는다.
+
+### 보안 및 재발 감지
+- 인증, DB, SQL, 종목 적격성, 응답 필드와 비밀정보 처리는 바뀌지 않았다.
+- 단위 테스트가 요청 순서·거래소별 결과·봉 순서·metadata·중복 요청을 검사하고, 재현 benchmark가 reduce 대비 parity와 교대 timing을 확인한다.
+- 잔여 위험: 실제 요청의 그룹/봉 개수와 endpoint latency 분포는 미측정이다. benchmark 변동은 CPU 부하와 합성 데이터에 민감하다.
+
+### 검증
+- `npx vitest run lib/daily-candle-bulk-items.test.ts`: 2 tests passed.
+- `npx tsx scripts/benchmark-daily-candle-bulk-items.ts`: 세 번 실행, 모든 parity assertion 통과.
+- `npm run docs:check` 통과: 479 searchable documents, API surface 120 route/69 public GET, migrations V209, operational tables/views 확인.
+- `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI activation recovery smoke, production build, Chrome desktop/mobile 및 standalone runtime smoke, Vitest 371 files passed/6 skipped (2,153 passed/26 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron gates.
+- 보안 검수: 바뀐 runtime 경로는 bulk candle response metadata만 계산한다. 인증, 데이터베이스/SQL, 종목 마스터 적격성, 비밀정보 및 외부 요청 경계는 변경하지 않았고 새 로그에 사용자/종목 정보는 추가하지 않았다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-002
+- 성과 판정: PARTIAL
+- 근거: 합성 workload에서 metadata 산출 구간이 33.3% 단축됐지만 운영 종단 지연 효과는 미측정이다.
+
+### 다음 개선
+- 다음 개선: 운영 bulk 요청의 그룹/봉 수와 전체 응답시간 표본을 얻을 수 있는 기존 계측 경로를 확인하고, 충분한 자연 표본으로 p50/p95를 산출한다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (검증 완료. 커밋·푸시 뒤 Deploy OCI와 운영 적용 SHA/health를 확인한다.)
+
 ## [2026-12-17] 다중 시간봉 rebound 정량 개선 및 운영 확인
 
 ### 목표

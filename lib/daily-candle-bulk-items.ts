@@ -11,9 +11,14 @@ export function buildDailyCandleBulkItems(codes: string[], grouped: Map<string, 
   }
   return codes.flatMap(code => (byCode.get(code) ?? []).map(item => {
     const candles = item.candles.reverse();
+    let dataUpdatedAt: string | null = null;
+    for (let i = 0; i < candles.length; i++) {
+      const fetchedAt = candles[i].fetchedAt;
+      if (dataUpdatedAt === null || fetchedAt > dataUpdatedAt) dataUpdatedAt = fetchedAt;
+    }
     return { market: item.market, code, name: item.name, candles, metadata: {
-      latestCandleDate: candles.at(-1)?.date ?? null,
-      dataUpdatedAt: candles.reduce<string | null>((latest, candle) => !latest || candle.fetchedAt > latest ? candle.fetchedAt : latest, null),
+      latestCandleDate: candles[candles.length - 1]?.date ?? null,
+      dataUpdatedAt,
       returnedCount: candles.length,
     } };
   }));

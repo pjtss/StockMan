@@ -1,5 +1,20 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-17-002 — 일봉 bulk metadata 최댓값 단일 순회
+
+- 발견일: 2026-12-17
+- 영역: `lib/daily-candle-bulk-items.ts`, bulk response metadata
+- 문제와 영향: 각 반환 그룹의 candle마다 `Array.reduce` callback으로 `dataUpdatedAt` 최댓값을 구했다. 300개 그룹 × 120봉이면 응답 1개 구성에 36,000회의 timestamp 방문이 발생한다. 기능 정확성 문제는 없고 운영 지연 기여도는 미측정이다.
+- 근본 원인: 최댓값 축약을 callback 기반 reduce로 수행해 반복 호출/콜백 분배 비용을 더했다.
+- 변경: reduce를 단일 indexed loop로 교체하고 마지막 candle 조회를 배열 인덱스로 바꿨다. requested code order, exchange order, candle reverse 결과, metadata와 API DTO는 유지한다.
+- 측정 근거: Node v24.14.0, 100 codes, 300 groups, 120 candles/group, 30 iterations/round, 5 interleaved rounds. 세 실행에서 indexed reduce 16/20/18ms, loop 13/14/10ms; 집계 중앙값 15→10ms(33.3%). deep equality parity 통과. 기존 scan baseline은 별도 33/26/30ms라 개선률에 포함하지 않는다.
+- 보안 영향: auth, DB/SQL, eligibility, secrets, response schema 변경 없음.
+- 재발 자동 감지: `lib/daily-candle-bulk-items.test.ts`는 output order, exchange grouping, candle order, max fetchedAt, duplicate codes를 확인한다. `scripts/benchmark-daily-candle-bulk-items.ts`는 reduce parity 및 interleaved timing을 유지한다.
+- 남은 위험: 값은 합성 CPU workload이며 실제 group/candle 분포와 endpoint p50/p95는 알 수 없다. 운영 개선 판정에는 natural request measurements가 필요하다.
+- 상태: PARTIAL
+- 다음 개선: 기존 운영 계측으로 bulk 요청 group/candle 수와 total duration을 얻을 수 있는지 조사하고 충분한 표본에서 p50/p95를 비교한다.
+- 검증: focused test 2개 통과, benchmark 3회 parity와 측정 통과. 전체 deploy:verify 및 운영 배포는 `DEVELOPMENT_LOG.md`의 최신 작업 항목에서 추적한다.
+
 ## CI-2026-12-17-001 — 다중 시간봉 rebound 운영 관측 후속
 
 - 발견일: 2026-12-17
