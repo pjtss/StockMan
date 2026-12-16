@@ -51,16 +51,19 @@
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-003
-- 성과 판정: PARTIAL
-- 근거: 중복 A 요청 2회에서 기존 코드는 동일 그룹 배열을 네 차례 reverse해 결과 순서가 번갈아 달라졌다. 수정 후 테스트에서 4개 결과 모두 같은 봉 순서와 입력 불변성을 확인했다. 집중 테스트는 통과했으나 전체 lifecycle은 미완료다.
+- 성과 판정: IMPROVED
+- 근거: 중복 A 요청 2회에서 기존 코드는 동일 그룹 배열을 네 차례 reverse해 결과 순서가 번갈아 달라졌다. 수정 후 테스트에서 4개 결과 모두 같은 봉 순서와 입력 불변성을 확인했고, Deploy OCI #2005와 운영 SHA/health 확인까지 완료했다. 운영 중복 요청 비율과 latency 분포는 아직 미측정이다.
 - 남은 위험: 운영 중 중복 코드 요청 빈도와 latency 분포는 미측정이다.
 
 ### 다음 개선
 - 자연 운영 요청에서 중복 비율·응답시간 표본을 확보하고 endpoint p50/p95와 상관 분석한다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (검증/보안 검수 완료; 커밋·배포·운영 적용 전)
+- 배포 상태: 완료 (Deploy OCI #2005 활성화와 운영 health 확인 통과; SHA `6adeb3c3e91b5ef37613d107ef813d9dcdbc787e`)
 - 변경 파일: `lib/daily-candle-bulk-items.ts`, `lib/daily-candle-bulk-items.test.ts`, `docs/operations/continuous-improvement.md`, 생성된 `public/manuals/operations/continuous-improvement.md`, `DEVELOPMENT_LOG.md`.
+- 코드/문서 커밋 `6adeb3c3e91b5ef37613d107ef813d9dcdbc787e`를 `origin/oci`에 푸시했다. Deploy OCI #2005 / run `49858081921`은 PostgreSQL 사전 게이트, 전체 배포 검증, standalone 패키징/업로드, Activate 및 후속 query plan 진단까지 성공했다.
+- 운영 확인: `/health-check` HTTP 200에서 SHA `6adeb3c3e91b5ef37613d107ef813d9dcdbc787e` 일치. `/api/health` HTTP 200/status=ok, 단일 responseTimeMs 6,210 (`2026-12-16T17:29:51.013Z`). 이 health 지연은 단일 표본이므로 추세/회귀 근거로 해석하지 않는다.
+- 운영 결과 기록 푸시는 원격 `oci`에 먼저 추가된 `916d51b68fec6db4cfc134770bc3e64cc4869be3` 때문에 처음 non-fast-forward로 거절됐다. 원격 시세감지 Discord 진단 커밋을 fetch 후 rebase로 보존했으며, 통합 HEAD에서 전체 검증을 다시 실행한 뒤 푸시한다.
 
 ## [2026-12-17] 일봉 bulk metadata 순회 비용 축소
 

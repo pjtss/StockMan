@@ -22,9 +22,9 @@
 - 보안 영향: 공개 GET 인증·종목 적격성·SQL·응답 스키마는 변경하지 않는다. 코드와 시장 식별자는 기존 응답 범위 안에서만 사용한다.
 - 재발 자동 감지: `lib/daily-candle-bulk-items.test.ts`에서 중복 코드의 전체 candle 순서와 입력 불변성을 검사한다.
 - 남은 위험: 다중 거래소의 동일 코드는 거래소별 응답 항목을 계속 보존한다. 대규모 반복 요청의 운영 빈도는 미측정이다.
-- 상태: IMPROVED (코드·집중 회귀 검증 완료; 전체 검증 및 배포 후 최종 상태 갱신 예정)
+- 상태: IMPROVED (Deploy OCI #2005 성공; 운영 `/health-check` SHA 일치 및 `/api/health` 200/status=ok 확인)
 - 다음 개선: 실제 운영 bulk 요청의 중복 코드 비율과 응답 지연 분포를 별도 근거가 확보될 때 측정한다.
-- 검증: `npx vitest run lib/daily-candle-bulk-items.test.ts` 2 tests passed. 전체 `deploy:verify`, 보안 검수와 배포 결과는 `DEVELOPMENT_LOG.md`에 기록한다.
+- 검증: focused test 2개 및 전체 `npm run deploy:verify` 통과. Deploy OCI #2005 성공 및 운영 SHA/health 확인은 `DEVELOPMENT_LOG.md`에 기록한다. 단일 health responseTimeMs는 성능 분포 근거로 사용하지 않는다.
 
 ## CI-2026-12-17-002 — 일봉 bulk metadata 최댓값 단일 순회
 
