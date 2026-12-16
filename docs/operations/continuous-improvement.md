@@ -26,7 +26,7 @@
 - 상태: PARTIAL
 - 다음 개선: 실패 ticker와 응답 상태/오류 문구를 확보해 재현한다.
 - 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 2,142 passed/26 skipped, Node 테스트 1개 통과, dependency audit 취약점 0건, build/runtime/browser smoke 및 typecheck 통과.
-- 운영: 기존 `origin/oci` SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462`에 `/api/health`, `/health-check`, `/price-detection` HTTP 200을 확인했다. 이번 문서 후속 변경은 아직 배포되지 않았다.
+- 배포: Deploy OCI run `49788705731` 성공. `/health-check`는 SHA `f36428ca8686de7055c14e5aaf235af9039a7407`을 보고하고 `/api/health`, `/price-detection`은 HTTP 200이다.
 
 ## CI-2026-12-16-136 — 시장 시간 공통 모듈 적용 범위 보완
 
