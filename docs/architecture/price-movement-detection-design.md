@@ -58,6 +58,7 @@
 | `/api/public/price-detection/rules/write` POST | 무인증, same-origin + 요청 제한 | 적격 종목 조건 추가 |
 | `/api/public/price-detection/rules/{id}` PATCH/DELETE | 무인증, same-origin + 요청 제한 | 공용 목록 조건 수정·삭제 |
 | `/api/cron/price-detection` GET/POST | `CRON_SECRET` | 보호된 가격 조건 탐지 실행 |
+| `/api/debug/price-detection-status` GET | `CRON_SECRET` | 큐 상태·최근 스캔 요약·전송 오류 분류 확인; payload·ticker·webhook 원문은 반환하지 않음 |
 | `/api/cron/price-detection/configure-discord` POST | `CRON_SECRET` | 공식 Discord webhook을 기존 `feature_module_settings`에 저장 |
 | `/api/cron/price-detection/configure-discord` GET | `CRON_SECRET` | URL 없이 저장된 공식 webhook 설정 여부 확인 |
 

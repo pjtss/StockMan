@@ -333,6 +333,14 @@
       "source": "app/api/debug/intraday-mvp-settings/route.ts"
     },
     {
+      "path": "/api/debug/price-detection-status",
+      "methods": [
+        "GET"
+      ],
+      "access": "cron-guarded",
+      "source": "app/api/debug/price-detection-status/route.ts"
+    },
+    {
       "path": "/api/debug/us-daily-cache-status",
       "methods": [
         "GET"

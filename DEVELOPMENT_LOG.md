@@ -1,3 +1,32 @@
+## [2026-12-17] 가격 감지 Discord 큐 실패 진단 경로 추가
+
+### 목표
+- 운영 가격 감지 스캔에서 발견된 Discord 큐 전송 실패 10건의 상태와 오류 분류를 민감 정보 없이 확인한다.
+
+### 반영
+- cron-secret 보호 /api/debug/price-detection-status GET을 추가했다. 큐 집계, 최근 오류 class, 스캔 요약만 반환하며 payload, ticker, external ID, 원시 오류, webhook URL은 제외한다.
+- 설계 문서, API route inventory, 지속 개선 문서와 생성 매뉴얼을 갱신했다.
+
+### 검증
+- 운영 스캔: rules 17, unique quotes 16, quote failures 0, matched 0, 기존 delivery failures와 상태 저장 실패 10건.
+- npx vitest run app/api/debug/price-detection-status/route.test.ts: 3 tests passed.
+- npm run deploy:verify: 통과. 테스트 2,156 passed/26 skipped, 빌드, typecheck, API/auth/KIS/cron 감사 및 runtime smoke 통과.
+
+### 보안 및 재발 감지
+- CRON_SECRET 인증 뒤 SELECT-only 조회한다. 테스트는 비인증 차단, 민감 데이터 비노출, DB 장애 fail-closed를 검증한다.
+- 남은 위험: 운영 큐 실패 원인은 아직 미확정이다. SENDING 상태는 중복 전송하지 않는다.
+
+### 다음 개선
+- 운영 배포 후 보호 진단 GET으로 큐 상태와 오류 class를 확인해 실패 원인을 확정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-142
+- 성과 판정: PARTIAL
+- 근거: 민감 정보 없는 진단 경로는 검증했으나 운영 큐 실패 원인은 진단 후 확인한다.
+
+### 커밋·푸시·배포
+- 상태: 미실행.
+
 ## [2026-12-17] 일봉 bulk 중복 요청 순서 회귀 수정
 
 ### 목표

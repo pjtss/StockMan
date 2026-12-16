@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ query: vi.fn(), authorized: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query }) }));
+vi.mock("@/lib/cron-auth", () => ({ isCronRequestAuthorized: mocks.authorized }));
+
+import { GET } from "./route";
+
+describe("GET /api/debug/price-detection-status", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.authorized.mockReturnValue(true);
+  });
+
+  it("requires cron authorization before querying operational state", async () => {
+    mocks.authorized.mockReturnValue(false);
+    const response = await GET(new Request("https://example.test/api/debug/price-detection-status"));
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it("returns bounded aggregates and safe error classes without payloads or raw errors", async () => {
+    mocks.query
+      .mockResolvedValueOnce({ rows: [{ status: "SENDING", count: 2, latest_updated_at: new Date("2026-12-17T01:00:00Z") }] })
+      .mockResolvedValueOnce({ rows: [
+        { status: "SENDING", attempts: 3, last_error: "Discord HTTP 401 webhook_url_secret", updated_at: new Date("2026-12-17T01:00:00Z") },
+        { status: "PROCESSING", attempts: 1, last_error: "discord_delivery_claim_lost_before_send", updated_at: new Date("2026-12-17T00:59:00Z") },
+      ] })
+      .mockResolvedValueOnce({ rows: [{ status: "PARTIAL", started_at: new Date("2026-12-17T00:58:00Z"), finished_at: new Date("2026-12-17T00:59:00Z"), duration_ms: 60_000, summary: {
+        rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
+        delivery: { claimed: 2, sent: 0, failed: 2, persistenceFailed: 2, webhookUrl: "https://secret.test" },
+        privatePayload: "must not be returned",
+      } }] });
+
+    const response = await GET(new Request("https://example.test/api/debug/price-detection-status"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toMatchObject({
+      ok: true,
+      queue: [{ status: "SENDING", count: 2 }],
+      recentDeliveries: [
+        { status: "SENDING", attempts: 3, errorClass: "discord_http_401" },
+        { status: "PROCESSING", attempts: 1, errorClass: "claim_lost_before_send" },
+      ],
+      recentScans: [{ status: "PARTIAL", durationMs: 60_000, summary: {
+        rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
+        "delivery.claimed": 2, "delivery.sent": 0, "delivery.failed": 2, "delivery.persistenceFailed": 2,
+      } }],
+    });
+    const output = JSON.stringify(body);
+    expect(output).not.toContain("webhook_url_secret");
+    expect(output).not.toContain("secret.test");
+    expect(output).not.toContain("must not be returned");
+    expect(output).not.toContain("externalId");
+  });
+
+  it("fails closed when the database diagnostic is unavailable", async () => {
+    mocks.query.mockRejectedValue(new Error("database unavailable"));
+    const response = await GET(new Request("https://example.test/api/debug/price-detection-status"));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ ok: false, error: "PRICE_DETECTION_STATUS_UNAVAILABLE" });
+  });
+});
