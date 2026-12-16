@@ -1,12 +1,10 @@
 import { validTradingDate } from "./accumulation-screener-core";
+import { getZonedDateParts } from "./market-time";
 
 export type AccumulationRegion = "KR" | "US";
-const formatters = {
-  KR: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
-  US: new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
-};
 function localClock(region: AccumulationRegion, timestamp: Date): string {
-  return formatters[region].format(timestamp).replace(/[- :]/g, "");
+  const parts = getZonedDateParts(timestamp, region === "KR" ? "Asia/Seoul" : "America/New_York");
+  return `${parts.year}${String(parts.month).padStart(2, "0")}${String(parts.day).padStart(2, "0")}${String(parts.hour).padStart(2, "0")}${String(parts.minute).padStart(2, "0")}`;
 }
 export function cacheDateCutoff(region: AccumulationRegion, asOf: Date): string {
   const clock = localClock(region, asOf), date = clock.slice(0, 8);
