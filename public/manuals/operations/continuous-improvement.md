@@ -16,15 +16,18 @@
 ## CI-2026-12-16-137 — 다중 시간봉 candle grouping 할당 축소
 
 - 발견일: 2026-12-16
-- 영역: `lib/multi-timeframe-bb-rebound.ts`, `lib/multi-timeframe-bb-pullback.ts`, `lib/multi-timeframe-candle-grouping.ts`
+- 영역: `lib/multi-timeframe-bb-rebound.ts`, `lib/multi-timeframe-bb-rebound-query.ts`, `lib/multi-timeframe-bb-pullback.ts`, `lib/multi-timeframe-candle-grouping.ts`
 - 문제와 영향: 두 스캐너가 DB candle row마다 `${market}:${code}` key를 만들고 기존 그룹도 매번 Map에 재저장했다.
 - 근본 원인: 복합 identity 문자열 생성과 최초 그룹 생성 후 불필요한 Map write가 row 단위로 반복됐다.
 - 변경: market→instrument nested Map helper를 공유하고 그룹은 최초 row에서만 등록한다. 정렬, 변환, SQL, eligibility, 응답 계약은 유지한다.
 - 측정 근거: Node v24.14.0, 2 markets × 300 instruments × D420/W260/M120, 480,000 rows, 7회 교대 median 39.90→25.56ms(35.9% 감소), 전체 candle transform SHA-256 `e3a8b7bed32043547aacd2f1d303ec3b1963aae02cc82f7fb38ad2c12129a8ae` 일치. 합성 CPU kernel로 운영 API latency는 포함하지 않는다.
 - 재발 감지: grouping 테스트에서 market/code/timeframe 분리, 순서와 1회 변환을 확인하고 `npm run benchmark:multi-timeframe-candle-grouping`에서 변환 digest parity를 검사한다.
 - 보안 검토: SQL, auth, 종목 적격성, 시총 하한, 응답 DTO, secret logging 변경 없음.
-- 남은 위험과 다음 개선: 운영 row volume·scan latency·heap은 미측정이다. 운영 활성 SHA 확인 후 동일 universe의 p50/p95와 heap을 비교한다.
-- 상태: DEPLOYED in `565fe8099cf0ca38ac708db664e69c676e64606b`; 운영 health-check SHA 일치. 실운영 scan latency·heap 비교는 후속 과제.
+- 후속 개선/측정: rebound 쿼리는 지표 요구량이 최근 20개인 주봉·월봉만 종목별 최신 20개로 읽고 일봉 전체 이력은 유지하도록 바꿨다. 2 markets × 300 symbols × D420/W260/M120 합성 데이터에서 SQL 결과 입력 행이 480,000→276,000(42.5%) 줄었고 최신 20봉 기준 window/OBV/ADL digest SHA-256 `c0b15972e4ef3ba01e0f95748e56172ccc2c10be32b920d35ad80876270be4b2`가 같았다. grouping median은 269.30→151.07ms(43.9%)였으나 합성 CPU 측정이다. `npm run benchmark:multi-timeframe-candle-bounds`와 PGlite 쿼리 실행 테스트가 회귀를 감지한다.
+- 운영 후 측정: 코드 변경 전 Deploy OCI #1987 다음 `/api/scan/multi-timeframe-bb-rebound?market=US&limit=30` 공개 GET 1회는 30초 deadline에 도달했으며 30,263ms 뒤 timeout이었다. 직후 `/api/health` 200/status=ok, external 3,348ms, internal responseTimeMs 2,110ms였다.
+- 해석 제한: 같은 scan의 pre-change 기록도 30초 timeout이었다. 두 값은 censored single samples라 p50/p95나 개선/회귀율을 산출할 수 없다. response는 instrument/evaluation count와 heap을 제공하지 않는다. `DATABASE_URL`, `.env.local`, localhost DB, 인증된 OCI 진단 접근이 없어 query plan/row count/per-phase timing/heap을 확인하지 못했다.
+- 남은 위험과 다음 개선: 쿼리 문법과 결과 경계는 PGlite에서 확인했지만 실제 운영 DB plan/인덱스 사용률·row volume·scan latency distribution·heap은 미확정이다. 승인된 운영 관측으로 p50/p95, SQL row count, evaluator count, heap을 비교한다.
+- 상태: grouping만 `565fe8099cf0ca38ac708db664e69c676e64606b`에 배포됨. candle bounds 코드는 검증·배포 대기이며 운영 종단 효과는 미입증.
 
 ## CI-2026-12-16-138 — 시세감지 등록 기본 시장 및 등록 실패 조사
 

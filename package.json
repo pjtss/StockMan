@@ -33,6 +33,7 @@
     "benchmark:multi-timeframe-bb-rvol": "tsx scripts/benchmark-multi-timeframe-bb-rvol.ts",
     "benchmark:multi-timeframe-candle-metadata": "tsx scripts/benchmark-multi-timeframe-candle-metadata.ts",
     "benchmark:multi-timeframe-candle-grouping": "tsx scripts/benchmark-multi-timeframe-candle-grouping.ts",
+    "benchmark:multi-timeframe-candle-bounds": "tsx scripts/benchmark-multi-timeframe-candle-bounds.ts",
     "benchmark:multi-timeframe-bb-ranking": "tsx scripts/benchmark-multi-timeframe-bb-ranking.ts",
     "benchmark:accumulation-features": "tsx scripts/benchmark-accumulation-features.ts",
     "benchmark:daytrade-60m-ema": "tsx scripts/benchmark-daytrade-60m-ema.ts",

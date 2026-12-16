@@ -1,27 +1,25 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { commonStockEligibilitySql, queryEligibleUniverse } from "@/lib/instrument-eligibility";
-import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { queryEligibleUniverse } from "@/lib/instrument-eligibility";
 import { KR_MARKET_CAP_MAX_AGE_HOURS, loadKrMarketCapSnapshots, meetsKrMarketCapFloorKrw } from "@/lib/kr-market-cap";
 import { calculateLatestFlowEmaSignals } from "@/lib/multi-timeframe-bb-flow";
 import { calculateMultiTimeframeBbWindow } from "@/lib/multi-timeframe-bb-window";
 import { calculateLatestDailyRvol } from "@/lib/multi-timeframe-bb-rvol";
 import { normalizeCandleFetchedAt, type RawFetchedAt } from "@/lib/multi-timeframe-candle-metadata";
 import { groupMultiTimeframeCandleRows } from "@/lib/multi-timeframe-candle-grouping";
+import { buildMultiTimeframeBbReboundCandleQuery } from "@/lib/multi-timeframe-bb-rebound-query";
 import { collectRankedResults } from "@/lib/multi-timeframe-bb-ranking";
 
 type Candle = { date: string; open: number; high: number; low: number; close: number; volume: number; fetchedAt: RawFetchedAt };
 type Scope = { market: string; code: string; name: string };
 
 export async function scanMultiTimeframeBbRebound(market: "KR" | "US", limit = 30) {
-  const candlesTable = market === "KR" ? "kr_instrument_universe_candles" : "us_instrument_universe_candles";
-  const universeTable = market === "KR" ? "kr_common_stock_universe" : "us_common_stock_universe";
   const db = getDb();
   const eligibility = await queryEligibleUniverse(db, market);
   const scopes = { rows: eligibility.rows };
   const marketCaps = market === "KR" ? await loadKrMarketCapSnapshots(scopes.rows as Scope[]) : new Map<string, number | null>();
   const marketCapEligibleScopes = market === "KR" ? (scopes.rows as Scope[]).filter((scope) => meetsKrMarketCapFloorKrw(marketCaps.get(`${scope.market}:${scope.code}`) ?? null)) : scopes.rows as any[];
-  const rows = await db.execute(sql.raw(`SELECT c.market, c.code, c.timeframe, c.candle_date AS date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at AS "fetchedAt" FROM ${candlesTable} c JOIN ${universeTable} u ON u.market = c.market AND u.code = c.code WHERE c.timeframe IN ('D','W','M') AND ${validDailyCandleSql("c")} AND ${commonStockEligibilitySql(market, "u")} ORDER BY c.market, c.code, c.timeframe, c.candle_date`));
+  const rows = await db.execute(sql.raw(buildMultiTimeframeBbReboundCandleQuery(market)));
   const grouped = groupMultiTimeframeCandleRows(rows.rows as Array<{ market: string; code: string; timeframe: "D" | "W" | "M"; date: unknown; open: unknown; high: unknown; low: unknown; close: unknown; volume: unknown; fetchedAt?: RawFetchedAt }>, (r) => ({ date: String(r.date), open: Number(r.open), high: Number(r.high), low: Number(r.low), close: Number(r.close), volume: Number(r.volume), fetchedAt: r.fetchedAt ?? null }));
   const results = collectRankedResults(marketCapEligibleScopes, (s) => {
     const g = grouped.get(s.market)?.get(s.code);

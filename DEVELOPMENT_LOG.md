@@ -1,3 +1,40 @@
+## [2026-12-16] 다중 시간봉 스캔 운영 성능 후속 측정
+
+### 목표
+- `CI-2026-12-16-137` candle grouping 최적화를 운영 종단 지표로 후속 측정하고 API timeout 및 Nginx probe 경고의 관측 범위를 구분한다.
+
+### 확인 범위와 결과
+- `node scripts/api-surface.mjs check`: 120 route 파일 및 69개 공개 GET operation 감사 통과. US rebound 공개 GET `/api/scan/multi-timeframe-bb-rebound?market=US&limit=30`을 1회, 30초 deadline으로 호출했다. 30,263ms 뒤 응답이 오지 않아 timeout 됐고 본문·instrument count·qualified count는 얻지 못했다.
+- 즉시 후속 `/api/health`: HTTP 200/status=ok, external wall 3,348ms, `responseTimeMs=2,110`, checkedAt `2026-12-16T12:53:58.325Z`.
+- 비교 한계: pre-change 기록에서 같은 US rebound 경로/limit의 30초 timeout을 확인했고 post-change도 30초 초과다. 둘 다 right-censored 표본이라 p50/p95, 증감률, causal effect를 계산할 수 없다. grouping benchmark 35.9%는 CPU kernel 측정으로 한정한다.
+- 계측 한계 확인: worktree `.env.local` 없음, `DATABASE_URL` 미주입, localhost PostgreSQL 미가동, 보호된 OCI 진단 접근 불가. 따라서 DB row 수/plan, per-phase duration, process heap 및 현재 Nginx 설정·probe journal을 확인하지 못했다. 원인은 미확정이다.
+- 보안/영향: 공개 GET 2회만 실행했다. API surface/auth/schema/data writes를 변경하지 않았고 반복 scan으로 운영 부하를 늘리지 않았다. 비밀정보를 읽거나 출력하지 않았다.
+
+### 반영
+- 코드 구조상 평가기는 주봉·월봉의 최근 20개만 사용하고 일봉은 OBV/ADL·EMA 계산 때문에 전체 이력이 필요함을 확인했다. rebound SQL을 분리해 D 전체 행은 유지하고 W/M은 종목별 최신 20개로 제한했다. 기존 공통주 적격성 및 유효 봉 조건과 결과 정렬을 유지한다.
+- PGlite 통합 테스트에서 실제 쿼리 실행, ETF 제외, 일봉 전체 이력, W/M 최근 20개 및 최신순 경계 결과를 확인한다.
+- 합성 benchmark (2 markets × 300 instruments × D420/W260/M120)에서 결과 입력 행 480,000→276,000(42.5% 감소), grouping median 269.30→151.07ms(43.9% 감소), 최신 지표 digest 동일을 측정했다. 운영 DB/API latency 개선으로 일반화하지 않는다.
+
+### 다음 개선
+- 배포 후 운영 DB plan/인덱스 사용률 및 동일 market/universe 기준 p50/p95·SQL row count·evaluator count·heap을 측정한다. 현재 자격증명 및 DB 접근 부재로 원인을 추측하거나 운영 값을 채워 넣지 않는다.
+
+### 검증
+- 최신 `origin/oci`의 V209 및 두 원격 커밋을 포함한 상태에서 `npm run docs:check` 통과(479 documents, 209 migrations). `npm run deploy:verify` 통과: npm audit 0 vulnerabilities, activation recovery smoke, standalone/Chrome desktop·390px mobile smoke, Vitest 370 files passed/6 skipped (2,152 passed/26 skipped), Node test 1 passed, typecheck, docs, API/auth/KIS/cron gates, production build/runtime smoke.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-137
+- 성과 판정: PARTIAL
+- 근거: 합성 평가에서 결과 입력 행 42.5% 감소와 지표 동일성을 확인했고 PGlite 회귀 테스트가 통과했다. 실제 운영 DB query plan과 API 지연 분포는 미측정이다.
+
+### 다음 개선
+- 운영 계측을 사용할 수 있게 되면 DB plan 및 API p50/p95를 같은 market/universe 조건으로 비교한다.
+
+### 커밋·푸시·배포
+- 상태: 진행 중
+- 커밋·푸시: 미실행
+- 배포: 미실행
+- 운영 적용 SHA: 미확인
+
 ## [2026-12-16] 시세감지 등록 응답 유실 후 저장 상태 재확인
 
 ### 목표
