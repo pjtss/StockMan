@@ -16027,4 +16027,4 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 근거: 로컬 검증과 큐 만료 방지는 완료했으나 운영 잠금·health가 확인되지 않아 사용자 영향 해소와 적용은 미검증이다.
 
 ### 커밋·푸시·배포
-- 차단: KR은 해제됐으나 US 실행 `492808`이 refresh/worker lock을 보유 중이고 upstream Deploy OCI #1979가 Activate release 중이다. 로컬 검증 완료 커밋 `b3574b1e`은 생성했다. US 실행 `492808`과 upstream Deploy OCI #1979가 진행 중이므로 checklist 기준 push/activation은 보류한다.
+- 차단: KR은 해제됐으나 US 실행 `492808`이 refresh/worker lock을 보유 중이고 upstream Deploy OCI #1979가 Activate release 중이다. 로컬 검증 완료 커밋 `f750da4669ad21e04985da5e4289726610ec37da`은 생성했다. US 실행 `492808`과 upstream Deploy OCI #1979가 진행 중이므로 checklist 기준 push/activation은 보류한다.
