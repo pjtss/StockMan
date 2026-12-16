@@ -46,6 +46,7 @@
 - 공식 문서 확인: KIS Developers 카탈로그는 국내 현재가/해외 현재가상세 REST와 실시간 시세 WebSocket을 구분한다. 종목별 호출량 한도 및 가격 관측시각의 상세 의미는 현재 카탈로그 검색 결과로 확정하지 못해 공식 상세 명세 확인 항목으로 남겼다.
 - 운영 DB에 시험 규칙을 추가하거나 Discord 테스트 메시지를 보내지 않았다. 실제 조건 충족 시 전송 receipt와 scan 성능은 실측되지 않아 미확인이다.
 - `npm run deploy:verify` 통과: dependency audit 취약점 0건, OCI activation smoke, docs/API surface, KIS/auth/cron 감사, production build, standalone HTTP 및 Chrome smoke, Vitest 371개 파일(2,153 passed/26 skipped), Node test 1개, typecheck를 확인했다.
+- Deploy OCI #2000 (`49837496956`) 성공. 운영 `/health-check` HTTP 200에서 SHA `aed4dae8e912bb2199aac1f09ea341ac3540d176`가 배포 commit과 일치하고, `/api/health`는 `ok`/HTTP 200/7,011ms, `/price-detection`은 HTTP 200을 반환했다. Health 응답시간은 단일 표본이므로 추세·원인은 미확정이다.
 
 ### 보안 및 재발 감지
 - 운영 데이터는 읽기 전용으로 유지했다. webhook 비밀값 조회·출력, 외부 메시지 전송, 공개 규칙 변경은 없었다.
@@ -53,7 +54,7 @@
 - 남은 위험: 공식 휴장일 달력은 사용하지 않으며, 활성 조건의 자연 발생 신호가 확인되지 않아 실제 Discord end-to-end 전송과 운영 지연 분포는 미측정이다.
 
 ### 다음 개선
-- 검증 후 OCI에 문서를 배포하고 운영 health/SHA를 확인한다. 자연 발생 시그널이 없으면 실제 전송 성공은 확인 대기 상태로 유지한다.
+- 자연 발생 시그널에서 Discord receipt와 scan 지표를 확인한다. Health 응답시간 상승은 반복 측정해 정상 변동인지 확인한다. 자연 발생 시그널이 없으면 실제 전송 성공은 확인 대기 상태로 유지한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-141
@@ -61,7 +62,8 @@
 - 근거: 구현 및 기존 운영 적용 경로는 확인하고 설계 문서의 상태 불일치를 정정했으나, 이번 확인에서 운영 시세 감지와 Discord 실제 수신을 유발하지 않았다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행
+- 배포 상태: 완료
+- 커밋·운영 적용 SHA: `aed4dae8e912bb2199aac1f09ea341ac3540d176`; Deploy OCI #2000 성공.
 
 ## [2026-12-16] 시세감지 등록 개선 운영 배포 확인
 

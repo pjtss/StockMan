@@ -27,7 +27,8 @@
 - 남은 위험: 휴장일 달력이 없어 평일 휴장일에도 scan이 실행될 수 있다. 실제 규칙의 자연 발생 충족이 없어 production end-to-end Discord receipt와 운영 성능 분포는 미측정이다.
 - 상태: PARTIAL
 - 다음 개선: 배포 뒤 자연 발생 시그널에서 Discord receipt와 scan 지표를 확인한다. KIS 공식 상세 API 명세의 호출 제한·가격시각을 계속 대조한다.
-- 검증: 소스 경로 정적 대조와 KIS Developers 공식 API 카탈로그 확인. `npm run deploy:verify` 통과(취약점 0건, Vitest 2,153 passed/26 skipped, Node test 1개, typecheck, build 및 runtime smoke).
+- 검증: 소스 경로 정적 대조와 KIS Developers 공식 API 카탈로그 확인. `npm run deploy:verify` 통과(취약점 0건, Vitest 2,153 passed/26 skipped, Node test 1개, typecheck, build 및 runtime smoke). Deploy OCI #2000 (`49837496956`) 성공; 운영 `/health-check` SHA `aed4dae8e912bb2199aac1f09ea341ac3540d176` 일치, `/api/health` HTTP 200/status=ok/7,011ms, `/price-detection` HTTP 200.
+- 운영 지연 해석: health 7,011ms는 단일 확인 표본이므로 성능 저하 추세나 원인으로 판단하지 않는다. 반복 계측을 남은 위험으로 유지한다.
 
 ## CI-2026-12-16-140 — 시세감지 등록 개선 운영 적용 및 배포 차단 해소
 

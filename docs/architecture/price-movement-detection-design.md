@@ -136,7 +136,7 @@ OCI 매분 예약 실행 → 적격 보통주 → KIS 현재가 → 가격 판�
 - [ ] KIS 공식 REST 상세 명세에서 가격 필드의 관측 시각 의미와 허용 호출량을 대조하고, 종목 수별 장중 성공률·완료시간을 운영 계측한다. 현재 공식 카탈로그는 국내/해외 현재가 REST와 별도 WebSocket 실시간 시세를 구분한다.
 - [x] 공용 UI/API, 가격 규칙 migration 및 메모리 캐시를 구현하고 공개 API 감사·문서 검증을 통과했다.
 - [x] OCI 1분 cron, 가격 상태 migration, 가격 판정과 Discord queue 재시도 연계를 구현했다.
-- [x] OCI webhook 설정·migration·health와 2026-12-16 적용 버전을 운영에서 확인했다. 공유 운영 조건을 변경하거나 시험 알림을 보내지는 않았다.
+- [x] OCI webhook 설정·migration·health를 운영에서 확인했다. Deploy OCI #2000 적용 SHA `aed4dae8e912bb2199aac1f09ea341ac3540d176`, `/api/health` `ok`, `/price-detection` HTTP 200이다. 공유 운영 조건을 변경하거나 시험 알림을 보내지는 않았다.
 - [ ] 운영에서 자연 발생한 가격 전이의 Discord receipt와 scan 지연·KIS 실패율을 확인한다. 실제 설정 종목 조건을 만족하지 않으면 전송 검증은 보류 상태다.
 
 ## 참고
