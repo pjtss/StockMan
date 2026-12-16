@@ -41,7 +41,11 @@
 - 다음 개선: 운영 bulk 요청의 그룹/봉 수와 전체 응답시간 표본을 얻을 수 있는 기존 계측 경로를 확인하고, 충분한 자연 표본으로 p50/p95를 산출한다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (최신 `origin/oci`의 시세감지 운영 연결/배포 기록 두 커밋을 rebase로 보존해 통합했다. 통합 HEAD에서 전체 검증 후 push하고 Deploy OCI 및 운영 적용 SHA/health를 확인한다.)
+- 배포 상태: 완료 (코드 변경과 최종 문서 반영이 Deploy OCI #2002/#2003에서 각각 Activate 및 운영 health 확인까지 통과했다.)
+- 원격 통합: `origin/oci`에 먼저 추가된 시세감지 운영 연결/배포 기록 두 커밋을 rebase로 보존한 뒤 통합 HEAD에서 전체 배포 검증을 다시 통과했다.
+- 코드 커밋 `63ca6de089797afcf327413fd3507bce74961c88` Deploy OCI #2002 / run `49844506071` 성공: PostgreSQL 사전 gates, 전체 검증, standalone package/upload, Activate, query plan 진단 통과; journal latency 진단 skipped.
+- 후속 문서 커밋 `2bda773a1796f1b725fa330dab11748947ee6919` Deploy OCI #2003 / run `49844627871` 성공: PostgreSQL 사전 gates, 전체 검증, package/upload, Activate 및 query plan 진단 통과; journal latency 진단 skipped.
+- 운영 확인: `/health-check` HTTP 200에서 적용 SHA `2bda773a1796f1b725fa330dab11748947ee6919`; `/api/health` HTTP 200/status=ok, responseTimeMs 1,403 (`2026-12-16T16:34:18.219Z`). 작업 후 `origin/oci`와 운영 SHA가 일치했다.
 
 ## [2026-12-17] 다중 시간봉 rebound 정량 개선 및 운영 확인
 
