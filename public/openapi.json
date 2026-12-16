@@ -3438,6 +3438,15 @@
         "responses": {
           "200": {
             "description": "요청 성공. 일부 endpoint는 route별 응답 schema를 제공하며, 전체 DTO는 현재 구현을 기준으로 합니다.",
+            "headers": {
+              "Server-Timing": {
+                "schema": {
+                  "type": "string",
+                  "example": "db;dur=12.34, app;dur=18.56"
+                },
+                "description": "DB 누적 쿼리 시간과 전체 서버 처리 시간(밀리초)."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

@@ -1,3 +1,32 @@
+## [2026-12-17] 공개 일봉 API 서버 처리시간 계측 추가
+
+### 목표
+- 운영 bulk 요청의 DB 지연과 전체 서버 처리시간을 구분해 정량 추적할 기반을 만든다.
+
+### 반영
+- /api/public/daily-candles 성공 JSON/gzip 응답에 Server-Timing의 db/app 지표를 추가하고 OpenAPI 계약과 회귀 테스트를 갱신했다.
+
+### 근거와 정량 관측
+- 변경 전 제어된 운영 GET 5회는 HTTP 200, 8종목 및 480봉을 반환했고 client elapsed median 261.9ms, min 239.2ms, max 1,846.8ms였다. 의도 probe라 자연 운영 분포로 해석하지 않는다. 기존 응답에는 DB 기여 시간이 미측정이었다.
+- Server-Timing W3C 규격의 dur는 밀리초 단위다: https://www.w3.org/TR/server-timing/.
+
+### 보안 검토 및 재발 감지
+- timing header에는 고정 metric명과 수치만 기록한다. 요청 query, 종목 코드, DB 결과 및 비밀정보는 노출하지 않는다.
+
+### 검증
+- 원격 커밋 설명: route test 9개와 전체 deploy:verify 통과, OpenAPI 121 routes/69 public GET.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-004
+- 성과 판정: PARTIAL
+- 근거: 서버 측 계측 경로는 추가됐으나 자연 운영 분포는 아직 없다.
+
+### 다음 개선
+- 배포 후 자연 운영 bulk 요청의 DB/app p50/p95와 기록 가능한 호출 비율을 산출한다.
+
+### 커밋·푸시·배포
+- 상태: 완료. 원격 커밋 9747241d가 origin/oci에 반영됐다.
+
 ## [2026-12-17] 가격 감지 Discord 큐 실패 원인 관측 보강
 
 ### 목표

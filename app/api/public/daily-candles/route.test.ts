@@ -12,6 +12,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&codes=AAPL&timeframe=D&limit=300&format=gzip"));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/gzip");
+    expect(response.headers.get("server-timing")).toMatch(/^db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     const body = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
     expect(body).toMatchObject({ ok: true, market: "US", timeframe: "D", items: [{ code: "AAPL", candles: [{ date: "20261014" }], metadata: { returnedCount: 1 } }] });
   });
@@ -40,6 +41,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const [query, values] = queryMock.mock.calls[0] as [string, unknown[]];
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("server-timing")).toMatch(/^db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     expect(body.ok).toBe(true);
     expect(body.candles).toHaveLength(1);
     expect(query).toContain(table);
@@ -102,6 +104,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("server-timing")).toMatch(/^db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     expect(body.items).toHaveLength(1);
     expect(body.items[0]).toMatchObject({
       market: "NAS",
