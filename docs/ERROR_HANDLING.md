@@ -14,6 +14,13 @@
 - 보호 동작: read-only preflight는 모든 30초 초과 snapshot holder에 대해 index cleanup을 차단한다. 기존 `terminate-approved-oci-snapshot-holders.mjs`는 loopback, `stockman`, PostgreSQL JDBC Driver, idle-in-transaction, snapshot 보유, 1시간 초과 세션과 명시적 PID allowlist/approval marker를 모두 요구한다. 이번 active snapshot holder는 이 좁은 조건을 충족하지 않으므로 자동 종료 대상이 아니다. 세션·인덱스를 강제로 정리하지 않는다.
 - 다음 조치: 관리자가 DB 진단으로 holder의 owner/backend/query age와 반복 여부를 확인하고 요청 경로를 상관 분석한다. 해당 scan이 과도하게 오래 걸리는 것으로 확인되면 쿼리 계획과 일봉 전체 이력 처리 비용을 별도로 최적화하고, 트랜잭션이 불필요하게 열린 경로는 범위를 줄인다. holder count 0 및 preflight 통과를 확인한 후 문서 로그 변경을 포함해 activation을 재실행하고 health SHA를 대조한다.
 - 자동 감지: Deploy OCI `Activate release` preflight는 현재 자동 차단 게이트다. CI-137의 `npm run benchmark:multi-timeframe-candle-bounds`, PGlite SQL 회귀 테스트는 합성/의미적 회귀를 감지하지만 production API p50/p95·holder duration·heap을 측정하지 않으므로 정기 운영 계측은 별도 후속 과제다.
+
+## OCI snapshot holder 재확인에서 동일 장기 active backend 관측 (2026-12-16)
+
+- 신규 근거: Deploy OCI #1993의 read-only preflight에서도 동일 backend PID가 active, `wait_event_type=IO`, `wait_event=DataFileRead`, transaction age 약 1,078초로 관측됐다. #1992의 sanitized 출력에서는 같은 backend PID가 533초였다. #1993에서 나머지 holder는 30초 미만이라 preflight 출력에 포함되지 않았다. query text 및 application_name은 제공되지 않아 정확한 요청 출처는 미확정이다.
+- 해석: backend PID의 재등장과 age 증가는 장기 트랜잭션이 계속 유지되는 근거지만, 533초 이후에도 동일 트랜잭션/요청이 진행 중인지, 매 작업 후 같은 연결의 새 트랜잭션이 시작되는지는 안전한 연결 추적으로 확정해야 한다. `DataFileRead`만으로 scan 경로를 단정하지 않는다.
+- 운영 조치: holder age가 증가하는 동안 release activation은 반복 시도하지 않는다. 관리자는 승인된 read-only DB 진단에서 `xact_start`, `query_start`, `backend_xmin`, `state`, wait event를 시간차로 대조하고 DB PID를 서비스 로그/요청 telemetry에 안전하게 귀속한다. 소유자가 확인된 작업을 정상 완료·중단하거나 장기 transaction 경계를 수정한 다음 snapshot count 0과 preflight 통과를 확인한다.
+- 재발 감지/남은 한계: 각 Deploy OCI run의 preflight는 holder count 및 transaction age를 sanitized log에 기록해 시간차 비교가 가능하다. 반면 공개 API에서 반복 진단 호출은 같은 병목을 가중할 수 있으므로 하지 않는다. 다음 코드 배포에 추가한 5초 초과 rebound slow-scan 요약(phase duration, aggregate counts, heap)은 활성화가 끝난 뒤 실제 요청이 있을 때만 경로 식별을 보조하며, 과거 세션의 원인을 소급 증명하지 않는다.
 ## 시세감지 등록 후 응답 유실 (2026-12-16)
 
 - **실패 모드**: 등록 POST가 DB 저장 후 응답 전달에 실패하면 화면은 결과를 확정할 수 없어 같은 코드를 재입력할 수 있다. 이번 사용자 신고의 직접 원인인지는 ticker/응답 정보가 없어 미확정이다.

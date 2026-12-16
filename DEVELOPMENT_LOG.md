@@ -14,12 +14,13 @@
 - 코드 구조상 평가기는 주봉·월봉의 최근 20개만 사용하고 일봉은 OBV/ADL·EMA 계산 때문에 전체 이력이 필요함을 확인했다. rebound SQL을 분리해 D 전체 행은 유지하고 W/M은 종목별 최신 20개로 제한했다. 기존 공통주 적격성 및 유효 봉 조건과 결과 정렬을 유지한다.
 - PGlite 통합 테스트에서 실제 쿼리 실행, ETF 제외, 일봉 전체 이력, W/M 최근 20개 및 최신순 경계 결과를 확인한다.
 - 합성 benchmark (2 markets × 300 instruments × D420/W260/M120)에서 결과 입력 행 480,000→276,000(42.5% 감소), grouping median 269.30→151.07ms(43.9% 감소), 최신 지표 digest 동일을 측정했다. 운영 DB/API latency 개선으로 일반화하지 않는다.
+- 후속 OCI sanitized 로그는 같은 backend PID가 #1992에서 active/DataFileRead, age 533초였고 #1993에서 active/IO/DataFileRead, age 1,078초로 다시 관측됐다. `application_name`과 query text가 없어 요청 경로는 여전히 미확정이다. 다음 반복 scan을 운영 API로 만들지 않도록 rebound scan 5초 초과 시 market·phase별 시간·종목/row 수·heap을 ticker/SQL/credential 없이 한 줄 기록하게 했다. 비정상 duration 및 5초 경계 테스트를 추가한다.
 
 ### 다음 개선
 - 배포 후 운영 DB plan/인덱스 사용률 및 동일 market/universe 기준 p50/p95·SQL row count·evaluator count·heap을 측정한다. 현재 자격증명 및 DB 접근 부재로 원인을 추측하거나 운영 값을 채워 넣지 않는다.
 
 ### 검증
-- 최신 `origin/oci`의 V209 및 두 원격 커밋을 포함한 상태에서 `npm run docs:check` 통과(479 documents, 209 migrations). `npm run deploy:verify` 통과: npm audit 0 vulnerabilities, activation recovery smoke, standalone/Chrome desktop·390px mobile smoke, Vitest 370 files passed/6 skipped (2,152 passed/26 skipped), Node test 1 passed, typecheck, docs, API/auth/KIS/cron gates, production build/runtime smoke.
+- 앞선 코드 SHA 검증: 최신 `origin/oci` V209에서 `npm run deploy:verify` 통과: npm audit 0 vulnerabilities, activation recovery smoke, standalone/Chrome desktop·390px mobile smoke, Vitest 370 files passed/6 skipped (2,152 passed/26 skipped), Node test 1 passed, typecheck, docs, API/auth/KIS/cron gates, production build/runtime smoke. 후속 observability 집중 테스트 3 files/6 tests 및 bounds benchmark가 통과했다. 전체 docs:check·deploy:verify 및 배포는 추가 계측 변경 포함해 진행한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-16-137
