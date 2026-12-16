@@ -16045,4 +16045,12 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 보안 검수: 헤더는 유한한 양수만 문구에 반영되며 비밀정보·외부 권한 경계 변경은 없다.
 
 ### 검증 및 배포
-- UI 기본값 및 재시도 안내 테스트와 전체 배포 검증 결과, 배포/운영 상태를 이 항목에 이어 기록한다.
+- `npx vitest run components/price-detection-workbench.test.tsx`: 5개 통과. US/NAS 기본값·성공 뒤 기본값 복구·제한 `Retry-After` 안내와 종목 코드 보존을 확인했다.
+- `npm run deploy:verify`: 최종 재실행 통과. 전체 테스트 2,123 passed/26 skipped, typecheck, docs/security/API/KIS/cron audits, production build, standalone/runtime/browser smoke 포함. 직전 재실행은 C: 여유 공간 0으로 Chrome 브라우저 프로필 생성에 실패했으나 재시도 시 880MB 여유 상태에서 통과했다.
+- 보안 검수: `Retry-After` 값은 유한한 양수만 화면 문구로 사용한다. rate limit 정책, 공개 API의 인증 경계 및 외부 데이터 접근은 변경하지 않았다. `git diff --check` 통과.
+- 운영 `/api/health`: 200/status=ok, responseTime 1,325ms. `/price-detection`은 기존 조사에서 200이었으며 이번 화면 문구 변경은 아직 운영 반영 전이다.
+- Deploy OCI 최신 run `49703356460` (#1979)은 `cb564a41` activation 단계 실패로 종료했다. 주 workspace의 `.env.local`을 앱의 안전한 parser로 읽어 자격증명은 출력하지 않고 인증된 진단만 수행했다. KR lock은 모두 해제됐으나 US run `492808`은 03:27 UTC에도 RUNNING이며 refresh/worker lock held였다. DB session은 `idle/ClientRead`였지만 NAS/NYS/AMS 최신일 갱신 시각과 최신일 coverage가 진전돼 실행 중임을 확인했다. lock 해제 전 배포 checklist에 따라 push/activation은 보류한다.
+- US `stockman.service` journal-only 15분 조회는 25초 외부 timeout됐다. 이는 운영 진단 경로의 응답 한계이며 개별 cache 원인을 확정하지 않는다. 운영 `/api/health`는 200/status=ok, 1.6초 응답이었다.
+- 03:31–03:39 UTC 보호 진단에서 US run `492808` 처리 진전을 확인했다. AMS 34→223/223, NAS 1,835→2,923/2,926, NYS 1,077→1,671/1,671까지 증가했다. 03:39:30 UTC `PARTIAL` 종료, 4,820종목 중 성공 4,817·실패 3, D-only duration 2,933.09초, underfilled lookup 225.6초, D/W/M 중 D만 due, Discord 요약 전송 성공을 확인했다. 이후 KR/US refresh·worker lock이 모두 해제됐다.
+- 보호된 24시간 오류 집계는 NAS D `OTHER` 3건(latest 03:14:01 UTC)만 표시해 개별 upstream 원인은 확정되지 않았다. journal-only 60분 조회도 25초 timeout됐다. 현재 coverage는 AMS 223/223, NAS 2,923/2,926(3 behind), NYS 1,671/1,671이며 health 200/status=ok다.
+- 로컬 commit `59138e11`에는 가격 등록 안내 변경만 담았다. 기존 4개 KIS queue/cache 운영 관측 커밋과 함께 총 5 commits ahead이며, 현재 origin/oci의 기준 SHA는 `cb564a41`. 사용자 공유 workspace 변경은 포함하지 않았다.
