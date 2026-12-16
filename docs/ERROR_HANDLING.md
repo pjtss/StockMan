@@ -21,6 +21,15 @@
 - 해석: backend PID의 재등장과 age 증가는 장기 트랜잭션이 계속 유지되는 근거지만, 533초 이후에도 동일 트랜잭션/요청이 진행 중인지, 매 작업 후 같은 연결의 새 트랜잭션이 시작되는지는 안전한 연결 추적으로 확정해야 한다. `DataFileRead`만으로 scan 경로를 단정하지 않는다.
 - 운영 조치: holder age가 증가하는 동안 release activation은 반복 시도하지 않는다. 관리자는 승인된 read-only DB 진단에서 `xact_start`, `query_start`, `backend_xmin`, `state`, wait event를 시간차로 대조하고 DB PID를 서비스 로그/요청 telemetry에 안전하게 귀속한다. 소유자가 확인된 작업을 정상 완료·중단하거나 장기 transaction 경계를 수정한 다음 snapshot count 0과 preflight 통과를 확인한다.
 - 재발 감지/남은 한계: 각 Deploy OCI run의 preflight는 holder count 및 transaction age를 sanitized log에 기록해 시간차 비교가 가능하다. 반면 공개 API에서 반복 진단 호출은 같은 병목을 가중할 수 있으므로 하지 않는다. 다음 코드 배포에 추가한 5초 초과 rebound slow-scan 요약(phase duration, aggregate counts, heap)은 활성화가 끝난 뒤 실제 요청이 있을 때만 경로 식별을 보조하며, 과거 세션의 원인을 소급 증명하지 않는다.
+
+## OCI activation cache-lock 진단 timeout과 일시 502 (2026-12-16)
+
+- 증상과 영향: Deploy OCI #1994는 read-only Flyway preflight에서 `invalidIndexCount: 0`을 통과했지만 `quiesce-services`에서 loopback authenticated daily-cache status GET이 15초 동안 응답하지 않아 activation이 중단됐다. 복구 health probe도 실패했다. 외부 `/api/health`와 `/health-check`는 재확인 시 HTTP 502였으며 14:20 UTC에는 `/api/health` 200/status=ok/1,692ms, `/health-check` 200으로 회복했다. 적용 SHA는 기존 코드 버전 `28ae468cbacada3f2170ed497a27cc706f9cf581`을 유지했다.
+- 근거 범위: sanitized systemd status는 `stockman.service` active/running, memory 427.8MB (peak 528.2MB), swap 515.9MB라고 보고했다. curl 응답 유실과 서비스 active 상태만으로 원인을 확정할 수 없고 swap과 502의 인과도 미확정이다. 공개 health는 recovery 직후 다시 정상으로 바뀌었다.
+- 보호 동작: 기존 activation 절차는 cache lock 진단 실패 시 service/timer 전환을 진행하지 않고 원상 복구를 시도한다. 반복 실행 중 lock 진단을 우회하거나 cache worker를 강제 종료하지 않는다.
+- 다음 조치: 관리자가 서비스 RSS/swap/CPU, localhost route와 Nginx upstream 상태, KR/US refresh·worker lock, DB snapshot transaction을 같은 시각에 대조한다. `/api/health` 정상만으로 authenticated lock route 정상이나 새 release 적용을 추정하지 않는다. 담당 workload와 원인을 찾고 현재 SHA·service health가 안정 상태임을 확인한 뒤 재배포한다.
+- 재발 감지: `Deploy OCI`의 `Activate release` 출력과 직후 `/health-check` SHA, `/api/health`를 함께 기록한다. `cache-lock` diagnostic timeout 또는 복구 probe 실패가 있으면 배포 미완료로 보고하고 운영 상태를 확인한다. CI-137의 새 slow-scan 로그가 적용된 뒤에는 phase duration/heap을 동일 구간의 DB holder 및 OS 자원과 상관 분석한다.
+- 해결/최신 상태: 후속 Deploy OCI #1995 (`10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`)에서 read-only Flyway preflight가 `invalidIndexCount: 0`, KR/US cache refresh·worker lock이 모두 clear임을 확인하고 Activate가 성공했다. `/health-check`는 새 SHA, `/api/health`는 200/status=ok/781ms를 반환했다. #1994의 일시 장애는 복구됐지만 root cause는 미확정이며 원시 snapshot/cache-lock count를 현재 상태의 증거로 재사용하지 않는다.
 ## 시세감지 등록 후 응답 유실 (2026-12-16)
 
 - **실패 모드**: 등록 POST가 DB 저장 후 응답 전달에 실패하면 화면은 결과를 확정할 수 없어 같은 코드를 재입력할 수 있다. 이번 사용자 신고의 직접 원인인지는 ticker/응답 정보가 없어 미확정이다.

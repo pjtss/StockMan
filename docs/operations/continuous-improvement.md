@@ -25,10 +25,10 @@
 - 보안 검토: SQL, auth, 종목 적격성, 시총 하한, 응답 DTO, secret logging 변경 없음.
 - 후속 개선/측정: rebound 쿼리는 지표 요구량이 최근 20개인 주봉·월봉만 종목별 최신 20개로 읽고 일봉 전체 이력은 유지하도록 바꿨다. 2 markets × 300 symbols × D420/W260/M120 합성 데이터에서 SQL 결과 입력 행이 480,000→276,000(42.5%) 줄었고 최신 20봉 기준 window/OBV/ADL digest SHA-256 `c0b15972e4ef3ba01e0f95748e56172ccc2c10be32b920d35ad80876270be4b2`가 같았다. grouping median은 269.30→151.07ms(43.9%)였으나 합성 CPU 측정이다. `npm run benchmark:multi-timeframe-candle-bounds`와 PGlite 쿼리 실행 테스트가 회귀를 감지한다.
 - 운영 진단 개선: 스캔이 5초 이상 걸리면 ticker·SQL·credential을 남기지 않고 market, 전체 phase duration, 종목/봉 행/qualified 개수, 시작·종료 heap 사용량을 단일 구조 로그로 기록한다. `lib/multi-timeframe-bb-rebound-observability.test.ts`가 경계값과 비정상 duration 필터를 확인해 다음 timeout에서 원인 phase를 구분할 근거를 남긴다.
-- 운영 후 측정: 코드 변경 전 Deploy OCI #1987 다음 `/api/scan/multi-timeframe-bb-rebound?market=US&limit=30` 공개 GET 1회는 30초 deadline에 도달했으며 30,263ms 뒤 timeout이었다. 직후 `/api/health` 200/status=ok, external 3,348ms, internal responseTimeMs 2,110ms였다.
+- 운영 후 측정: 코드 변경 전 Deploy OCI #1987 다음 `/api/scan/multi-timeframe-bb-rebound?market=US&limit=30` 공개 GET 1회는 30초 deadline에 도달했으며 30,263ms 뒤 timeout이었다. 직후 `/api/health` 200/status=ok, external 3,348ms, internal responseTimeMs 2,110ms였다. 새로운 phase/heap 관측은 `10389ca1…`에 배포됐지만 slow-scan 로그는 5초 초과 scan 이후에만 생긴다. 인위적인 운영 scan은 반복하지 않았다.
 - 해석 제한: 같은 scan의 pre-change 기록도 30초 timeout이었다. 두 값은 censored single samples라 p50/p95나 개선/회귀율을 산출할 수 없다. response는 instrument/evaluation count와 heap을 제공하지 않는다. `DATABASE_URL`, `.env.local`, localhost DB, 인증된 OCI 진단 접근이 없어 query plan/row count/per-phase timing/heap을 확인하지 못했다.
-- 남은 위험과 다음 개선: 쿼리 문법과 결과 경계는 PGlite 및 Deploy OCI PostgreSQL bounded lookup에서 확인했다. 실제 scan p50/p95·heap 추세는 미확정이다. 새 5초 slow-scan 로그로 여러 실제 요청의 단계별 소요·row count·heap을 모아 분포를 산출하고, 요청 경로의 원인을 PostgreSQL snapshot holder와 상관 분석한다.
-- 상태: grouping만 `565fe8099cf0ca38ac708db664e69c676e64606b`에 배포됨. candle bounds 코드는 검증·배포 대기이며 운영 종단 효과는 미입증.
+- 남은 위험과 다음 개선: 쿼리 문법과 결과 경계는 PGlite 및 Deploy OCI PostgreSQL bounded lookup에서 확인했다. phase/heap 계측은 적용됐으나 실제 slow scan 관측값과 p50/p95는 아직 없다. 자동 호출 또는 정상 사용에서 생기는 여러 실제 로그를 집계해 분포를 만들고, 장기 DB snapshot holder·OS memory와 시간 상관을 확인한다.
+- 상태: grouping(`565fe809…`), candle bounds(`28ae468c…`) 및 slow-scan observability(`10389ca1…`) 배포·health 확인 완료. 측정은 synthetic benchmark와 SQL 검증에서 개선됐으나 운영 latency effect는 미입증.
 
 ## CI-2026-12-16-138 — 시세감지 등록 기본 시장 및 등록 실패 조사
 
