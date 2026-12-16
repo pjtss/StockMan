@@ -15989,3 +15989,42 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - `npm run deploy:verify` 통과. 초기 검증은 개선 ID 중복과 로컬 의존성 불일치로 실패했으며 ID 정리 및 격리된 npm ci 후 통과했다. 커밋·푸시 후 OCI workflow와 운영 health를 확인한다.
+## [2026-12-16] KIS 요청 대기열 장기 정체 제한
+
+### 목표
+- KIS 요청이 슬롯 대기열에서 무기한 대기해 시세감지 등록과 일봉 캐시 worker를 붙잡는 문제를 제한한다.
+- 종목 등록 기본값 미국/NAS를 현재 배포본에서 확인한다.
+
+### 반영
+- KIS in-flight 슬롯 대기 기본값을 120초로 제한하고 만료 요청을 큐에서 제거해 늦은 실행을 막았다.
+- 대기 만료는 네트워크 오류/재시도로 분류하지 않는다. 안전 TPS와 큐 최대 크기는 유지했다.
+- 회귀 테스트에서 만료 요청 미실행과 다음 요청의 슬롯 회복을 확인한다.
+- `origin/oci`의 시세감지 UI 기본값은 이미 미국/NAS다. 변경 대상에서 제외했다.
+- 원인/영향/재발 탐지를 `docs/ERROR_HANDLING.md`, 성능 과제를 `docs/operations/continuous-improvement.md`에 기록했다.
+- 보안 검수: 변경은 서버 내부 요청 대기 제어이며 외부 권한·요청 입력·비밀값 노출 경계는 바꾸지 않는다. 실제 URL/토큰을 로그에 추가하지 않았다.
+
+### 검증
+- `npx vitest run lib/kis-request-throttle.test.ts lib/kis-request-framework.test.ts`: 19 tests passed.
+- `npm run deploy:verify`: upstream 동기화 뒤 전체 테스트 2,122 passed/26 skipped, typecheck, docs/security audits, production build, standalone/browser smoke 통과. 첫 재검증은 upstream에 추가된 다른 과제와 ID가 중복된 것을 찾아 실패했고, 이 항목을 CI-2026-12-16-112로 바꾼 뒤 통과했다.
+- 운영 `https://stockman.r-e.kr/api/health` 200/status=ok와 `/price-detection` 200 확인. 인증된 cache status에서 US lock은 해제됐으나 KR 일봉 실행 `492783`이 RUNNING이고 refresh/worker lock을 보유한 것을 재확인했다.
+- OCI Deploy run `49676978145`는 activation의 KR/US drain timeout으로 실패했다. US 실행 `492627`은 PARTIAL 종료 및 lock release가 확인됐으나, KR은 현재 별도 실행이 진행 중이라 배포 준비 조건을 충족하지 않았다.
+- 02:41 UTC 인증 basic status에서도 KR 실행 `492783`은 556초 경과, RUNNING, refresh/worker held였다. PostgreSQL activity와 journal을 결합한 진단은 40초 timeout, 직후 basic read는 200이지만 execution health projection이 null이었다. 운영 진단 지연과 progress 미제공을 `docs/operations/daily-candle-cache-refresh-diagnosis.md`에 추가했다.
+- Runbook에는 실제 상태 재확인 시각, coverage, 세션의 `idle/ClientRead` 관찰과 해석 한계를 기록했다. US의 누적 fetch/write 수치는 병렬 작업 합이므로 wall time이 아니다. D/W/M 순차 lane은 추가 측정이 필요한 성능 가설로 표시했다.
+- 02:47 UTC에도 US lock은 해제 상태, KR 실행 `492783`은 RUNNING/refresh·worker lock held였다. KOSDAQ 최신 fetchedAt은 이전보다 갱신되어 실행이 진행 중일 가능성이 확인됐지만, 배포 lock-free 조건은 충족하지 않는다.
+- 02:52 UTC KR run `492783`은 `SUCCESS`로 종료(18분 20초), `processedCount=2,313`, 실패 0, KOSPI/KOSDAQ 최신일 coverage 완료, lock 해제를 확인했다. 이어 US `POST_CLOSE_CATCHUP` run `492808`이 시작돼 02:53 UTC까지 RUNNING/refresh·worker lock held였다. Deploy OCI run `49703356460`도 별도 upstream commit으로 Activate release 진행 중임을 확인했다.
+
+### 다음 개선
+- 인증된 운영 KR/US cache status를 반복 조회해 실행 `492808` 종료와 모든 refresh/worker 잠금 해제를 확인한다.
+- upstream Deploy OCI run `49703356460`의 terminal 상태 및 운영 health/SHA를 확인한 뒤, 별도 branch 변경의 다음 push 시점을 판단한다.
+- 진단 endpoint 응답 지연과 `executionHealth=null` 원인을 별도 route/DB load 분석으로 좁힌다.
+- `docs/operations/daily-candle-cache-refresh-diagnosis.md`의 진행 지표·D/W/M 실행 순서 측정 과제를 구현 근거와 함께 검토한다.
+- 조건이 충족되면 변경분만 커밋·푸시·배포하고 health 및 적용 SHA를 확인한다.
+- queue timeout 및 cache worker 시간 관측으로 120초 기본값의 적정성을 재평가한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-112
+- 성과 판정: PARTIAL
+- 근거: 로컬 검증과 큐 만료 방지는 완료했으나 운영 잠금·health가 확인되지 않아 사용자 영향 해소와 적용은 미검증이다.
+
+### 커밋·푸시·배포
+- 차단: KR은 해제됐으나 US 실행 `492808`이 refresh/worker lock을 보유 중이고 upstream Deploy OCI #1979가 Activate release 중이다. 로컬 검증 완료 커밋 `b3574b1e`은 생성했다. US 실행 `492808`과 upstream Deploy OCI #1979가 진행 중이므로 checklist 기준 push/activation은 보류한다.

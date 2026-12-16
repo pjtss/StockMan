@@ -34,6 +34,7 @@ type ThrottleOptions = {
   baseIntervalMs: number;
   maxInFlight?: number;
   maxQueuedRequests?: number;
+  maxQueueWaitMs?: number;
   retryDelaysMs?: number[];
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -51,6 +52,7 @@ export function createKisRequestThrottle(options: ThrottleOptions) {
   const retryDelays = options.retryDelaysMs ?? RETRY_DELAYS_MS;
   const maxInFlight = Math.max(1, Math.floor(options.maxInFlight ?? MAX_IN_FLIGHT));
   const maxQueuedRequests = Math.max(0, Math.floor(options.maxQueuedRequests ?? MAX_QUEUED_REQUESTS));
+  const maxQueueWaitMs = Math.max(1, options.maxQueueWaitMs ?? 120_000);
   const baseIntervalMs = Math.max(MIN_SAFE_INTERVAL_MS, options.baseIntervalMs);
   const adaptiveIntervalCeilingMs = Math.max(baseIntervalMs, MAX_ADAPTIVE_INTERVAL_MS);
   let adaptiveIntervalMs = baseIntervalMs;
@@ -60,7 +62,8 @@ export function createKisRequestThrottle(options: ThrottleOptions) {
   let recentStarts: number[] = [];
   let pauseUntil = 0;
   let inFlight = 0;
-  const inFlightWaiters: Array<() => void> = [];
+  type InFlightWaiter = { active: boolean; timer: ReturnType<typeof setTimeout>; resolve: () => void };
+  const inFlightWaiters: InFlightWaiter[] = [];
 
   function applySharedBackoff(backoffMs: number) {
     pauseUntil = Math.max(pauseUntil, now() + backoffMs);
@@ -73,14 +76,34 @@ export function createKisRequestThrottle(options: ThrottleOptions) {
       inFlight += 1;
     } else {
       if (inFlightWaiters.length >= maxQueuedRequests) throw new Error("KIS_REQUEST_QUEUE_FULL");
-      await new Promise<void>((resolve) => inFlightWaiters.push(resolve));
+      await new Promise<void>((resolve, reject) => {
+        const waiter: InFlightWaiter = {
+          active: true,
+          timer: setTimeout(() => {
+            waiter.active = false;
+            const index = inFlightWaiters.indexOf(waiter);
+            if (index >= 0) inFlightWaiters.splice(index, 1);
+            reject(new Error("KIS_REQUEST_QUEUE_TIMEOUT"));
+          }, maxQueueWaitMs),
+          resolve: () => {
+            if (!waiter.active) return;
+            waiter.active = false;
+            clearTimeout(waiter.timer);
+            resolve();
+          },
+        };
+        inFlightWaiters.push(waiter);
+      });
     }
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      const next = inFlightWaiters.shift();
-      if (next) next();
+      let next: InFlightWaiter | undefined;
+      while ((next = inFlightWaiters.shift())) {
+        if (next.active) break;
+      }
+      if (next?.active) next.resolve();
       else inFlight -= 1;
     };
   }

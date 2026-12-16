@@ -47,8 +47,8 @@ export async function kisRequest<T = any>(options: KisRequestOptions): Promise<K
     }, (attempt) => { attemptCount = attempt; context.attempt = attempt; });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const queueRejected = message === "KIS_REQUEST_QUEUE_FULL";
-    const failure = queueRejected ? "LOCAL_QUEUE_REJECTED" : attemptCount > 0 ? "NETWORK" : "LOCAL_THROTTLE";
+    const queueRejected = message === "KIS_REQUEST_QUEUE_FULL" || message === "KIS_REQUEST_QUEUE_TIMEOUT";
+    const failure = queueRejected ? (message === "KIS_REQUEST_QUEUE_TIMEOUT" ? "LOCAL_QUEUE_TIMEOUT" : "LOCAL_QUEUE_REJECTED") : attemptCount > 0 ? "NETWORK" : "LOCAL_THROTTLE";
     const retryable = failure === "NETWORK";
     const event = failure === "NETWORK" ? "kis_api_retries_exhausted" : "kis_api_request_not_sent";
     await recordDebugKisCall({ context, endpoint: url.pathname, trId: options.trId, failure, attemptCount, durationMs: Date.now() - startedAt, retryable });

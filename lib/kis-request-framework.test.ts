@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/kis-authorization", () => ({ buildKisAuthorization: (token: string) => `Bearer ${token}` }));
 vi.mock("@/lib/kis-request-throttle", () => ({
   classifyKisFailure: () => null,
-  withKisRequestThrottle: (run: () => Promise<unknown>) => run(),
+  withKisRequestThrottle: vi.fn((run: () => Promise<unknown>) => run()),
 }));
 vi.mock("@/lib/debug-context", () => ({ createDebugContext: () => ({ requestId: "test-request", market: "US" }) }));
 vi.mock("@/lib/debug-logger", () => ({ writeDebugLog: mocks.writeDebugLog }));
@@ -33,5 +33,18 @@ describe("KIS request framework safe diagnostics", () => {
     expect(output).not.toContain("db-password");
     expect(output).not.toContain("secret-token");
     expect(output).toContain("INTEGRATION_ERROR");
+  });
+
+  it("records an expired local queue wait as not sent rather than a network failure", async () => {
+    const queueTimeout = Object.assign(new Error("KIS_REQUEST_QUEUE_TIMEOUT"), { code: "KIS_REQUEST_QUEUE_TIMEOUT" });
+    const throttle = await import("@/lib/kis-request-throttle");
+    vi.mocked(throttle.withKisRequestThrottle).mockRejectedValueOnce(queueTimeout);
+    vi.stubGlobal("fetch", vi.fn());
+
+    await expect(kisRequest({ url: "https://openapi.example.test/quote", token: "kis-token", trId: "TR123" })).rejects.toThrow("KIS_REQUEST_QUEUE_TIMEOUT");
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mocks.recordDebugKisCall).toHaveBeenCalledWith(expect.objectContaining({ failure: "LOCAL_QUEUE_TIMEOUT", attemptCount: 0, retryable: false }));
+    expect(mocks.writeDebugLog).toHaveBeenCalledWith("WARN", "kis_api_request_not_sent", expect.anything(), expect.objectContaining({ failure: "LOCAL_QUEUE_TIMEOUT", attempts: 0, retryable: false }));
   });
 });
