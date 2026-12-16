@@ -13,7 +13,8 @@
 - 보호 동작과 영향: `scripts/oci-flyway-v168-preflight.mjs`가 오래된 snapshot이 있는 동안 인덱스 정리를 거부했고 `stockman-activate`는 `read-only-flyway-preflight`에서 중단했다. 세션을 임의 취소하거나 인덱스/migration을 강제 실행하지 않았다.
 - 재발 자동 감지: Deploy OCI의 `Activate release` 결과와 sanitized preflight의 holder count, state, wait event, transaction age를 확인한다. holder가 하나라도 남거나 조회가 실패하면 activation을 차단한다.
 - 복구 절차: workload를 강제 종료하지 않고 인증된 read-only status/DB 진단으로 holder가 자연 종료됐는지 확인한다. count 0을 확인한 뒤에만 새 activation run을 실행하고 Flyway version, `/api/health`, `/health-check` SHA를 검증한다. status/health 응답만으로 배포 SHA를 추정하지 않는다.
-- 남은 위험: 2026-12-16 04:21 UTC 공개 `/api/health`는 HTTP 200/status=ok였으나 내부 responseTimeMs 6,300ms였고 `/health-check` GET은 20초 timeout됐다. 보호 상세 health 및 DB holder의 현재 상태는 별도 인증 read-only 관측 전까지 미확인이다.
+- 남은 위험 및 최신 확인: 04:21 UTC에는 `/api/health` 내부 responseTimeMs 6,300ms, `/health-check` 20초 timeout이었다. 04:27 UTC 재조회에서는 `/api/health` 200/status=ok/3,504ms, `/health-check` 200/5,195ms였고 asset SHA는 이전 운영 버전 `dd052aff267df97670c8225d401f0b308f55afc4`였다. 보호 status GET은 자격증명 없이 401이었다. 로컬 `.env.local`, OCI/CRON 환경변수, SSH 개인키 및 로컬 PostgreSQL endpoint도 없어 snapshot holder count는 현재 미확인이다.
+- 해석 기준: PostgreSQL 공식 [`pg_stat_activity` 문서](https://www.postgresql.org/docs/17/monitoring-stats.html)는 backend state, `wait_event`, `backend_type`, `backend_xmin`을 서로 다른 관측값으로 정의한다. `active`/`DataFileRead`만으로 호출한 애플리케이션 경로를 단정하지 않으며, 원인을 가를 추가 정보는 인증된 read-only 진단에서만 수집한다.
 
 ## 운영 semver 의존성 취약점 (2026-12-16)
 

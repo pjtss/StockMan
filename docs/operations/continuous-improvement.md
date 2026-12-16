@@ -20,7 +20,8 @@
 - 재발 자동 감지 방법: Deploy OCI activation의 read-only preflight 결과와 exit stage를 확인한다. holder count가 0이 아니거나 진단 실패면 release activation을 진행하지 않는다.
 - 후속 조치: 보호된 read-only 진단으로 holder 자연 해제를 확인하고 0건일 때 새 run으로 재시도한다. 활성 SHA·Flyway·health를 확인하기 전 성능 개선 배포 완료로 판정하지 않는다.
 - 상태: BLOCKED
-- 남은 위험: 04:21 UTC 공개 `/api/health`는 200/status=ok, 내부 responseTimeMs 6,300ms였으나 `/health-check`는 20초 timeout됐다. 보호된 현재 snapshot count와 배포 SHA는 미확인이다. 원인 확인 전 session 종료 및 추가 activation은 보류한다.
+- 04:27 UTC 재확인: `/api/health` HTTP 200/status=ok/3,504ms, `/health-check` HTTP 200/5,195ms이며 정적 asset SHA는 이전 운영 버전 `dd052aff267df97670c8225d401f0b308f55afc4`다. 보호 daily-cache status GET은 HTTP 401, `.env.local`과 OCI/CRON environment credentials, SSH private key 및 local PostgreSQL endpoint가 없어서 snapshot count를 확인할 수 없다.
+- 남은 위험: activation run #1981 preflight의 holder 관측 이후 현재 holder count가 미확인이고 candidate SHA는 미적용이다. 보호 read-only status 경로가 회복되고 모든 lock 및 snapshot holder 해제를 확인하기 전에는 추가 activation을 시도하지 않는다.
 
 ## CI-2026-12-16-132 — KIS 요청 대기열 만료
 
