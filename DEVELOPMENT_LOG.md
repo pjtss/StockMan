@@ -1,3 +1,31 @@
+## [2026-12-16] 시장 시간 공통 모듈 적용 범위 보완
+
+### 목표
+- DST 처리가 필요한 시장 시간 계산에서 공통 `market-time` 모듈을 사용하도록 남은 직접 변환 경로를 연결한다.
+
+### 반영
+- `accumulation-session`의 KST/미국 현지 날짜·시각 변환을 공통 `getZonedDateParts`로 통합했다. 뉴욕 시간은 IANA `America/New_York` 규칙으로 DST를 반영한다.
+- `us-market-date`의 미국 거래일/요일 계산도 같은 helper를 사용한다. 주말 금요일 기준일 처리와 API 동작은 유지한다.
+- 스캐너 기본 창의 DST 보정과 사용자 지정 KST 창 유지, 장중 worker 날짜 처리는 기존 공용 모듈 경로를 유지한다.
+- 보안 검토: 시간대 변환만 변경했으며 인증, 입력 경계, 데이터 접근, 비밀정보에 영향이 없다.
+
+### 검증
+- `npx vitest run lib/market-time.test.ts lib/scanner-hours.test.ts lib/us-market-date.test.ts`: 3개 파일 10개 테스트 통과.
+- `npm run deploy:verify`: 최신 OCI 원격 기준의 격리 작업트리에서 성공. dependency audit 0건, activation preflight, 문서/API/security/cron 검사, production build, standalone HTTP와 Chrome 데스크톱·모바일 smoke, Vitest 367개 통과/6개 건너뜀(2,142 passed/26 skipped), Node 테스트 1개, typecheck를 확인했다.
+- 첫 격리 빌드는 기존 작업트리의 공유 `node_modules`에 OCI lockfile의 `pg-cursor`가 없어 실패했다. 임시 junction을 제거하고 격리 작업트리에서 `npm ci --no-audit --no-fund` 실행 후 전체 검증을 재통과했다.
+- 별도 소스 실행 경로를 위한 재발 감지: DST 계절 경계·미국 거래일 테스트 및 전체 `npm run deploy:verify`.
+
+### 다음 개선
+- 운영 반영 후 미국 스캐너 tick과 KIS 기준 거래일을 DST 전후 경계에서 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-136
+- 성과 판정: PARTIAL
+- 근거: 구현과 전체 로컬 배포 검증은 통과했으나 운영 배포·health 확인 전이다.
+
+### 커밋·푸시·배포
+- 미완료: 검증된 코드 커밋을 만들었다. 토픽 브랜치 push·PR 생성, OCI 적용과 운영 health 확인이 남아 있다.
+
 ## [2026-12-16] 정량 개선 묶음과 최신 OCI 변경 통합
 
 ### 목표 및 범위
