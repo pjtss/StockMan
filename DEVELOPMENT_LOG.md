@@ -30,10 +30,10 @@
 - 운영 계측을 사용할 수 있게 되면 DB plan 및 API p50/p95를 같은 market/universe 조건으로 비교한다.
 
 ### 커밋·푸시·배포
-- 상태: 진행 중
-- 커밋·푸시: 미실행
-- 배포: 미실행
-- 운영 적용 SHA: 미확인
+- 커밋·푸시: `28ae468cbacada3f2170ed497a27cc706f9cf581` (`oci`) push 성공. 상세 한글 커밋 본문에 변경 범위, 회귀 검증 및 benchmark 결과를 기록했다.
+- Deploy OCI #1991 / run `49809357777`: 성공. PostgreSQL bounded candle lookup, 전체 배포 검증, 패키징·업로드·Activate release, disclosure/accumulation query-plan 진단이 성공했다. journal latency 진단은 skipped.
+- 운영 확인: `/health-check` HTTP 200 및 적용 SHA `28ae468cbacada3f2170ed497a27cc706f9cf581`; `/api/health` HTTP 200/status=ok, `responseTimeMs=617`, checkedAt `2026-12-16T13:43:54.824Z`.
+- 상태: 코드 변경은 배포·health 확인 완료. 운영 scan p50/p95 및 journal 지연은 여전히 미계측이므로 개선 성과는 PARTIAL이다.
 
 ## [2026-12-16] 시세감지 등록 응답 유실 후 저장 상태 재확인
 
