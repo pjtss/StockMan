@@ -268,12 +268,26 @@ describe("Discord delivery retry worker", () => {
 
   it("does not immediately requeue when Discord accepted but outcome persistence fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
-    mocks.persistOutcome.mockRejectedValueOnce(new Error("database unavailable"));
+    mocks.persistOutcome.mockRejectedValueOnce(Object.assign(new Error("private database detail"), { code: "40001" }));
 
     const result = await retryDiscordDeliveries();
 
-    expect(result).toMatchObject({ sent: 0, persistenceFailed: 1 });
+    expect(result).toMatchObject({ sent: 0, persistenceFailed: 1, persistenceErrorClasses: { postgres_40001: 1 } });
+    expect(JSON.stringify(result)).not.toContain("private database detail");
     expect(mocks.persistOutcome).toHaveBeenCalledOnce();
+  });
+
+  it("classifies a lost queue claim without exposing its error message", async () => {
+    mocks.claim.mockResolvedValueOnce({ deliveries: [{
+      id: 9, externalId: "PRICE_DETECTION:9", channelKey: "PRICE_DETECTION", payload: { content: "test" }, attempts: 0, updatedAt: claimedAt,
+    }], staleRecovered: 0, uncertain: 0 });
+    mocks.loadWebhook.mockResolvedValueOnce("https://discord.com/api/webhooks/123456789012345678/validtoken");
+    mocks.persistOutcome.mockRejectedValueOnce(new Error("discord_delivery_claim_lost_before_outcome_persist"));
+
+    const result = await retryDiscordDeliveries();
+
+    expect(mocks.persistOutcome).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { claim_lost: 1 } });
   });
 
   it("reports stale SENDING deliveries as uncertain without automatically retrying", async () => {

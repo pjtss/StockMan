@@ -33,6 +33,12 @@ function safeRunSummary(value: unknown) {
       const item = (delivery as Record<string, unknown>)[key];
       if (typeof item === "number" && Number.isSafeInteger(item) && item >= 0) output[`delivery.${key}`] = item;
     }
+    const classes = (delivery as Record<string, unknown>).persistenceErrorClasses;
+    if (classes && typeof classes === "object" && !Array.isArray(classes)) {
+      for (const [key, item] of Object.entries(classes)) {
+        if ((key === "claim_lost" || key === "database_error" || /^postgres_[0-9A-Z]{5}$/.test(key)) && typeof item === "number" && Number.isSafeInteger(item) && item >= 0) output[`delivery.persistence.${key}`] = item;
+      }
+    }
   }
   if (source.skipped === true) output.skipped = true;
   if (typeof source.reason === "string" && /^[a-z0-9_]{1,64}$/i.test(source.reason)) output.reason = source.reason;

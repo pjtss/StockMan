@@ -1,28 +1,27 @@
-## [2026-12-17] 가격 감지 Discord 큐 실패 진단 경로 추가
+## [2026-12-17] 가격 감지 Discord 큐 실패 원인 관측 보강
 
 ### 목표
-- 운영 가격 감지 스캔에서 발견된 Discord 큐 전송 실패 10건의 상태와 오류 분류를 민감 정보 없이 확인한다.
+- 운영에서 반복되는 가격 감지 Discord 큐 상태 저장 실패를 비밀정보 노출 없이 분류해 원인을 확정한다.
 
 ### 반영
-- cron-secret 보호 /api/debug/price-detection-status GET을 추가했다. 큐 집계, 최근 오류 class, 스캔 요약만 반환하며 payload, ticker, external ID, 원시 오류, webhook URL은 제외한다.
-- 설계 문서, API route inventory, 지속 개선 문서와 생성 매뉴얼을 갱신했다.
+- 재전송 worker가 DB 상태 저장 예외를 PostgreSQL SQLSTATE, claim 충돌, 일반 DB 오류로 집계하도록 수정했다. 예외 메시지와 webhook은 결과에 포함하지 않는다.
+- 보호 진단 API는 이 집계에서 허용된 분류와 정수 건수만 반환하고 알려지지 않은 분류는 버린다. API route inventory를 다시 생성했다.
 
 ### 검증
-- 운영 스캔: rules 17, unique quotes 16, quote failures 0, matched 0, 기존 delivery failures와 상태 저장 실패 10건.
-- npx vitest run app/api/debug/price-detection-status/route.test.ts: 3 tests passed.
-- npm run deploy:verify: 통과. 테스트 2,156 passed/26 skipped, 빌드, typecheck, API/auth/KIS/cron 감사 및 runtime smoke 통과.
+- `npx vitest run lib/discord-delivery-retry.test.ts app/api/debug/price-detection-status/route.test.ts`: 15 tests passed. SQLSTATE 분류, claim 충돌, 민감 오류 문자열 비노출을 확인했다.
+- `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, 문서/API/auth/KIS/cron 감사, production build, standalone 및 Chrome desktop/mobile smoke, 372 test files passed/6 skipped (2,157 tests passed/26 skipped), Node test 1 passed, typecheck.
 
 ### 보안 및 재발 감지
-- CRON_SECRET 인증 뒤 SELECT-only 조회한다. 테스트는 비인증 차단, 민감 데이터 비노출, DB 장애 fail-closed를 검증한다.
-- 남은 위험: 운영 큐 실패 원인은 아직 미확정이다. SENDING 상태는 중복 전송하지 않는다.
+- SQLSTATE 5자리 코드만 노출하고 원문 메시지, payload, ticker, webhook URL은 반환하지 않는다. 보호 API 인증과 SELECT-only 조회를 유지한다.
+- 남은 위험: 새 분류 코드는 아직 운영에 배포되지 않아 실제 큐 오류 분류가 없다. 종목 등록 실패의 직접 원인도 별도 확인이 필요하다.
 
 ### 다음 개선
-- 운영 배포 후 보호 진단 GET으로 큐 상태와 오류 class를 확인해 실패 원인을 확정한다.
+- 다음 실행에서 운영 진단 GET의 delivery.persistence 분류를 확인하고 해당 SQLSTATE 또는 claim 충돌을 재현 가능한 통합 조건과 대조한다. 종목 등록 UI/API 오류도 실제 응답과 서버 로그를 분리 수집해 직접 원인을 확정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-142
 - 성과 판정: PARTIAL
-- 근거: 민감 정보 없는 진단 경로는 검증했으나 운영 큐 실패 원인은 진단 후 확인한다.
+- 근거: 전체 검증은 통과했으나 운영 원인 확인은 배포 후 진단을 기다려야 한다.
 
 ### 커밋·푸시·배포
 - 상태: 미실행.

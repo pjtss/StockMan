@@ -30,7 +30,7 @@ describe("GET /api/debug/price-detection-status", () => {
       ] })
       .mockResolvedValueOnce({ rows: [{ status: "PARTIAL", started_at: new Date("2026-12-17T00:58:00Z"), finished_at: new Date("2026-12-17T00:59:00Z"), duration_ms: 60_000, summary: {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
-        delivery: { claimed: 2, sent: 0, failed: 2, persistenceFailed: 2, webhookUrl: "https://secret.test" },
+        delivery: { claimed: 2, sent: 0, failed: 2, persistenceFailed: 2, persistenceErrorClasses: { postgres_40001: 2, private_detail: 99 }, webhookUrl: "https://secret.test" },
         privatePayload: "must not be returned",
       } }] });
 
@@ -49,12 +49,14 @@ describe("GET /api/debug/price-detection-status", () => {
       recentScans: [{ status: "PARTIAL", durationMs: 60_000, summary: {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
         "delivery.claimed": 2, "delivery.sent": 0, "delivery.failed": 2, "delivery.persistenceFailed": 2,
+        "delivery.persistence.postgres_40001": 2,
       } }],
     });
     const output = JSON.stringify(body);
     expect(output).not.toContain("webhook_url_secret");
     expect(output).not.toContain("secret.test");
     expect(output).not.toContain("must not be returned");
+    expect(output).not.toContain("private_detail");
     expect(output).not.toContain("externalId");
   });
 

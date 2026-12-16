@@ -23,10 +23,25 @@ async function webhookFor(channelKey: string) {
   return isOfficialPriceDetectionDiscordWebhook(webhook) ? webhook : "";
 }
 
+function persistenceErrorClass(error: unknown): string {
+  if (error instanceof Error && /claim_lost_before_(?:send|outcome_persist|supersede)/.test(error.message)) return "claim_lost";
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return `postgres_${code}`;
+  }
+  return "database_error";
+}
+
+function countPersistenceFailure(results: { persistenceFailed: number; persistenceErrorClasses: Record<string, number> }, error: unknown) {
+  results.persistenceFailed++;
+  const errorClass = persistenceErrorClass(error);
+  results.persistenceErrorClasses[errorClass] = (results.persistenceErrorClasses[errorClass] ?? 0) + 1;
+}
+
 export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
   const claim = await claimDueDiscordDeliveries(limit, channelKey);
   const deliveries = claim.deliveries;
-  const results = { claimed: deliveries.length, staleRecovered: claim.staleRecovered, uncertain: claim.uncertain, superseded: 0, sent: 0, failed: 0, permanentFailed: 0, persistenceFailed: 0, recovered: 0, repeatedFailure: 0, attempts: 0 };
+  const results = { claimed: deliveries.length, staleRecovered: claim.staleRecovered, uncertain: claim.uncertain, superseded: 0, sent: 0, failed: 0, permanentFailed: 0, persistenceFailed: 0, persistenceErrorClasses: {} as Record<string, number>, recovered: 0, repeatedFailure: 0, attempts: 0 };
   for (const delivery of deliveries) {
     const articleId = delivery.channelKey === "MARKET_RSS" ? parseMarketRssDeliveryArticleId(delivery.externalId) : null;
     const payload = delivery.payload as Record<string, unknown>;
@@ -42,9 +57,9 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
         let currentSnapshot;
         try {
           currentSnapshot = await getMarketRssDeliveryArticleSnapshot(articleId);
-        } catch {
+        } catch (error) {
           // Do not send an RSS retry when its current translation snapshot cannot be verified.
-          results.persistenceFailed++;
+          countPersistenceFailure(results, error);
           continue;
         }
         if (isMarketRssNotificationSnapshot(storedSnapshot) && !isMarketRssDiscordSourceAllowed(currentSnapshot?.source)) {
@@ -58,8 +73,8 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
           try {
             await markDiscordDeliverySuperseded({ id: delivery.id, articleId, claimedAt: delivery.updatedAt });
             results.superseded++;
-          } catch {
-            results.persistenceFailed++;
+          } catch (error) {
+            countPersistenceFailure(results, error);
           }
           continue;
         }
@@ -90,8 +105,8 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
       const retryable = isRetryableDiscordError(sendError);
       try {
         await persistDiscordDeliveryOutcome({ id: delivery.id, articleId, status: retryable ? "PENDING" : "FAILED", attempts: delivery.attempts + 1, claimedAt: expectedUpdatedAt, expectedStatus, error: message });
-      } catch {
-        results.persistenceFailed++;
+      } catch (error) {
+        countPersistenceFailure(results, error);
         continue;
       }
       if (retryable) {
@@ -107,10 +122,10 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
       results.sent += 1;
       results.attempts += delivery.attempts + 1;
       if (delivery.attempts > 0) results.recovered += 1;
-    } catch {
+    } catch (error) {
       // Discord accepted the message; leave SENDING for uncertainty quarantine
       // rather than automatically resending a possible duplicate.
-      results.persistenceFailed++;
+      countPersistenceFailure(results, error);
     }
   }
   if (deliveries.length > 0 || results.uncertain > 0) {

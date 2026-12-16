@@ -3,11 +3,12 @@
 ## CI-2026-12-17-142 — 가격 감지 Discord 큐 실패 상태 진단
 
 - 발견일: 2026-12-17
-- 영역: `/api/cron/price-detection`, `discord_delivery_queue`, protected GET `/api/debug/price-detection-status`
-- 문제/영향: 운영 scan에서 17 rules/16 unique quotes, quote failure 0, match 0이었으나 기존 delivery 10건 전송 및 결과 저장 실패. 원인은 미확정이다.
-- 변경: CRON_SECRET 보호 진단은 bounded queue 집계와 최근 오류 class만 제공하며 민감 payload, ticker, 원시 오류, webhook URL은 제외한다.
-- 보안/재발 감지: 인증 선행, read-only SELECT, 민감 필드 비노출 테스트 3개. `npm run deploy:verify` 통과.
-- 남은 위험/후속: 운영 배포 뒤 큐 상태와 원인을 확인한다. SENDING은 재전송하지 않는다.
+- 영역: /api/cron/price-detection, discord_delivery_queue, protected GET /api/debug/price-detection-status
+- 문제/영향: 운영 scan에서 17 rules/16 unique quotes, quote failure 0, match 0이었으나 기존 delivery 전송과 결과 저장 실패가 확인됐다. 원인은 아직 미확정이다.
+- 변경: CRON_SECRET 보호 진단은 bounded queue 집계와 최근 오류 class만 제공한다. worker는 상태 저장 오류를 SQLSTATE, claim 충돌, 일반 DB 오류로 집계한다.
+- 보안/재발 감지: 인증 선행, read-only SELECT. SQLSTATE 분류·claim 충돌·민감 오류 문자열 비노출 회귀 테스트 15개 통과.
+- 남은 위험/후속: 전체 검증은 통과했으나 새 분류 코드는 운영 배포 전이며 실제 큐 오류와 종목 등록 실패 원인은 미확정이다. 배포 후 진단 조회로 확인한다. SENDING은 재전송하지 않는다.
+- 근거: 전체 deploy:verify 및 회귀 테스트는 통과했으나 운영 원인 확정은 배포 후 진단을 기다려야 한다.
 - 상태: PARTIAL.
 
 ## CI-2026-12-17-003 — 중복 bulk 요청의 candle 순서 안정화
