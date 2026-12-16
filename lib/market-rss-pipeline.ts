@@ -15,6 +15,7 @@ import { dedupeMarketRssItems } from "./market-rss-dedupe";
 import { buildMarketRssTranslationCandidateCondition, buildMarketRssTranslationRetryCondition, getMarketRssTranslationRetryCriteria, makeMarketRssTranslationFailureFallback } from "./market-rss-translation-retry";
 import { buildMarketRssTranslationPersistence } from "./market-rss-translation-persistence";
 import { buildMarketRssDiscordNotificationPayload } from "./market-rss-notification-message";
+import { sendDiscordMessage } from "./discord-message";
 import { deliverMarketRssDiscordNotification } from "./market-rss-notification-delivery";
 import { toTextWebhookPayload } from "./discord-text";
 import { createMarketRssTranslationClient } from "./market-rss-translation-client";
@@ -268,7 +269,7 @@ export async function translatePendingMarketRssArticles(limit = 10) {
         const sent = await sendClaimedTranslationUsageAlert(
           () => claimTranslationLimitAlert(month, provider),
           async () => {
-            const response = await fetch(withDiscordWaitParameter(webhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: `⚠️ ${providerLabel} 번역 중지\n사유: ${month} 앱 내부 월간 입력문자 상한(${providerLimit.toLocaleString()}자) 도달\n대상: StockTitan RSS`, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) }).catch(() => null);
+            const response = await sendDiscordMessage("MARKET_RSS_TRANSLATION_LIMIT", withDiscordWaitParameter(webhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: `⚠️ ${providerLabel} 번역 중지\n사유: ${month} 앱 내부 월간 입력문자 상한(${providerLimit.toLocaleString()}자) 도달\n대상: StockTitan RSS`, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) }).catch(() => null);
             return Boolean(response?.ok);
           },
           () => releaseTranslationLimitAlert(month, provider),
@@ -288,7 +289,7 @@ export async function translatePendingMarketRssArticles(limit = 10) {
           () => claimTranslationThresholdAlert(threshold, month, provider),
           async () => {
             const providerLabel = provider === AZURE_TRANSLATION_PROVIDER ? "Azure Translator F0" : "Google Cloud Translation";
-            const response = await fetch(withDiscordWaitParameter(thresholdWebhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: `ℹ️ ${providerLabel} 누적 사용량 알림\n기준 월: ${month} · 누적 번역량 ${threshold.toLocaleString()}자 이상\n대상: StockTitan RSS`, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) }).catch(() => null);
+            const response = await sendDiscordMessage("MARKET_RSS_TRANSLATION_USAGE", withDiscordWaitParameter(thresholdWebhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: `ℹ️ ${providerLabel} 누적 사용량 알림\n기준 월: ${month} · 누적 번역량 ${threshold.toLocaleString()}자 이상\n대상: StockTitan RSS`, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) }).catch(() => null);
             return Boolean(response?.ok);
           },
           () => releaseTranslationThresholdAlert(threshold, month, provider),
@@ -359,7 +360,7 @@ export async function notifyPendingMarketRssArticles(limit = 10) {
       },
       send: async (payload) => {
         for (let attempt = 0; attempt < 4; attempt++) {
-          const response = await fetch(withDiscordWaitParameter(webhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toTextWebhookPayload(payload)), signal: AbortSignal.timeout(8_000) });
+          const response = await sendDiscordMessage("MARKET_RSS", withDiscordWaitParameter(webhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toTextWebhookPayload(payload)), signal: AbortSignal.timeout(8_000) });
           if (response.ok) return;
           const error = await createDiscordHttpError(response);
           if (response.status !== 429 || attempt === 3 || error.retryAfterSeconds === undefined) throw error;

@@ -1,5 +1,6 @@
 import { loadFeatureDiscordWebhook } from "@/lib/discord-config";
 import { toTextWebhookPayload } from "@/lib/discord-text";
+import { sendDiscordMessage } from "@/lib/discord-message";
 
 export async function sendUsDailyTrendToDiscord(items: Array<Record<string, unknown>>) {
   const webhook = await loadFeatureDiscordWebhook("us-daily-indicators", ["US_DAILY_INDICATORS_DISCORD_WEBHOOK_URL"]);
@@ -18,6 +19,6 @@ export async function sendUsDailyTrendToDiscord(items: Array<Record<string, unkn
   }
   const omitted = qualified.length - lines.length;
   const content = [...header, ...lines, ...(omitted > 0 ? [`외 ${omitted}개 종목은 길이 제한으로 생략`] : [])].join("\n").slice(0, 2000);
-  const response = await fetch(`${webhook}${webhook.includes("?") ? "&" : "?"}wait=true`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toTextWebhookPayload({ username: "STOCKMAN DAILY TREND", allowed_mentions: { parse: [] }, content })) });
+  const response = await sendDiscordMessage("US_DAILY_TREND", `${webhook}${webhook.includes("?") ? "&" : "?"}wait=true`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toTextWebhookPayload({ username: "STOCKMAN DAILY TREND", allowed_mentions: { parse: [] }, content })) });
   return { ok: response.ok, skipped: false, sent: response.ok ? qualified.length : 0, status: response.status, responseText: await response.text() };
 }

@@ -32,19 +32,37 @@ describe("/api/local-rss-agent", () => {
 
   it("claims delivery with compare-and-set and rejects a duplicate transition", async () => {
     vi.stubEnv("LOCAL_RSS_AGENT_WRITE_TOKEN", "local-write-token");
-    query.mockResolvedValueOnce({ rows: [{ id: "12", status: "SENDING" }] });
+    query.mockResolvedValueOnce({ rows: [{ id: "90" }] });
+    query.mockResolvedValueOnce({ rows: [{ id: "12" }] });
     const response = await POST(new Request("https://stockman.example/api/local-rss-agent", {
       method: "POST", headers: { ...writeAuth, "content-type": "application/json" },
-      body: JSON.stringify({ kind: "delivery", id: "12", status: "SENDING" }),
+      body: JSON.stringify({ kind: "delivery", id: "12", status: "SENDING", discordPayload: { content: "debug alert" } }),
     }));
     expect(response.status).toBe(200);
-    expect(query.mock.calls[0][0]).toContain("delivery_status=$5");
+    expect(query.mock.calls[0][0]).toContain("INSERT INTO discord_message_logs");
+    expect(query.mock.calls[1][0]).toContain("delivery_status='SENDING'");
+    query.mockResolvedValueOnce({ rows: [{ id: "91" }] });
+    query.mockResolvedValueOnce({ rows: [] });
     query.mockResolvedValueOnce({ rows: [] });
     const conflict = await POST(new Request("https://stockman.example/api/local-rss-agent", {
       method: "POST", headers: { ...writeAuth, "content-type": "application/json" },
-      body: JSON.stringify({ kind: "delivery", id: "12", status: "SENDING" }),
+      body: JSON.stringify({ kind: "delivery", id: "12", status: "SENDING", discordPayload: { content: "debug alert" } }),
     }));
     expect(conflict.status).toBe(409);
+  });
+
+  it("redacts versioned Discord webhook tokens from authenticated delivery errors", async () => {
+    vi.stubEnv("LOCAL_RSS_AGENT_WRITE_TOKEN", "local-write-token");
+    query.mockResolvedValueOnce({ rows: [{ id: "12", status: "FAILED" }] });
+    query.mockResolvedValueOnce({ rows: [] });
+    const response = await POST(new Request("https://stockman.example/api/local-rss-agent", {
+      method: "POST", headers: { ...writeAuth, "content-type": "application/json" },
+      body: JSON.stringify({ kind: "delivery", id: "12", status: "FAILED", error: "request failed https://discord.com/api/v10/webhooks/123456/interaction-secret", discordLogId: "90" }),
+    }));
+
+    expect(response.status).toBe(200);
+    expect(query.mock.calls[0][1][3]).toBe("request failed [WEBHOOK_URL_REDACTED]");
+    expect(query.mock.calls[1][1][3]).toBe("request failed [WEBHOOK_URL_REDACTED]");
   });
 
   it("records each analysis revision and marks first versus previously analyzed tickers", async () => {

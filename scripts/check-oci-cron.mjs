@@ -301,7 +301,7 @@ const retentionSchemaRequirements = {
   market_rss_fetch_snapshots: ["fetched_at"], market_rss_articles: ["source_snapshot_id", "published_at", "created_at"],
   market_rss_bullish_articles: ["published_at", "created_at"],
   sec_source_snapshots: ["source_type", "source_key", "fetched_at", "id"], kis_signal_snapshots: ["fetched_at"],
-  discord_delivery_queue: ["status", "updated_at"], kr_minute_fetch_logs: ["fetched_at"], debug_kis_calls: ["observed_at"],
+  discord_delivery_queue: ["status", "updated_at"], discord_message_logs: ["created_at"], kr_minute_fetch_logs: ["fetched_at"], debug_kis_calls: ["observed_at"],
   debug_run_items: ["completed_at"], automation_runs: ["started_at"], kis_realtime_events: ["observed_at"],
   intraday_detection_transitions: ["observed_at", "tick_id"], intraday_detection_ticks: ["observed_at", "tick_id", "run_id"],
   intraday_detection_runs: ["finished_at", "run_id"],
@@ -382,7 +382,7 @@ for (const index of indexSpecs(retentionMigration)) {
 }
 for (const [table, interval] of [
   ["kr_minute_candles", "30 days"], ["us_minute_candles", "30 days"],
-  ["automation_runs", "30 days"], ["discord_delivery_queue", "30 days"], ["kis_signal_snapshots", "30 days"],
+  ["automation_runs", "30 days"], ["discord_delivery_queue", "30 days"], ["discord_message_logs", "30 days"], ["kis_signal_snapshots", "30 days"],
   ["instrument_fundamental_history", "90 days"], ["kis_rate_limit_events", "30 days"],
   ["kis_token_issuance_history", "30 days"], ["instrument_universe_sync_runs", "30 days"],
   ["intraday_turnover_observations", "30 days"], ["dart_automation_events", "30 days"],

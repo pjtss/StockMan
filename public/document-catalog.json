@@ -67,7 +67,7 @@
       "description": "문서 인덱스, 시스템 기준과 프로젝트별 지침"
     }
   ],
-  "documentCount": 478,
+  "documentCount": 479,
   "documents": [
     {
       "id": "api-kis-us-condition-search",
@@ -6232,6 +6232,18 @@
           "sourcePath": "docs/operations/deployment-checklist.md"
         }
       ]
+    },
+    {
+      "id": "operations-discord-message-logging",
+      "title": "Discord 메시지 발송 로그",
+      "category": "operations",
+      "format": "md",
+      "description": "Discord webhook으로 나가는 메시지의 내용을 발송 시점 기준으로 기록해 장애 분석에 활용한다. 발송 책임은 lib/discord-message.ts의 sendDiscordMessage에 모으며, 각 호출자는 기능별 channelkey를 지정한다. Discord 공식 Execute Webhook 명세에 따라 전송 응답의 생성 메시지 ID도 보관하기 위해 POST에 wait=true를 적용한다.",
+      "url": "/manuals/operations/discord-message-logging.md",
+      "indexUrl": "/manuals/operations/README.md",
+      "relatedPaths": [],
+      "sourcePath": "docs/operations/discord-message-logging.md",
+      "related": []
     },
     {
       "id": "operations-fda-approval-calendar",

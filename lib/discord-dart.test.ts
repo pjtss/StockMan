@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDartDiscordWebhookPayload, sendDartAlertToDiscord } from "./discord-dart";
 import type { AlertItem } from "./types";
 
+vi.mock("@/lib/db", () => ({ getPool: () => ({ query: vi.fn().mockResolvedValue({ rows: [{ id: "1" }] }) }) }));
+
 const alert: AlertItem = {
   source: "DART",
   externalId: "20260711000001",

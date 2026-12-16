@@ -1,4 +1,5 @@
 import { loadFeatureDiscordDebugWebhook } from "@/lib/discord-config";
+import { sendDiscordMessage } from "@/lib/discord-message";
 
 const COOLDOWN_MS = 15 * 60_000;
 const sentAt = new Map<string, number>();
@@ -46,7 +47,7 @@ export async function reportDataManagementFailure(input: {
     ].join("\n");
     const endpoint = new URL(webhook);
     endpoint.searchParams.set("wait", "true");
-    const response = await fetch(endpoint.toString(), {
+    const response = await sendDiscordMessage("DATA_MANAGEMENT", endpoint.toString(), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: "STOCKMAN DEBUG", content, allowed_mentions: { parse: [] } }),

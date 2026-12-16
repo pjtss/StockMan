@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   loadFeatureModuleSettings: vi.fn(),
   loadFeatureDiscordDebugWebhook: vi.fn(),
+  query: vi.fn(),
 }));
 
 vi.mock("./feature-module-settings", () => ({ loadFeatureModuleSettings: mocks.loadFeatureModuleSettings }));
 vi.mock("./discord-config", () => ({ loadFeatureDiscordDebugWebhook: mocks.loadFeatureDiscordDebugWebhook }));
+vi.mock("@/lib/db", () => ({ getPool: () => ({ query: mocks.query }) }));
 
 import { notifyAutomationCompletion } from "./automation-completion-discord";
 
@@ -14,6 +16,7 @@ describe("automation completion Discord notification", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    mocks.query.mockReset().mockResolvedValue({ rows: [{ id: "1" }] });
     mocks.loadFeatureModuleSettings.mockResolvedValue({ featureSettings: { automationCompletion: { enabled: true, webhookUrl: "" } } });
     mocks.loadFeatureDiscordDebugWebhook.mockResolvedValue("");
   });

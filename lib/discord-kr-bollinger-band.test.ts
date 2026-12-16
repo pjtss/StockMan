@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
+vi.mock("@/lib/discord-message", () => ({ sendDiscordMessage: (channel: string, url: string, init: RequestInit) => fetch(url, init) }));
 vi.mock("@/lib/discord-config", () => ({
   loadFeatureDiscordWebhook: vi.fn().mockResolvedValue("https://discord.test/webhook"),
 }));

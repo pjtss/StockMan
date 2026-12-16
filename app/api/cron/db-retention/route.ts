@@ -97,6 +97,7 @@ const RETENTION_JOBS: CleanupJob[] = [
     SELECT COUNT(*)::int AS deleted FROM deleted_snapshots`,
   },
   batchedDelete("discord_delivery_queue", "status IN ('SENT', 'FAILED', 'SKIPPED') AND updated_at < NOW() - INTERVAL '30 days'", "updated_at"),
+  batchedDelete("discord_message_logs", "created_at < NOW() - INTERVAL '30 days'", "created_at"),
   batchedDelete("kr_minute_fetch_logs", "fetched_at < NOW() - INTERVAL '14 days'", "fetched_at"),
   batchedDelete("debug_kis_calls", "observed_at < NOW() - INTERVAL '30 days'", "observed_at"),
   batchedDelete("debug_run_items", "completed_at < NOW() - INTERVAL '30 days'", "completed_at"),

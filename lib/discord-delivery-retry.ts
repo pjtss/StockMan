@@ -5,6 +5,7 @@ import { toTextWebhookPayload } from "@/lib/discord-text";
 import { isMarketRssNotificationSnapshot, matchesMarketRssNotificationSnapshot } from "@/lib/market-rss-notification-snapshot";
 import { DISCORD_SUPPRESS_EMBEDS_FLAG } from "@/lib/market-rss-notification-message";
 import { isMarketRssDiscordSourceAllowed } from "@/lib/market-rss-discord-policy";
+import { sendDiscordMessage } from "@/lib/discord-message";
 import { isOfficialPriceDetectionDiscordWebhook } from "@/lib/price-detection-discord";
 
 async function webhookFor(channelKey: string) {
@@ -75,7 +76,7 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
         }
         webhookPayload.flags = Number(webhookPayload.flags || 0) | DISCORD_SUPPRESS_EMBEDS_FLAG;
       }
-      const response = await fetch(withDiscordWaitParameter(webhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toTextWebhookPayload(webhookPayload)), signal: AbortSignal.timeout(8_000) });
+      const response = await sendDiscordMessage(delivery.channelKey, withDiscordWaitParameter(webhook), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(toTextWebhookPayload(webhookPayload)), signal: AbortSignal.timeout(8_000) });
       if (!response.ok) throw await createDiscordHttpError(response);
     } catch (error) {
       sendFailed = true;
@@ -117,7 +118,7 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
     if (debugWebhook) {
       const status = results.repeatedFailure > 0 || results.permanentFailed > 0 || results.persistenceFailed > 0 || results.uncertain > 0 ? "CRITICAL" : results.recovered > 0 ? "RECOVERED" : results.failed > 0 ? "WARNING" : "INFO";
       const content = [`🛠️ **Discord 재전송 통계 · ${status}**`, `대상: ${results.claimed}건`, `최종 성공: ${results.sent}건`, `재시도 후 복구: ${results.recovered}건`, `변경된 RSS payload 폐기: ${results.superseded}건`, `재시도 대기: ${results.failed - results.permanentFailed}건`, `영구 오류 종료: ${results.permanentFailed}건`, `미확정 격리: ${results.uncertain}건`, `stale 선전송 작업 복구: ${results.staleRecovered}건`, `DB 상태 기록 실패: ${results.persistenceFailed}건`, `5회 이상 반복 실패: ${results.repeatedFailure}건`, `총 시도 횟수: ${results.attempts}회`, `확인 시각: ${new Date().toISOString()}`].join("\n");
-      try { await fetch(`${debugWebhook}${debugWebhook.includes("?") ? "&" : "?"}wait=true`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "STOCKMAN DEBUG", content, allowed_mentions: { parse: [] } }) }); } catch { /* debug delivery must never fail the retry job */ }
+      try { await sendDiscordMessage("DELIVERY_RETRY_DEBUG", `${debugWebhook}${debugWebhook.includes("?") ? "&" : "?"}wait=true`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "STOCKMAN DEBUG", content, allowed_mentions: { parse: [] } }) }); } catch { /* debug delivery must never fail the retry job */ }
     }
   }
   return results;

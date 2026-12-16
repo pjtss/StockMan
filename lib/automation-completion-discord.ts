@@ -2,6 +2,7 @@ import { getFeatureModule, type FeatureModuleKey } from "@/lib/feature-modules";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { loadFeatureDiscordDebugWebhook } from "@/lib/discord-config";
 import { getMarketRssTranslationReasonDisplay } from "@/lib/market-rss-translation-reason";
+import { sendDiscordMessage } from "@/lib/discord-message";
 
 const COMPLETION_MODULES = new Set<FeatureModuleKey>([
   "kr-daily-cache",
@@ -141,7 +142,7 @@ async function postCompletionWebhook(url: string, body: string) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
     try {
-      const response = await fetch(`${url}${url.includes("?") ? "&" : "?"}wait=true`, {
+      const response = await sendDiscordMessage("AUTOMATION_COMPLETION", `${url}${url.includes("?") ? "&" : "?"}wait=true`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body,

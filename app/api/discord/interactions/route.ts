@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyDiscordSignature } from "@/lib/discord-interaction-security";
+import { sendDiscordMessage } from "@/lib/discord-message";
 import { runUsDailyBreakoutScan } from "@/lib/us-daily-breakout-automation";
 import { scanStoredUsMfiOversold } from "@/lib/us-mfi-oversold";
 import { scanStoredUsDmi } from "@/lib/us-dmi-scan";
@@ -29,14 +30,14 @@ function optionValue(data: any, name: string) {
 }
 
 async function updateOriginalResponse(applicationId: string, token: string, content: string) {
-  const response = await fetch(`https://discord.com/api/v10/webhooks/${applicationId}/${token}/messages/@original`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) });
+  const response = await sendDiscordMessage("DISCORD_INTERACTION_EDIT", `https://discord.com/api/v10/webhooks/${applicationId}/${token}/messages/@original`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error(`Discord 응답 갱신 실패 (HTTP ${response.status})`);
 }
 
 async function sendDailyCacheResponses(applicationId: string, token: string, chunks: string[]) {
   await updateOriginalResponse(applicationId, token, chunks[0] ?? "캐시 결과가 없습니다.");
   for (const content of chunks.slice(1)) {
-    const response = await fetch(`https://discord.com/api/v10/webhooks/${applicationId}/${token}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) });
+    const response = await sendDiscordMessage("DISCORD_INTERACTION", `https://discord.com/api/v10/webhooks/${applicationId}/${token}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(8_000) });
     if (!response.ok) throw new Error(`Discord 후속 응답 전송 실패 (HTTP ${response.status})`);
   }
 }

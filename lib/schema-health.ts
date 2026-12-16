@@ -38,6 +38,7 @@ export const OPERATIONAL_SCHEMA_TABLES = [
   "debug_kis_calls",
   "kis_rate_limit_events",
   "user_watchlist",
+  "discord_message_logs",
   "price_detection_rules",
   "price_detection_rule_states",
 ] as const;
@@ -53,6 +54,8 @@ export const FORWARD_REQUIRED_OPERATIONAL_INDEXES = [
   ["kis_rate_limit_events_occurred_idx", "kis_rate_limit_events", "occurred_at DESC"],
   ["kis_rate_limit_events_endpoint_idx", "kis_rate_limit_events", "endpoint, occurred_at DESC"],
   ["kis_rate_limit_events_incident_idx", "kis_rate_limit_events", "incident_id, occurred_at DESC"],
+  ["discord_message_logs_created_idx", "discord_message_logs", "created_at DESC"],
+  ["discord_message_logs_channel_created_idx", "discord_message_logs", "channel_key, created_at DESC"],
 ] as const;
 
 export function buildOperationalIndexIntegrityQuery() {

@@ -92,17 +92,18 @@ async function deliverPending(config) {
   const pending = await api(config, "?kind=deliveries&limit=20");
   let sent = 0; let uncertain = 0; let failed = 0;
   for (const item of pending.deliveries || []) {
-    const claim = await api(config, "", { method: "POST", body: JSON.stringify({ kind: "delivery", id: item.id, status: "SENDING" }) }).catch(() => null);
+    const payload = { content: buildDiscordContent(item), allowed_mentions: { parse: [] } };
+    const claim = await api(config, "", { method: "POST", body: JSON.stringify({ kind: "delivery", id: item.id, status: "SENDING", discordPayload: payload }) }).catch(() => null);
     if (!claim) continue;
     let status = "UNCERTAIN"; let messageId = null; let errorText = null;
     try {
       const target = new URL(config.webhook); target.searchParams.set("wait", "true");
       const response = await fetch(target, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content: buildDiscordContent(item), allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(15000) });
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
       if (response.ok) { status = "SENT"; const receipt = await response.json().catch(() => ({})); messageId = receipt.id || null; }
       else { status = response.status < 500 ? "FAILED" : "UNCERTAIN"; errorText = `Discord HTTP ${response.status}`; }
     } catch (error) { errorText = error instanceof Error ? error.message.slice(0, 300) : "Discord request failed"; }
-    await api(config, "", { method: "POST", body: JSON.stringify({ kind: "delivery", id: item.id, status, discordMessageId: messageId, error: errorText }) });
+    await api(config, "", { method: "POST", body: JSON.stringify({ kind: "delivery", id: item.id, status, discordLogId: claim.discordLogId, discordMessageId: messageId, error: errorText }) });
     if (status === "SENT") sent += 1; else if (status === "FAILED") failed += 1; else uncertain += 1;
   }
   return { pending: pending.count, sent, failed, uncertain };

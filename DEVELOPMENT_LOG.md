@@ -52,6 +52,41 @@
 
 ### 커밋·푸시·배포
 - 미완료: 검증된 코드 커밋을 만들었다. 토픽 브랜치 push·PR 생성, OCI 적용과 운영 health 확인이 남아 있다.
+## [2026-12-16] Discord 발송 메시지 DB 기록과 30일 보존
+
+### 목표
+- Discord 알림을 발송 시점의 메시지 payload와 결과까지 DB에 남기고 30일 뒤 자동 정리한다.
+
+### 반영
+- V209 `discord_message_logs`와 공통 `sendDiscordMessage` 모듈을 추가한다. 주요 webhook 알림·Discord interaction 응답 및 외부 로컬 RSS 에이전트 발송 payload/결과를 channel key, 요약, 상태, HTTP 상태, Discord message ID와 함께 저장한다.
+- 메시지 전송 전에 로그를 생성하고, 저장에 실패하면 전송하지 않는다. webhook URL과 token은 저장하지 않고 예외 내용에서도 비밀 경로를 마스킹한다.
+- DB retention cron에 `created_at` 기준 30일 bounded delete를 추가하고 cron 및 health schema gate를 보강한다.
+- Discord 공식 Execute Webhook 명세의 `wait=true`를 사용해 생성 메시지 ID를 회수한다. 설계는 [Discord 메시지 발송 로그](docs/operations/discord-message-logging.md)에 기록한다.
+
+### 검증
+- 최신 `origin/oci` 기준 `npm run deploy:verify` 최종 통과: dependency audit 0건, OCI activation preflight, 문서/API/KIS/auth/cron 감사, production build, standalone `/charts`·HTTP API·11 JavaScript chunk·Chrome desktop/mobile smoke, 369개 테스트 파일 통과/6개 skip(2,148 passed/26 skipped), Node 테스트 1개, typecheck를 확인했다. 문서 검사에서 36 entry point, migration 209개/최신 V209, operational tables/views 34개/2개를 확인했다.
+- Discord 공통 전송 경로와 인증된 로컬 RSS delivery 업데이트 모두 `/api/webhooks/` 및 `/api/vN/webhooks/` URL을 오류 문자열에서 마스킹한다. 집중 회귀 테스트 9개와 전체 배포 검증이 통과했다.
+- 최초 build 시 격리 worktree가 다른 checkout의 `node_modules` Junction을 공유해 lockfile에 선언된 `pg-cursor`가 없어 실패했다. 공유 대상은 유지하고 해당 Junction만 분리한 뒤 lockfile 기반 `npm ci`로 전용 의존성을 설치하고 전체 배포 검증을 통과했다.
+- 원격 `oci`가 검증 도중 시장 시간·시세감지 관련 추가 5개 커밋 앞서 있음을 확인해 그 위로 작업을 재적용했다. 코드 충돌 없이 DEVELOPMENT_LOG의 양쪽 최신 항목을 보존해 병합했고, 통합된 최종 HEAD에서 전체 배포 검증을 다시 통과했다.
+
+### 보안 검수
+- 보안 검수: webhook 자격 URL은 로그 스키마에 포함하지 않는다. `/api/webhooks/` 및 `/api/vN/webhooks/` 두 URL 형식을 예외 문자열에서도 마스킹한다. 로그는 인증되지 않은 API로 공개하지 않으며, 로컬 에이전트는 기존 전용 쓰기 credential 경로에서만 로그를 등록한다.
+- 남은 위험: Discord 수신 후 DB 결과 갱신이 실패하면 `SENDING` 행으로 남을 수 있으며, 최대 30일간 payload와 시각을 사용해 대조한다.
+
+### 결과 및 검증
+- `discord_message_logs`를 통해 각 발송 payload·요약·상태·HTTP status·Discord message ID를 최대 30일 기록한다. cron은 기존 retention budget 안에서 5,000행 batch로 삭제하며 인증되지 않은 조회 endpoint는 추가하지 않았다.
+- 전체 `npm run deploy:verify` 통과로 병합된 최신 OCI base와 V209까지 확인했다. 첫 검증의 의존성 실패 원인과 복구는 위 `검증`에 기록했다.
+
+### 다음 개선
+- OCI 배포 후 V209 적용·health·Discord 로그 생성·30일 cron 정리를 확인한다. 배포 결과는 workflow run과 운영 health를 근거로 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-135
+- 성과 판정: UNMEASURED
+- 근거: 최신 운영 branch 검증과 운영 반영 전이다.
+
+### 커밋·푸시·배포
+- 진행 중: 최신 원격 OCI 변경을 반영하고 `npm run deploy:verify`를 통과했다. 변경 범위를 커밋해 `oci`에 push하고 자동 OCI workflow 및 운영 health/Flyway 적용 상태를 확인한다.
 
 ## [2026-12-16] 정량 개선 묶음과 최신 OCI 변경 통합
 

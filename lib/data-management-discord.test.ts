@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ webhook: vi.fn() }));
 vi.mock("@/lib/discord-config", () => ({ loadFeatureDiscordDebugWebhook: mocks.webhook }));
+vi.mock("@/lib/discord-message", () => ({ sendDiscordMessage: (channel: string, url: string, init: RequestInit) => fetch(url, init) }));
 
 describe("data management Discord reporting", () => {
   beforeEach(() => {

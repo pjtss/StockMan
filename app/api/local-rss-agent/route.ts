@@ -137,12 +137,33 @@ export async function POST(request: Request) {
     }
     const expected = next === "SENDING" ? "PENDING" : "SENDING";
     try {
+      if (next === "SENDING") {
+        const payload = body.discordPayload && typeof body.discordPayload === "object" && !Array.isArray(body.discordPayload) ? body.discordPayload : null;
+        if (!payload) return NextResponse.json({ ok: false, error: "DISCORD_PAYLOAD_REQUIRED" }, { status: 400 });
+        const content = typeof payload.content === "string" ? payload.content : "Discord webhook message";
+        const logged = await pool.query<{ id: string }>(`INSERT INTO discord_message_logs (channel_key, message_summary, payload, status)
+          VALUES ('LOCAL_RSS_BULLISH', $1, $2::jsonb, 'SENDING') RETURNING id::text AS id`,
+        [content.replace(/[\r\n\t]+/g, " ").slice(0, 500), JSON.stringify(payload)]);
+        const claim = await pool.query(`UPDATE market_rss_llm_analyses SET delivery_status='SENDING', delivery_updated_at=NOW()
+          WHERE id=$1 AND delivery_status='PENDING' RETURNING id::text AS id`, [id]);
+        if (!claim.rows[0]) {
+          await pool.query("DELETE FROM discord_message_logs WHERE id=$1", [logged.rows[0].id]);
+          return NextResponse.json({ ok: false, error: "DELIVERY_STATE_CONFLICT" }, { status: 409 });
+        }
+        return NextResponse.json({ ok: true, id, status: "SENDING", discordLogId: logged.rows[0].id });
+      }
       const result = await pool.query(`UPDATE market_rss_llm_analyses SET delivery_status=$2,
         discord_message_id=COALESCE($3,discord_message_id), delivery_error=$4, delivery_updated_at=NOW()
         WHERE id=$1 AND delivery_status=$5 RETURNING id::text AS id, delivery_status AS status`,
       [id, next, typeof body.discordMessageId === "string" ? body.discordMessageId.slice(0, 100) : null,
-        typeof body.error === "string" ? body.error.slice(0, 500) : null, expected]);
+        typeof body.error === "string" ? body.error.replace(/https?:\/\/(?:discord(?:app)?\.com)\/api\/(?:v\d+\/)?webhooks\/[^\s)'"<>]+/gi, "[WEBHOOK_URL_REDACTED]").slice(0, 500) : null, expected]);
       if (!result.rows[0]) return NextResponse.json({ ok: false, error: "DELIVERY_STATE_CONFLICT" }, { status: 409 });
+      const logId = String(body.discordLogId || "");
+      if (/^\d+$/.test(logId)) await pool.query(`UPDATE discord_message_logs SET status=$2, discord_message_id=$3,
+        error_message=$4, sent_at=CASE WHEN $2='SENT' THEN NOW() ELSE NULL END, updated_at=NOW() WHERE id=$1 AND status='SENDING'`,
+      [logId, next === "SENT" ? "SENT" : next === "UNCERTAIN" ? "UNCERTAIN" : "FAILED",
+        typeof body.discordMessageId === "string" ? body.discordMessageId.slice(0, 100) : null,
+        typeof body.error === "string" ? body.error.replace(/https?:\/\/(?:discord(?:app)?\.com)\/api\/(?:v\d+\/)?webhooks\/[^\s)'"<>]+/gi, "[WEBHOOK_URL_REDACTED]").slice(0, 500) : null]);
       return NextResponse.json({ ok: true, ...result.rows[0] });
     } catch (error) { return responseError(error); }
   }

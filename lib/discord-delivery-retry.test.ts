@@ -34,6 +34,7 @@ vi.mock("@/lib/discord-delivery-queue", () => ({
   markDiscordDeliverySkipped: mocks.skip,
   persistDiscordDeliveryOutcome: mocks.persistOutcome,
 }));
+vi.mock("@/lib/discord-message", () => ({ sendDiscordMessage: (channel: string, url: string, init: RequestInit) => fetch(url, init) }));
 vi.mock("@/lib/discord-config", () => ({
   loadFeatureDiscordWebhook: mocks.loadWebhook,
   loadFeatureDiscordDebugWebhook: mocks.loadDebugWebhook,

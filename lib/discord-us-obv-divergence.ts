@@ -1,5 +1,6 @@
 import { loadFeatureDiscordWebhook } from "@/lib/discord-config";
 import type { UsObvDivergenceScanPayload } from "@/lib/us-obv-divergence-scan";
+import { sendDiscordMessage } from "@/lib/discord-message";
 
 const CONTENT_LIMIT = 1_850;
 
@@ -62,7 +63,7 @@ export async function sendUsObvDivergenceToDiscord(
   for (const content of messages) {
     let response: Response | null = null;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      response = await fetch(endpoint, {
+      response = await sendDiscordMessage("US_OBV_DIVERGENCE", endpoint.toString(), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ username: "STOCKMAN OBV DIVERGENCE", content, allowed_mentions: { parse: [] } }),
