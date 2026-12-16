@@ -50,8 +50,10 @@ export function PriceDetectionWorkbench() {
       const response = await fetch("/api/public/price-detection/rules", { cache: "no-store" });
       const body = await response.json();
       if (!response.ok || !body.ok) throw new Error("목록을 불러오지 못했습니다.");
-      setRules(body.rules ?? []);
-    } catch (error) { setMessage({ text: error instanceof Error ? error.message : "목록을 불러오지 못했습니다.", error: true }); }
+      const loadedRules = Array.isArray(body.rules) ? body.rules as Rule[] : [];
+      setRules(loadedRules);
+      return loadedRules;
+    } catch (error) { setMessage({ text: error instanceof Error ? error.message : "목록을 불러오지 못했습니다.", error: true }); return null; }
     finally { setLoading(false); }
   }, []);
 
@@ -142,7 +144,28 @@ export function PriceDetectionWorkbench() {
         resetForm();
         setMessage({ text: editingId ? "가격 조건을 수정했습니다." : "가격 조건을 추가했습니다." });
       }
-    } catch { setMessage({ text: "응답을 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요.", error: true }); }
+    } catch {
+      const refreshedRules = await load();
+      if (refreshedRules) {
+        const threshold = Number(draft.threshold);
+        const confirmedCodes = new Set(refreshedRules
+          .filter(rule => codes.includes(rule.code) && rule.market === draft.market && rule.exchange === draft.exchange
+            && rule.ruleType === draft.ruleType && rule.threshold === threshold)
+          .map(rule => rule.code));
+        if (confirmedCodes.size > 0) {
+          const remainingCodes = codes.filter(code => !confirmedCodes.has(code));
+          if (!remainingCodes.length) {
+            resetForm();
+            setMessage({ text: "응답은 끊겼지만 요청한 조건을 목록에서 확인했습니다." });
+            return;
+          }
+          setDraft(current => ({ ...current, code: remainingCodes.join(", ") }));
+          setMessage({ text: `${confirmedCodes.size}개 조건은 목록에서 확인했습니다. 나머지 ${remainingCodes.length}개 종목의 응답은 확인되지 않아 입력을 유지했습니다.`, error: true });
+          return;
+        }
+      }
+      setMessage({ text: "응답을 확인하지 못했습니다. 목록을 새로고침해 저장 여부를 확인한 뒤 다시 시도해 주세요.", error: true });
+    }
     finally { setSaving(false); }
   }
 

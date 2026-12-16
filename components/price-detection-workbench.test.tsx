@@ -62,6 +62,28 @@ describe("PriceDetectionWorkbench", () => {
     expect(screen.getByLabelText("종목 코드")).toHaveValue("AAPL");
   });
 
+  it("reconciles a lost save response against the refreshed rule list", async () => {
+    let committed = false;
+    const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => {
+      if (options?.method === "POST") {
+        committed = true;
+        throw new Error("connection dropped after commit");
+      }
+      return { ok: true, json: async () => ({ ok: true, rules: committed ? [{
+        id: "1", market: "US", exchange: "NAS", code: "AAPL", name: "Apple", ruleType: "PRICE_ABOVE", threshold: 100, enabled: true,
+        createdAt: "2026-12-16T00:00:00.000Z", updatedAt: "2026-12-16T00:00:00.000Z",
+      }] : [] }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PriceDetectionWorkbench />);
+    fireEvent.change(screen.getByLabelText("종목 코드"), { target: { value: "AAPL" } });
+    fireEvent.change(screen.getByLabelText(/기준값/), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("요청한 조건을 목록에서 확인했습니다."));
+    expect(screen.getByLabelText("종목 코드")).toHaveValue("");
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
+  });
+
   it("shows the server retry delay when the public write limit is reached", async () => {
     vi.stubGlobal("fetch", vi.fn(async (_url: string, options?: RequestInit) => options?.method === "POST"
       ? { ok: false, headers: new Headers({ "retry-after": "125" }), json: async () => ({ ok: false, error: "RATE_LIMITED" }) }
