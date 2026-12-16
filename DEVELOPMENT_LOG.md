@@ -1,3 +1,39 @@
+## [2026-12-17] 일봉 bulk 중복 요청 순서 회귀 수정
+
+### 목표
+- 중복 code 요청에서도 market별 candle 순서와 입력 배열을 안정적으로 보존하고, 정규화 작업량을 그룹 단위로 한 번에 제한한다.
+
+### 반영
+- 그룹 candle을 한 번 복사·역순 정규화하고 metadata를 한 번 계산해 중복 요청에도 동일한 출력 순서를 반환한다.
+
+### 원인과 영향
+- `buildDailyCandleBulkItems`는 요청 코드마다 그룹을 재방문하면서 공유 candle 배열에 `reverse()`를 적용했다. 같은 종목 코드가 2회 포함되면 반환된 4개 market 결과의 candle 순서가 날짜 오름차순/내림차순으로 번갈아 바뀌고 grouped 입력도 요청 후 변형됐다.
+- 종목 코드 중복은 허용되는 기존 입력이며 동일 그룹의 결과 순서는 요청 반복 횟수에 따라 달라질 수 있었다. 실제 운영 요청에서 이 변동이 발생했는지는 확인되지 않았다.
+
+### 변경과 정량 결과
+- `lib/daily-candle-bulk-items.ts`에서 market/code 그룹마다 candle 배열을 한 번 복사해 reverse하고 metadata를 계산한 후, 기존 요청 코드 순서에 따라 정규화 항목을 반환한다. 원본 데이터는 변경되지 않는다.
+- 중복 횟수 `r`, 그룹 봉 수 `c`에서 metadata 방문은 최악 `r×c`에서 `c`로 감소한다. 단일 요청의 결과 DTO, requested code order, market order는 유지된다.
+- `lib/daily-candle-bulk-items.test.ts`는 A를 2회 요청해 NAS/NYS 4개 결과의 날짜 순서가 모두 오름차순인지, grouped 원본 배열이 불변인지 확인한다.
+
+### 검증
+- `npx vitest run lib/daily-candle-bulk-items.test.ts`: 2 tests passed.
+- `npm run docs:check` 통과: 479개 searchable docs, API surface 120 route/69 public GET, migration V209, operational schema 34 tables/2 views 확인.
+- 최종 `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, OCI recovery smoke, docs/scope/KIS/auth/cron gates, production build, standalone HTTP/API 및 Chrome desktop/mobile smoke, 371 Vitest files passed/6 skipped (2,153 passed/26 skipped), Node test 1 passed, typecheck.
+- 보안 검수: 외부 입력은 기존 길이/허용 마켓 검증을 유지한다. SQL·인증·공식 종목 적격성 검사·비밀정보 경계와 API 응답 필드는 변경하지 않았다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-003
+- 성과 판정: PARTIAL
+- 근거: 중복 A 요청 2회에서 기존 코드는 동일 그룹 배열을 네 차례 reverse해 결과 순서가 번갈아 달라졌다. 수정 후 테스트에서 4개 결과 모두 같은 봉 순서와 입력 불변성을 확인했다. 집중 테스트는 통과했으나 전체 lifecycle은 미완료다.
+- 남은 위험: 운영 중 중복 코드 요청 빈도와 latency 분포는 미측정이다.
+
+### 다음 개선
+- 자연 운영 요청에서 중복 비율·응답시간 표본을 확보하고 endpoint p50/p95와 상관 분석한다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (검증/보안 검수 완료; 커밋·배포·운영 적용 전)
+- 변경 파일: `lib/daily-candle-bulk-items.ts`, `lib/daily-candle-bulk-items.test.ts`, `docs/operations/continuous-improvement.md`, 생성된 `public/manuals/operations/continuous-improvement.md`, `DEVELOPMENT_LOG.md`.
+
 ## [2026-12-17] 일봉 bulk metadata 순회 비용 축소
 
 ### 목표
@@ -14404,7 +14440,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 ### 남은 개선
 - `/api/reports`와 collection-status의 직접 route 404/지연 원인은 운영 artifact/server routing에서 추가 추적한다. report view smoke와 loopback bind는 release workflow의 구조 게이트로 유지한다.
 
-\r\n
+\n
 ## [2026-11-06] 운영 이벤트 ledger 실패 진단 정보 공개 보강
 
 ### 목적 및 범위
@@ -14798,7 +14834,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 최종 결과 커밋 `c0fe3d71`에서 두 스냅샷을 Git LFS로 push했고 OCI Deploy run `44056806652` 성공. 배포 후 `/api/health`와 NAS universe 재확인도 HTTP 200.
 - 남은 개선: 앞선 대량 수집 중 관측된 HTTP 502의 서버측 원인은 별도 OCI 로그로 확정되지 않았고, 이번 20종목 단위 수집에서는 재현되지 않았다. 이번 실행 성공으로 snapshot 산출 및 배포 목표를 완료했다.
 
-\r\n
+\n
 # 2026-11-17 V168 인덱스 대상 오류 수정
 
 - **목적/범위**: 승인된 RSS 24시간 보존 기능의 OCI 배포를 막은 V168 PostgreSQL migration 실패를 조사하고 재발 검사 추가.
@@ -15945,7 +15981,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 상태/위험: 이 후보는 기각됐고 functional code는 baseline으로 되돌린다. chunk framing 제거를 위해 framework/runtime 계층을 우회하거나 Next.js 보안 업데이트 이전 버전으로 낮추지 않는다. 이후에는 실제 API completion을 개선하고 production Next response forwarding에서 유지 가능한 후보만 구현한다.
 - 복구판 마감 검증: functional code가 baseline인 commit `30c2e2a1`을 OCI에 재배포했고 workflow [46325374197](https://github.com/pjtss/StockMan/actions/runs/46325374197)의 전체 검증·패키징·업로드·활성화가 성공했다. 운영 GET은 KR 519ms/1,022,186B/SHA `acfefef1762018e38353ddb81ee330ea9ff9525991887ea9d04dd251161be7f4`, US 782ms/2,372,589B/SHA `48f9ccc2580ebbfaf4e087a2ddbe5eb6423c7b80795b5ef578fd17a0b3921aba`였다. 각각 n=1이므로 latency 주장에 사용하지 않는다. gzip decode와 JSON schema, ticker counts 2,337/5,011, 모든 레코드의 필수 필드/returnedCount/최대20봉/tuple8 검증이 통과했고 invalid record0개였다. 공개 운영 보고서 URL HTTP200 및 필터 원인 기록을 확인했다. 다음 개선 전에 `docs:check`와 diff check를 실행한다.
 
-\r
+\n
 ### 2026-11-30 — 공개 일봉 gzip cache 예열 간격 조정
 - 목적/범위: 사용자 속도 우선 요청에 따라 cache 만료 뒤 public API가 cold `MISS`로 4–6초 동안 gzip을 생성하는 경우를 줄인다. Next.js 공개 응답의 gzip 형식, compact-v2 payload, ticker/시가총액/daily 최대20봉, DB 및 API 계약은 변경하지 않는다.
 - 운영 근거: cron 인증 read-only GET timing에서 초기 KR/US compact-v2 generation 이후 새 timing이 10분 이상 관측되지 않았다. 이후 공개 GET은 둘 다 `MISS`로 KR client4453.7ms/server total4110ms/gzip1,022,186B, US client6015.2ms/server total5696ms/gzip2,372,580B였다. timing 자체는 universe HIT였지만 batch와 gzip generation이 매 요청에서 수행됐다. sample은 시장별 n=1이며 응답 속도 개선률을 의미하지 않는다. 기존 8분 fresh TTL+5분 stale grace와 11분 timer 사이에서 cache expiry 이후 stale refresh를 보장하지 못한 운영 증거로 삼았다. journal 조회는 빈 결과/timeout으로 timer 누락 원인은 미확정이다.
@@ -16808,7 +16844,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - read-only 이전 운영 관측에서 KR/US worker 및 refresh lock이 held였으므로 운영 profile/배포 조건은 해결되지 않았다. 이번 조사에서는 DB/외부 운영 상태를 변경하지 않았다.
 - 성과 판정: 후보 기각. 뉴스 경로 종단시간과 운영 사용량 기반 효과는 계속 남은 측정 과제다.
 
-\r\n
+\n
 ## [2026-12-16] RSS 요약 상위 세 문장 순회
 
 ### 목표와 원인

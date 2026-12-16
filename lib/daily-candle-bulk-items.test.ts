@@ -23,6 +23,11 @@ describe("daily candle bulk items", () => {
   });
   it("preserves repeated requested codes and handles empty input", () => {
     expect(buildDailyCandleBulkItems([], fixture())).toEqual([]);
-    expect(buildDailyCandleBulkItems(["A", "A"], fixture()).map(i => i.market)).toEqual(["NAS", "NYS", "NAS", "NYS"]);
+    const grouped = fixture();
+    const originalCandles = grouped.get("NASA")?.candles.map(c => c.date);
+    const items = buildDailyCandleBulkItems(["A", "A"], grouped);
+    expect(items.map(i => i.market)).toEqual(["NAS", "NYS", "NAS", "NYS"]);
+    expect(items.map(i => i.candles.map(c => c.date))).toEqual(Array.from({ length: 4 }, () => ["20261214", "20261215"]));
+    expect(grouped.get("NASA")?.candles.map(c => c.date)).toEqual(originalCandles);
   });
 });
