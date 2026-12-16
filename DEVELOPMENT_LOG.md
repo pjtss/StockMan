@@ -1,3 +1,35 @@
+## [2026-12-17] 다중 시간봉 rebound 정량 개선 및 운영 확인
+
+### 목표
+- `CI-2026-12-16-137` 후속 개선의 현재 원격·운영 적용 SHA, 배포 결과, 검증 범위를 새 작업일 기준으로 확인한다.
+
+### 확인 범위와 결과
+- 최신 원격과 worktree를 확인했다. 코드 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8` 및 마지막 기록 SHA `8aa7c743e7fdd7756e71fab98d6656ba450f40f9`가 운영 `oci`에 포함됐다.
+- Deploy OCI #1995는 bounded PostgreSQL lookup 및 slow-scan 계측 코드 활성화에 성공했다. 후속 기록 run #1996도 activation 성공했다. `/health-check`는 마지막 SHA `8aa7c743e7fdd7756e71fab98d6656ba450f40f9`, `/api/health`는 200/status=ok, responseTimeMs 614 (`2026-12-16T14:56:57.338Z`)를 반환했다.
+- #1992/#1993에서 장기 snapshot, #1994에서 cache-lock diagnostic timeout 및 일시 health 502가 있었지만 이후 #1995/#1996이 snapshot/index 및 KR/US lock preflight를 통과하고 운영 health가 회복됐다. 앞선 요청들의 정확한 원인은 확인되지 않았다.
+- 합성 benchmark는 480,000→276,000 input rows(42.5% 감소), indicator digest parity를 확인했다. 이 값은 운영 latency 측정치가 아니다.
+
+### 반영
+- 12월 16일 코드 변경과 오류 대응 기록을 현재 상태로 이어 확인했다. 새 코드 수정은 하지 않았다.
+- slow-scan phase/heap 계측이 운영 SHA에 포함됐다. 실제 5초 초과 scan 로그는 아직 관측되지 않아 분포 측정 전이다.
+
+### 검증
+- `npm run docs:check` 통과(479 문서, migration V209).
+- `npm run deploy:verify` 통과: npm audit 0 취약점, activation recovery, Chrome desktop/mobile smoke, Vitest 371 files (2,153 passed/26 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron gates, production build/runtime smoke.
+- 운영 Deploy OCI #1996 성공. 5초 초과 운영 scan을 재현 목적으로 호출하지 않았다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-001
+- 성과 판정: PARTIAL
+- 근거: SQL 입력 행 감소와 지표 동등성을 합성 데이터 및 PostgreSQL 통합 게이트로 확인하고 코드/계측을 운영에 반영했다. 운영 scan latency p50/p95, heap 추이와 근본 원인 귀속은 아직 증거가 없다.
+
+### 다음 개선
+- 정상 운영 요청에서 생성될 slow-scan 요약을 수집해 market별 phase duration, SQL row 수, evaluator 수, heap 및 snapshot holder와 상관 분석한다. 표본이 쌓이면 p50/p95를 계산한다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (12월 17일 운영 확인 기록을 문서로 반영 중이며, 이 문서 변경은 검증 후 별도 커밋·배포한다.)
+- 현재 확인: 원격 `oci`와 운영 적용 SHA `8aa7c743e7fdd7756e71fab98d6656ba450f40f9` 일치.
+
 ## [2026-12-16] 시세감지 등록 개선 운영 배포 확인
 
 ### 목표
@@ -75,6 +107,7 @@
 - #1994 / run `49813470275`는 Flyway read-only preflight 통과 후 `quiesce-services`에서 authenticated daily-cache status curl이 15초간 응답하지 않아 중단했다. 서비스 복구 probe도 실패했지만 systemd status는 `active (running)`이었고, 로그에는 memory 427.8MB/peak 528.2MB, swap 515.9MB가 보였다. 외부 `/api/health`와 `/health-check`는 이후 일시 502였으나 14:20 UTC 재확인에서 200/status=ok, 1,692ms 및 SHA `28ae468cbacada3f2170ed497a27cc706f9cf581`로 회복했다. 요청 경로 또는 502 원인은 미확정이다.
 - 계측 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`의 Deploy OCI #1995 / run `49816575330`은 성공했다. sanitized preflight `invalidIndexCount: 0`, KR/US cache refresh/worker locks clear, Activate release와 사후 query-plan 진단이 성공했다.
 - 운영 확인: `/health-check` HTTP 200 및 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`; `/api/health` 200/status=ok, `responseTimeMs=781`, checkedAt `2026-12-16T14:26:24.509Z`. slow-scan 계측이 production에서 실제 기록되는지는 5초 초과 rebound scan 호출이 생긴 뒤 확인한다. 재현을 위해 운영 scan을 인위적으로 다시 호출하지 않았다.
+- 최종 결과 기록 커밋 `8aa7c743e7fdd7756e71fab98d6656ba450f40f9`의 Deploy OCI #1996도 성공했다. bounded candle PostgreSQL gate, 전체 배포 검증, Activate 및 query-plan 진단이 통과했고 journal latency 진단은 skipped였다. `/health-check` SHA `8aa7c743e7fdd7756e71fab98d6656ba450f40f9`, `/api/health` 200/status=ok/614ms (`2026-12-16T14:56:57.338Z`)를 확인했다.
 - 보안/운영 조치: DB snapshot은 운영 트랜잭션과 concurrent index 유효성에 영향을 줄 수 있어 식별·보존 정책 확인 전 세션 종료나 인덱스 정리를 하지 않는다. #1992에서 533초, #1993에서 같은 active/DataFileRead backend가 1,078초로 관측됐다. #1994에서는 Flyway preflight가 통과했지만 protected cache-status GET timeout 뒤 recovery probe가 실패했고 public health는 일시 502 후 회복했다. 기존 승인 스크립트는 loopback의 `stockman` 사용자·`PostgreSQL JDBC Driver`·idle-in-transaction·snapshot 보유·1시간 초과 세션만 명시 PID allowlist/approval marker로 종료한다. active holder에는 적용하지 않는다. 작업 소유자와 service health를 관리자 진단으로 확인한 뒤 안전한 재시도 조건을 검토한다.
 - 상태: 주봉/월봉 query bounds와 slow-scan 계측은 `10389ca1…`까지 배포·health 확인 완료. OCI snapshot/cache-lock 차단은 일시 해소되어 activation 성공했으나, 원 요청의 근본 원인과 운영 scan p50/p95·heap 분포는 미확정이므로 개선 성과는 PARTIAL이다.
 

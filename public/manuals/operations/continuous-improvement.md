@@ -1,5 +1,19 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-17-001 — 다중 시간봉 rebound 운영 관측 후속
+
+- 발견일: 2026-12-17
+- 영역/API: `lib/multi-timeframe-bb-rebound.ts`, bounded candle query, OCI Deploy, `/api/health`, `/health-check`
+- 문제와 영향: 다중 시간봉 rebound가 30초 요청 deadline에 도달한 관측이 있었으나, 표본이 한 건뿐이고 전후 모두 timeout이라 운영 latency 효과 및 병목 phase를 판정할 수 없다.
+- 변경 및 결과: 주봉·월봉 입력은 종목별 최신 20개로 bounded하고 일봉 전체 이력은 보존했다. 2 markets × 300 instruments × D420/W260/M120 합성 benchmark에서 입력 480,000→276,000 rows(42.5% 감소), indicator digest parity를 확인했다. ≥5초 요청만 market/phase duration, 집계 행 수, heap을 기록하도록 계측했다. Deploy OCI #1995와 후속 #1996이 성공했고 운영 `/health-check` 적용 SHA `8aa7c743e7fdd7756e71fab98d6656ba450f40f9`, `/api/health` 200/status=ok를 확인했다.
+- 원인 판정: SQL row 처리량 개선과 의미 동등성은 확인했지만 실제 운영 지연의 근본 원인은 phase/heap 표본 미수집으로 미확정이다. #1992/#1993 snapshot 사전검사 차단과 #1994 cache-lock status timeout은 후속 배포에서 회복됐으나 그 요청의 원인은 귀속하지 않는다.
+- 보안 영향: 계측은 market 및 aggregate counts/durations/heap만 남긴다. ticker, SQL, credential은 기록하지 않는다. 확인은 기존 배포 및 health 결과를 사용했고 scan을 인위적으로 재호출하지 않았다.
+- 재발 자동 감지: benchmark digest parity, PGlite bounded-query 통합 테스트, 5초 threshold/비정상 duration 단위 테스트, Deploy OCI PostgreSQL gate 및 운영 SHA/health 검증을 유지한다.
+- 남은 위험: 운영 latency p50/p95, heap 변화, 장기 snapshot holder와 scan 지연의 상관은 미측정이다. 기존 30초 timeout 표본은 우측 검열된 단일값이어서 분포로 해석하지 않는다.
+- 상태: PARTIAL
+- 다음 개선: 정상 요청에서 기록된 slow-scan 요약을 수집해 market별 phase 및 heap 분포와 DB snapshot 진단을 대조한다. 표본이 충분해지면 p50/p95를 계산하고 병목 원인을 확인한다.
+- 검증: 합성 입력 42.5% 감소와 indicator digest parity, PGlite query test, observation threshold test, docs:check 및 전체 deploy:verify 통과를 확인했다. Deploy OCI #1996 성공; 운영 SHA/health 일치 확인.
+
 ## CI-2026-12-16-140 — 시세감지 등록 개선 운영 적용 및 배포 차단 해소
 
 - 발견일: 2026-12-16
