@@ -1,3 +1,40 @@
+## [2026-12-16] 시세감지 등록 개선 운영 배포 확인
+
+### 목표
+- 종목 등록 개선이 운영 버전에 반영됐는지 확인하고, 앞선 OCI 활성화 차단의 현재 상태를 검증한다.
+
+### 원인 및 영향
+- 실제 종목 등록 실패는 ticker와 응답 정보가 없어 근본 원인을 확정할 수 없다. 앞선 별도 배포 장애는 PostgreSQL의 오래된 snapshot으로 index preflight가 활성화를 안전하게 차단한 것이었다.
+
+### 반영
+- 원격에 반영된 복수 등록, 종목별 오류 안내, 공식 마스터 기반 상장 거래소 제안, 응답 유실 뒤 저장 여부 재확인 개선을 운영 배포에서 확인한다. 이 확인 작업에서는 종목 데이터 쓰기를 하지 않는다.
+
+### 검증
+- Deploy OCI #1995 (`49816575330`) 성공: PostgreSQL 사전 검사, `npm run deploy:verify`, 패키징, 업로드, Activate release 모두 통과.
+- 선행 #1993 (`49812946426`)의 실제 job log에서 활성 `DataFileRead` client backend 하나가 transaction age 1,078초로 확인돼 preflight가 index cleanup을 거부한 것을 확인했다. backend의 실제 호출 경로는 확정되지 않았다.
+- 운영 `/health-check` HTTP 200에서 적용 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`, `/api/health` `status=ok`, `/price-detection` HTTP 200을 확인했다. 공개 규칙 GET은 200/ok와 17개 항목을 반환했다.
+- 운영 페이지 JavaScript 10개에서 US/NAS 기본값과 일괄 등록/항목별 오류 안내 로직을 확인했다. 공개 GET만 사용했고 등록·수정·삭제 요청은 보내지 않았다.
+- 로컬 `npm run docs:check` 통과: API surface 115 route/64 public GET, 문서 catalog 175건, migration V185까지 확인. 최초 실행은 개선 ID 형식 오류를 잡았고 표기를 정정한 후 통과했다.
+- 격리 `npm run deploy:verify` 최초 실행은 `docs:check`가 기존 과제 ID 중복을 탐지해 실패했다. 후속 운영 확인을 별도 CI-140 항목으로 분리해 중복을 제거했다. 전체 검증 재실행 결과를 아래 갱신한다.
+- 최종 `npm run deploy:verify` 통과: dependency audit 취약점 0건, activation preflight recovery, docs/API/KIS/auth/cron 검사, production build, standalone HTTP 및 Chrome desktop/mobile smoke, Vitest 371개 파일 통과/6개 skip(2,153 passed/26 skipped), Node 테스트 1개, typecheck를 확인했다.
+- 실제 사용자 등록 실패 원인은 ticker와 응답 정보가 없어 여전히 미확정이다.
+
+### 보안 및 재발 감지
+- 읽기 전용 운영 확인과 GitHub Actions 배포 로그만 사용했다. 가격 조건 쓰기나 비밀정보 조회는 없었다.
+- 재발 자동 감지는 `npm run deploy:verify`, OCI snapshot preflight, 운영 SHA/health 확인 및 가격 감지 workbench 회귀 테스트로 유지한다.
+- 남은 위험: 오래된 snapshot을 만든 요청의 소유 경로는 식별되지 않았지만 #1995 Activate 성공과 적용 SHA 확인으로 이번 배포 차단은 해소됐다.
+
+### 다음 개선
+- 실제 등록 실패가 재발하면 ticker, 화면 오류, HTTP 상태 및 API error code를 받아 마스터 적격성과 저장 경로를 대조한다. 실패 정보 없이 임의의 공유 가격 조건을 쓰지 않는다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-140
+- 성과 판정: PARTIAL
+- 근거: 등록 개선 코드의 운영 반영과 health는 확인했으나 개별 사용자의 실제 등록 성공 및 과거 오류 원인은 확보하지 못했다.
+
+### 커밋·푸시·배포
+- 코드 배포 완료: Deploy OCI #1995 성공, 운영 적용 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`. 이 확인 기록과 개선 과제 후속 결과를 문서 이력에 반영한다.
+
 ## [2026-12-16] 다중 시간봉 스캔 운영 성능 후속 측정
 
 ### 목표

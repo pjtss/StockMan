@@ -1,5 +1,19 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-140 — 시세감지 등록 개선 운영 적용 및 배포 차단 해소
+
+- 발견일: 2026-12-16
+- 영역/API: OCI Deploy, `/price-detection`, `/api/health`, `/health-check`, `/api/public/price-detection/rules`
+- 문제와 영향: 종목 등록 개선이 운영에 반영됐는지 불명확했고 이전 배포 activation은 오래된 PostgreSQL snapshot 때문에 차단됐다. 사용자가 겪은 개별 등록 실패는 ticker와 응답 코드가 없어 별도 원인이 미확정이다.
+- 근본 원인: Deploy OCI #1993 로그는 `DataFileRead` 상태 client backend의 1,078초 transaction age를 근거로 preflight 차단을 확인했다. 해당 backend의 요청 소유 경로는 노출된 진단만으로 식별할 수 없다.
+- 변경 및 결과: Deploy OCI #1995가 사전검사·`deploy:verify`·패키징·업로드·Activate까지 성공했고 운영 `/health-check`에서 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`가 일치했다. Health는 `status=ok`, 가격 감지 페이지 HTTP 200, public rules GET 17개다. 운영 JavaScript에서도 US/NAS 기본값과 batch/실패 안내 코드를 확인했다.
+- 보안 영향: 공개 GET과 Actions job log만 확인했다. 가격 조건 쓰기, 인증 우회, 비밀정보 접근은 없었다.
+- 재발 자동 감지: OCI snapshot preflight가 오래된 snapshot을 만나면 activation을 거부한다. `npm run deploy:verify`, workbench 회귀 테스트, 운영 SHA/health 확인으로 릴리스와 화면 상태를 점검한다.
+- 남은 위험: #1995의 activation은 성공했으나 기존 snapshot 요청의 소유 경로는 여전히 미확정이다. 사용자의 실제 등록 성공/실패 원인도 ticker와 오류 정보 없이는 단정하지 않는다.
+- 상태: PARTIAL
+- 다음 개선: 실제 실패 ticker, UI 문구, HTTP 상태와 API error code를 확보해 종목 마스터·거래소 판정 및 저장 경로를 대조한다.
+- 검증: #1995 Deploy OCI 전체 성공. 운영 health 200/status=ok, applied SHA 일치, `/price-detection` 200, public rules GET 200/17 rows. JavaScript 10개에서 등록 개선 경로 존재 확인.
+
 ## CI-2026-12-16-139 — 등록 응답 유실 뒤 목록 대조
 
 - 발견일: 2026-12-16
@@ -12,6 +26,7 @@
 - 상태: IMPROVED
 - 다음 개선: 사용자의 실패 ticker와 오류 코드/HTTP 상태를 대조한다.
 - 검증: 관련 UI 테스트 6개 통과. 전체 `npm run deploy:verify`는 배포 전 실행한다.
+- 운영 후속 확인 (2026-12-16): Deploy OCI #1995 성공 후 `/health-check` 적용 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`, `/api/health` status=ok, `/price-detection` HTTP 200, 공개 규칙 GET 17개를 확인했다. 운영 JavaScript에 등록 개선 로직이 포함됨을 확인했으나 실제 사용자의 등록 결과와 최초 실패 원인은 ticker/응답 미제공으로 미확정이다.
 
 ## CI-2026-12-16-137 — 다중 시간봉 candle grouping 할당 축소
 
