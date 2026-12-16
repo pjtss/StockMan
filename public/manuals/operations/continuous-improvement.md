@@ -14,6 +14,21 @@
 - 다음 개선: 정상 요청에서 기록된 slow-scan 요약을 수집해 market별 phase 및 heap 분포와 DB snapshot 진단을 대조한다. 표본이 충분해지면 p50/p95를 계산하고 병목 원인을 확인한다.
 - 검증: 합성 입력 42.5% 감소와 indicator digest parity, PGlite query test, observation threshold test, docs:check 및 전체 deploy:verify 통과를 확인했다. Deploy OCI #1998 (`49830987996`) 성공; 사전 PostgreSQL 검증, 배포 검증, Activate 및 query-plan 진단 통과, journal latency 진단 skipped. 운영 `/health-check` HTTP 200에서 SHA `019994f9ab15aa27df38f575209cd4cf95855894`, `/api/health` HTTP 200/status=ok/216ms를 확인했다.
 
+
+## CI-2026-12-17-141 — 시세감지 배포 설계 문서와 구현 대조
+
+- 발견일: 2026-12-17
+- 영역/API: `/price-detection`, `POST /api/cron/price-detection`, OCI 전용 분당 timer, Discord delivery queue
+- 문제와 영향: 설계 문서는 가격 스캐너·cron·Discord 전송이 미구현 또는 배포 대기라고 표시했으나 저장소에는 이미 scanner, per-symbol quote grouping, 제한 동시성, durable delivery/retry 및 전용 timer가 존재한다. 문서 불일치로 실제 범위와 미검증 운영 항목을 혼동할 수 있었다.
+- 근본 원인: 단계별 구현과 배포 후 후속 기록을 설계 문서의 상태표와 수용 기준에 반영하지 않았다.
+- 변경 및 결과: 설계 문서에 구현 연결 관계와 미국/NAS 신규값을 반영하고, 남은 미검증 사항을 실제 운영 scan 지연·KIS 실패율·자연 발생 Discord receipt로 한정했다. 구현 코드에서 종목 그룹 동시성은 4이며 기존 KIS throttle을 사용한다.
+- 보안 영향: 공개 운영 GET과 저장소 정적 검토만 수행했다. webhook secret을 읽거나 노출하지 않았고 규칙 CRUD, KIS API 호출, Discord 메시지 전송은 실행하지 않았다.
+- 재발 자동 감지: `npm run deploy:verify`의 테스트, `npm run cron:check`, 운영 health/SHA 및 독립 timer 상태를 유지한다. 문서 상태 변경은 코드와 서비스 unit 근거를 함께 확인한다.
+- 남은 위험: 휴장일 달력이 없어 평일 휴장일에도 scan이 실행될 수 있다. 실제 규칙의 자연 발생 충족이 없어 production end-to-end Discord receipt와 운영 성능 분포는 미측정이다.
+- 상태: PARTIAL
+- 다음 개선: 배포 뒤 자연 발생 시그널에서 Discord receipt와 scan 지표를 확인한다. KIS 공식 상세 API 명세의 호출 제한·가격시각을 계속 대조한다.
+- 검증: 소스 경로 정적 대조와 KIS Developers 공식 API 카탈로그 확인. `npm run deploy:verify` 통과(취약점 0건, Vitest 2,153 passed/26 skipped, Node test 1개, typecheck, build 및 runtime smoke).
+
 ## CI-2026-12-16-140 — 시세감지 등록 개선 운영 적용 및 배포 차단 해소
 
 - 발견일: 2026-12-16

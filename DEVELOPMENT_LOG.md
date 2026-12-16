@@ -30,6 +30,39 @@
 - 배포 상태: 미실행 (12월 17일 운영 확인 기록을 문서로 반영 중이며, 이 문서 변경은 검증 후 별도 커밋·배포한다.)
 - Deploy OCI #1998 / run `49830987996` 성공: 사전 PostgreSQL 검증, 전체 배포 검증, standalone 패키징, 업로드, Activate 및 query-plan 진단 통과; journal latency 진단 skipped. `/health-check` HTTP 200에서 SHA `019994f9ab15aa27df38f575209cd4cf95855894`, `/api/health` HTTP 200/status=ok, responseTimeMs 216 (`2026-12-16T15:27:42.724Z`).
 
+
+## [2026-12-17] 시세감지 운영 경로 및 설계 문서 대조
+
+### 목표
+- 가격 감지 등록의 미국/NAS 기본값과 종목 등록 후 스캔·Discord 전달 경로가 저장소 코드 및 운영 배포와 일치하는지 확인한다.
+
+### 반영
+- `components/price-detection-workbench.tsx`에서 신규 등록 기본값이 US/NAS인 것을 확인했다. 등록 UI에는 일괄 입력과 항목별 오류 결과 처리도 있다.
+- 스캐너에서 규칙 적격성 재검증, 동일 종목 현재가 조회 공유, 그룹 동시성 4 제한, 정규장 필터, DB 전이 상태와 내구성 Discord 큐 저장을 확인했다. 분당 전용 OCI timer/service 및 보호된 scan route도 확인했다.
+- 설계 문서에 구현 상태, US/NAS 기본값, 실제 cron·queue 연결 및 남은 실측 항목을 코드와 일치하도록 갱신했다.
+
+### 검증
+- 코드 정적 대조: `lib/price-detection-scan.ts`, `lib/price-detection-evaluator.ts`, `lib/discord-delivery-retry.ts`, `app/api/cron/price-detection/route.ts`, `scripts/oci-price-detection-cron.sh`, `deploy/oci/stockman-price-detection.timer` 및 UI 기본값.
+- 공식 문서 확인: KIS Developers 카탈로그는 국내 현재가/해외 현재가상세 REST와 실시간 시세 WebSocket을 구분한다. 종목별 호출량 한도 및 가격 관측시각의 상세 의미는 현재 카탈로그 검색 결과로 확정하지 못해 공식 상세 명세 확인 항목으로 남겼다.
+- 운영 DB에 시험 규칙을 추가하거나 Discord 테스트 메시지를 보내지 않았다. 실제 조건 충족 시 전송 receipt와 scan 성능은 실측되지 않아 미확인이다.
+- `npm run deploy:verify` 통과: dependency audit 취약점 0건, OCI activation smoke, docs/API surface, KIS/auth/cron 감사, production build, standalone HTTP 및 Chrome smoke, Vitest 371개 파일(2,153 passed/26 skipped), Node test 1개, typecheck를 확인했다.
+
+### 보안 및 재발 감지
+- 운영 데이터는 읽기 전용으로 유지했다. webhook 비밀값 조회·출력, 외부 메시지 전송, 공개 규칙 변경은 없었다.
+- `npm run deploy:verify`의 테스트·cron 검사와 분당 전용 timer 구성 검증을 재발 자동 감지 수단으로 유지한다.
+- 남은 위험: 공식 휴장일 달력은 사용하지 않으며, 활성 조건의 자연 발생 신호가 확인되지 않아 실제 Discord end-to-end 전송과 운영 지연 분포는 미측정이다.
+
+### 다음 개선
+- 검증 후 OCI에 문서를 배포하고 운영 health/SHA를 확인한다. 자연 발생 시그널이 없으면 실제 전송 성공은 확인 대기 상태로 유지한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-141
+- 성과 판정: PARTIAL
+- 근거: 구현 및 기존 운영 적용 경로는 확인하고 설계 문서의 상태 불일치를 정정했으나, 이번 확인에서 운영 시세 감지와 Discord 실제 수신을 유발하지 않았다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행
+
 ## [2026-12-16] 시세감지 등록 개선 운영 배포 확인
 
 ### 목표

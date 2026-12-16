@@ -1,6 +1,6 @@
 # 국내·미국 가격 조건 탐지 및 Discord 알림 설계안
 
-> 상태: 구현 완료·운영 배포 검증 대기 | 담당/갱신일: 2026-12-12 | 설계 버전: 0.6
+> 상태: 구현 및 운영 배포 완료·운영 계측 지속 | 담당/갱신일: 2026-12-17 | 설계 버전: 0.7
 
 ## 목적과 사용자 결과
 
@@ -26,6 +26,9 @@
 
 - `lib/kis-kr-price-detail.ts`는 KIS 국내 현재가 REST 응답을 가격·등락률·거래량으로 파싱한다.
 - `lib/kis-us-price-detail.ts`는 KIS 미국 현재가 상세 REST 응답을 파싱하며 10초 메모리/DB 캐시와 stale UI fallback을 제공한다. 신호 스캔은 stale 값을 정상 시세로 취급하면 안 된다.
+- `lib/price-detection-scan.ts`는 활성 규칙을 공식 활성 보통주 유니버스와 대조하고, 정규장에 종목당 한 번만 시세를 요청한다. 종목 그룹 동시성은 4로 제한하며 KIS 공용 throttle을 따른다. 미국 신규 감지에는 stale fallback을 허용하지 않는다.
+- `app/api/cron/price-detection/route.ts`는 cron 비밀값과 분산 실행 잠금을 확인한다. `stockman-price-detection.timer`가 전용 서비스를 매분 기동하고, 일치 전이는 DB Discord delivery queue에 저장한 뒤 재시도 worker가 보낸다.
+- `components/price-detection-workbench.tsx`의 신규 등록 기본값은 미국/NAS다. 다중 종목 입력과 항목별 실패 결과, 등록 응답 유실 뒤 목록 재확인도 제공한다.
 - 국내·미국 일봉은 `kr_instrument_universe_candles`, `us_instrument_universe_candles`에 저장되고 탐지기는 캐시를 재사용한다. `docs/architecture/periodic-candle-cache.md` 참조.
 - `lib/user-watchlist.ts`와 `/api/watchlist`는 인증 사용자 관심종목 저장소다. 제안 기능의 유니버스 스캔과 별개이며, 개인 관심종목 범위로 한정하지 않는다.
 - 현재 checkout은 사용자 로그인·관심종목 기능을 제공하지만 이번 가격 규칙 화면은 사용자 지시에 따라 로그인 없이 공용으로 제공한다. 모든 방문자가 같은 목록을 조회·변경할 수 있으므로 개인별 정보는 규칙 테이블에 저장하지 않는다.
@@ -36,12 +39,12 @@
 
 | ID | 요구사항 | 근거/출처 | 검증 방법 | 상태 |
 |---|---|---|---|---|
-| PMD-01 | 가격 설정의 원본은 PostgreSQL이고, 반복 읽기는 프로세스 메모리에서 재사용한다. | 사용자 요청 | 설정 repository 및 cache 테스트 | CRUD 구현; scanner 미연결 |
+| PMD-01 | 가격 설정의 원본은 PostgreSQL이고, 반복 읽기는 프로세스 메모리에서 재사용한다. | 사용자 요청 | 설정 repository 및 cache 테스트 | 구현·운영 배포 완료 |
 | PMD-02 | 국내·미국은 시장별 통화·거래소 시간대를 보존하고 공통 결과 구조를 제공한다. | 사용자 요청, 기존 KR/US 경계 | API DTO·시간대 테스트 | 제안 |
 | PMD-03 | 공식 마스터의 활성 `COMMON_STOCK`만 처리하며 자격 확인 실패는 fail-closed한다. | AGENTS.md 보통주 원칙 | 비보통주·마스터 장애 테스트 | 필수 불변식 |
 | PMD-04 | 국내 대상은 기본 시총 300억 원 초과로 제한한다. | AGENTS.md 국내 시총 하한 | 경계값 테스트 | 필수 불변식 |
 | PMD-05 | 시세 관측시각·수집시각·시장·종목명·코드를 결과와 알림에 남긴다. | 공통 데이터 계약 | API·Discord payload 테스트 | 제안 |
-| PMD-06 | 한 조건의 한 번의 충족 전이에 대해 Discord 중복 발송을 막고 재시도 상태를 보존한다. | 사용자 요청, 저장소 알림 규칙 | 동시 실행·재시도 테스트 | 제안 |
+| PMD-06 | 한 조건의 한 번의 충족 전이에 대해 Discord 중복 발송을 막고 재시도 상태를 보존한다. | 사용자 요청, 저장소 알림 규칙 | 동시 실행·재시도 테스트 | 상태 트랜잭션·내구성 큐·재시도 구현 |
 | PMD-07 | KIS 호출은 공통 throttle을 통과하고 stale fallback을 신규 감지에 쓰지 않는다. | `external-request-boundaries.md`, US 상세시세 정책 | provider 장애·stale fixture 테스트 | 필수 불변식 |
 | PMD-08 | 종목·시장 읽기 GET은 무인증 공개한다. 사용자 지시로 가격 규칙 CRUD도 공용 데이터에 한해 예외 공개하고 same-origin·요청량·본문 크기·총량 제한을 둔다. | AGENTS.md 및 사용자 명시 지시 | 좁은 route allowlist와 `npm run audit:api-surface` | CRUD 구현; mutation 공개 예외 감사 통과 |
 
@@ -122,22 +125,21 @@ OCI 매분 예약 실행 → 적격 보통주 → KIS 현재가 → 가격 판�
 |---|---|---|---|
 | 저장 설정 재사용 | repository/cache 설계 및 이후 부하 테스트 | 한 scan에서 설정 DB load 1회 이하, 동시 cache miss 단일 flight | 구현 전 |
 | 설정 변경 반영 | 관리자 변경 후 단일/다중 프로세스 시나리오 | 로컬 즉시 무효화, 다른 인스턴스 TTL 내 version 반영 | 구현 전 |
-| 가격 판정 | 경계값·crossing·누락·stale fixture | 정의된 상태 전이만 감지, 불확실 입력은 알림 억제 | evaluator 단위 테스트 추가; deploy:verify 대기 |
+| 가격 판정 | 경계값·crossing·누락·stale fixture | 정의된 상태 전이만 감지, 불확실 입력은 알림 억제 | evaluator 및 scanner 테스트를 `npm run deploy:verify`에서 실행 |
 | 보통주·시총 자격 | 공식 master 정상/장애 및 KRW 300억 경계 fixture | 보통주만 처리, KR 하한 적용, 판정 불가 시 fail-closed | 구현 전 |
-| 알림 중복·재시도 | 동시 cron, Discord 429/5xx/timeout 시뮬레이션 | 같은 전이 중복 억제, 실패 상태와 재시도 추적 | 구현 전 |
+| 알림 중복·재시도 | 동시 cron, Discord 429/5xx/timeout 시뮬레이션 | 같은 전이 중복 억제, 실패 상태와 재시도 추적 | durable queue/retry 구현; 운영 전송 실측은 미확인 |
 | 공개 API·문서 | OpenAPI/route inventory 및 `npm run audit:api-surface`, `npm run docs:check` | public GET 무인증, public write는 정확히 허용된 CRUD route만 등록 | `npm run docs:check` 통과 |
 | 호출량·지연 | 설정 종목 기준 정규장 운영 scan | KIS rate limit 내 실행, 시장별 완료시간·실패율 측정 | 미실행; 운영 계측 필요 |
 
 ## 후속 개선
 
-- [ ] KIS 공식 REST/WebSocket 명세에서 초당 호출량과 응답 시각 의미를 재확인하고, 설정 종목 수별 장중 성공률·완료시간을 운영 계측한다.
-- [ ] KIS 공식 REST/WebSocket 문서에서 허용 호출량, 세션 범위, 가격 관측 필드·시각 의미를 구현 시점에 재검증한다.
+- [ ] KIS 공식 REST 상세 명세에서 가격 필드의 관측 시각 의미와 허용 호출량을 대조하고, 종목 수별 장중 성공률·완료시간을 운영 계측한다. 현재 공식 카탈로그는 국내/해외 현재가 REST와 별도 WebSocket 실시간 시세를 구분한다.
 - [x] 공용 UI/API, 가격 규칙 migration 및 메모리 캐시를 구현하고 공개 API 감사·문서 검증을 통과했다.
 - [x] OCI 1분 cron, 가격 상태 migration, 가격 판정과 Discord queue 재시도 연계를 구현했다.
-- [ ] OCI 운영 webhook secret 등록, V188/V189 migration·health, 실제 alert 전달 및 운영 scan 성능을 검증한다.
-- [ ] 배포 전 `npm run deploy:verify`, 보안 검수 및 운영 health·적용 버전·Flyway를 확인한다.
+- [x] OCI webhook 설정·migration·health와 2026-12-16 적용 버전을 운영에서 확인했다. 공유 운영 조건을 변경하거나 시험 알림을 보내지는 않았다.
+- [ ] 운영에서 자연 발생한 가격 전이의 Discord receipt와 scan 지연·KIS 실패율을 확인한다. 실제 설정 종목 조건을 만족하지 않으면 전송 검증은 보류 상태다.
 
 ## 참고
 
-- [KIS Developers 공식 API 카탈로그](https://apiportal.koreainvestment.com/apiservice-category): 국내 기본시세·국내 실시간 시세·해외주식 API 카테고리. 실제 필드·제한은 대상 API별 상세 명세를 구현 시 확인한다.
+- [KIS Developers 공식 API 카탈로그](https://apiportal.koreainvestment.com/apiservice-category): 국내 현재가 REST, 해외 현재가 상세 REST, 종목별 실시간 시세 WebSocket을 별도 항목으로 제공한다. 실제 필드·호출 제한은 종목별 상세 명세를 확인해야 한다.
 - 저장소 현행: [`kis-kr-price-detail.ts`](../../lib/kis-kr-price-detail.ts), [`kis-us-price-detail.ts`](../../lib/kis-us-price-detail.ts), [`user-watchlist.ts`](../../lib/user-watchlist.ts), [`periodic-candle-cache.md`](./periodic-candle-cache.md), [`external-request-boundaries.md`](./external-request-boundaries.md), [`database-schema.md`](./database-schema.md).
