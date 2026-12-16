@@ -28,7 +28,7 @@
 
 ### 커밋·푸시·배포
 - 배포 상태: 미실행 (12월 17일 운영 확인 기록을 문서로 반영 중이며, 이 문서 변경은 검증 후 별도 커밋·배포한다.)
-- 현재 확인: 원격 `oci`와 운영 적용 SHA `8aa7c743e7fdd7756e71fab98d6656ba450f40f9` 일치.
+- Deploy OCI #1998 / run `49830987996` 성공: 사전 PostgreSQL 검증, 전체 배포 검증, standalone 패키징, 업로드, Activate 및 query-plan 진단 통과; journal latency 진단 skipped. `/health-check` HTTP 200에서 SHA `019994f9ab15aa27df38f575209cd4cf95855894`, `/api/health` HTTP 200/status=ok, responseTimeMs 216 (`2026-12-16T15:27:42.724Z`).
 
 ## [2026-12-16] 시세감지 등록 개선 운영 배포 확인
 

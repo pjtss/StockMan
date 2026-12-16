@@ -12,7 +12,7 @@
 - 남은 위험: 운영 latency p50/p95, heap 변화, 장기 snapshot holder와 scan 지연의 상관은 미측정이다. 기존 30초 timeout 표본은 우측 검열된 단일값이어서 분포로 해석하지 않는다.
 - 상태: PARTIAL
 - 다음 개선: 정상 요청에서 기록된 slow-scan 요약을 수집해 market별 phase 및 heap 분포와 DB snapshot 진단을 대조한다. 표본이 충분해지면 p50/p95를 계산하고 병목 원인을 확인한다.
-- 검증: 합성 입력 42.5% 감소와 indicator digest parity, PGlite query test, observation threshold test, docs:check 및 전체 deploy:verify 통과를 확인했다. Deploy OCI #1996 성공; 운영 SHA/health 일치 확인.
+- 검증: 합성 입력 42.5% 감소와 indicator digest parity, PGlite query test, observation threshold test, docs:check 및 전체 deploy:verify 통과를 확인했다. Deploy OCI #1998 (`49830987996`) 성공; 사전 PostgreSQL 검증, 배포 검증, Activate 및 query-plan 진단 통과, journal latency 진단 skipped. 운영 `/health-check` HTTP 200에서 SHA `019994f9ab15aa27df38f575209cd4cf95855894`, `/api/health` HTTP 200/status=ok/216ms를 확인했다.
 
 ## CI-2026-12-16-140 — 시세감지 등록 개선 운영 적용 및 배포 차단 해소
 
