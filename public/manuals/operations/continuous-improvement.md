@@ -11,7 +11,7 @@
 - 재발 감지: grouping 테스트에서 market/code/timeframe 분리, 순서와 1회 변환을 확인하고 `npm run benchmark:multi-timeframe-candle-grouping`에서 변환 digest parity를 검사한다.
 - 보안 검토: SQL, auth, 종목 적격성, 시총 하한, 응답 DTO, secret logging 변경 없음.
 - 남은 위험과 다음 개선: 운영 row volume·scan latency·heap은 미측정이다. 운영 활성 SHA 확인 후 동일 universe의 p50/p95와 heap을 비교한다.
-- 상태: IMPLEMENTED; 배포 확인은 CI-135 후속과 함께 추적.
+- 상태: DEPLOYED in `565fe8099cf0ca38ac708db664e69c676e64606b`; 운영 health-check SHA 일치. 실운영 scan latency·heap 비교는 후속 과제.
 
 ## CI-2026-12-16-138 — 시세감지 등록 기본 시장 및 등록 실패 조사
 

@@ -70,6 +70,7 @@
 - 최신 원격 `f36428ca`의 시세감지 기본 시장·운영 확인 기록도 통합하고 ID를 CI-138로 정리했다. 정본 운영 문서와 생성 매뉴얼을 일치시켰다.
 - Deploy OCI #1983에서 read-only preflight는 invalid index 0, KR/US cache refresh 및 worker lock clear, snapshot holder 없음, Flyway V208을 확인했다. Activate 단계가 성공했으나 Nginx localhost canonical HTTPS probe는 실패 경고를 남겼다.
 - 외부 GET에서 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 asset SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462` 일치를 확인했다. Nginx 경고는 후속 조사 대상으로 남긴다.
+- grouping/DST 통합 커밋 `565fe8099cf0ca38ac708db664e69c676e64606b`를 `oci`에 푸시했고 Deploy OCI #1986(run `49795966547`) 전체 성공을 확인했다. 운영 `/api/health` HTTP 200/status=ok(내부 4,196ms), `/health-check` HTTP 200 및 asset SHA `565fe8099cf0ca38ac708db664e69c676e64606b` 일치. 첫 health-check 요청은 15초 timeout, 재시도는 200이었다. 느린 외부 요청과 과거 Nginx localhost route probe 경고 원인은 별도로 미확정이다.
 - 최종 병합 후 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery smoke, API/docs/security/KIS/auth/cron 검사, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 368 test files passed/6 skipped, 2,143 tests passed/26 skipped, Node 테스트 1 passed, typecheck 통과. verify 내부 standalone runtime smoke를 실행 증거로 삼았다.
 - 보안 검토: 변경은 시간대 계산 호출 경로와 in-memory grouping 최적화, 회귀 검사·문서에 한정된다. 비밀정보, 인증, SQL, DB schema, 외부 요청 경계 변경은 없다. 운영 배포는 커밋 후 공식 OCI workflow 결과로 확인한다.
 
