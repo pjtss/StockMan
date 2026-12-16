@@ -27,6 +27,12 @@ const saveErrors: Record<string, string> = {
   RATE_LIMITED: "요청이 제한됐습니다. 잠시 후 다시 시도해 주세요.",
 };
 const formatTime = (value: string) => new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+function rateLimitMessage(response: Response) {
+  const retryAfterSeconds = Number(response.headers.get("retry-after"));
+  if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) return saveErrors.RATE_LIMITED;
+  const wait = retryAfterSeconds >= 60 ? `약 ${Math.ceil(retryAfterSeconds / 60)}분` : `${retryAfterSeconds}초`;
+  return `요청이 제한됐습니다. ${wait} 뒤 다시 시도해 주세요.`;
+}
 
 export function PriceDetectionWorkbench() {
   const [rules, setRules] = useState<Rule[]>([]);
@@ -83,7 +89,8 @@ export function PriceDetectionWorkbench() {
         });
         const body = await response.json();
         if (!response.ok || !body.ok || !Array.isArray(body.results)) {
-          setMessage({ text: saveErrors[body.error] ?? "등록 결과를 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요.", error: true });
+          const error = body.error === "RATE_LIMITED" ? rateLimitMessage(response) : saveErrors[body.error] ?? "등록 결과를 확인하지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요.";
+          setMessage({ text: error, error: true });
           return;
         }
         const results = body.results as RegistrationResult[];

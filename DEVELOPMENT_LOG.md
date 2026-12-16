@@ -16031,3 +16031,18 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - 차단: KR은 해제됐으나 US 실행 `492808`이 refresh/worker lock을 보유 중이고 upstream Deploy OCI #1979가 Activate release 중이다. 로컬 검증 완료 커밋 `f750da4669ad21e04985da5e4289726610ec37da`은 생성했다. US 실행 `492808`과 upstream Deploy OCI #1979가 진행 중이므로 checklist 기준 push/activation은 보류한다.
+
+## [2026-12-16] 시세감지 등록 제한 재시도 안내
+
+### 목표 및 조사
+- 종목 등록 반복 실패에 대해 등록 API와 UI를 확인했다. 등록 경로는 KIS 호출이 아니라 공식 종목 universe 검증, 중복/최대 500건 검사, DB 저장 및 per-client rate limit을 수행한다.
+- 운영 journal 조회는 45초 timeout되어 사용자 실패의 구체 ticker 및 오류 코드는 확인되지 않았다. 원인을 확정했다고 보고하지 않는다.
+- 새 조건 기본 시장/거래소는 이미 `US`/`NAS`이며 성공 후에도 같은 기본값으로 초기화된다. 회귀 테스트로 이를 확인한다.
+
+### 반영
+- rate limit 응답의 `Retry-After`를 검증해 초/분 단위 재시도 대기 시간을 표시하고 입력 종목을 유지한다.
+- rate limit 및 등록 보안 정책은 변경하지 않았다. UI 안내 개선 과제는 `CI-2026-12-16-113`에 기록했다.
+- 보안 검수: 헤더는 유한한 양수만 문구에 반영되며 비밀정보·외부 권한 경계 변경은 없다.
+
+### 검증 및 배포
+- UI 기본값 및 재시도 안내 테스트와 전체 배포 검증 결과, 배포/운영 상태를 이 항목에 이어 기록한다.

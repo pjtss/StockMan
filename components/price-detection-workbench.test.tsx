@@ -62,6 +62,18 @@ describe("PriceDetectionWorkbench", () => {
     expect(screen.getByLabelText("종목 코드")).toHaveValue("AAPL");
   });
 
+  it("shows the server retry delay when the public write limit is reached", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, options?: RequestInit) => options?.method === "POST"
+      ? { ok: false, headers: new Headers({ "retry-after": "125" }), json: async () => ({ ok: false, error: "RATE_LIMITED" }) }
+      : { ok: true, json: async () => ({ ok: true, rules: [] }) }));
+    render(<PriceDetectionWorkbench />);
+    fireEvent.change(screen.getByLabelText("종목 코드"), { target: { value: "AAPL" } });
+    fireEvent.change(screen.getByLabelText(/기준값/), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("약 3분 뒤 다시 시도"));
+    expect(screen.getByLabelText("종목 코드")).toHaveValue("AAPL");
+  });
+
   it("offers an officially verified exchange when the selected exchange does not match", async () => {
     vi.stubGlobal("fetch", vi.fn(async (_url: string, options?: RequestInit) => ({
       ok: true, json: async () => options?.method === "POST"
