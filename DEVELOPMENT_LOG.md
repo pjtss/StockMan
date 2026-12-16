@@ -1,3 +1,38 @@
+## [2026-12-17] 공개 일봉 API 서버 처리시간 계측 추가
+
+### 목표
+- 운영 bulk 요청의 DB 지연과 전체 서버 처리시간을 구분해 정량 추적할 기반을 만든다.
+
+### 반영
+- `/api/public/daily-candles`의 성공 JSON/gzip 응답에 `Server-Timing`의 `db`(요청 내 DB 쿼리시간 합계)와 `app`(라우트 시작부터 직렬화·압축 완료까지) 지표를 밀리초로 추가했다.
+- OpenAPI 생성기와 API reference에 헤더 계약을 명시하고 JSON/gzip 회귀 검사를 추가했다.
+
+### 근거와 정량 관측
+- 기존 NGINX 설정은 1초 이상인 성공 요청만 access log에 남겨 sub-second 응답과 DB 시간을 분리하지 못했다.
+- 변경 전 제어된 운영 GET 5회는 US 8종목×60봉으로 모두 HTTP 200, 8종목 및 480봉을 반환했다. client elapsed median 261.9ms, min 239.2ms, max 1,846.8ms였다. 이는 의도적으로 보낸 probe로 자연 운영 분포나 p50/p95로 해석하지 않는다. 기존 응답에는 단계별 서버 timing 헤더가 없어 DB 기여 시간은 미측정이다.
+- `Server-Timing` W3C Working Draft는 응답 주기 metric 전달 규격을 정의하며 `dur`는 일반적으로 밀리초를 나타낸다: https://www.w3.org/TR/server-timing/.
+
+### 보안 검토 및 재발 감지
+- timing header에는 고정 metric명과 수치만 기록한다. 요청 query, 종목 코드, DB 결과와 비밀정보는 노출하지 않는다. API 응답 body, 인증, SQL predicate, 종목 적격성은 변경하지 않는다.
+- 회귀 테스트는 JSON/gzip 성공 응답 헤더 형식을 확인한다. `npm run docs:check` 및 `npm run deploy:verify`에서 OpenAPI/API surface와 전체 동작을 재검증한다.
+
+### 검증
+- `npx vitest run app/api/public/daily-candles/route.test.ts`: 9 tests passed; gzip/JSON timing header checks included.
+- 첫 전체 build는 timing query wrapper의 `pg.QueryResultRow` 제약 누락으로 타입 오류가 났다. 래퍼 제네릭에 공식 `pg` 행 제약을 적용한 후 재검증했다.
+- `npm run deploy:verify`: 통과. 취약점 0건, OCI activation recovery smoke, docs/API/auth/KIS/cron audits, production build, standalone HTTP/API 및 Chrome desktop/mobile smoke, Vitest 372 files passed/6 skipped(2,156 passed/26 skipped), Node test 1 passed, typecheck 통과.
+- 생성된 OpenAPI는 121 routes/69 public GET를 유지하고 daily-candles 성공 응답에 Server-Timing 헤더 계약을 포함한다. `git diff --check` 통과.
+
+### 다음 개선
+- 배포 후 자연 운영 bulk 요청의 응답 timing 분포를 수집해 DB/app p50/p95와 기록 가능한 호출 비율을 산출한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-004
+- 성과 판정: PARTIAL
+- 근거: 이후 요청에 대한 DB/app 계측 경로를 추가했으며, 자연 운영 분포는 아직 없다.
+
+### 커밋·푸시·배포
+- 상태: 로컬 전체 검증 및 보안 검토 완료; 커밋·푸시·Deploy OCI 운영 반영 진행 예정.
+
 ## [2026-12-17] 가격 감지 Discord 큐 실패 진단 경로 추가
 
 ### 목표
