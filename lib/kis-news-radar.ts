@@ -139,6 +139,10 @@ export async function fetchTickerNews(ticker: string, options: { period?: KisNew
 export async function detectNewsCandidates(options: { date?: string; time?: string } = {}) {
   const radar = await fetchBreakingNews(options);
   const candidates = [];
+  // Reuse only markets validated in this radar execution. A ticker can appear
+  // in multiple breaking headlines; probing NAS first on every repeat causes
+  // avoidable failed KIS lookups for NYS/AMS-listed tickers.
+  const resolvedMarkets = new Map<string, string>();
   const debug = { radarCount: radar.length, titleEligibleCount: 0, titleRejectedCount: 0, tickerCount: 0, tickerRejectedCount: 0, newsVerificationAttemptCount: 0, newsVerificationMatchedCount: 0, priceDetailAttemptCount: 0, priceDetailSuccessCount: 0, exchangeValidationSuccessCount: 0 };
   for (const event of radar) {
     const titleFilter = scoreNewsTitle(event.title);
@@ -153,12 +157,13 @@ export async function detectNewsCandidates(options: { date?: string; time?: stri
       if (matched.length > 0) debug.newsVerificationMatchedCount += 1;
       let quote: Record<string, unknown> = {};
       let resolvedMarket: string | null = null;
-      const markets = matched.length > 0 ? [await cachedMarket(symbol.ticker), "NAS", "NYS", "AMS"] : [];
-      for (const market of [...new Set(markets.filter((value): value is string => Boolean(value)))]) {
+      const preferredMarket = matched.length > 0 ? resolvedMarkets.get(symbol.ticker) || await cachedMarket(symbol.ticker) : null;
+      const markets = matched.length > 0 ? [...new Set([preferredMarket, "NAS", "NYS", "AMS"].filter((value): value is string => Boolean(value)))] : [];
+      for (const market of markets) {
           debug.priceDetailAttemptCount += 1;
           const detail = await fetchKisUsPriceDetail({ code: symbol.ticker, market });
           const output = getKisUsPriceDetailOutput(detail?.parsed);
-          if (detail?.ok && responseTicker(output) === symbol.ticker) { debug.priceDetailSuccessCount += 1; debug.exchangeValidationSuccessCount += 1; quote = output; resolvedMarket = market; await cacheMarket(symbol.ticker, market); break; }
+          if (detail?.ok && responseTicker(output) === symbol.ticker) { debug.priceDetailSuccessCount += 1; debug.exchangeValidationSuccessCount += 1; quote = output; resolvedMarket = market; resolvedMarkets.set(symbol.ticker, market); await cacheMarket(symbol.ticker, market); break; }
       }
       const rate = Number(quote.t_xrat ?? quote.t_rate ?? NaN);
       const tradingValue = Number(quote.tamt ?? NaN);

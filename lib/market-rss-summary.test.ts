@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { extractMarketRssCoreSummary } from "./market-rss-summary";
+import { extractMarketRssCoreSummary, takeFirstMarketRssSentences } from "./market-rss-summary";
 import { parseMarketRss } from "./market-rss";
 
 describe("extractMarketRssCoreSummary", () => {
+  it("takes only the requested leading sentences with split-compatible boundaries", () => {
+    const fixtures = [
+      "First. Second! Third? Fourth.",
+      "No sentence boundary here",
+      "First.\n\nSecond. Final.",
+      "First. lowercase continuation. Third.",
+      "“Quoted first.” Next sentence. Last",
+      "",
+    ];
+    for (const body of fixtures) {
+      const expected = body.split(/(?<=[.!?])\s+(?=[A-Z“"'])/).map((part) => part.trim()).filter(Boolean).slice(0, 3);
+      expect(takeFirstMarketRssSentences(body, 3)).toEqual(expected);
+    }
+    expect(takeFirstMarketRssSentences("First. Second.", 0)).toEqual([]);
+  });
+
   it("extracts concise readable text from HTML and decodes HTML entities", () => {
     const result = extractMarketRssCoreSummary("<p>Company&apos;s revenue rose &amp; earnings improved.</p><p>Shares climbed 12%.<br>About the Company: Long boilerplate.</p>");
     expect(result).toBe("Company's revenue rose & earnings improved. Shares climbed 12%.");

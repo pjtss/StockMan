@@ -1,5 +1,217 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-16-131 — 반등 스캔 미통과 후보 배열 제거
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/multi-timeframe-bb-rebound.ts`, `collectRankedResults`, `/api/scan/multi-timeframe-bb-rebound`
+- 문제와 사용자 영향: scan 결과를 만들 때 모든 적격 종목을 `map()`해 불합격용 null을 입력 수만큼 포함한 임시 배열을 만들고, 이를 다시 filter한 뒤 정렬·limit했다.
+- 근본 원인: projection과 qualification을 분리한 배열 chain으로 표현해 불합격 행도 중간 배열에 기록했다.
+- 우선순위와 이유: 보통. 최대 수천 종목 중 대부분이 조건에서 탈락할 수 있어 중간 null 배열과 필터링을 없애면 반복 스캔 할당을 줄인다.
+- 측정 근거: Node v24.14.0, 4,820 symbols, 30개 결과 limit, 출력 hash를 매 iteration 검증하며 1,000회/sample·7회 교대. synthetic qualified ratio 1%에서 legacy 49.32ms→loop 10.27ms(79.2%), 20%에서 118.96→85.63ms(28.0%), 50%에서 168.14→131.79ms(21.6%). 각 profile의 결과 SHA-256이 일치한다. 실행시간은 결과 collection/ranking kernel이며 indicator, DB, 전체 endpoint는 포함하지 않는다.
+- 목표 및 수용 기준: 기존 projection 결과 중 null만 제외하고 같은 comparator, 안정적 tie 순서, limit clamp에 대해 동일한 배열을 반환한다.
+- 수정 범위: 반등 스캔 후보를 한 번 순회하며 비-null 결과만 수집하고 stable sort와 기존 limit slice를 적용한다. 평가 predicate, 지표, payload 및 `qualifiedCount` 의미는 유지한다.
+- 보안 검토: 종목 eligibility, 시가총액 floor, scoring/filter 경계, API/auth, DB query 및 외부 연결은 변경하지 않았다.
+- 재발 자동 감지 방법: `npm run benchmark:multi-timeframe-bb-ranking`은 1/20/50% qualification profile의 reference parity·checksum 및 median을 비교한다. `lib/multi-timeframe-bb-ranking.test.ts`는 0/1/20/50/100%, tie 순서 및 여러 limit에서 legacy array contract를 비교한다.
+- 배포 후 비교할 지표: 실제 적격 종목 수와 비율, candidates evaluated, scan duration p50/p95, 반환 순서/qualifiedCount, memory peak. 합성 result-collection 측정을 API 개선률로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 실제 반등 후보율과 endpoint 병목 분포는 미측정이다. 2026-12-16 read-only 재확인에서 Deploy OCI #1980은 SHA `dd052aff267df97670c8225d401f0b308f55afc4`로 활성화됐고 KR/US refresh·worker lock clear, Flyway V208, route probe 성공을 확인했다. 공개 `/api/health`는 200/status=ok(외부 1,516ms, 내부 893ms), `/health-check`는 200(2,156ms)이었다. 다만 현재 최적화 worktree는 배포 SHA에 포함되지 않으며 운영 `/api/scan/multi-timeframe-bb-rebound?market=US&limit=30` GET은 30초 timeout이었다. 원인은 미확정이며 현재 측정으로 endpoint 최적화 효과를 주장하지 않는다.
+
+## CI-2026-12-16-130 — 다중 시간봉 스캔 timestamp 변환 지연
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/multi-timeframe-bb-pullback.ts`, `lib/multi-timeframe-bb-rebound.ts`, 다중 시간봉 BB scan
+- 문제와 사용자 영향: 두 scan은 각 일·주·월봉 입력의 모든 `fetchedAt`을 봉 그룹을 만들 때 `Date`를 생성하고 ISO 문자열로 변환했다. 응답은 최신 D/W/M 봉의 timestamp만 내보내므로 나머지 봉의 변환은 버려지는 작업이었다.
+- 근본 원인: 출력 필드 요구가 아닌 내부 Candle 저장 단계에서 즉시 직렬화했다.
+- 우선순위와 이유: 높음. 종목 수와 history 길이 곱만큼 반복되는 timestamp parsing·문자열 할당을 실제 출력에 필요한 3개 timestamp로 제한한다.
+- 측정 근거: Node v24.14.0, 4,820 symbols × D120/W52/M24 = 944,720 input timestamps, 7회 교대. 기존 전체 timestamp ISO 변환 median 370.08ms, 출력 timestamp 지연 변환 5.17ms(98.6% 감소), 선택된 D/W/M 출력 timestamp 전체 SHA-256 `115425640e53c5f6e2c4806b5483d79f29fc4ae3e3e3bfb0d4ca30781debcfaf` 일치. 격리 metadata transformation kernel이며 그룹 객체 생성, 지표 계산, DB 및 endpoint 시간을 포함하지 않는다.
+- 목표 및 수용 기준: API가 선택한 최신 D/W/M 봉에 대해 기존 `new Date(value).toISOString()`과 같은 값과 null 처리를 보이고, 계산에서 쓰지 않는 bar의 fetchedAt은 변환하지 않는다.
+- 수정 범위: 그룹 내 `fetchedAt`은 Date|string|null 원본을 보유하고 각 결과 DTO를 만들 때 선택된 최신 D/W/M 세 값만 ISO 변환한다. eligibility, candle query, 지표, 응답 schema와 provenance 정책은 유지한다.
+- 보안 검토: 인증·권한·외부 입력·DB 접근 방식·secret/로그에는 영향이 없으며 DB timestamp 값이 내부 그룹에 변환 없이만 보관된다.
+- 재발 자동 감지 방법: `npm run benchmark:multi-timeframe-candle-metadata`는 기존 전체 변환과 최신 D/W/M 결과의 checksum 및 중앙값을 비교한다. `lib/multi-timeframe-candle-metadata.test.ts`는 Date, timezone offset string 및 null parity를 확인한다.
+- 배포 후 비교할 지표: 같은 market와 종목군에서 입력봉 수, 보정 건수(최신 3개/종목), 평가 duration p50/p95, 응답 timestamp parity, 전체 endpoint latency. metadata kernel 수치를 endpoint 성과로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 실제 입력 timestamp 분포 및 API 종단 지연은 미측정이다. 기존 Deploy OCI activation/readiness blocker로 운영 적용 버전 확인 및 배포 후 비교가 불가능하다.
+
+## CI-2026-12-16-129 — 반등 스캔 RVOL 기준 배열 복사 제거
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/multi-timeframe-bb-rebound.ts`, `calculateLatestDailyRvol`, `/api/scan/multi-timeframe-bb-rebound`
+- 문제와 사용자 영향: 반등 스캔은 종목별 최신 RVOL 판정에서 직전 20개 거래량을 `slice()`로 복사한 후 합산했다. 수천 종목 처리 때 종목당 기준 배열 하나와 복사 비용이 반복된다.
+- 근본 원인: 평균에 필요한 20개 값만 있으면 되는데 기존 배열 API를 사용해 새 baseline 배열을 만들었다.
+- 우선순위와 이유: 보통. 개별 20값 연산은 작지만 universe 전체 종목 수만큼 누적되며 출력 계약을 바꾸지 않고 임시 배열을 없앨 수 있다.
+- 측정 근거: Node v24.14.0, 4,820 symbols × 420 daily bars, 9회 교대. 기존 slice+reduce 중앙값 0.89ms, 직접 순회 0.70ms(21.4% 감소), RVOL 배열 SHA-256 `4f4e2b3a4cc54abd5ac534a757cbc6e964abd2218c1b1f4fb892297d54fc2a09` 일치. 측정 대상은 RVOL 계산 kernel이며 SQL·그룹 생성·EMA·전체 API 응답은 포함하지 않는다.
+- 목표 및 수용 기준: 최근 21봉 입력에서 마지막 봉을 제외한 바로 이전 20개 volume 평균으로 나눈 RVOL을 기존 조건과 IEEE-754 결과대로 반환하고, 길이 21 미만 또는 baseline 평균이 양수가 아닌 경우 0을 반환한다.
+- 수정 범위: baseline의 시작·종료 index를 직접 순회해 누적합을 계산하고 slice/reduce 배열을 제거했다. 공식 종목 적격성, 1.5x 기준, API, SQL, volume provenance는 바꾸지 않았다.
+- 재발 자동 감지 방법: `npm run benchmark:multi-timeframe-bb-rvol`은 4,820×420 기존 reference와 전체 출력 checksum·중앙값을 대조한다. `lib/multi-timeframe-bb-rvol.test.ts`는 길이 0–500 및 zero/negative/NaN/infinite baseline 동작을 확인한다.
+- 배포 후 비교할 지표: eligible universe 종목 수, RVOL 평가 횟수와 p50/p95, scan endpoint 전체 latency, qualified count. 합성 kernel 단축은 운영 개선률로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 운영 종목 수·봉 수 분포와 전체 scan latency는 미측정이다. 이번 변경과 함께 로컬 전체 게이트는 통과했으나, 현재 Deploy OCI activation failure/readiness blocker 때문에 운영 배포 및 종단 관측은 확인할 수 없다.
+
+## CI-2026-12-16-128 — 60분 EMA 확인 정렬 입력 fast path
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/daytrade-60m-confirmation.ts`, `evaluateSixtyMinuteEma10`, `/api/scan/intraday-rvol-ema10`, multi-timeframe recommendations
+- 문제와 사용자 영향: 일반 호출자는 SQL aggregate 또는 KIS parser에서 이미 시간순 정렬·유효성 검증된 60분봉을 전달하지만 evaluator가 매번 filter, sort, close map, EMA용 values slice를 생성했다.
+- 근본 원인: 정렬이 보장된 producer의 계약을 활용하지 않고 모든 입력에 일반 정규화 경로를 반복했다.
+- 우선순위와 이유: 보통. 여러 종목에 대해 120봉 warmup EMA를 재계산하므로 불필요한 정렬/배열 할당을 제거하면 스캔 CPU를 줄일 수 있다.
+- 측정 근거: Node v24.14.0, 4,820 symbols × 120 ordered bars, 7회 교대. 기존 filter/sort/map/slice median 167.20ms, ordered fast path 117.94ms(29.5% 감소), 전체 confirmation 결과 SHA-256 `3d18cc4ace9c0ddda6ea83e6fd5068b664904d1f0f11ab97b8913e97555eb2ce` 일치. 합성 계산이며 외부 API·DB·전체 endpoint latency를 포함하지 않는다.
+- 목표 및 수용 기준: 이미 정렬되고 유효한 입력에서 전체-history EMA10, 최신 판정, 마지막 minCandles provenance를 그대로 반환한다. 역순·잘못된 close 입력은 이전 filter/sort 결과와 같아야 한다.
+- 수정 범위: 시간키 오름차순·positive finite close를 한 번 검사해 common path는 입력 배열을 재사용하고 EMA를 index loop로 계산한다. 정렬 위반/invalid close가 있으면 기존 filter/sort로 fallback한다. `usedBars` tail copy와 API response는 유지한다.
+- 재발 자동 감지 방법: `npm run benchmark:daytrade-60m-ema`는 4,820×120 기준 전체 output checksum parity 및 median을 비교한다. `lib/daytrade-60m-confirmation.test.ts`는 일반, 역순, invalid 입력 parity와 원본 input 불변을 확인한다.
+- 배포 후 비교할 지표: 60분 history bars, evaluator 호출 수 및 p50/p95 latency, endpoint 전체 latency, qualified/rejected count, 응답 봉 provenance. 합성 kernel 개선률은 production 개선률로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 운영 종목별 bar 수 및 endpoint 전체 시간은 미측정이다. 전체 `npm run deploy:verify`는 로컬 통과했지만 운영 activation readiness는 별도 blocker로 남아 있다.
+
+## CI-2026-12-16-127 — 누적 지표 feature 시계열 배열 제거
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/accumulation-screener-core.ts`, `calculateAccumulationFeatures` 및 KR/US accumulation scan
+- 문제와 사용자 영향: 종목별 feature 산출 때 close/volume, EMA9/20, volume EMA5, OBV, ADL, true-range, ATR20/5, turnover EMA5 전체 배열을 만들었으나 응답에는 최신값과 몇 개 lag 값만 사용했다. 결과는 히스토리 길이에 비례한 임시 배열 할당을 반복했다.
+- 근본 원인: 전체 시계열 API인 `calculateEma`를 feature extraction에도 그대로 재사용하고, 마지막 20봉의 max/min도 배열+spread로 계산했다.
+- 우선순위와 이유: 높음. 누적 스캔은 최대 수천 종목을 평가하므로 종목당 여러 배열 제거가 누적 비용을 크게 줄일 수 있다.
+- 측정 근거: Node v24.14.0, 4,820 symbols × 120 daily candles, 7회 교대. 기준 array 기반 전체 feature 계산 중앙값 111.96ms, 단일-pass streaming 계산 18.44ms(83.5% 감소), 4,820개 전체 AccumulationFeatures JSON SHA-256 `9dc2c9883f4fa66c8061e53d6330b1b8664b2a8393405225770c1f11980ae27a` 일치. 합성 지표 계산이며 DB/API/전체 endpoint 지연은 포함하지 않는다.
+- 목표 및 수용 기준: EMA seed/재귀·OBV/ADL·RVOL 기준 기간·golden-cross 최근 5봉 경계·ATR lag·error contract를 보존하고 모든 feature 출력 parity를 확인한다.
+- 수정 범위: EMA/누적지표와 turnover EMA를 한 candle pass에서 갱신하며 OBV/ADL last-20, EMA/ATR 최신·필요 lag 값, 최근 cross 날짜 및 20봉 high/low만 보관한다. 비유한 turnover 입력 오류는 지연시켜 zero-volume baseline이 기존대로 우선한다.
+- 재발 자동 감지 방법: `npm run benchmark:accumulation-features`는 기존 배열 기반 reference와 전체 결과 digest를 비교한다. `lib/accumulation-screener-core.test.ts`의 독립 지표·volume lag·golden cross·예외 회귀와 `lib/accumulation-scan.test.ts`를 함께 수행한다.
+- 배포 후 비교할 지표: eligible 종목 수, 평가 건수, feature 산출 p50/p95, scan 전체 latency, process memory 및 response parity. 합성 kernel 향상률을 운영 성능 향상으로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 실운영 history distribution 및 scan latency/memory는 미측정이다. 초기 테스트는 `volume5` 이름 교체 누락을 검출했고 수정 후 통과했다. 첫 cross fixture는 최근 5봉 내 교차가 없었으므로 회귀 경로가 실제 발화하도록 synthetic 종가 시퀀스를 수정했다. zero-baseline과 turnover overflow의 예외 순서도 직접 검증했다. 이는 제품 입력 오류가 아니라 구현/fixture 검증 수정이다.
+
+## CI-2026-12-16-126 — 반등 스캔 볼린저 밴드 배열 복사 제거
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/multi-timeframe-bb-rebound.ts`, `/api/scan/multi-timeframe-bb-rebound`
+- 문제와 사용자 영향: 종목별 D/W/M 이력 전체를 close 배열로 복사한 뒤 마지막 20봉만 밴드에 사용했고, 이전 D 밴드는 직전 이력 전체를 추가 복사했다. 이 처리 비용은 scan 대상과 이력 길이에 비례했다.
+- 근본 원인: 기존 밴드 함수가 number[] 전체를 받는 구조라서, 실제 계산 범위가 20봉이어도 호출부의 map/slice가 전체 이력을 복제했다.
+- 우선순위와 이유: 보통. 스캔 수천 종목의 반복 임시 배열 할당과 처리 시간을 줄일 수 있다.
+- 측정 근거: Node v24.14.0, 4,820 symbols × 일 420/주 260/월 120봉, D 최신·직전 및 W/M 밴드 4개 계산, 9회 교대. 기준 map/slice 계산 중앙값 40.86ms, 직접 window 계산 4.88ms(88.1% 감소), 전체 band JSON SHA-256 `a6b89636890396d099e2193c92a706c971c2437d7885c7dfeb171c9a108311e2` 동일. 합성 calculation kernel이며 DB 및 전체 API latency를 포함하지 않는다.
+- 목표 및 수용 기준: SMA 중단선과 population standard deviation을 보존하고, 기존과 같은 20봉 및 직전봉 범위의 전체 결과값을 정확히 일치시킨다. benchmark parity와 window 경계 테스트를 유지한다.
+- 수정 범위: 기존 `calculateMultiTimeframeBbWindow(rows,endExclusive)`를 반등 스캐너에서 사용하고 기준/직전 구간에서 close 배열을 만들지 않는다. RVOL, OBV/ADL signal, 적격성, 정렬, 응답 계약은 변경하지 않는다.
+- 재발 자동 감지 방법: `npm run benchmark:multi-timeframe-bb-rebound`가 4개 밴드 전체 결과 SHA 및 median timing을 비교하고 `lib/multi-timeframe-bb-window.test.ts`가 0–500봉, 직전 window, 비유한 값, boundary clamp를 확인한다.
+- 배포 후 비교할 지표: 일·주·월 봉 길이, 대상 종목 수, qualification 비율, scan 전체 latency, query time, p50/p95 및 process memory. 합성 kernel 향상률을 운영 개선률로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 실운영 종목별 이력 분포 및 전체 scan latency는 측정하지 않았다. 전체 변경 묶음은 `deploy:verify`를 다시 통과해야 하며 production activation readiness도 별도로 충족해야 한다.
+
+## CI-2026-12-16-125 — RSS 요약 정규화 중복 패스 제거
+
+- 발견일: 2026-12-16
+- 영역/API: `lib/market-rss-summary.ts`, RSS normalized summary 생성
+- 문제와 사용자 영향: HTML 제거·entity decoding 후 이미 공백과 줄바꿈을 단일 공백으로 정규화했는데 다시 split/map/filter, boilerplate loop, join 및 공백 정리를 수행했다. 긴 RSS 본문마다 불필요한 문자열/배열 순회와 할당이 추가됐다.
+- 근본 원인: 이전 줄 단위 정리 단계가 입력의 앞선 whitespace flatten 단계 뒤에도 유효하다고 가정해 중복 처리가 남아 있었다.
+- 우선순위와 이유: 보통. RSS 수집 건별 비용은 작지만 수집량이 늘면 긴 본문 처리와 불필요한 allocation이 누적된다.
+- 측정 근거: Node v24.14.0 기준, 256개 합성 HTML 요약 × 180문장, 6회/라운드, 9회 교대 benchmark. 기준 full extractor 중앙값 577.43ms, 변경 235.48ms(59.2% 단축), 전체 출력 parity. 이 합성 입력의 extraction kernel 측정이며 RSS batch/API 종단 지연이나 운영 효과를 뜻하지 않는다.
+- 목표 및 수용 기준: 동일 입력의 전체 normalized output이 기준 구현과 일치하고, 문장/fallback/metadata/boilerplate 회귀 테스트가 통과한다. 동일 benchmark에서 checksum/output parity를 유지하며 중앙값을 비교한다.
+- 수정 범위: 이미 정규화된 텍스트를 직접 사용하고 빈 값 및 선두 boilerplate만 확인하도록 정리한다. RSS 원문 저장, HTML decoding, fallback 계약, 응답 구조는 변경하지 않는다.
+- 재발 자동 감지 방법: `lib/market-rss-summary.test.ts`의 formatter/boilerplate/fallback 사례와 `npm run benchmark:market-rss-summary`의 기준 full extractor parity·중앙값 측정을 실행한다.
+- 배포 후 비교할 지표: 요약 처리 건수·입력 본문 길이 분포·normalized summary 결과·배치 처리시간. 합성 kernel 개선률을 production 개선률로 일반화하지 않는다.
+- 상태: IMPLEMENTED
+- 남은 위험: 실운영 RSS 본문 분포 및 batch 종단 latency는 측정하지 않았다. 같은 worktree의 다른 정량 개선 코드와 함께 로컬 게이트를 통과했으나, 운영 activation 실패와 보호 readiness 미확인으로 전체 성능 개선 묶음의 실제 적용은 대기 중이다.
+
+## CI-2026-12-16-124 — 공개 health 지연 및 배포 readiness 재측정
+
+- 발견일: 2026-12-16
+- 영역/API: `/api/health`, `/health-check`, `/api/scan/us-accumulation?limit=10`, `lib/schema-health.ts`
+- 문제와 사용자 영향: 공개 health는 정상 상태를 반환했지만 15.315초 내부 처리와 18.151초 벽시계 응답을 보였고, 상세 health와 accumulation scan은 30초 안에 응답하지 않았다. 현재 HEAD 배포도 activation 실패 기록이 있어 최근 성능 변경의 운영 적용 여부를 확인할 수 없다.
+- 근본 원인: 미확정. 코드 조사에서 readiness schema 검사는 7개 catalog query를 동시에 요청하는 구조를 확인했으나, 이 경로가 운영 지연을 일으킨다는 증거는 없다.
+- 우선순위와 이유: 높음. health·scan 응답성과 현재 활성 버전을 확인하지 못하면 운영 지표 비교와 장애 원인 분리가 어렵다.
+- 측정 근거: `/api/health` HTTP 200/status `ok`, 내부 15,315ms, wall 18,151ms. 상세 health 및 scan은 각각 30,000ms timeout. GitHub Actions run #1978에서 HEAD `549760b6` activation 실패, 과거 SHA `d7a4b6ee`의 run #1977 성공 및 Flyway version 208 validation 확인.
+- 목표 및 수용 기준: 보호 상세 health와 대표 scan이 응답하고 활성 SHA를 조회해 readiness 및 종단 지연을 기록한다. 기준 원인이 확인되기 전에는 catalog 쿼리 변경 효과를 주장하지 않는다.
+- 수정 범위: 운영 응답과 Actions release 기록을 read-only로 확인하고 이 문서 및 `DEVELOPMENT_LOG.md`를 갱신했다. 코드·DB 변경은 없다.
+- 재발 자동 감지 방법: 배포 후 동일 공개 GET 세 경로의 HTTP 상태·응답시간·body 수신 여부와 보호 readiness의 활성 SHA를 재측정한다. 상세 경로 30초 초과 또는 활성 SHA 부재 시 종단 성능 성과를 미판정으로 둔다.
+- 배포 후 비교할 지표: health 내부/벽시계 latency, detailed health latency, accumulation scan latency·후보 수, 활성 SHA, DB pool 대기 및 schema inspect latency.
+- 상태: INVESTIGATING
+- 남은 위험: 인증된 상세 health 접근 정보가 없어 pool wait/schema inspect 분해와 활성 SHA health 확인을 못 했다. 현재 HEAD release activation은 실패했으므로 새 계산 최적화의 production 성과는 확인되지 않았다.
+- 2026-12-16 추가 확인: `/api/health`는 HTTP 200/status `ok`, 내부 3,602ms·벽시계 4,219ms, `/health-check` HTML은 4,932ms에 응답했다. Actions run #1978은 계속 failure이며 이 공개 응답들에는 활성 SHA가 없어 readiness 해소로 판단하지 않는다.
+- 이후 재확인: 같은 Actions run #1978은 completed/failure로 남았고 공개 `/api/health`는 10초 timeout이었다. `.env.local`과 로컬 `CRON_SECRET`이 없어 protected lock/readiness 진단은 수행할 수 없었다.
+
+## CI-2026-12-16-123 — 반등 스캔의 OBV·ADL EMA 전체 배열 제거
+
+- 원인: 반등 스캔은 종목별 전체 일봉에서 OBV 배열, ADL 배열, 각 EMA 배열을 모두 만들어 최근 두 값만 판정·응답에 사용했다.
+- 변경: 봉을 한 번 순회하면서 기존 OBV·ADL 누적 및 EMA seed/재귀식을 그대로 적용하고 각 흐름 EMA의 최신·직전 값만 유지한다.
+- 측정 근거: Node v24.14.0, 4,820 symbols × 420 daily candles, 9회 교대. 기준 전체 배열 73.03ms, streaming 계산 17.25ms(76.37% 단축), 4개 signal 전체 결과 checksum `551e9ae8bee848a2fdef3b9f2ef71e78f5e05f3f53ce83e0d5c2f66c603451f1` 일치. 합성 signal 계산이며 DB/전 endpoint 시간을 포함하지 않는다.
+- 재발 감지: `npm run benchmark:multi-timeframe-bb-flow`는 full-array reference와 최근 네 signal parity/checksum 및 중앙값을 비교한다. `lib/multi-timeframe-bb-flow.test.ts`는 이력 0–500봉 및 flat/zero-range 봉에서 기존 EMA 결과를 비교한다.
+- 보안·영향: scan 내부 CPU/memory만 변경했다. 공식 보통주 적격성, API, SQL 및 auth 경계는 바꾸지 않는다.
+- 남은 위험과 다음 개선: 실제 종목별 일봉 길이·qualified ratio·endpoint latency는 미측정이다. 2026-12-16 재측정에서 `/api/health`는 HTTP 200/status `ok`였지만 벽시계 18.15초, 내부 responseTimeMs 15.315초였고 `/api/scan/us-accumulation?limit=10`와 `/health-check`는 각 30초 제한에 걸렸다. GitHub Actions에는 현재 HEAD `549760b6`의 release activation 실패가 기록되어 있고, 이전 SHA `d7a4b6ee` 활성화 성공 및 Flyway version 208 검증까지만 확인했다. 공개 health 응답은 현재 배포 SHA 확인 근거가 아니며 상세 health/scan 정상화와 활성 SHA 확인이 필요하다. `lib/schema-health.ts`의 7-query 동시 fanout은 후속 조사 후보로 발견했으나 운영 지연 원인이라고 확정하지 않았으며 코드 변경은 하지 않았다.
+
+## CI-2026-12-16-122 — 다중 시간봉 볼린저 계산 중간 배열 제거
+
+- 원인: 각 instrument의 일·주·월 밴드가 최근 20개 종가를 `slice().map()`으로 복사하고 평균·편차 두 번을 reduce했다. pullback은 이전 일봉 밴드를 구하려고 다시 이력을 slice했고, `all-middle-above`도 사용하지 않는 이전 밴드 계산을 수행했다.
+- 변경: 20봉 경계를 직접 순회해 기존 SMA 중단선과 모집단 표준편차 정의를 보존한다. 이전 일봉은 원본 배열의 `endExclusive`만 줄여 계산하고, pullback에서만 계산한다.
+- 측정 근거: Node v24.14.0, 4,820 synthetic symbols, 일/주/월 20봉 밴드와 이전 일봉 계산, 11회 교대. 최신 재측정 중앙값은 pullback 5.82→3.08ms(47.04%), all-middle-above 4.75→2.80ms(41.10%). 각 모드의 전체 계산 배열 checksum이 기준과 일치했다. DB/전체 endpoint 지연을 포함하지 않는 계산 kernel benchmark다.
+- 재발 감지: `npm run benchmark:multi-timeframe-bb-window`는 두 모드에서 기준 구현 parity/checksum과 중앙값을 출력한다. `lib/multi-timeframe-bb-window.test.ts`는 이력 길이 0–180, 이전 구간, 비유한 값, 경계 clamp를 비교한다.
+- 보안·영향: 메모리 내 계산만 변경했다. API/DB/종목 적격성/시장 판정과 인증 경계는 그대로다.
+- 남은 위험과 다음 개선: 실제 운영 종목 분포와 전체 endpoint latency는 미측정이다. 운영 health 3개 공개 경로는 직전 확인에서 각각 8초간 응답하지 않았으므로, 운영 응답성 회복 후 전체 scan latency를 비교한다.
+
+## CI-2026-12-16-121 — 적격 누적 이력의 불필요한 배열 복사 제거
+
+- 원인: 모든 봉이 market anchor 이하인 보통의 입력에서도 `filter().slice(-120)`로 최대 120개 봉 배열을 두 번 복사했다.
+- 변경: anchor 이후 봉이 없으면 원본 이력을 그대로 사용하고, 정책 이력보다 긴 경우에만 마지막 120개를 복사한다. anchor 이후 행이 있으면 기존 filter/slice 경로를 유지한다.
+- 측정 근거: Node v24.14.0, 4,820개 종목 × 120봉 전체 scan, 7회 교대 benchmark. 미래 봉 비율 0%/1%/10%에서 기준→변경 중앙값은 각각 179.33→149.10ms(16.86%), 179.50→148.30ms(17.38%), 178.05→144.29ms(18.96%) 단축. 각 비율별 전체 report SHA-256이 기준 구현과 일치했다. 합성 dataset이며 운영 개선률로 일반화하지 않는다.
+- 재발 감지: `lib/accumulation-scan.test.ts`의 미래 placeholder 테스트는 anchor 이후 행이 결과 봉에서 제외됨을, 긴 이력 테스트는 정확히 최근 120봉만 반환함을 확인한다. benchmark 결과 parity/checksum으로 전체 응답 계약을 재검증했다.
+- 보안·영향: 읽기 전용 이력 배열의 소유권만 재사용한다. DB, API, 시장·적격성 정책, 인증 및 secret 경계는 변경하지 않는다.
+- 남은 위험과 다음 개선: 공개 운영 `/api/scan/us-accumulation?limit=10`, `/api/health`, `/health-check` GET이 각각 8초간 응답 body 0 bytes로 timeout되어 운영 종단 지연·health·적용 상태를 확인하지 못했다. 원인은 미확정이며, 응답성 및 보호 readiness 접근 복구 후 scan timing을 비교한다. 전체 `npm run deploy:verify`는 audit 0건, 2,126 tests passed/26 skipped, typecheck, docs/API/KIS/auth/cron audits, build, standalone HTTP 및 Chrome desktop/mobile smoke를 통과했다.
+
+## CI-2026-12-16-120 — 누적 스캔 봉 유효성 검사 단일 순회
+
+- 원인: 종목별 최근 최대 120봉을 OHLCV·날짜·정렬 검사 후 다시 순회해 불완전 봉 여부를 확인했다.
+- 변경: 한 순회에서 봉 유효성과 불완전 여부를 함께 확인한다. 유효성 오류를 먼저 판정해 기존 `INVALID_CANDLES` 우선순위를 유지한다.
+- 측정 근거: Node v24.14.0, DB 로드 형태를 모사한 4,820개 종목 × 120봉 전체 scan, 기준 HEAD와 9회 교대 측정. 기준 중앙값 191.95ms, 변경 157.73ms(17.83% 단축). 전체 반환 JSON SHA-256 `947a091ef1c4cfdcb71d67f8f0a1aa5d9990686faf7cca198e118d3ce9817c15` 일치. 합성 데이터이므로 운영 지연 개선률로 일반화하지 않는다.
+- 재발 감지: `lib/accumulation-scan.test.ts`는 불완전 이력 탐지 및 같은 이력에 잘못된 봉이 있을 때 `INVALID_CANDLES` 우선 판정을 확인한다. 필요 시 기준 구현 대비 전체 report checksum benchmark로 재측정한다.
+- 보안·영향: 평가 내부 순회만 변경했다. 데이터 접근, 공개 API, 인증/권한, 외부 연결 및 비밀정보 경계는 변경하지 않았다.
+- 남은 위험과 다음 개선: 운영 universe의 실제 봉 분포와 종단 지연은 아직 미측정이다. 배포 전 readiness를 확인하고 배포 후 스캔 duration을 기존 관측 지표로 비교한다.
+
+## CI-2026-12-16-118 — RSS 요약 앞부분 문장만 추출
+
+- 원인: 요약에는 최대 세 문장만 쓰는데 기존 처리는 긴 본문 전체를 split/map/filter해 모든 문장 배열을 만들었다.
+- 변경: 기존 문장 경계 정규식으로 순차 탐색하고 필요한 첫 세 문장에 도달하면 중단한다. 요약 텍스트 정리, 문장 경계 및 결과 제한 정책은 유지한다.
+- 측정 근거: Node v24.14.0, 문장 180개짜리 256개 요약문, 9회 교대 중앙값에서 split 기준과 상위 3문장 순회는 107.68ms→1.18ms(98.9% 단축)였다. 추가로 HTML `<p>` 180문장 전체 요약문 256개 × 6회 처리에서 구형 전체 요약 구현과 현재 전체 추출 함수 비교는 469.42ms→419.73ms(10.6% 단축)였다. 두 구간의 전체 출력 parity와 checksum이 일치했다. 긴 합성 본문 결과이며 일반 RSS 종단 지연으로 일반화하지 않는다.
+- 재발 감지: `npm run benchmark:market-rss-summary`는 split 단계와 HTML 정리를 포함한 전체 extractor에서 legacy 기준선 대 현재 경로를 비교하고 parity/checksum을 검사한다. `market-rss-summary.test.ts`는 대소문자 경계, 개행, 따옴표, 빈 입력, 제한값을 확인한다.
+- 보안·영향: 요약 정규화 내부 연산만 변경했다. 외부 연결, HTML sanitization 범위, API, DB, 인증, secret 및 로그 경계는 변경하지 않는다.
+- 남은 위험과 다음 개선: publisher 실제 요약 길이 분포와 운영 RSS 종단시간은 미측정이다. live throughput은 배포/readiness 회복 뒤 확인한다.
+
+## CI-2026-12-16-119 — RSS 항목 변환 루프 후보 기각
+
+- 조사: `parseMarketRss()` 항목 변환의 `flatMap()`을 직접 누적 배열로 바꿀 때 항목별 임시 배열 비용이 줄어드는지 전체 파싱 기준으로 비교했다.
+- 측정 근거: Node v24.14.0, 9회 교대, 라운드당 12개 feed. 항목 50개는 기준 7.90ms→직접 누적 7.61ms(-3.6%)였으나, 항목 500개는 72.34ms→76.31ms(+5.5% 느림)으로 방향이 달랐다. fixture output은 같았다. 예비 임시 측정에서는 둘 다 약 4% 개선이 나왔지만 내구성 benchmark에서 재현되지 않았다.
+- 결정: 입력 크기별 방향이 안정적으로 일치하지 않아 제품 코드를 변경하지 않았다. 조사용 스크립트는 제거했다.
+- 다음: 실제 입력 비율과 반복 실행에서도 재현되는 충분한 절감이 확보될 때만 변환 구조를 변경한다. RSS pipeline 운영 종단시간은 아직 별도 관측이 필요하다.
+
+## CI-2026-12-16-116 — 뉴스 제목 유니코드 정규화 단일 치환
+
+- 원인: 제목 정규화가 구두점·기호 치환 후 연속 공백 축약을 별도 정규식 순회로 처리했다.
+- 변경: NFKC와 소문자 변환 뒤 구두점·기호·공백 연속 구간을 하나의 Unicode 정규식으로 단일 공백 치환한다. 기존 문자열 출력과 이후 점수·매칭 계약을 유지한다.
+- 측정 근거: Node v24.14.0, punctuation/Unicode whitespace fixture 40,960개, 7회 교대 benchmark의 full-score paired 개선률 네 번은 4.3%, 1.4%, 5.5%, 4.3%, 중앙값 4.3%다. 정규화 전용 다섯 번 측정 중앙값은 55.87ms→52.96ms(-5.2%)다. paired 실행마다 normalized string와 전체 filter result parity 및 checksum이 일치했다. 초기 임시 스크립트의 17.3% 결과는 재현되지 않아 성과값으로 채택하지 않았다.
+- 재발 감지: `npm run benchmark:news-title-normalizer`는 이전 두 단계 정규화와 현재 구현의 정규화 및 실제 점수화 시간을 보고하고 결과 동등성을 검사한다. `lib/news-title-filter.test.ts`의 Unicode punctuation/whitespace 사례와 filter 전체 회귀 테스트를 유지한다.
+- 보안·영향: 입력 정규화만 변경하고 외부 호출·DB·API·인증 경계는 바꾸지 않는다.
+- 남은 위험과 다음 개선: 운영 Node/실제 headline의 Unicode 분포와 radar 종단 지연은 아직 측정하지 않았다. 01:10Z protected status에서 KR refresh/worker lock held(age 4,329/4,292초)/run `RUNNING`, US lock held(age 9,483/9,480초)/run `FAILED/AUTOMATION_RUN_STALE`였다. 운영 lock-held 동안 OCI 반영을 보류하고 readiness 회복 뒤 live duration을 비교한다.
+
+## CI-2026-12-16-117 — 부정 키워드 단일 정규식 후보 기각
+
+- 조사: 제목마다 고정 부정 키워드 13개를 각각 순회하는 경로를 사전 합성 정규식 + 매치 집합으로 바꾸는 후보를 기존 `scoreNewsTitle()`와 비교했다.
+- 근거: Node v24.14.0, 합성 제목 40,960개/라운드, 7회 교대 중앙값에서 현 경로 90.72ms, 후보 89.44ms(1.4% 단축). 512개 fixture의 전체 반환 객체 parity와 checksum은 일치했다.
+- 결정: 1.4% 차이는 측정 변동과 구분하기에 작고, 후보는 정규식 match를 다시 사전 순서로 복원할 코드도 요구하므로 반영하지 않았다. 임시 스크립트는 제거했다.
+- 다음: 더 큰 차이가 여러 교대 실행에서 재현되고 실입력 분포에서도 유지되는 후보가 나오기 전에는 현 경로를 유지한다. 운영 종단 지연은 별도 측정 대상이다.
+
+## CI-2026-12-16-114 — 뉴스 레이더 티커별 거래소 탐색 재사용
+
+- 원인: 같은 ticker가 한 번의 breaking-news radar 안에서 여러 headline에 나타나면, 매 후보마다 NAS→NYS→AMS 순으로 시장을 재탐색했다. NYS/AMS 종목은 이미 검증한 거래소를 다시 찾기 전 NAS 실패 요청을 반복할 수 있었다.
+- 변경: `detectNewsCandidates()` 호출 범위에서 ticker별로 성공 응답을 검증한 시장만 기억하고 다음 headline에서 해당 시장부터 조회한다. 성공 시장이 바뀌거나 우선 시장이 실패하면 기존 전체 시장 fallback을 계속 수행한다. 뉴스 확인, ticker 검증, 후보 payload는 유지한다.
+- 측정 근거: `lib/kis-news-radar.test.ts`의 동일 NYS ticker 3개 headline fixture에서 detail market 시도가 기존 순서 기준 6회에서 4회로 감소(33.3%)했다. 세 후보 모두 동일 market=NYS, valid=true, rate=1이고 성공 3건이다. 이 fixture는 의도된 반복 ticker 조건이며 실운영 중복률·end-to-end 시간 감소를 나타내지 않는다.
+- 재발 감지: 이 회귀 테스트는 시장별 호출 순서/횟수와 후보 결과를 함께 확인한다. 전체 `npm run deploy:verify` 후 live news-radar의 `priceDetailAttemptCount`와 `tickerCount`를 시장별로 비교해 실제 중복 효과를 확인한다.
+- 보안·영향: 프로세스 전역·영속 캐시가 아닌 요청 범위의 메모리만 사용한다. ticker는 기존 검증을 통과한 값이며 외부 데이터, DB, 인증, API 응답 구조 변경은 없다.
+- 남은 위험과 다음 개선: radar 한 번에 중복 ticker가 적으면 이득도 작다. 01:10Z KR refresh/worker lock은 held, run `492697`은 계속 `RUNNING`; US lock도 held이고 run `492627`은 `FAILED/AUTOMATION_RUN_STALE`다. holder age는 KR 약 4,329/4,292초, US 약 9,483/9,480초이며 US summary는 실패 코드만 제공한다. 5분·10줄 `stockman-cron.service` read-only journal 요청은 앞서 28초 timeout됐다. 실행 단계 원인은 미확정이며 readiness 조건 미충족으로 배포를 보류한다. 회복 뒤 `priceDetailAttemptCount / tickerCount` 및 전체 duration을 측정한다.
+
+## CI-2026-12-16-112 — 뉴스 제목 키워드 정규화 캐시
+
+- 원인: 각 제목 판정마다 변경되지 않는 양성·음성 사전 40개 키워드에 NFKC·소문자·구두점 정규화를 반복했다.
+- 변경: 고정 사전은 모듈 초기화 때 정규화하고 긍정 카테고리별 정규식 matcher를 한 번 컴파일한다. 점수 계산은 단일 순회로 누적해 중간 filter/reduce/flatMap 배열 생성을 줄이며 점수·match order·반환 계약은 유지한다.
+- 측정 근거: Node v24.14.0, 512개 fixture를 80회 반복(라운드당 40,960개 제목), 7회 교대 측정 중앙값은 legacy 385.68ms, cached includes 90.78ms, regex+배열 66.12ms, regex 단일 순회 61.21ms다. 최종 경로는 regex+배열 대비 7.4%, legacy 대비 84.1% 짧았다. 각 positive/negative keyword input의 전체 응답 deep equality와 checksum을 확인했다. 이 합성 benchmark 결과를 실운영 RSS 전체 지연 개선률로 일반화하지 않는다.
+- 최신 기준 재측정: 단일 치환 normalizer 적용 후 같은 filter benchmark는 legacy 307.80ms, cached includes 80.10ms, regex+배열 56.15ms, regex 단일 순회 49.66ms였다. 새 경로는 현 benchmark reference 대비 83.9%, 직전 regex+배열 대비 11.6% 낮았다. 절대치는 Node/JIT/시스템 부하 영향을 받아 앞선 측정과 직접 시계열 비교하지 않는다.
+- 재발 감지: `npm run benchmark:news-title-filter`는 legacy 동적 reference, cached includes, regex+배열, 현재 단일 순회 버전을 비교하고 결과 동등성 및 각 단계 중앙값을 보고한다. `news-title-filter.test.ts`는 전각 NFKC, 다중 긍정·부정 키워드, 점수와 match 순서를 고정한다.
+- 보안·영향: 외부 입력 경로, 키워드/점수 정책, API, DB, 인증 경계는 변경하지 않았다. 사용자 가시 분류 결과 parity를 검증했다.
+- 후속 후보 측정: 여섯 그룹별 regex 검사를 긍정 키워드 전체의 단일 global regex `matchAll`로 합친 합성 후보는 40,960개 제목·7회 교대 측정에서 96.10ms→115.56ms(20.2% 느림)였다. 출력 parity는 확인했으나 단일 regex 스캔과 group 복원 비용이 커져 반영하지 않았다.
+- 남은 위험과 다음 개선: 실제 KIS news-radar 종단 지연·제목 분포는 운영 측정이 필요하다. 최신 코드 `npm run deploy:verify` 통과했으나 00:50Z KR/US refresh·worker locks가 모두 held이고 OCI Flyway snapshot preflight 이력이 있어 운영 적용은 보류했다. lock 해제와 snapshot preflight 후 배포 및 health를 검증한다.
+
 ## CI-2026-12-16-108 — 최신 MACD 누적 계산
 
 - 원인: 최신 MACD 요청도 전체 EMA·MACD·신호 배열과 모든 지점을 생성한다.
@@ -604,6 +816,17 @@
 - V190 첫 D-only 전수 운영 측정(#1849/SHA `79f4cdd0`, run `489098`): 4,820/4,820 success, failure 0, 481,661봉 처리·9,473행 변경, concurrency 4, 3,486.82s(58:06.82). Planning 957.949s 중 underfilled lookup 943.467s(98.5%). AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671은 모두 `20261214` 최신일·gap 0. 이전 run `488049`는 4,623 success/4,625 writes/1,971.38s로 처리량과 변경량이 달라 full wall-time을 직접 비교하지 않는다.
 - 상태 적재 뒤 같은 hash sample profile의 empty-payload 매치는 24/25에서 1/25, combined 80.3ms, short-history 311.2ms로 관측됐다. 이는 V190 state가 동작한다는 sample evidence이나 전체 worker runtime을 증명하지 않는다. 실제 첫 전체 실행의 underfilled 단계는 이전보다 길었으며 30분 목표는 미충족이다.
 - correlated plan-only cost는 1,881,936.93/71 estimated rows, grouped 후보는 321,159.14/63 rows다. grouped plan은 candle relation Seq Scan과 aggregation을 사용하고 실제 행 선택도 추정이 크게 낮을 수 있어 cost 비교는 runtime 개선 근거가 아니다. grouped candidate에 fingerprint join을 추가해 worker semantics를 맞추고 deterministic 25종목의 bounded read-only EXPLAIN ANALYZE 비교를 만든다. profile 성공 후에도 full worker SQL 교체 전까지 execution cost, coverage, memory/temp IO 위험을 검토한다.
+
+## CI-2026-12-16-111 — OCI activation과 일봉 작업 충돌
+
+- 원인: 배포 전 KR·US 일봉 lock이 1,800초 이상 유지됐고, 후속 activation도 활성 US OBV DB snapshot 때문에 preflight에서 거부됐다.
+- 변경: 운영 수정은 하지 않았다. 오류 대응 문서에 실패 근거와 안전한 후속 절차를 기록했다.
+- 재발 감지: activation lock 대기·timeout, snapshot preflight, rollback health 및 실제 운영 SHA를 교차 확인한다.
+- 측정 갱신: 2026-12-15T23:47Z health 0.17~0.23초, KR/US 상태 API 0.34~0.61초로 회복했으나, 다음 재측정은 health·US 상태 각 6초 timeout, grouped bounded profile 22초 timeout, journal 조회 30초 timeout이었다. 지연 원인은 확정하지 않는다.
+- 최신 측정: 2026-12-16T00:07Z KR refresh/worker locks 모두 held, session idle, backend age 491/454초, run RUNNING since 00:00:07Z. US refresh/worker locks 모두 held, session idle, backend age 5,646/5,644초, run RUNNING since 2026-12-15T22:50:15Z. health 200/status=ok 및 `/health-check` SHA e9ee87b2, endpoint latency 3.0~4.7초. 목표 SHA 476c8698은 미적용이다.
+- 최신 재측정 2026-12-16T00:10Z: KR API 278ms, refresh/worker held, idle session age 603초, run RUNNING since 00:00:07Z. US API 666ms, refresh/worker held, idle session age 5,791초, run RUNNING since 2026-12-15T22:50:15Z.
+- GitHub OCI run `49676978145` (security patch base `549760b6`)는 Activate release Flyway preflight에서 실패했다. Sanitized holder fields: PID 1774097, `stockman-sec-event-materializer`, state active, transaction age 106 seconds, loopback client. Read-only candidate SELECT의 SQL문 원문은 수집하지 않았다. 이는 snapshot blocker가 US OBV holder에만 국한되지 않음을 보인다.
+- 남은 위험: 두 시장 idle lock session과 materializer active snapshot의 종료 원인은 미확정이다. 조회 인덱스가 있어도 후보 SELECT가 오래된 snapshot을 106초 유지한 관측이 있어, 해제된 뒤 query plan/query age와 bounded service journal을 교차 조사해야 한다. 사전 승인된 recovery 조건 없이 세션을 종료하지 않고, 재시도 전 lock 및 Flyway snapshot preflight 통과를 확인한다.
 
 ### CI-2026-12-08-002 — 미국 일봉 전수 갱신 처리시간 단축
 

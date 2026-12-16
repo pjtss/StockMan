@@ -1205,3 +1205,40 @@ npm test -- --run
 - **재발 자동 감지**: route test에서 unauthenticated POST가 settings/KIS/DB 작업보다 먼저 401을 반환하는지 확인한다. `audit:bearer-auth`는 이 route를 필수 보호 목록에 포함한다. `cron:check`는 minute timer·route auth·runner secret/timeout·KIS bounded throttle·hourly 분리를 검사한다. activation preflight는 unit 포장 및 rollback 경로를 확인한다.
 - **검증 결과**: 수정·테스트·전체 deploy verify·OCI deployment 및 live health/timer 확인 후 실제 결과를 기록한다. 활성 미국장 밖에서는 cadence/scan 성능 검증으로 간주하지 않는다.
 - **남은 위험과 다음 조치**: minute cadence는 매 run당 최대 100개의 turnover 조회를 유발한다. shared throttle은 10 TPS 상한 및 scanner concurrency 8을 유지하지만 실제 KIS error/rate-limit 및 p95 duration은 배포 후 장중 운영 관찰이 필요하다. 상세 운영 진단은 인증된 `/api/debug/daily-cache-status` journal-only GET에서 `stockman-us-minute-obv-adl.service`를 지정해 수행한다.
+## 2026-12-16 OCI activation 차단 — 장기 일봉 작업 및 US snapshot
+
+- **증상과 근거**: Deploy OCI run 49664301476의 commit 476c8698 activation은 KR 후 US daily-cache lock을 1,800초 기다린 뒤 timeout 됐다. 복구 경로에서 이전 앱 health probe도 실패했다. 이어 run 49668229097은 같은 운영 릴리스를 대상으로 read-only Flyway preflight에서 중단됐다. 확인된 snapshot holder는 PID 1771561, application stockman-us-obv-snapshot, DB user stockman, loopback client였고 transaction state는 active였다. 이후 공개 /health-check 및 /api/health는 HTTP 200을 반환했지만 SHA e9ee87b2였으며 요청 버전 476c8698은 운영에 반영되지 않았다.
+- **근본 원인**: 배포 시작 시 일봉 refresh/worker lock이 제한시간을 넘어 유지됐다. 후속 preflight에서는 당시 US OBV snapshot을 가진 활성 DB 세션이 발견됐다. 추가 GitHub run `49676978145`는 `stockman-sec-event-materializer` active snapshot(PID 1774097, transaction age 106s)에서 다시 거부됐다. Flyway의 일반 old-snapshot 방어가 여러 application을 차단하는 것은 확인됐으나, 두 run의 각 작업이 오래 유지된 query 이유는 현재 evidence만으로 확정할 수 없다.
+- **영향 범위**: 476c8698 MACD 성능 변경은 운영에 배포되지 않았다. 첫 activation의 기존 앱 health 복구 probe 실패가 일시적으로 서비스 복구 확인을 어렵게 했으나, 후속 공개 확인 시 이전 SHA의 두 health 경로는 정상이었다. 운영 DB snapshot 세션을 종료하거나 데이터를 수정하지 않았다.
+- **안전 조치**: active DB snapshot PID는 이력 로그의 단일 관측만으로 종료하지 않는다. worker/snapshot holder가 해제됐다는 인증된 read-only 진단을 확보한 뒤에만 새 activation을 시도한다. 본 조사는 세션 종료, 배포 재실행, 운영 데이터 쓰기를 수행하지 않았다.
+- **재발 자동 감지**: OCI workflow Activate release 결과, cache-lock preflight의 held market 및 timeout, read-only Flyway preflight의 snapshot holder category/PID, rollback health probe를 함께 확인한다. 성공한 배포도 /health-check의 요청 SHA와 /api/health를 대조한다. HTTP 200만으로 새 버전 적용을 판정하지 않는다.
+- **남은 위험과 다음 조치**: 인증된 진단에서 KR/US refresh·worker lock과 오래된 DB snapshot holder가 모두 해제됐는지 확인한다. 계속 active이면 PID·application·age·wait 상태와 해당 서비스의 허용된 query plan/journal 진단을 읽기 전용으로 대조한다. 이 변경은 query SQL 또는 세션을 종료하지 않았다. 사전 승인된 recovery 조건 없이는 PID를 종료하지 않는다. blocker 해제 뒤 Deploy OCI, 요청 SHA, 두 health 경로를 검증한다.
+## 2026-12-16 뉴스 제목 필터 반복 정규화 비용
+
+- **원인과 영향**: `scoreNewsTitle()`이 제목 한 건마다 고정 양성·음성 키워드 40개를 NFKC·소문자·구두점 정규화했다. 제목 판정량에 비례해 같은 사전 연산을 반복한다.
+- **수정**: 사전 단어는 모듈 초기화 때 정규화하고, 요청에서는 정규화된 제목과 비교한다. 긍정 점수와 match 목록은 단일 순회에서 누적해 중간 배열을 없앤다. 입력의 구두점·기호 치환과 whitespace 축약도 하나의 Unicode 정규식 순회로 결합한다. 원본 normalized title, match 목록·순서·점수 및 eligibility 계약은 유지한다.
+- **정량 근거**: Node v24.14.0에서 512개 합성 headline × 80회, 7회 교대 benchmark 중앙값은 초기 개선 당시 legacy 385.68ms, cached 90.78ms, regex+배열 66.12ms, 단일 순회 61.21ms(legacy 대비 -84.1%, 직전 대비 -7.4%)다. 후속 단일 normalizer benchmark의 네 full-score paired run 개선률은 4.3%, 1.4%, 5.5%, 4.3%(median 4.3%)다. 모든 output deep equality와 checksum을 검증했다. 이는 합성 filter 처리량이며 전체 news-radar/API 지연의 개선 측정치는 아니다.
+- **재발 자동 감지**: `npm run benchmark:news-title-filter`는 legacy/cached/regex+배열/regex 단일 순회 구현을 비교하며, `npm run benchmark:news-title-normalizer`는 두 단계/단일 단계 정규화와 score path 비용·parity를 비교한다. `lib/news-title-filter.test.ts`는 Unicode 정규화·복합 키워드 매칭·점수·순서를 고정한다.
+- **보안 검수**: 데이터 흐름은 사용자 제목 문자열을 기존 정규화 후 고정 로컬 사전과 대조한다. 외부 호출, SQL, 로그, secret, 권한/API surface 변경이 없다.
+- **검증 및 배포 상태**: 최신 구현 기준 `npm run deploy:verify` 통과(의존성 audit 0건, 2,123 tests passed/26 skipped, typecheck, docs/security audits, production build, standalone desktop/mobile smoke). 이후 최종 `npm run docs:check`, `git diff --check`도 통과했다. 01:06Z KR lock held/run `RUNNING`, US lock held/run `FAILED/AUTOMATION_RUN_STALE`; `/api/health` 200/3.8초, `/health-check` timeout. 운영 선행 조건 불충족으로 commit/push/deploy하지 않았고 변경은 미배포다.
+- **남은 위험 및 다음 조치**: Node v24와 합성 fixture 결과라 production Node·실제 headline 분포·종단 지연은 미측정이다. 운영 lock과 snapshot 조건 해제 후 OCI 배포, live SHA/health를 확인하고 news-radar 종단 지연을 관측한다.
+
+## 2026-12-16 뉴스 레이더 중복 ticker의 거래소 재탐색
+
+- **원인과 영향**: 한 radar run에서 같은 ticker가 여러 headline에 나오면 `detectNewsCandidates()`가 매번 NAS부터 price-detail 조회를 반복했다. NYS/AMS ticker는 이전 후보에서 성공 시장이 이미 검증됐어도 앞선 거래소의 실패 조회를 다시 할 수 있었다.
+- **수정**: 단일 `detectNewsCandidates()` 호출 안에서 성공 검증된 ticker→market을 저장하고 다음 반복 뉴스 후보에서 해당 시장을 먼저 시도한다. 해당 시장 실패 시 NAS/NYS/AMS 전체 fallback을 유지한다.
+- **정량 근거**: 3개 headline이 같은 NYS ticker를 포함하는 fixture에서 시장 상세 조회 6회→4회(-33.3%); 모든 후보의 market, valid, market reaction 결과는 동일했다. 이는 반복 ticker fixture 측정이며 운영 중복률이나 API 전체 latency 개선치가 아니다.
+- **재발 자동 감지**: `lib/kis-news-radar.test.ts`에서 호출 횟수·시장 순서·결과 동등성을 검사한다. 배포 후 공개 radar 진단의 `priceDetailAttemptCount`와 `tickerCount`, 전체 duration을 대조한다.
+- **보안 검수**: 캐시는 요청 범위이며 DB write/read, 추가 외부 경로, secret/logging, 인증 또는 API surface 변경이 없다. 외부 ticker 처리 전 기존 symbol 형식 검증이 유지된다.
+- **검증 및 배포 상태**: targeted 6건 및 전체 `npm run deploy:verify` 통과(2,123 tests passed/26 skipped, audit 0, typecheck/build/runtime smoke); `npm run docs:check`, `git diff --check` 통과. 01:06Z 인증 read-only 운영 진단에서 KR/US refresh·worker locks 모두 held, KR run은 RUNNING, US는 `AUTOMATION_RUN_STALE`로 FAILED였다. `/api/health`는 200, `/health-check`는 timeout되어 현재 적용 SHA를 확인하지 못했다. lock 때문에 변경은 미배포/미커밋 상태다.
+- **최신 운영 재진단 (00:50Z)**: 인증 status GET은 KR 308ms, US 771ms에 응답했다. KR refresh/worker PID 1773995/1774083(age 3,110/3,073초), US PID 1769237/1769273(age 8,263/8,261초) 모두 granted lock holder, state `idle`, wait `ClientRead`, transaction age null이다. run `492697`/`492627`은 `RUNNING`이고 summary `{}`다. 허용된 US `stockman-cron.service` journal-only GET(최근 5분, 최대 10줄)은 28초에서 timeout됐다. SQL/journal 원문을 기록하지 않았고 세션 종료나 DB 변경도 하지 않았다. 원인은 미확정이다.
+- **상태 변화 (01:10Z)**: status GET은 KR 656ms, US 1,156ms로 응답했다. KR refresh/worker lock은 여전히 held(age 4,329/4,292초)이고 run `492697`은 RUNNING이다. US lock도 held(age 9,483/9,480초)지만 run `492627`은 `FAILED/AUTOMATION_RUN_STALE`로 바뀌었다. lock이 해제되지 않아 배포 전제조건은 충족되지 않았다.
+- **후속 조치**: lock/session이 해제된 것을 보호 진단으로 확인하고 Flyway snapshot preflight가 통과할 때까지 배포를 시도하지 않는다. journal timeout이 반복되면 OCI 접근 경로가 회복된 뒤 bounded, logs-only 조회로 worker 단계 신호를 확보한다.
+- **남은 위험 및 다음 조치**: 동일 ticker 반복이 없으면 이 개선은 조회 수를 줄이지 않는다. 실제 뉴스 분포, 운영 duration 및 API 호출 절감은 배포 후 측정해야 한다.
+# RSS 요약 긴 본문 문장 분할 비용 (2026-12-16)
+
+- 증상: RSS 항목당 요약문을 세 문장으로 제한하면서도, 긴 publisher 본문 전체의 문장을 배열로 생성하고 있었다.
+- 원인: 문장 분리 후 상위 세 개만 사용하는 방식이 본문 길이에 비례하는 불필요한 split/map/filter 할당을 했다.
+- 수정: 기존 sentence boundary 정규식으로 본문을 순회해 첫 세 문장 이후 중단한다. 기존 문장 경계와 출력 상한은 유지한다.
+- 재발 감지: `npm run benchmark:market-rss-summary`에서 문장 분할 microbenchmark와 HTML 정리를 포함한 전체 extractor legacy/current 비교, 결과 parity/checksum, 요약 모듈 회귀 테스트를 실행한다.
+- 영향·위험: 합성 긴 요약에서 문장 추출 비용이 감소했다. 실제 publisher 길이·전체 RSS 종단 개선 폭은 운영 확인이 필요하다.

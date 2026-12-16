@@ -3,6 +3,22 @@ import { aggregateSixtyMinuteBars, evaluateSixtyMinuteEma10 } from "./daytrade-6
 
 const hourly = (closes: number[]) => closes.map((close, index) => ({ date: `2026120${Math.floor(index / 6) + 1}`, time: `${String(10 + index % 6).padStart(2, "0")}00`, close, observationCount: 60, updatedAt: "2026-12-03T01:00:00.000Z" }));
 
+function legacyEvaluateSixtyMinuteEma10(candles: ReturnType<typeof hourly>, minCandles = 10) {
+  const ordered = candles.filter((bar) => Number.isFinite(bar.close) && bar.close > 0)
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const latest = ordered.at(-1);
+  const observationCount = latest?.observationCount ?? 0;
+  if (ordered.length < minCandles) return { qualifies: false, status: "INSUFFICIENT_HISTORY" as const, close: latest?.close ?? null, ema10: null, signalDate: latest?.date ?? null, signalTime: latest?.time ?? null, dataUpdatedAt: latest?.updatedAt ?? null, candleCount: ordered.length, requiredCandleCount: minCandles, observationCount, usedBars: ordered };
+  const usedBars = ordered.slice(-minCandles);
+  const values = ordered.map((bar) => bar.close);
+  const k = 2 / 11;
+  let ema10 = values[0];
+  for (const close of values.slice(1)) ema10 = close * k + ema10 * (1 - k);
+  const lastUsed = ordered.at(-1)!;
+  const qualifies = lastUsed.close >= ema10;
+  return { qualifies, status: qualifies ? "QUALIFIED" as const : "REJECTED" as const, close: lastUsed.close, ema10, signalDate: lastUsed.date, signalTime: lastUsed.time, dataUpdatedAt: lastUsed.updatedAt ?? null, candleCount: ordered.length, requiredCandleCount: minCandles, observationCount, usedBars };
+}
+
 describe("day-trade 60-minute EMA(10) confirmation", () => {
   it("qualifies a latest completed 60-minute close at or above EMA(10)", () => {
     expect(evaluateSixtyMinuteEma10(hourly([10, 10, 10, 10, 10, 10, 10, 10, 10, 10.5]))).toMatchObject({ qualifies: true, status: "QUALIFIED", candleCount: 10 });
@@ -30,6 +46,21 @@ describe("day-trade 60-minute EMA(10) confirmation", () => {
     expect(result.usedBars).toHaveLength(10);
     expect(result.ema10).toBeGreaterThan(100);
     expect(result.close).toBe(120);
+  });
+
+  it("matches the previous filter/sort/EMA result for ordered, reversed and invalid inputs", () => {
+    const ordered = Array.from({ length: 120 }, (_, index) => ({
+      date: `2026${String(Math.floor(index / 28) + 1).padStart(2, "0")}${String(index % 28 + 1).padStart(2, "0")}`,
+      time: `${String(10 + index % 6).padStart(2, "0")}00`, close: 80 + Math.sin(index / 5) * 12 + index / 4,
+      observationCount: 60, updatedAt: null,
+    }));
+    const invalid = { ...ordered[40], close: 0 };
+    const variants = [ordered, [...ordered].reverse(), [...ordered.slice(0, 70), invalid, ...ordered.slice(70)].reverse()];
+    for (const candles of variants) {
+      const before = structuredClone(candles);
+      expect(evaluateSixtyMinuteEma10(candles)).toEqual(legacyEvaluateSixtyMinuteEma10(candles));
+      expect(candles).toEqual(before);
+    }
   });
 
   it("forms fully observed KRX hours and excludes the partial closing segment", () => {

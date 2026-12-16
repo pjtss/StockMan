@@ -1,3 +1,370 @@
+## [2026-12-16] 반등 스캔 미통과 후보 배열 제거
+
+### 목표
+- 결과 후보 수집에서 탈락 종목에 대응하는 null 중간 배열과 후속 filter 배열 생성을 없애고 정렬·순위·limit 계약을 보존한다.
+
+### 반영
+- 순수 helper `collectRankedResults`가 입력을 한 번 순회해 non-null 결과만 모은 뒤 기존 comparator와 limit slice를 적용한다.
+- 다중 시간봉 반등 scan의 map/filter/sort/slice chain만 helper 경로로 바꾸고 평가/qualification 조건은 유지했다.
+- 보안 검토: 종목 eligibility·시가총액 하한·평가점수·SQL/API/auth/secret/외부 연결은 변경하지 않았다.
+- 원인·영향·재발 자동 감지·잔여 위험은 CI-2026-12-16-131에 기록했다.
+
+### 검증
+- `npm exec vitest -- run lib/multi-timeframe-bb-ranking.test.ts lib/multi-timeframe-bb-rvol.test.ts lib/multi-timeframe-bb-flow.test.ts lib/multi-timeframe-bb-window.test.ts lib/multi-timeframe-candle-metadata.test.ts`: 9개 통과. qualification 비율 0/1/20/50/100%, 동점 순서, limit 1/30/100/all에서 legacy 배열 결과와 같음을 확인했다.
+- `npm run benchmark:multi-timeframe-bb-ranking`: Node v24.14.0, 4,820종목, 결과 limit 30, 각 표본 1,000회·7회 교대 및 hash parity. 합격 비율 1%: 49.32→10.27ms(-79.2%); 20%: 118.96→85.63ms(-28.0%); 50%: 168.14→131.79ms(-21.6%). 합성 result/ranking kernel로 indicator/DB/API 시간을 포함하지 않는다.
+- 이번 변경을 포함한 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery smoke, docs/API/KIS/auth/cron 감사, production build·typecheck, standalone 및 Chrome desktop/mobile smoke, 전체 테스트 2,139 passed/26 skipped, runtime smoke.
+
+### 다음 개선
+- 구체적 다음 단계: 전체 quality gate와 build/runtime 통과 뒤 운영 readiness 확보 시 실제 후보율과 scan endpoint duration 및 peak memory를 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-131
+- 성과 판정: PARTIAL
+- 근거: 모든 qualification 비율의 결과 SHA parity와 synthetic collection kernel 단축은 확인했으나 운영 후보율·종단 latency는 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (이번 변경 포함 전체 `npm run deploy:verify`와 후속 docs gate 통과. read-only 재확인에서 Deploy OCI #1980 SHA `dd052aff267df97670c8225d401f0b308f55afc4` activation·route probe 성공, refresh/worker lock clear, Flyway V208, `/api/health` 200/status=ok(외부 1,516ms, 내부 893ms), `/health-check` 200(2,156ms)을 확인했다. 하지만 이 dirty worktree의 변경은 활성 SHA에 포함되지 않고 최신 OCI 기준과 통합·재검증되지 않아 아직 commit/push/deploy하지 않았다. 운영 US rebound GET은 30초 timeout이었으며 원인은 미확정이다.)
+
+### 추가 read-only 운영 확인
+- 범위: 최신 Deploy OCI workflow와 공개 health 및 US multi-timeframe rebound GET만 읽었다. 운영 데이터나 설정은 변경하지 않았다.
+- 근거/결과: run #1980 `dd052aff267df97670c8225d401f0b308f55afc4` 성공, KR/US refresh·worker lock clear, DB connected, invalid index 0, Flyway validated/current V208, route probe 성공. 공개 health 두 경로는 HTTP 200이었으나 `/api/scan/multi-timeframe-bb-rebound?market=US&limit=30`은 HTTP body 전에 30초 제한에 걸렸다. 활성 origin/최신 release에 있는 구 구현은 D/W/M 전체 history 조회와 배열 중간 생성 경로를 가진 것을 확인했지만, timeout 근본 원인이라고 단정할 수 없다.
+- 후속: 현 정량 개선 stack을 `origin/oci` 최신 SHA 위로 통합하고 전체 검증 후 정식 배포한다. 운영 health·scan·적용 SHA를 다시 대조하며 운영 timeout 원인 분석은 별도 과제로 이어간다.
+
+## [2026-12-16] 다중 시간봉 스캔 timestamp 변환 지연
+
+### 목표
+- 응답에 사용하지 않는 과거 봉의 `fetchedAt` ISO 변환을 제거해, 최근 D/W/M timestamp와 null 동작은 유지한다.
+
+### 반영
+- pullback·rebound scanner의 Candle group은 DB `Date|string|null`을 그대로 보유한다.
+- 응답 DTO에 선택된 최신 일·주·월 timestamp를 넣을 때만 ISO 문자열로 정규화한다. 쿼리·eligible universe·시장 필터·지표 및 API schema는 변경하지 않았다.
+- 보안 검토: 입력/권한/인증, DB 접근·쿼리, 종목 적격성, secret/외부 연결에는 변경이 없다.
+- 근본 원인·영향·자동 감지·잔여 위험: CI-2026-12-16-130 참조.
+
+### 검증
+- `npm exec vitest -- run lib/multi-timeframe-candle-metadata.test.ts lib/multi-timeframe-bb-rvol.test.ts lib/multi-timeframe-bb-window.test.ts lib/multi-timeframe-bb-flow.test.ts`: 8개 통과. Date/timezone-offset string/null timestamp 변환과 지표 회귀를 확인했다.
+- `npm run benchmark:multi-timeframe-candle-metadata`: Node v24.14.0, 4,820종목×D120/W52/M24(입력 timestamp 944,720개), 7회 교대. 기존 전체 ISO 변환 370.08ms→결과용 14,460개 변환 5.17ms(-98.6%), 결과 checksum `115425640e53c5f6e2c4806b5483d79f29fc4ae3e3e3bfb0d4ca30781debcfaf` 일치.
+- 합성 metadata transformation kernel이며 group/object 생성, DB·지표·API 응답시간은 포함하지 않는다.
+- 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery smoke, docs/API/KIS/auth/cron 감사, production build·typecheck, standalone HTTP 및 Chrome desktop/mobile smoke, 전체 테스트 2,138 passed/26 skipped, runtime smoke.
+
+### 다음 개선
+- 구체적 다음 단계: 전체 검증 뒤 운영 readiness가 가능해지면 실제 scan에서 history 길이와 scan duration p50/p95 및 timestamp parity를 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-130
+- 성과 판정: PARTIAL
+- 근거: 전체 결과 timestamp parity와 metadata kernel 비용 감소를 확인했으나 운영 종단 latency는 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (이번 변경 포함 전체 `npm run deploy:verify` 및 후속 docs gate 통과. 최신 확인된 Deploy OCI #1979는 activation failure로 rollback/recovery했고 보호 readiness 접근정보가 없어 운영 SHA/health를 입증할 수 없다. 운영 readiness 복구 전 commit/push/deploy는 보류한다.)
+
+## [2026-12-16] 반등 스캔 RVOL 기준 배열 복사 제거
+
+### 목표
+- 종목별 최근 RVOL 계산에서 직전 20개 거래량 baseline 임시 배열을 만들지 않고 기존 결과를 유지한다.
+
+### 반영
+- `calculateLatestDailyRvol` helper를 추가해 baseline index를 직접 순회하고, 반등 스캔이 새 helper를 사용하도록 했다.
+- 기준 기간 20봉, 현재 봉 제외, 평균이 양수가 아닐 때 0 처리 및 마지막 volume 비율 계산은 그대로다.
+- 보안 검토: 공식 종목 적격성·시가총액 필터, 1.5x scoring, SQL·API·응답·외부 통신·secret 경계 변경 없음.
+- 상세 원인·영향·재발 측정·잔여 위험은 CI-2026-12-16-129에 기록했다.
+
+### 검증
+- `npm exec vitest -- run lib/multi-timeframe-bb-rvol.test.ts lib/multi-timeframe-bb-flow.test.ts lib/multi-timeframe-bb-window.test.ts`: 6개 통과. 길이 0–500 기준 기존 RVOL parity, 0/음수/NaN/Infinity baseline을 확인했다.
+- `npm run benchmark:multi-timeframe-bb-rvol`: Node v24.14.0, 4,820종목×420봉, 9회 교대. 기준 median 0.89ms→직접 합산 0.70ms(-21.4%), 모든 RVOL 결과 SHA-256 `4f4e2b3a4cc54abd5ac534a757cbc6e964abd2218c1b1f4fb892297d54fc2a09` 일치.
+- 측정은 합성 RVOL 계산 kernel이며 SQL·그룹 생성·EMA·전체 API 지연은 포함하지 않는다.
+- 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery smoke, docs/API/KIS/auth/cron 감사, production build·typecheck, standalone 및 Chrome desktop/mobile smoke, 전체 테스트 2,136 passed/26 skipped, runtime smoke.
+
+### 다음 개선
+- 구체적 다음 단계: 전체 배포 검증 후 운영 readiness가 충족될 때 같은 universe에서 RVOL 평가 수와 endpoint p50/p95를 기준선과 비교한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-129
+- 성과 판정: PARTIAL
+- 근거: 기존 함수 출력 checksum이 동일하고 synthetic RVOL kernel 시간이 21.4% 줄었지만, 운영 분포 및 API 종단시간은 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (이번 변경 포함 전체 로컬 `npm run deploy:verify` 및 추가 docs gate 통과. 운영 Deploy OCI #1979가 activation failure로 복구 종료됐고 보호 readiness 자격증명 부재로 적용 버전·health를 확인할 수 없어, 운영 readiness 복구 전 commit/push/deploy하지 않는다.)
+
+## [2026-12-16] 60분 EMA 확인 정렬 입력 fast path
+
+### 목표
+- 이미 정렬된 60분봉에서 불필요한 정규화 배열·정렬·close 추출 배열을 제거한다.
+
+### 반영
+- 전체 입력이 positive finite close와 시간순을 만족하는지 검사해 흔한 producer 계약 경로에서는 input을 재사용하고 EMA를 index loop로 계산한다.
+- 역순 또는 invalid close를 만나면 기존 filter/sort 로직으로 전환한다. 마지막 `minCandles` provenance slice와 결과 계약은 유지한다.
+- 보안 검토: 입력 validation, API response, 인증, DB query, 종목 적격성 및 원격 연결은 변경하지 않았다.
+- CI-2026-12-16-128에 원인·측정·회귀 검증·잔여 위험을 기록했다.
+
+### 검증
+- `npm exec vitest -- run lib/daytrade-60m-confirmation.test.ts`: 7개 통과. ordered, reversed, invalid input의 legacy output parity 및 input non-mutation을 확인했다.
+- `npm run benchmark:daytrade-60m-ema`: Node v24.14.0, 4,820종목×120봉, 7회 교대. 기준 167.20ms→ordered fast path 117.94ms(-29.5%), 전체 결과 SHA-256 `3d18cc4ace9c0ddda6ea83e6fd5068b664904d1f0f11ab97b8913e97555eb2ce` 일치.
+- 합성 평가 kernel이며 외부 API·DB·전체 endpoint 시간을 포함하지 않는다.
+- 초기 전체 검증은 C: 여유 공간 0으로 빌드가 ENOSPC 실패했다. 무시 대상 재생성 캐시 `.next/cache`(231MB)와 `.next-deploy-verify/cache`(656MB)만 제거해 공간을 확보했다. 재시도에서 benchmark 측정 함수 타입이 실제 결과 union보다 좁은 오류가 발견되어 `(candles) => unknown`으로 수정했다. 두 원인 모두 수정 후 전체 게이트를 재통과했다.
+- 첫 재시도는 docs:check에서 배포 상태 문구 `로컬 검증 중`이 허용 contract(`미실행|완료|실패|차단`) 밖이라 실패했다. 최신 로그 상태를 정규값 `차단`으로 바꿨으며, 수정 뒤 `docs:check`가 통과했다.
+
+### 다음 개선
+- 구체적 다음 단계: 운영 refresh/worker lock 해제와 health 확인 후 동일 종목·bar 수로 endpoint latency를 대조한다. 현재 runner secret/SSH가 없어 활성 인스턴스 보호 readiness를 직접 확인할 수 없다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-128
+- 성과 판정: PARTIAL
+- 근거: legacy result parity와 합성 kernel 단축은 확인했지만 운영 endpoint latency·배포 효과는 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (로컬 `npm run deploy:verify`는 dependency audit 0건, OCI activation smoke, 문서/API/KIS/auth/cron 감사, production build/typecheck, standalone 및 Chrome desktop/mobile smoke, 전체 테스트 2,134 passed/26 skipped, runtime smoke 통과. GitHub Deploy OCI #1979는 SHA `cb564a41`에서 activation failure 후 기존 앱·scheduler 복구로 종료됐으며, 30분 daily refresh guard 중 KR diagnostic query 자체가 실패하고 KIS/내부 API 요청이 timeout된 로그가 남았다. 이는 이 worktree SHA의 실행 결과는 아니다. 보호 readiness 자격증명은 로컬에 없고 public health hostname 확인도 DNS 실패라 운영 적용 버전·health를 입증할 수 없다. 이 운영 blocker를 해소하기 전 commit/push/deploy를 보류한다.)
+
+## [2026-12-16] 누적 스캔 feature 시계열 배열 streaming 전환
+
+### 목표
+- 종목별 accumulation feature 산출에서 최종 응답에 쓰이지 않는 EMA/OBV/ADL/ATR 및 가격·거래량 전체 배열을 없앤다.
+
+### 반영
+- 한 번의 candle loop에서 EMA9/20·volume EMA5·OBV/ADL·true-range EMA20/5·turnover EMA5를 갱신하고 golden-cross 최근 5봉 판정, OBV/ADL 20봉 lag, ATR20 5봉 lag 및 최근 20봉 high/low만 보관한다.
+- 비유한 turnover input은 플래그로 지연 처리해 `ZERO_VOLUME_BASELINE`이 `INVALID_EMA_INPUT`보다 먼저 발생하던 기존 순서를 보존한다.
+- 재현 가능한 기존 array reference benchmark와 golden-cross tail 회귀 테스트를 추가하고 CI-2026-12-16-127로 기록했다.
+- 보안 검토: stock eligibility, market cap floor, scoring policy, API/auth/secret, DB 및 외부 요청 경계를 수정하지 않았다.
+
+### 검증
+- `npm exec vitest -- run lib/accumulation-screener-core.test.ts lib/accumulation-scan.test.ts`: 55개 통과. EMA golden-cross 최신 tail과 zero-baseline/turnover overflow error precedence 회귀를 포함한다.
+- `npm run benchmark:accumulation-features`: Node v24.14.0, 4,820종목×120봉, 7회 교대. array reference 111.96ms→단일-pass streaming 18.44ms(-83.5%), 4,820개 전체 feature output SHA-256 `9dc2c9883f4fa66c8061e53d6330b1b8664b2a8393405225770c1f11980ae27a` 동일.
+- 구현 중 첫 테스트는 rename 누락으로 `volume5 is not defined`를 검출해 `volumeEma5`로 수정했다. 다음 cross fixture는 최근 5봉 안에 cross가 형성되지 않아 명시적 재상승 시퀀스로 보강했다. 수정 뒤 테스트와 full-output parity를 통과했으며 사용자·운영 데이터에는 영향이 없다.
+- benchmark는 합성 계산 kernel이며 DB/API 종단 지연을 포함하지 않는다.
+- `npm run deploy:verify` 통과: dependency audit 0건, OCI recovery smoke, docs/API/KIS/auth/cron/verify-scope 감사, production build·standalone·Chrome desktop/mobile smoke, 전체 테스트 2,133 passed/26 skipped, typecheck.
+- 최신 운영 상태 재확인: GitHub Deploy OCI run #1978 for HEAD `549760b6` remains completed/failure; public `/api/health` timed out at 10 seconds. `.env.local` absent and process `CRON_SECRET` unset, so protected lock/readiness and active SHA could not be queried; secret values were not logged.
+
+### 다음 개선
+- 구체적 다음 단계: 최종 로그 갱신 뒤 `npm run docs:check`와 `git diff --check`를 재실행한다. 보호 진단 자격증명과 운영 응답성이 복구되면 lock/active SHA readiness를 확인하고 전체 scan latency·memory를 측정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-127
+- 성과 판정: PARTIAL
+- 근거: 전체 feature output parity 및 합성 kernel 단축은 확인했으나 운영 scan latency·memory 및 배포 효과는 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (운영 HEAD의 release activation 실패 및 보호 readiness 미확인. commit/push/deploy 보류.)
+
+## [2026-12-16] 다중 시간봉 반등 밴드 계산 복사 제거
+
+### 목표
+- 반등 스캔에서 20봉 계산을 위해 종목별 전체 D/W/M 종가 배열과 이전 D 이력 배열을 복제하는 비용을 제거한다.
+
+### 반영
+- D/W/M 최신 볼린저 밴드와 직전 D 밴드를 기존 `calculateMultiTimeframeBbWindow`에 원본 candle 배열과 end index로 전달한다.
+- `lib/multi-timeframe-bb-window.test.ts`의 길이 비교 범위를 180봉에서 500봉까지 늘리고, 재현 benchmark와 `benchmark:multi-timeframe-bb-rebound` 명령을 추가했다.
+- 보안 검토: 계산 입력 범위만 변경했다. 보통주 자격, 국내 시총 하한, market, 쿼리, API/auth/secret 경계, RVOL·OBV·ADL 판정은 그대로다.
+
+### 검증
+- `npm exec vitest -- run lib/multi-timeframe-bb-window.test.ts app/api/scan/multi-timeframe-bb-rebound/route.test.ts`: 3개 통과.
+- `npm run benchmark:multi-timeframe-bb-rebound`: Node v24.14.0, 4,820종목×D420/W260/M120, 9회 교대. 기준 map/slice 40.86ms→직접 window 4.88ms(-88.1%), 4개 밴드 JSON SHA-256 동일. 계산 kernel이며 DB·API 전체 latency는 미포함.
+- 측정 및 재발 감지 근거를 CI-2026-12-16-126에 기록했다.
+
+### 다음 개선
+- 구체적 다음 단계: 로컬 전체 게이트는 통과했다. 운영 적용 readiness가 열리면 같은 endpoint에서 종목·캔들 수를 맞춰 전체 scan latency와 memory를 측정한다.
+
+### 전체 검증 보강
+- `npm run deploy:verify` 통과: audit 0 vulnerabilities, OCI activation recovery smoke, docs/API/KIS/auth/cron/verify-scope audits, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 2,130 tests passed/26 skipped, typecheck.
+- `npm run docs:check` 통과. 이 로그 갱신 뒤 `git diff --check`도 통과했다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-126
+- 성과 판정: PARTIAL
+- 근거: 기준/변경 계산 결과 일치와 kernel 성능은 확인했지만 전체 운영 API의 응답시간·memory 및 배포 효과는 미측정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (로컬 검증 진행 중. 운영 HEAD의 activation 실패 및 보호 readiness 미확인이 해소되지 않아 commit/push/deploy는 보류한다.)
+
+## [2026-12-16] RSS 요약 중복 문자열 정규화 제거
+
+### 목표
+- RSS HTML 요약 추출에서 이미 whitespace flatten된 본문을 다시 줄 배열로 분리·정리·재결합하는 비용을 제거한다.
+
+### 반영
+- `normalizedInput`을 다시 split/map/filter/loop/join 하지 않고, 빈 문자열과 시작 boilerplate만 확인한 뒤 문장 추출에 전달한다.
+- `docs/operations/continuous-improvement.md`에 CI-2026-12-16-125의 측정·재발 감지·남은 위험을 기록했다.
+- 보안 검토: text normalization만 바뀌며 RSS 원문 보존, fallback, 외부 입력 처리 경계, 공개 API·auth·secret 및 DB 접근은 변경하지 않았다.
+
+### 검증
+- `npm exec vitest -- run lib/market-rss-summary.test.ts`: 8개 통과.
+- `npm run benchmark:market-rss-summary`: 기준 full extractor와 출력 전체 parity. Node v24.14.0, 256개 합성 HTML 요약 × 180문장, 6회 × 9회 교대에서 중앙값 577.43ms→235.48ms(-59.2%). 단일 streaming sentence benchmark도 parity였으나 이번 수용 근거는 full extractor 측정이다.
+- 측정은 긴 합성 입력의 extraction kernel이며 운영 RSS batch/API 종단시간은 포함하지 않는다.
+- `npm run deploy:verify` 통과: dependency audit 0건, 문서/API/KIS/auth/cron/verify-scope 감사, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 전체 테스트 2,130 passed/26 skipped, typecheck.
+- 재측정한 운영 `/api/health`는 HTTP 200/status `ok`, 내부 3,602ms·벽시계 4,219ms였고 `/health-check` HTML은 4,932ms에 응답했다. health 응답은 활성 SHA나 보호 cache lock 정보를 제공하지 않는다. GitHub Actions의 현재 HEAD `549760b6` run #1978은 activation failure 상태다.
+- `npm run docs:check`는 deploy verification 및 로그 최종 갱신 뒤 재실행에서 통과했다. `git diff --check`도 로그 갱신 뒤 통과했다.
+
+### 다음 개선
+- 구체적 다음 단계: 상세 운영 readiness에서 보호 lock과 활성 SHA를 확인할 수 있을 때 같은 worktree의 검증된 성능 개선 묶음을 배포하고, 운영 RSS 처리량·종단 지연을 비교한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-125
+- 성과 판정: PARTIAL
+- 근거: 기준 구현 대비 full output parity와 합성 kernel 시간 단축을 확인했지만 운영 batch 개선과 배포 후 효과는 미검증이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 차단 (로컬 `deploy:verify`는 통과했으나 현재 HEAD release activation 실패가 남아 있고 보호 lock 및 활성 SHA readiness를 확인하지 못했다. 안전 조건이 확인되기 전 커밋·푸시·배포하지 않았다.)
+
+## [2026-12-16] 운영 health 지연 및 배포 상태 재측정
+
+### 목표
+- 이전 공개 health/scan timeout 이후 운영 응답을 read-only로 재측정하고, 현재 작업 SHA의 release activation 기록과 로컬 readiness 코드 경로를 확인한다.
+
+### 반영
+- 운영 응답 측정과 Actions 배포 이력을 대조하고, 후속 확인 기준을 CI-2026-12-16-124로 문서화했다. 코드·DB 변경은 없다.
+
+### 검증
+- `/api/health`는 HTTP 200/status `ok`를 반환했지만 벽시계 18.151초, 내부 responseTimeMs 15.315초였다. `/api/scan/us-accumulation?limit=10` 및 `/health-check`는 각각 30초 제한에 걸렸다.
+- GitHub Actions run #1978의 현재 HEAD `549760b6` activation 실패, 이전 SHA `d7a4b6ee` run #1977 성공 및 Flyway version 208 validation을 확인했다. 현재 활성 SHA를 공개 health로 직접 확인하지 못했다.
+- `inspectDatabaseSchema`는 7개 catalog query를 동시에 요청하고 Flyway 조회를 추가로 실행할 수 있다. 다만 운영 상세 latency 분해가 불가능하므로 해당 fanout이 지연의 원인이라고 단정하지 않았고 코드 변경도 하지 않았다.
+- 비밀정보 출력·인증 우회·운영 쓰기 없이 확인했다. 추가로 `docs/operations/continuous-improvement.md`에 CI-2026-12-16-124를 기록했다.
+- 초기 `npm run docs:check`는 DEVELOPMENT_LOG 필수 계약 위반 11건을 검출했다. 새 최신 기록에 규정된 헤더·과제·상태 형식이 누락된 것이 원인이었다. 형식을 보완했고 이후 CI-125 전체 `npm run deploy:verify`의 docs:check 단계가 통과했다.
+
+### 다음 개선
+- 구체적 다음 단계: 인증된 상세 health 응답과 활성 SHA 확인이 가능해지면 DB pool wait, schema inspection 및 scan latency를 분리 측정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-124
+- 성과 판정: PARTIAL
+- 근거: 공개 health 및 배포 이력은 확인했지만 detailed health·scan·현재 활성 SHA를 확인하지 못했고 원인도 미확정이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (read-only 운영 조사 및 문서 기록이며 운영 변경은 하지 않았다. 현재 HEAD release activation 실패 상태다.) 커밋·푸시도 하지 않았다.
+
+## [2026-12-16] 반등 스캔 누적 흐름 EMA streaming 계산
+
+### 목표
+- OBV·ADL 최근 EMA 교차/방향 판정에 필요하지 않은 종목별 전체 중간 배열을 제거한다.
+
+### 반영
+- OBV·ADL 누적값과 각각의 EMA를 단일 봉 순회에서 계산하고 마지막 두 EMA 값만 유지한다. 기존 OBV 방향, ADL money-flow 계산, EMA 초기 seed와 가중식을 유지했다.
+- 회귀 fixture와 full-array 비교 benchmark를 추가하고 package benchmark command에 연결했다.
+- 보안 검토: 공개 API payload의 signal 값만 동일하게 유지하며 SQL, 종목 적격성, auth, 외부 연결/secret 경계는 변경하지 않았다.
+
+### 검증
+- `npm run benchmark:multi-timeframe-bb-flow`: Node v24.14.0, 4,820 symbols × 420 candles, 9회 교대, 기준 73.03ms→17.25ms(-76.37%). signal 4개 전부 checksum parity.
+- `npm exec vitest -- run lib/multi-timeframe-bb-flow.test.ts app/api/scan/multi-timeframe-bb-rebound/route.test.ts`: 3 passed. 초기 임시 benchmark는 기준 구현 EMA 계수를 잘못 입력해 parity 실패; 구형 코드의 `1 - alpha`로 benchmark만 수정 후 제품 테스트 및 checksum 통과. 제품 로직을 실패 근거로 변경하지 않았다.
+- `npm run docs:check`, `git diff --check`, `npm run deploy:verify` 통과: dependency audit 0건, 2,130 tests passed/26 skipped, typecheck, docs/API/KIS/auth/cron audits, production build 및 standalone HTTP·Chrome desktop/mobile smoke.
+- CI-2026-12-16-123에 원인·측정·재발 감지·잔여 위험을 기록했다.
+
+### 다음 개선
+- 운영 종단 scan 지연 및 실제 daily history 분포 확인은 공개 health/scan 경로 응답 복구 후 수행한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-123
+- 성과 판정: PARTIAL
+- 근거: 누적 EMA 계산의 결과 동일성과 중간 배열 제거 성능을 확인했다. 실운영 종단 성능·메모리는 미측정이다.
+
+### 커밋·푸시·배포
+- 미완료: 로컬 quality/security gate 통과. 이전 공개 health/scan 요청 timeout 이후 운영 응답성을 재확인하지 않아 적용 readiness를 모른다. 보호 상태 확인과 배포는 그 조건 회복 후 진행하며, 커밋·푸시하지 않았다.
+
+## [2026-12-16] 다중 시간봉 볼린저 계산 비용 절감
+
+### 목표
+- 국내·미국 pullback scan의 반복 window allocation을 줄이고 결과 숫자·판정 로직을 보존한다.
+
+### 반영
+- 20 close Bollinger window를 slice/map/reduce 배열 없이 두 번의 직접 순회로 계산한다. 이전 일봉 밴드는 배열 복사 대신 end index로 지정하고 pullback mode에서만 계산한다.
+- 공통 계산 모듈과 회귀 테스트, 재현 benchmark script/package 명령을 추가했다. 기존 Bollinger SMA 중단선 및 모집단 표준편차 정의는 유지했다.
+- 보안 검토: 계산 모듈과 scan 내부만 변경, 외부 입력·SQL·API·auth·secret 경계 변경 없음.
+
+### 검증
+- `npm run benchmark:multi-timeframe-bb-window`: 4,820 synthetic symbols, 11 alternating rounds, full calculation arrays checksum parity. Latest medians: pullback 5.82→3.08ms(-47.04%); all-middle-above 4.75→2.80ms(-41.10%). DB/API 지연을 포함하지 않는다.
+- `npm exec vitest -- run lib/multi-timeframe-bb-window.test.ts app/api/scan/multi-timeframe-bb-pullback/route.test.ts`: 3 passed.
+- `npm run docs:check`, `git diff --check`, `npm run deploy:verify` 통과: dependency audit 0건, 2,128 tests passed/26 skipped, typecheck, docs/API/KIS/auth/cron audits, production build 및 standalone HTTP·Chrome desktop/mobile smoke.
+- CI-2026-12-16-122에 변경 원인, 재발 감지, 남은 위험과 benchmark 근거를 기록했다.
+
+### 다음 개선
+- 운영 whole-scan 지연은 별도 측정이 필요하다. 공개 health와 scan GET이 직전 확인에서 8초간 0 bytes였으므로 응답 회복 후 실데이터 시간과 후보 수를 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-122
+- 성과 판정: PARTIAL
+- 근거: 동일한 전체 BB 계산 결과와 checksum을 확인했고 계산 kernel 시간을 두 모드 모두 줄였다. 전체 production endpoint 개선률은 아직 모른다.
+
+### 커밋·푸시·배포
+- 미완료: 로컬 전체 게이트 통과. 직전 공개 운영 health/scan 요청은 timeout되어 readiness/적용 버전을 확인할 수 없었고, 이를 복구 확인하기 전에는 배포하지 않는다. 커밋·푸시는 하지 않았다.
+
+## [2026-12-16] 누적 스캔 이력 배열 복사 절감 및 운영 지연 확인
+
+### 목표
+- 누적 scan의 반복 배열 비용을 더 줄이고, 공개 운영 GET에서 실제 종단 지연을 확인한다.
+
+### 반영
+- 모든 날짜가 market anchor 이하인 이력은 `filter().slice()`의 복사 결과 대신 기존 배열을 읽기 전용으로 사용한다. anchor 이후 봉이 있으면 이전 필터 경로를 유지하고, 120봉보다 긴 정상 이력은 tail 120봉만 복사한다.
+- 보안 검토: 공개 시세 scan GET만 읽었다. 내부 인증 진단, SQL 및 쓰기 경로에는 접근하지 않았다.
+
+### 검증
+- 기준 현재 구현 대비 4,820개×120봉 전체 scan, 7회 교대. 미래 봉 0%: 179.33→149.10ms(-16.86%); 1%: 179.50→148.30ms(-17.38%); 10%: 178.05→144.29ms(-18.96%). 모든 전체 report checksum 일치.
+- `npm exec vitest -- run lib/accumulation-scan.test.ts`: 35개 통과. 첫 시도는 테스트 fixture import 누락으로 실패했고 import 보완 뒤 통과했다.
+- 운영 GET `https://stockman.r-e.kr/api/scan/us-accumulation?limit=10`, `/api/health`, `/health-check`가 각각 8초 동안 0 bytes로 응답하지 않았다. 기존 5회 benchmark 프로세스는 동일 timeout 재현 뒤 종료했다. 모든 경로가 같은 응답 양상을 보였으나 원인은 미확정이며 운영 지연 수치로 사용하지 않는다.
+- `npm run docs:check`, `git diff --check`, 전체 `npm run deploy:verify` 통과: audit 취약점 0건, 2,126 tests passed/26 skipped, typecheck, docs/API/KIS/auth/cron audits, production build 및 standalone HTTP·Chrome desktop/mobile smoke.
+- CI-2026-12-16-121에 측정·재발 감지·잔여 위험을 기록했다.
+
+### 다음 개선
+- 운영 공개 API 및 보호 readiness 응답성을 복구한 뒤 scan timing과 적용 버전을 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-121
+- 성과 판정: PARTIAL
+- 근거: synthetic whole-report checksum parity와 세 가지 미래 봉 비율에서 성능 개선을 확인했다. 운영 요청은 timeout되어 운영 종단 성능을 검증하지 못했다.
+
+### 커밋·푸시·배포
+- 미완료: 로컬 품질·보안 게이트 통과. 공개 health/scan 세 경로가 timeout되고 보호된 운영 readiness를 확인할 인증 정보가 없어 배포·커밋·푸시하지 않았다. timeout의 원인과 운영 적용 상태를 확인한 뒤 readiness와 실제 적용 SHA/health를 검증한다.
+
+## [2026-12-16] 누적 스캔 봉 유효성 검사 단일 순회
+
+### 목표
+- 종목별 최근 봉 검증을 줄이면서 기존 제외 판정과 전체 scan 결과를 유지한다.
+
+### 반영
+- 최대 120봉의 OHLCV·거래일·정렬 검증 및 불완전 봉 검사를 한 순회로 결합했다. 잘못된 봉이 우선 제외되는 기존 판정은 회귀 테스트에 고정했다.
+- 보안 검토: 계산 내부만 변경했고 외부 연결, SQL, 공개 API, 인증, 비밀정보 경계에는 영향이 없다.
+
+### 검증
+- 기준 HEAD와 4,820개×120봉 전체 scan 9회 교대 benchmark: 중앙값 191.95ms→157.73ms(17.83% 단축). 전체 report SHA-256 `947a091ef1c4cfdcb71d67f8f0a1aa5d9990686faf7cca198e118d3ce9817c15` 일치. 합성 부하라 운영 지연으로 일반화하지 않는다.
+- 대상 `lib/accumulation-scan.test.ts`: 34개 통과. `npm run deploy:verify`: dependency audit 0건, 2,125 tests passed/26 skipped, typecheck, docs/API/KIS/auth/cron audits, production build, standalone HTTP와 Chrome desktop/mobile smoke 통과. `npm run docs:check` 및 `git diff --check` 통과.
+
+### 다음 개선
+- 실제 운영 유니버스의 scan duration과 입력 분포는 아직 미측정이다. 운영 lock이 정상화된 뒤 지표를 비교한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-120
+- 성과 판정: PARTIAL
+- 근거: 전체 report checksum parity와 재현 benchmark 개선을 확인했으나 운영 배포 및 실제 scan 지연 측정은 미완료다.
+
+### 커밋·푸시·배포
+- 미완료: 이전 최신 보호 상태 조회는 CRON 인증에서 401이었고, 앞선 KR/US refresh·worker lock은 held로 보고됐다. 이번에는 자격증명 없이 보호 readiness를 확인할 수 없어 배포를 시작하지 않았다. 인증된 상태에서 lock 해제와 Flyway snapshot 선행 조건을 재확인한 뒤 정식 배포, 적용 SHA와 두 health 경로를 확인한다.
+
+## [2026-12-16] 뉴스 제목 촉매 필터 비용 절감
+
+### 목표
+- 뉴스 제목 판정의 반복 사전 정규화 비용을 줄이면서 기존 점수와 분류 결과를 유지한다.
+
+### 반영
+- 고정된 40개 키워드를 모듈 로드 시 한 번 정규화하고 요청마다 반복하던 NFKC·lowercase·punctuation 정규화를 제거했다.
+- 재현 benchmark와 전각·복합 키워드 점수/순서 회귀 테스트를 추가했다. 외부 입력 정책, 점수표, API, 데이터베이스, 인증 경계는 변경하지 않았다.
+- 보안 검수: 외부 연결·SQL·로그·secret·공개 route 변경이 없다. 운영 필터 출력은 baseline parity로 확인했다.
+
+### 검증
+- `npm run benchmark:news-title-filter`: Node v24.14.0, 40,960 headlines/round × 7 interleaved rounds. legacy 385.68ms, cached includes 90.78ms, regex+배열 66.12ms, regex 단일 순회 61.21ms. 단일 순회는 regex+배열 대비 7.4% 더 빠르고 legacy 대비 84.1% 단축했다. 합성 workload라 운영 end-to-end latency로 일반화하지 않는다. 제목당 사전 40회 정규화를 모듈 초기화 1회로 옮겼고, all positive/negative keyword fixtures의 전체 결과 parity 및 checksum 일치.
+- `npm exec vitest -- run lib/news-title-filter.test.ts`: 4 passed.
+- `npm run verify`: 2,121 tests passed, 26 skipped; typecheck, docs/catalog/API/KIS/auth/cron audits 및 production build 통과.
+- 기반 업데이트 전 `npm run deploy:verify`는 `semver@7.8.5` advisory로 중단됐다. 이후 원격 `oci`의 패치 commit `549760b6`(semver 7.8.6)을 fast-forward 반영하고 `npm ci` 및 `npm audit --omit=dev`에서 취약점 0건을 확인했다. CI 개선 ID 중복을 CI-111로 분리한 뒤 최신 기반에서 `npm run deploy:verify` 통과: audit 0 vulnerabilities, activation smoke, docs/API/KIS/auth/cron 감사, 2,121 tests passed/26 skipped, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke.
+- `git diff --check`와 `npm run docs:check` 통과. 합성 입력 성능은 production news-radar end-to-end latency를 증명하지 않는다.
+- 배포 blocker 추가 확인: upstream security patch commit `549760b6`의 OCI run `49676978145`는 verify/upload 후 Activate release Flyway preflight에서 실패했다. sanitized workflow evidence는 PID 1774097, application `stockman-sec-event-materializer`, state=active, transaction age=106s, stockman loopback client다. 대상 version은 현재 미배포이며 SQL 원문을 수집·기록하지 않았다. 세부 운영 오류 기록은 `docs/ERROR_HANDLING.md`와 CI-2026-12-16-111에 연결했다.
+- 후속 후보 screen: reject 80%/eligible 20%인 synthetic 60,000 headlines workload에서 eligibility-only gate 후 eligible만 detail scoring은 75.55ms→70.51ms(6.7% 개선), 결과 parity였다. 적격 제목에는 제목 점수화를 한 번 더 수행하고 실제 radar selectivity를 알 수 없어 복잡도 대비 이득이 작다고 판단, 코드 변경은 적용하지 않았다.
+
+### 다음 개선
+- 최신 운영 read-only snapshot은 00:28:32Z다. KR/US refresh·worker locks가 모두 held다. KR status API 2,509ms, backend age 1,710초, run 00:00:07Z부터 RUNNING; US 5,683ms, backend age 6,903초, run 전일 22:50:15Z부터 RUNNING이다. 둘 다 session state=idle이며 transaction age는 null이다. 앞선 health는 `/api/health` 200/125ms, `/health-check` SHA e9ee87b2/892ms였다. 이 blocker와 prior Flyway snapshot preflight 때문에 배포를 보류한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-112
+- 성과 판정: PARTIAL
+- 근거: 7회 교대 benchmark에서 legacy 385.68ms, cached 90.78ms, regex+배열 66.12ms, 단일 순회 61.21ms로 개선됐고 모든 positive/negative fixture parity를 확인했다. `npm run deploy:verify` 통과로 품질·security gate는 충족했으나 운영 locks가 held여서 OCI 배포와 production latency 측정은 미완료다.
+
+### 커밋·푸시·배포
+- 미완료: 최신 코드 `npm run deploy:verify` 통과, dependency audit 0건, 2,121 tests passed/26 skipped, typecheck/build/runtime smoke 통과. `git diff --check` 및 `npm run docs:check` 통과. 최신 00:28:32Z 운영 진단에서도 KR/US refresh·worker locks held이고 두 run은 RUNNING, session은 idle이다. 선행 OCI workflow run 49676978145도 SEC materializer active snapshot 때문에 Flyway preflight에서 실패했다. lock/snapshot 선행 조건이 해소되고 인증 read-only readiness를 재확인하기 전에는 commit/push/deploy하지 않는다. 이슈 해결 뒤 해당 SHA deploy, 적용 SHA 및 두 health 경로를 확인한다.
+
 ## [2026-12-16] 데이터 관리 실패 Discord 디버깅 알림
 
 ### 목표
@@ -15989,3 +16356,141 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 
 ### 커밋·푸시·배포
 - `npm run deploy:verify` 통과. 초기 검증은 개선 ID 중복과 로컬 의존성 불일치로 실패했으며 ID 정리 및 격리된 npm ci 후 통과했다. 커밋·푸시 후 OCI workflow와 운영 health를 확인한다.
+## [2026-12-16] OCI activation 장기 일봉 작업 차단 조사
+
+### 목표
+- 최근 MACD 개선 배포의 실패 원인과 실제 운영 버전을 확인한다.
+
+### 반영
+- GitHub Actions runs 49664301476, 49668229097의 activation 및 preflight 로그를 확인했다. run 49664301476에서 US cache lock 대기 1,800초 timeout, 후속 run의 snapshot preflight에서 PID 1771561/application_name=stockman-us-obv-snapshot을 확인했다.
+- 재조회에서 공개 health 및 인증 진단 요청이 일시적으로 8~32초 timeout됐으나, 같은 세션 중 다시 측정한 `/api/health`는 273ms HTTP 200/status=ok, `/health-check`는 228ms HTTP 200 및 빌드 asset SHA e9ee87b2를 반환했다. 인증 상태 API는 KR 343ms, US 614ms에 응답했다. KR worker/refresh lock은 해제, US 두 lock은 held, idle DB session 각 1개(backend age 4,408/4,406초), run은 22:50:15Z부터 RUNNING이었다. 이는 2026-12-15T23:47Z의 관측이며 그 뒤 상태는 확인되지 않았다. Journal-only 조회는 30초 timeout됐다.
+- 추가 재측정에서 `/api/health`와 인증 US 상태 API가 각 6초 내 응답하지 않았다. 직전 23:47Z에는 health 및 상태 API가 0.17~0.61초였으므로 운영 응답이 간헐적으로 달라진다. 그룹 underfilled `EXPLAIN ANALYZE` 진단도 22초 내 완료되지 않았다. 이는 앱/DB 중 어느 층의 부하인지 확정하지 않는다.
+- 오류 근본 작업은 미확정이며 active snapshot을 임의 종료하지 않았다. 근거와 안전한 후속 절차를 오류 대응 문서에 남겼다.
+
+### 검증
+- 공개 health는 HTTP 200/status=ok이며 /health-check 빌드 SHA e9ee87b2로 응답했다. 목표 SHA 476c8698 미적용은 확인되며, authenticated diagnostics 기준 KR lock clear, US worker/refresh lock held(각 backend age 약 73.5분), US run RUNNING이었다. journal-only endpoint는 30초 내 응답하지 않았다.
+- `npm run docs:check` 및 `git diff --check` 통과. 문서 자동 생성은 120 route, 공개 GET 69개, 카탈로그 478건/8개 분류, 매뉴얼 523개 및 저장 batch 9개를 확인했다. 코드·운영 데이터 변경 및 `npm run deploy:verify`는 수행하지 않았다.
+- `npm run docs:check` 및 `git diff --check` 통과. 문서 자동 생성은 120 route, 공개 GET 69개, 카탈로그 478건/8개 분류, 매뉴얼 523개 및 저장 batch 9개를 확인했다. 코드·운영 데이터 변경 및 `npm run deploy:verify`는 수행하지 않았다.
+
+### 다음 개선
+- network 응답이 복구되면 인증된 read-only 진단으로 KR/US cache lock과 US OBV snapshot holder 해제를 확인하고 공개 health/SHA를 다시 측정한다. 응답 지연이 지속되면 OCI runner에서 로그 메시지를 출력하지 않는 bounded journal probe를 사용해 요청 지연과 로그 건수만 수집한다. 운영 조건 확인 전에는 배포하지 않는다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-111
+- 성과 판정: PARTIAL
+- 근거: 23:47Z에는 health 0.17~0.23초, 상태 API 0.34~0.61초로 회복해 KR lock clear, US locks held 및 약 4,408초 idle session을 확인했다. 후속 재측정은 health/status 6초 및 group profile 22초 timeout, journal 30초 timeout이었다. 지연 원인과 장기 작업 근본 원인은 미해결이다.
+
+### 커밋·푸시·배포
+- 미완료: 운영 진단 경로 timeout으로 activation 전제조건과 현재 버전을 확인할 수 없어 새 배포를 진행하지 않았다.
+## [2026-12-16] 뉴스 레이더 중복 ticker 거래소 조회 절감
+
+### 목표 및 원인
+- 하나의 breaking-news radar 응답에 반복 등장한 ticker의 KIS 가격 상세 거래소 탐색을 줄이고 기존 후보 판정을 보존한다.
+- 같은 ticker가 NYS/AMS에 상장된 경우, 매 뉴스 후보에서 NAS 실패 요청을 다시 수행할 수 있었다.
+
+### 변경 및 보안 검수
+- `detectNewsCandidates()` 요청 범위에 성공 검증한 ticker의 거래소만 저장한다. 같은 ticker의 다음 뉴스는 검증 거래소부터 조회하고 실패하면 NAS/NYS/AMS fallback을 이어간다.
+- 새 전역/DB 캐시는 사용하지 않는다. ticker 형식 검증, 뉴스 원문 확인, 응답 계약은 그대로다. 외부 입력 경로, DB, 인증, secret, logging/API surface 변경이 없다.
+- 설계와 잔여 위험은 `docs/operations/continuous-improvement.md` CI-2026-12-16-114 및 `docs/ERROR_HANDLING.md`에 기록했다.
+
+### 정량 검증
+- `npm exec vitest -- run lib/kis-news-radar.test.ts lib/news-title-filter.test.ts`: 2 files / 6 tests 통과(새 Unicode normalizer regression 포함).
+- 반복 NYS ticker 3개 headline fixture에서 가격 상세 시장 조회가 기준 순서 6회에서 4회로 감소(33.3%). 3개 후보 모두 동일한 market=NYS, valid=true, rate=1이고 성공 카운트도 3이다. 이 합성 fixture는 운영 중복률·종단 지연을 증명하지 않는다.
+- 초기 fixture 실패는 KIS 응답의 `rt_cd=0` 성공 계약을 모사하지 않은 테스트 데이터 문제였다. 두 endpoint의 성공 응답 fixture를 수정한 뒤 통과했다.
+
+### 전체 검증 및 배포
+- `npm run deploy:verify`: dependency audit 0 vulnerabilities, OCI activation structural smoke, docs/API/KIS/auth/cron audits, 2,122 tests passed/26 skipped, typecheck, production build 및 standalone HTTP/Chrome desktop+mobile smoke 통과.
+- `npm run docs:check`와 `git diff --check` 통과. 보안 검수에서 변경은 요청 범위의 KIS 시장 선택 순서와 요청 범위 Map에 한정되며 외부 경로·인증·SQL·secret·로그/API response shape를 추가하지 않았다.
+- 00:44Z read-only 운영 점검: KR lock refresh/worker 모두 held, 최신 run `RUNNING`(00:00:07Z); US도 두 lock held, run `RUNNING`(전일 22:50:15Z). 보호 API 응답 426ms/819ms. 공개 `/api/health` 200/status=ok/1,032ms, `/health-check` 200/1,511ms이며 SHA `2fead6c3a7df712beb89ea82bb202dcad99e44ab`는 현재 `549760b6` HEAD의 조상이다. lock condition이 지속되어 운영 readiness 미충족으로 변경은 미배포/미커밋이다.
+- 00:50Z 재조회: KR refresh/worker lock PID 1773995/1774083, backend age 3,110/3,073초; US PID 1769237/1769273, age 8,263/8,261초. 네 세션 모두 `idle`, wait `ClientRead`, `applicationName` 빈 값, transaction age null이다. run `492697`(KR)과 `492627`(US)는 각각 00:00:07Z 및 22:50:15Z부터 `RUNNING`, summary `{}`다. 보호 status API는 308/771ms에 응답했으나 US `stockman-cron.service` 5분·10줄 `logsOnly` 요청은 28초에 timeout됐다. SQL이나 로그 원문은 기록하지 않았고 PID 종료/데이터 변경/재배포를 하지 않았다. 원인 미확정, readiness 미충족으로 미커밋·미배포다.
+- 후속 필터 후보 screening: 여섯 group regex를 단일 global matcher + matchAll로 합친 버전은 Node v24.14.0, 40,960 synthetic headlines, 7회 교대 중앙값 115.56ms였고 current group-regex 경로는 96.10ms였다(20.2% 느림). output parity는 맞았지만 반영하지 않고 임시 benchmark 파일을 제거했다.
+
+## [2026-12-16] 뉴스 제목 정규화 정규식 순회 축소
+
+### 목표 및 변경
+- `normalizeNewsTitle()`의 구두점/기호 치환과 whitespace 축약 두 정규식 통과를 하나의 Unicode 정규식으로 결합해 제목 비교 비용을 줄였다.
+- title normalization, positive/negative match, 점수 및 eligibility는 기존 구현과 동일해야 한다. 새 Unicode punctuation/whitespace 회귀 fixture를 추가했다.
+- benchmark와 오류/개선 기록을 `scripts/benchmark-news-title-normalizer.ts`, `docs/ERROR_HANDLING.md`, `docs/operations/continuous-improvement.md`에 연결했다.
+
+### 정량 검증
+- `npm run benchmark:news-title-normalizer`: Node v24.14.0, 40,960 punctuation/Unicode whitespace headlines/round, 7회 교대, 4회 full-score paired 개선률 4.3%, 1.4%, 5.5%, 4.3%, 중앙값 4.3%; 각 실행 parity/checksum 일치. normalize-only 5회 중앙값 55.87ms→52.96ms(-5.2%). `npm run benchmark:news-title-filter`도 통과: legacy 307.80ms, cached 80.10ms, regex+배열 56.15ms, regex 단일 순회 49.66ms. 초기 임시 전체 점수화 benchmark의 17.3%는 재현되지 않아 성과로 사용하지 않는다.
+- `npm exec vitest -- run lib/news-title-filter.test.ts`: 5 tests passed; benchmark 내 512개 fixture의 normalized output 및 full filter object parity 확인.
+
+### 보안·배포 상태
+- 정규화 내부 처리만 변경했다. 외부 요청, DB, API/인증, 로그 및 secret 처리 변경이 없다.
+- `npm run deploy:verify`: 의존성 취약점 0건, 구조·API/KIS/auth/cron 감사, 2,123 tests passed/26 skipped, typecheck, production build, standalone HTTP/Chrome desktop·mobile smoke 통과. `npm run docs:check`와 `git diff --check`도 통과.
+- 01:06Z read-only 진단: KR status API 200/4,852ms, refresh/worker lock held(age 3,997/3,960초), run `492697`은 00:00:07Z부터 `RUNNING`/summary empty. US status API 200/10,458ms, lock held(age 9,160초), run `492627`은 `FAILED/AUTOMATION_RUN_STALE`. `/api/health` 200/status=ok/3,799ms; `/health-check`는 12초 timeout. 따라서 운영 적용 SHA는 이번 관측에서 확인하지 못했다. lock과 health-check 선행 상태 미충족으로 코드를 미커밋·미배포했다.
+- 01:10Z 재조회에서 status API는 KR 656ms, US 1,156ms로 회복 응답했으나 네 refresh/worker lock은 여전히 held다. KR backend age 4,329/4,292초, run `492697` RUNNING; US age 9,483/9,480초, run `492627` FAILED/AUTOMATION_RUN_STALE. lock 해제 확인 전에는 activation을 시도하지 않는다.
+- 보안 검수에서 normalization의 순회/정규식만 결합했으며 외부 연결, SQL, logging, secret, 인증 또는 route 변경은 없다. 실패한 상태/로그 조회는 오류 원문을 출력하거나 기록하지 않았다.
+
+## [2026-12-16] 뉴스 부정 키워드 합성 matcher 후보 조사
+
+### 목표 및 범위
+- 뉴스 제목 정량 개선의 다음 작은 후보로 부정 키워드 13개 includes 순회를 합성 정규식으로 대체할 수 있는지 측정했다.
+
+### 근거 및 결과
+- Node v24.14.0에서 40,960개 합성 제목을 7회 교대 측정했다. 현 scorer 중앙값 90.72ms, 정규식 후보 89.44ms로 1.4% 차이다. 전체 결과 parity와 checksum은 일치했다.
+- 이 차이는 변동과 구분하기에 충분히 크지 않다고 판단해 제품 코드는 바꾸지 않았다. 후보는 매칭 결과를 사전 순서로 복원하는 추가 단계가 필요했다.
+- 기록: `docs/operations/continuous-improvement.md` CI-2026-12-16-117. 스크립트는 일회성으로 사용 후 제거했다.
+
+### 검증 및 후속
+- `npm run docs:check`, `git diff --check` 통과. 생성된 API 명세, 문서 카탈로그 및 public manual 동기화를 확인했다.
+- read-only 이전 운영 관측에서 KR/US worker 및 refresh lock이 held였으므로 운영 profile/배포 조건은 해결되지 않았다. 이번 조사에서는 DB/외부 운영 상태를 변경하지 않았다.
+- 성과 판정: 후보 기각. 뉴스 경로 종단시간과 운영 사용량 기반 효과는 계속 남은 측정 과제다.
+
+\r\n
+## [2026-12-16] RSS 요약 상위 세 문장 순회
+
+### 목표와 원인
+- RSS 요약 결과의 최대 세 문장 정책을 보존하면서 요약문 전체 문장 배열 생성 비용을 줄인다.
+- 기존 코드는 전체 본문을 `split`/`map`/`filter`한 뒤 처음 세 문장만 결과에 반영했다.
+
+### 변경 및 정량 결과
+- 기존 sentence boundary를 사용해 순차 추출하고 세 문장에 도달하면 탐색을 멈추는 `takeFirstMarketRssSentences()`를 적용했다.
+- Node v24.14.0, 각 180문장인 요약 256개, 12회 iteration, 9회 교대 benchmark 중앙값: 기준 162.42ms, 제한 순회 1.74ms, 98.9% 단축. 전체 split 기준 결과 parity와 checksum이 일치했다. 긴 합성 요약에서의 추출 단계 성과이며 운영 종단시간을 의미하지 않는다.
+- 전체 extractor 함수 기준 재측정도 `scripts/benchmark-market-rss-summary.ts`에 추가했다. HTML 문단 180문장인 요약 256개, 라운드당 6회, 9회 교대에서 legacy/current 전체 출력 parity를 확인했고 469.42ms→419.73ms(10.6% 단축), checksum 일치였다. HTML 정규화와 summary 추출 전체를 포함하지만 긴 합성 입력이다.
+- `npm exec vitest -- run lib/market-rss-summary.test.ts`: 8 tests 통과. `npm run typecheck` 통과.
+- 재현 benchmark `scripts/benchmark-market-rss-summary.ts`와 `npm run benchmark:market-rss-summary`를 추가했다.
+
+### 보안·남은 위험
+- 제목·본문 정리, HTML entity 처리 범위, 출력 계약, 네트워크/DB/API/auth/secret 처리에는 변경이 없다.
+- 실제 publisher summary 길이 분포와 RSS 종단 지연은 미측정이다. 운영 DB/외부 상태는 이번 작업에서 변경하지 않았다.
+- 상세 설계와 재발 감지는 `docs/operations/continuous-improvement.md` CI-2026-12-16-118 및 `docs/ERROR_HANDLING.md`에 기록한다.
+
+### 전체 검증 및 배포 상태
+- 변경 파일의 보안 영향 검토: 요약 문장 추출 내부 경로 한정, 외부 입력/output contract/SQL/auth/secrets 변경 없음.
+- `npm run deploy:verify` 통과: dependency audit 취약점 0건, OCI activation structural smoke, 문서/API/KIS/auth/cron 감사, Vitest 2,124 통과/26 skipped, typecheck, production build, standalone HTTP·Chrome desktop/mobile smoke 통과. `npm run docs:check`와 `git diff --check`도 통과했다.
+- 운영 공개 GET 확인: `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200. 두 경로에서 이번 변경 SHA를 확인하지 못했다. 보호된 KR/US daily-cache status GET은 현재 로컬 자격증명 부재로 모두 401이어서 refresh/worker lock readiness를 다시 확인할 수 없었다. 01:10Z 직전 보호 status snapshot은 네 lock 모두 held였으므로, 인증 상태를 확인할 수 없고 직전 lock 보유 증거도 있어 activation/commit/push를 보류했다.
+- 다음 조치: 승인된 운영 인증 상태에서 양 시장 refresh·worker lock이 해제됐는지 다시 확인한다. 확인 뒤에만 정식 branch commit, push, OCI workflow와 배포 후 health/Flyway/적용 SHA 검증을 수행한다.
+
+## [2026-12-16] RSS 파서 항목 변환 후보 실측
+
+### 목적 및 범위
+- 각 항목마다 임시 1원소 배열을 만드는 `flatMap()`을 직접 누적 루프로 바꿀 때 RSS parsing 경로가 실제로 단축되는지 확인했다.
+- fixture 50개/500개 항목의 전체 `parseMarketRss()` 경로를 비교했고, 참조 구현과 현재 구현의 모든 변환 결과 일치를 검사했다.
+
+### 결과 및 결정
+- Node v24.14.0, 9회 교대, 라운드당 12개 feed에서 50항목은 7.90ms→7.61ms(-3.6%), 500항목은 72.34ms→76.31ms(+5.5% 느림)였다. 초기 짧은 임시 실행의 약 4% 개선이 정식 교대 benchmark에서 재현되지 않았다.
+- 결과 방향이 feed 크기에 따라 달라 개선 근거가 안정적이지 않아 제품 코드를 반영하지 않았고 조사 스크립트를 제거했다. 코드/동작/API/DB 변경은 없다.
+- CI-2026-12-16-119에 기록했다. 실제 feed size 분포와 운영 종단시간은 미측정이며, 적용 후보의 개선은 입증되지 않았다.
+
+### 검증 및 후속
+- reference/current feed item arrays가 두 크기의 fixture 모두에서 동일함을 확인했다. 조사 후 repository source 변경은 없다.
+- `npm run deploy:verify` 통과: dependency audit 취약점 0건, 문서/API/KIS/auth/cron 감사, 테스트 2,124 통과/26 skipped, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke 통과. `npm run docs:check`도 통과했다.
+- 이번 조사에는 보안 경계·API·DB 변경이 없다. 배포 readiness는 이번 turn에서 다시 인증하지 않았고 직전 보호 진단은 로컬 인증 부재로 401이었다. 앞선 lock-held 운영 증거가 남아 있으므로 이 기록만으로 commit/push/deploy하지 않는다.
+
+## [2026-12-16] RSS summary 전체 경로 benchmark 재현성 보강
+
+### 목표와 범위
+- 앞선 RSS 문장 앞부분 탐색 개선을 microbenchmark만으로 과대 해석하지 않도록 기존 `npm run benchmark:market-rss-summary`에 HTML 정리를 포함한 전체 `extractMarketRssCoreSummary()` legacy/current 비교를 추가했다.
+- 기준 구현은 현행 문장 추출 변경 전 로직이며, 결과 객체 전체 문자열 동일성 및 checksum을 확인한다. 제품 runtime 코드는 변경하지 않았다.
+
+### 정량 결과
+- Node v24.14.0, HTML `<p>` 180문장짜리 256개 요약, 라운드당 6회, 9회 교대: legacy 469.42ms, current 419.73ms, 10.6% 단축. 모든 summary 반환 문자열과 checksum이 일치했다.
+- 같은 실행의 sentence-only 결과는 107.68ms→1.18ms(-98.9%). 이는 큰 본문 문장 선택 단계에 한정한 값이며 전체 extractor 10.6%와 구분한다.
+- `npm run benchmark:market-rss-summary` 재실행에서 전체 경로 legacy/current 469.42ms→419.73ms(10.6%), full-output parity를 다시 확인했다.
+
+### 보안·검증·운영
+- 추가 코드는 개발용 benchmark harness에 한정한다. 정본 처리 코드, API, DB, 외부 연결, auth/secrets/logging에는 변경이 없다.
+- `npm run deploy:verify` 통과: dependency audit 0건, tests 2,124 passed/26 skipped, typecheck, docs/API/KIS/auth/cron audits, production build, standalone HTTP 및 Chrome desktop/mobile smoke. `npm run docs:check`와 `git diff --check`도 통과했다.
+- 운영 lock readiness는 이번 기록 작업에서 재조회하지 않았다. 마지막 보호 상태 GET(01:20Z)은 로컬 인증정보 부재로 KR·US 각각 401이었고 앞선 보호 snapshot에서는 네 lock 모두 held였다. 적용 SHA/운영 DB 상태를 추정하지 않으며 commit/push/deploy 상태는 미완료다.

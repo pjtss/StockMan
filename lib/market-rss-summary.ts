@@ -4,6 +4,25 @@ const CORE_SUMMARY_MAX_SENTENCES = 3;
 const CORE_SUMMARY_MAX_CHARS = 600;
 const BOILERPLATE_START = /^(?:about (?:the )?(?:company|us)|forward-looking statements|investor relations|media contact|contact information|source:|view source version|to view this release|for more information,? visit)\b/i;
 const METADATA_ONLY_SUMMARY = /^(?:Filed:\s*\d{4}-\d{2}-\d{2}\s+Acc(?:ession)?\s*No:|News\s+Category\s+Alert\s+Markets\s+What\s+You\s+Need\s+To\s+Know\s+Trader\s+Alerts\b)/i;
+const SENTENCE_BOUNDARY = /(?<=[.!?])\s+(?=[A-Z“"'])/g;
+
+export function takeFirstMarketRssSentences(body: string, limit: number): string[] {
+  if (limit <= 0) return [];
+  const sentences: string[] = [];
+  let start = 0;
+  for (const match of body.matchAll(SENTENCE_BOUNDARY)) {
+    const boundaryIndex = match.index ?? body.length;
+    const sentence = body.slice(start, boundaryIndex).trim();
+    if (sentence) sentences.push(sentence);
+    start = boundaryIndex + match[0].length;
+    if (sentences.length >= limit) break;
+  }
+  if (sentences.length < limit) {
+    const sentence = body.slice(start).trim();
+    if (sentence) sentences.push(sentence);
+  }
+  return sentences;
+}
 
 function toPlainText(input: string): string {
   let text = input
@@ -40,22 +59,11 @@ export function extractMarketRssCoreSummary(input: unknown, fallback = ""): stri
     .trim();
   if (METADATA_ONLY_SUMMARY.test(normalizedInput)) return fallbackText();
 
-  const lines = normalizedInput
-    .split(/\r?\n/)
-    .map((line) => line.replace(/[\t\f\v ]+/g, " ").trim())
-    .filter(Boolean);
-  const bodyLines: string[] = [];
-  for (const line of lines) {
-    if (BOILERPLATE_START.test(line)) break;
-    if (bodyLines.at(-1) !== line) bodyLines.push(line);
-  }
+  if (!normalizedInput || BOILERPLATE_START.test(normalizedInput)) return fallbackText();
+  const body = normalizedInput;
 
-  const body = bodyLines.join(" ").replace(/\s+/g, " ").trim();
-  if (!body) return fallbackText();
-
-  const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z“"'])/).map((part) => part.trim()).filter(Boolean);
   const coreSentences: string[] = [];
-  for (const sentence of sentences) {
+  for (const sentence of takeFirstMarketRssSentences(body, CORE_SUMMARY_MAX_SENTENCES)) {
     if (BOILERPLATE_START.test(sentence)) break;
     coreSentences.push(sentence);
     if (coreSentences.length >= CORE_SUMMARY_MAX_SENTENCES) break;

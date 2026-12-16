@@ -104,12 +104,29 @@ export function evaluateAccumulationScan(region: AccumulationRegion, instruments
     if (!instrument.candles.length) { reject("NO_HISTORY"); continue; }
     if (!anchor) { reject("NO_COMPLETED_MARKET_CACHE"); continue; }
     // Later placeholders are visible in storedDateByMarket; never silently called current data.
-    const history = instrument.candles.filter(c => c.date <= anchor).slice(-ACCUMULATION_POLICY.historyBars);
+    let hasFutureCandle = false;
+    for (const candle of instrument.candles) {
+      if (candle.date > anchor) { hasFutureCandle = true; break; }
+    }
+    const history = hasFutureCandle
+      ? instrument.candles.filter(c => c.date <= anchor).slice(-ACCUMULATION_POLICY.historyBars)
+      : instrument.candles.length <= ACCUMULATION_POLICY.historyBars
+        ? instrument.candles
+        : instrument.candles.slice(-ACCUMULATION_POLICY.historyBars);
     const last = history[history.length - 1];
     if (!last || last.date !== anchor) { reject("STALE_SYMBOL_DATE"); continue; }
     if (history.length < ACCUMULATION_POLICY.minimumBars) { reject("INSUFFICIENT_HISTORY"); continue; }
-    if (history.some((c, i) => !validOhlcv(c) || !validTradingDate(c.date) || (i > 0 && c.date <= history[i - 1].date))) { reject("INVALID_CANDLES"); continue; }
-    if (history.some(c => incompleteCandles.has(c))) { reject("INCOMPLETE_CANDLES"); continue; }
+    let invalidCandles = false, hasIncompleteCandle = false;
+    for (let i = 0; i < history.length; i++) {
+      const candle = history[i];
+      if (!validOhlcv(candle) || !validTradingDate(candle.date) || (i > 0 && candle.date <= history[i - 1].date)) {
+        invalidCandles = true;
+        break;
+      }
+      if (incompleteCandles.has(candle)) hasIncompleteCandle = true;
+    }
+    if (invalidCandles) { reject("INVALID_CANDLES"); continue; }
+    if (hasIncompleteCandle) { reject("INCOMPLETE_CANDLES"); continue; }
     if (last.volume <= 0) { reject("ZERO_LATEST_VOLUME"); continue; }
     if (requiredAccumulationSignal(history, settings.minRvol) === false) {
       evaluated++;

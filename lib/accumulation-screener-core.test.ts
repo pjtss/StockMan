@@ -69,6 +69,14 @@ describe("accumulation v2 math", () => {
     expect(findRecentGoldenCross([0, 2, 2, 2, 2, 2, 2], [1, 1, 1, 1, 1, 1, 1])).toBeNull();
     expect(findRecentGoldenCross([0, 1, 2], [1, 1, 1])).toBe(2);
   });
+  it("retains the latest golden-cross date from the streamed EMA tail", () => {
+    const c = accumulationCandles(60);
+    const closes = c.map((_, index) => index < 54 ? 120 - index : 60 + (index - 54) * 30);
+    c.forEach((row, index) => Object.assign(row, { open: closes[index], high: closes[index] + 1, low: closes[index] - 1, close: closes[index] }));
+    const cross = findRecentGoldenCross(calculateEma(closes, 9), calculateEma(closes, 20));
+    expect(cross).not.toBeNull();
+    expect(features(c).goldenCrossDate).toBe(c[cross!].date);
+  });
   it("counts down days by previous close and measures recovery from the low", () => {
     const c = accumulationCandles();
     [112.1, 112, 112.5, 112.4, 113].forEach((close, i) => Object.assign(c[c.length - 5 + i], { close, open: close - 0.1, high: close + 0.2, low: close - 1 }));
@@ -120,5 +128,18 @@ describe("accumulation v2 math", () => {
     expect(() => features(c)).toThrow("ZERO_VOLUME_BASELINE");
     const flat = accumulationCandles(); flat.forEach(x => { x.open = x.high = x.low = x.close = 1; });
     expect(features(flat).adlChange20).toBe(0); expect(features(flat).atrContraction).toBeNull();
+  });
+  it("preserves zero-baseline precedence over invalid turnover EMA inputs", () => {
+    const c = accumulationCandles();
+    c[0].open = c[0].high = c[0].low = c[0].close = 1e200;
+    c[0].volume = 1e200;
+    c.slice(1).forEach(candle => { candle.volume = 0; });
+    expect(() => features(c)).toThrow("ZERO_VOLUME_BASELINE");
+  });
+  it("rejects overflowed turnover EMA inputs after a valid volume baseline", () => {
+    const c = accumulationCandles();
+    c[0].open = c[0].high = c[0].low = c[0].close = 1e200;
+    c[0].volume = 1e200;
+    expect(() => features(c)).toThrow("INVALID_EMA_INPUT");
   });
 });

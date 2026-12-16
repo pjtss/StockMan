@@ -107,26 +107,49 @@ export function requiredAccumulationSignal(candles: AccumulationCandle[], minRvo
 export function calculateAccumulationFeatures(candles: AccumulationCandle[]): AccumulationFeatures {
   if (candles.length < ACCUMULATION_POLICY.minimumBars || candles.some((c, i) => !validOhlcv(c)
     || !validTradingDate(c.date) || (i > 0 && candles[i - 1].date >= c.date))) throw new Error("INVALID_CANDLES");
-  const closes = candles.map(c => c.close), volumes = candles.map(c => c.volume);
-  const ema9 = calculateEma(closes, 9), ema20 = calculateEma(closes, 20);
   const last = candles.length - 1;
   // Only the five lagged volume windows used by RVOL and persistence are needed.
   // Preserve the original left-to-right sum for exact threshold behavior.
   const volumeBaselines = Array.from({ length: 5 }, (_, offset) => {
     const end = last - 5 + offset;
-    return volumes.slice(end - 19, end + 1).reduce((sum, value) => sum + value, 0) / 20;
+    let sum = 0;
+    for (let i = end - 19; i <= end; i++) sum += candles[i].volume;
+    return sum / 20;
   });
-  const volume5 = calculateEma(volumes, 5);
-  const obv: number[] = [], adl: number[] = [], ranges: number[] = [];
+  const ema9Alpha = 2 / 10, ema9Complement = 1 - ema9Alpha;
+  const ema20Alpha = 2 / 21, ema20Complement = 1 - ema20Alpha;
+  const ema5Alpha = 2 / 6, ema5Complement = 1 - ema5Alpha;
+  let ema9 = 0, ema20 = 0, volumeEma5 = 0, obv = 0, adl = 0;
+  let atr20 = 0, atr5 = 0, atr20AtLastMinus5 = 0;
+  let turnoverEma5 = 0, invalidTurnoverInput = false;
+  let obvAtLastMinus20 = 0, adlAtLastMinus20 = 0;
+  let goldenCrossDate: string | null = null;
+  let recentHigh = -Infinity, recentLow = Infinity;
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i], previous = candles[Math.max(0, i - 1)];
-    obv.push((obv[i - 1] ?? 0) + (i ? Math.sign(c.close - previous.close) * c.volume : 0));
-    adl.push((adl[i - 1] ?? 0) + (c.high === c.low ? 0 : (2 * c.close - c.low - c.high) / (c.high - c.low) * c.volume));
-    ranges.push(Math.max(c.high - c.low, Math.abs(c.high - previous.close), Math.abs(c.low - previous.close)));
+    const priorEma9 = ema9, priorEma20 = ema20;
+    ema9 = i === 0 ? c.close : c.close * ema9Alpha + ema9 * ema9Complement;
+    ema20 = i === 0 ? c.close : c.close * ema20Alpha + ema20 * ema20Complement;
+    volumeEma5 = i === 0 ? c.volume : c.volume * ema5Alpha + volumeEma5 * ema5Complement;
+    if (i >= Math.max(1, last - 4) && ema9 > ema20 && priorEma9 <= priorEma20) goldenCrossDate = c.date;
+    const turnover = c.close * c.volume;
+    if (!Number.isFinite(turnover)) invalidTurnoverInput = true;
+    turnoverEma5 = i === 0 ? turnover : turnover * ema5Alpha + turnoverEma5 * ema5Complement;
+
+    obv += i ? Math.sign(c.close - previous.close) * c.volume : 0;
+    adl += c.high === c.low ? 0 : (2 * c.close - c.low - c.high) / (c.high - c.low) * c.volume;
+    const range = Math.max(c.high - c.low, Math.abs(c.high - previous.close), Math.abs(c.low - previous.close));
+    atr20 = i === 0 ? range : range * ema20Alpha + atr20 * ema20Complement;
+    atr5 = i === 0 ? range : range * ema5Alpha + atr5 * ema5Complement;
+    if (i === last - 20) { obvAtLastMinus20 = obv; adlAtLastMinus20 = adl; }
+    if (i === last - 5) atr20AtLastMinus5 = atr20;
+    if (i >= last - 19) { recentHigh = Math.max(recentHigh, c.high); recentLow = Math.min(recentLow, c.low); }
   }
   const current = candles[last];
   if (volumeBaselines[4] <= 0) throw new Error("ZERO_VOLUME_BASELINE");
-  const atr20 = calculateEma(ranges, 20), atr5 = calculateEma(ranges, 5);
+  // Delay this error until after the baseline check to preserve the original
+  // ZERO_VOLUME_BASELINE-before-INVALID_EMA_INPUT precedence.
+  if (invalidTurnoverInput) throw new Error("INVALID_EMA_INPUT");
   let upVolume = 0, downVolume = 0, totalVolume = 0, absorbedVolume = 0, downDays = 0, elevatedDays = 0;
   for (let i = last - 4; i <= last; i++) {
     const c = candles[i];
@@ -139,20 +162,20 @@ export function calculateAccumulationFeatures(candles: AccumulationCandle[]): Ac
     }
     if (volumeBaselines[i - (last - 4)] > 0 && c.volume / volumeBaselines[i - (last - 4)] >= ACCUMULATION_POLICY.elevatedVolumeRatio) elevatedDays++;
   }
-  const cross = findRecentGoldenCross(ema9, ema20), recent20 = candles.slice(-20);
+  const recentGoldenCross = ema9 > ema20 ? goldenCrossDate : null;
   const features: AccumulationFeatures = {
-    obvChange20: obv[last] - obv[last - 20], adlChange20: adl[last] - adl[last - 20],
-    rvol: current.volume / volumeBaselines[4], ema9: ema9[last], ema20: ema20[last],
-    emaAligned: ema9[last] > ema20[last], recentGoldenCross: cross !== null,
-    goldenCrossDate: cross === null ? null : candles[cross].date, closeAboveEma9: current.close > ema9[last],
+    obvChange20: obv - obvAtLastMinus20, adlChange20: adl - adlAtLastMinus20,
+    rvol: current.volume / volumeBaselines[4], ema9, ema20,
+    emaAligned: ema9 > ema20, recentGoldenCross: recentGoldenCross !== null,
+    goldenCrossDate: recentGoldenCross, closeAboveEma9: current.close > ema9,
     volumeBalance: upVolume + downVolume > 0 ? upVolume / (upVolume + downVolume) : 0,
-    volumeExpansion5: volumeBaselines[0] > 0 ? volume5[last] / volumeBaselines[0] : 0,
+    volumeExpansion5: volumeBaselines[0] > 0 ? volumeEma5 / volumeBaselines[0] : 0,
     elevatedVolumeDays5: elevatedDays, downVolumeRatio: totalVolume > 0 ? downVolume / totalVolume : 0,
     downDays5: downDays, absorptionRatio5: downVolume > 0 ? absorbedVolume / downVolume : null,
-    priceRange20: (Math.max(...recent20.map(c => c.high)) - Math.min(...recent20.map(c => c.low))) / current.close,
-    atrPercent: atr20[last] / current.close,
-    atrContraction: atr20[last - 5] > 0 ? atr5[last] / atr20[last - 5] : null,
-    turnoverEma5: calculateEma(candles.map(c => c.close * c.volume), 5)[last],
+    priceRange20: (recentHigh - recentLow) / current.close,
+    atrPercent: atr20 / current.close,
+    atrContraction: atr20AtLastMinus5 > 0 ? atr5 / atr20AtLastMinus5 : null,
+    turnoverEma5,
   };
   if (Object.values(features).some(v => typeof v === "number" && !Number.isFinite(v))) throw new Error("NON_FINITE_FEATURE");
   return features;

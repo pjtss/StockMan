@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { accumulationAsOf as asOf, accumulationInstrument as instrument } from "./accumulation-test-fixtures";
+import { accumulationAsOf as asOf, accumulationCandles, accumulationInstrument as instrument } from "./accumulation-test-fixtures";
 import { evaluateAccumulationScan as scan, normalizeAccumulationOptions } from "./accumulation-scan";
 import { cacheDateCutoff, createClosedCandleCheck } from "./accumulation-session";
 import { validTradingDate } from "./accumulation-screener-core";
@@ -57,6 +57,13 @@ describe("shared market scan and freshness", () => {
     expect(report.cache.storedDateByMarket.NAS).toBe("20260904");
     expect(report.warnings.some(x => x.includes("미완성"))).toBe(true);
   });
+    it("uses only the newest policy window when the input contains extra completed history", () => {
+      const row = instrument();
+      row.candles = accumulationCandles(130).map(c => ({ ...c, updatedAt: "2026-12-31T22:00:00Z" }));
+      const report = scan("US", [row], { asOf: new Date("2027-01-01T00:00:00Z") });
+      expect(report.results[0].timeframeMeta.daily.usedCandles).toHaveLength(120);
+      expect(report.results[0].timeframeMeta.daily.usedCandles[0].date).toBe(row.candles[10].date);
+    });
   it("does not skip an invalid, zero-volume or intraday latest candle to manufacture a match", () => {
     for (const [reason, mutate] of [
       ["INVALID_CANDLES", (x: ReturnType<typeof instrument>) => { x.candles.at(-1)!.low = NaN; }],
@@ -72,6 +79,14 @@ describe("shared market scan and freshness", () => {
     const row = instrument(); row.candles[0].updatedAt = "2026-06-01T15:00:00Z";
     expect(scan("US", [row], { asOf }).summary.exclusions.INCOMPLETE_CANDLES).toBe(1);
   });
+    it("prioritizes invalid candle data when the history also contains an incomplete candle", () => {
+      const row = instrument();
+      row.candles[0].updatedAt = "2026-06-01T15:00:00Z";
+      row.candles[1].low = Number.NaN;
+      const report = scan("US", [row], { asOf });
+      expect(report.summary.exclusions).toMatchObject({ INVALID_CANDLES: 1 });
+      expect(report.summary.exclusions.INCOMPLETE_CANDLES).toBeUndefined();
+    });
   it("exposes exact counts before truncation, deterministic tie order and minimum score", () => {
     const report = scan("US", [instrument("BBB"), instrument("AAA")], { asOf, limit: 1 });
     expect(report.summary).toMatchObject({ matched: 2, returned: 1, truncated: true });

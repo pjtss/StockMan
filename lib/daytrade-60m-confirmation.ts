@@ -90,7 +90,21 @@ export function selectCompleteStoredSixtyMinuteBars(input: {
 }
 
 export function evaluateSixtyMinuteEma10(candles: HourCandle[], minCandles = 10): SixtyMinuteConfirmation {
-  const ordered = candles.filter((bar) => Number.isFinite(bar.close) && bar.close > 0).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  // SQL aggregation and the KIS parser already emit valid bars chronologically.
+  // Reuse that array on the common path; retain filter/sort for other callers.
+  let ordered = candles;
+  let previousKey = "";
+  let alreadyOrdered = true;
+  for (const bar of candles) {
+    if (!Number.isFinite(bar.close) || bar.close <= 0) { alreadyOrdered = false; break; }
+    const key = `${bar.date}${bar.time}`;
+    if (previousKey && previousKey.localeCompare(key) > 0) { alreadyOrdered = false; break; }
+    previousKey = key;
+  }
+  if (!alreadyOrdered) {
+    ordered = candles.filter((bar) => Number.isFinite(bar.close) && bar.close > 0)
+      .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  }
   const latest = ordered.at(-1);
   const observationCount = latest?.observationCount ?? 0;
   if (ordered.length < minCandles) return { qualifies: false, status: "INSUFFICIENT_HISTORY", close: latest?.close ?? null, ema10: null, signalDate: latest?.date ?? null, signalTime: latest?.time ?? null, dataUpdatedAt: latest?.updatedAt ?? null, candleCount: ordered.length, requiredCandleCount: minCandles, observationCount, usedBars: ordered };
@@ -98,10 +112,9 @@ export function evaluateSixtyMinuteEma10(candles: HourCandle[], minCandles = 10)
   // retained history. Using only the latest 10 closes makes an EMA(10) behave
   // like a short, unstable initialization near its signal point.
   const usedBars = ordered.slice(-minCandles);
-  const values = ordered.map((bar) => bar.close);
   const k = 2 / 11;
-  let ema10 = values[0];
-  for (const close of values.slice(1)) ema10 = close * k + ema10 * (1 - k);
+  let ema10 = ordered[0].close;
+  for (let i = 1; i < ordered.length; i++) ema10 = ordered[i].close * k + ema10 * (1 - k);
   const lastUsed = ordered.at(-1)!;
   const qualifies = lastUsed.close >= ema10;
   return { qualifies, status: qualifies ? "QUALIFIED" : "REJECTED", close: lastUsed.close, ema10, signalDate: lastUsed.date, signalTime: lastUsed.time, dataUpdatedAt: lastUsed.updatedAt ?? null, candleCount: ordered.length, requiredCandleCount: minCandles, observationCount, usedBars };
