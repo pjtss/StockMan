@@ -33,7 +33,9 @@
 - 커밋·푸시: `28ae468cbacada3f2170ed497a27cc706f9cf581` (`oci`) push 성공. 상세 한글 커밋 본문에 변경 범위, 회귀 검증 및 benchmark 결과를 기록했다.
 - Deploy OCI #1991 / run `49809357777`: 성공. PostgreSQL bounded candle lookup, 전체 배포 검증, 패키징·업로드·Activate release, disclosure/accumulation query-plan 진단이 성공했다. journal latency 진단은 skipped.
 - 운영 확인: `/health-check` HTTP 200 및 적용 SHA `28ae468cbacada3f2170ed497a27cc706f9cf581`; `/api/health` HTTP 200/status=ok, `responseTimeMs=617`, checkedAt `2026-12-16T13:43:54.824Z`.
-- 상태: 코드 변경은 배포·health 확인 완료. 운영 scan p50/p95 및 journal 지연은 여전히 미계측이므로 개선 성과는 PARTIAL이다.
+- 작업 기록 커밋 `5c1173392f8f07822f74da96333f242c8fee17d0`의 Deploy OCI #1992 / run `49811170766`은 Activate 단계에서 실패했다. `read-only-flyway-preflight`가 오래된 DB snapshot을 감지해 index cleanup을 거부했다. 실패 후 health는 HTTP 200/status=ok였고 `/health-check` 적용 SHA는 이전 코드 SHA `28ae468cbacada3f2170ed497a27cc706f9cf581`였다. snapshot 정리나 강제 활성화는 하지 않았다.
+- 보안/운영 조치: DB snapshot은 운영 보존 데이터를 포함할 수 있어 식별·보존 정책 확인 전 제거하지 않는다. 관리자가 오래된 snapshot 소유 작업이 종료됐는지 확인하고, 보존 대상/안전 삭제 절차가 확정된 뒤 배포를 재시도해야 한다.
+- 상태: 코드 변경 `28ae468c…`는 배포·health 확인 완료. 후속 문서 커밋은 원격에는 있으나 OCI activation은 미완료다. 운영 scan p50/p95 및 journal 지연은 미계측이므로 개선 성과는 PARTIAL이다.
 
 ## [2026-12-16] 시세감지 등록 응답 유실 후 저장 상태 재확인
 
