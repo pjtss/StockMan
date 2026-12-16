@@ -303,4 +303,32 @@ describe("KIS request scheduling", () => {
     releaseRequests();
     await Promise.all([active, ...waiters]);
   });
+
+  it("expires queued requests and never executes them after their deadline", async () => {
+    let releaseActive!: () => void;
+    const activeGate = new Promise<void>((resolve) => { releaseActive = resolve; });
+    const throttle = createKisRequestThrottle({
+      baseIntervalMs: 100,
+      maxInFlight: 1,
+      maxQueueWaitMs: 10,
+      retryDelaysMs: [],
+      logRetry: () => undefined,
+    });
+    let queuedRan = false;
+    const active = throttle(async () => {
+      await activeGate;
+      return { response: { status: 200 }, parsed: { rt_cd: "0" } };
+    });
+    const queued = throttle(async () => {
+      queuedRan = true;
+      return { response: { status: 200 }, parsed: { rt_cd: "0" } };
+    });
+
+    await expect(queued).rejects.toThrow("KIS_REQUEST_QUEUE_TIMEOUT");
+    releaseActive();
+    await active;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(queuedRan).toBe(false);
+    await expect(throttle(async () => ({ response: { status: 200 }, parsed: { rt_cd: "0" } }))).resolves.toMatchObject({ parsed: { rt_cd: "0" } });
+  });
 });

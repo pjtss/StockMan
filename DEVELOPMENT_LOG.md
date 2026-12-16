@@ -1,3 +1,35 @@
+## [2026-12-16] 정량 개선 묶음과 최신 OCI 변경 통합
+
+### 목표 및 범위
+- 기존 정량 개선 stack을 최신 `origin/oci` (`dd052aff`)와 통합하고 양쪽 변경을 보존한다.
+- 통합 대상의 KIS request queue timeout 및 시세감지 `Retry-After` 안내 변경은 최신 원격 변경이며 별도 CI-2026-12-16-132/133에 기록했다.
+
+### 반영
+- 정량 변경 커밋 `c4d035bb`를 기준으로 원격 7개 커밋을 merge했다. 코드 충돌은 없고 작업 로그/개선 문서의 충돌은 양쪽 내용을 살려 통합했다.
+- 개선 과제 ID 겹침을 확인해 KIS 대기 만료와 Retry-After UI를 CI-132/133으로 재번호화하고, 매뉴얼 사본은 문서 생성기를 통해 정본과 맞춘다.
+
+### 검증
+- 통합 전 `npm run deploy:verify` 통과: 367 test files passed/6 skipped, 2,139 tests passed/26 skipped, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke, API/KIS/auth/cron/document audits.
+- 병합 이후 `npm run docs:check`는 최신 작업 로그의 필수 `반영`/`검증` headings 누락을 검출했다. 이를 보완했고 generated API/catalog 및 매뉴얼 출력은 재동기화했다.
+- 통합 후 `npm run deploy:verify` 통과: 367 test files passed/6 skipped, 2,142 tests passed/26 skipped, typecheck, production build, standalone/runtime smoke, Chrome desktop/mobile, dependency audit 0건, docs/API/KIS/auth/cron/OCI activation checks.
+- 보안 검토: scan/feed 변경은 문서화된 계산·수집 범위에 한정된다. 병합된 KIS queue waiter expiry는 대기 요청을 취소하면서 slot/credential boundary를 보존하고, Retry-After UI는 유한한 양수 헤더만 사용한다. 외부 route 인증, DB schema, secret 출력은 추가 변경하지 않았다.
+
+### 결과 및 검증
+- 정량 개선은 `c4d035bb`에 커밋한 뒤 `origin/oci`와 merge했다. source 충돌은 없었고 문서 충돌은 양측 기록을 보존해 해결했다. generated 매뉴얼과 catalog를 정본에서 재생성했다.
+- 최신 OCI 기준은 Deploy run #1980 성공 SHA `dd052aff267df97670c8225d401f0b308f55afc4`이며 lock clear/Flyway V208/health 200을 read-only로 확인했다. US rebound GET은 30초 timeout으로 운영 병목 원인은 여전히 미확정이다.
+- 최종 full verify 통과 뒤 merge commit과 OCI push를 수행하고 workflow의 보호 lock/readiness 검사, 운영 적용 SHA/Flyway/health 및 대표 scan을 확인한다.
+
+### 다음 개선
+- 신규 KIS waiter expiry와 Retry-After UI, 정량 scan/feed 개선을 함께 통합한 전체 검증 결과를 확인하고 운영 readiness·health·대표 scan·적용 SHA를 순서대로 대조한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-134
+- 성과 판정: PARTIAL
+- 근거: 최신 OCI base에 변경을 통합하고 전체 `deploy:verify`를 통과했으나 운영 반영 및 종단 성능 비교는 아직 완료하지 않았다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 — 검증 후 OCI workflow 배포 및 운영 적용 버전·health 확인을 진행한다.
+
 ## [2026-12-16] 반등 스캔 미통과 후보 배열 제거
 
 ### 목표

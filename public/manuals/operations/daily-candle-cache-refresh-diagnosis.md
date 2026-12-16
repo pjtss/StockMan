@@ -1,5 +1,21 @@
 # 국내·미국 일봉 캐시 갱신 지연 진단 및 개선
 
+## 2026-12-16 OCI activation drain 재점검
+
+- 03:39:30 UTC US run `492808`은 `PARTIAL`로 종료(4,820 적격 중 4,817 성공, 3 실패)했고 2,933.09초 걸렸다. planning 236.9초 중 underfilled lookup은 225.6초였다. D/W/M 중 D만 due였고 NAS 최신일 coverage는 2,923/2,926, AMS와 NYS는 각각 223/223, 1,671/1,671이었다. Discord 요약은 sent=true, 두 시장의 refresh/worker lock은 모두 false다.
+- 보호된 최근 24시간 오류 집계는 NAS/D `OTHER` 3건을 반환했으나 ticker 및 공급자 응답 원문은 공개하지 않는다. `stockman.service` journal-only 조회는 15분/20줄과 60분/100줄 모두 제한 시간 내 응답하지 않아 실패 원인은 미확정이다. 다음 조치는 진단 경로 복구 후 세 실패 종목의 safe failure code와 공급자 응답 분류를 비교하는 것이다. 현재 `OTHER`만으로 KIS/네트워크/종목 상태 중 하나를 단정하지 않는다.
+- 03:27 UTC 인증 진단 재조회에서 KR run `492783`은 SUCCESS이며 refresh/worker lock 모두 해제됐다. US run `492808`은 RUNNING이고 두 lock을 보유했다. DB holder 세션은 `idle/ClientRead`이나 NAS 최신일 종목은 1,311에서 1,835, NYS는 37에서 1,077, AMS는 33에서 34로 증가했고 세 거래소 모두 최신일 `20261216`을 포함한다. 관측 구간의 `latestFetchedAt`도 진행해 run이 처리 중임을 뒷받침한다. 세션 idle 상태만으로 정지라고 결론 내리지 않는다.
+- US `stockman.service` journal-only 조회(`logMinutes=15`, `logLimit=20`)는 25초 내 응답하지 않았다. 상세 journal 접근성은 여전히 제한되지만, 단순 인증 기본 status 및 health는 응답한다. lock을 강제 해제하거나 서비스 재시작하지 않는다.
+- 최신 `/api/health` 응답은 200/status=ok(1.6초). 이번 UI 변경 포함 `npm run deploy:verify`는 재시도에서 통과(테스트 2,123 passed/26 skipped, build, browser/runtime smoke 및 audits 포함). 운영 activation은 US lock 해제 뒤 재검토한다.
+
+- Deploy OCI run `49676978145`는 activation 중 KR/US cache drain timeout으로 실패했다. 실제 운영 `/api/health`는 HTTP 200/status=ok였고 `/price-detection`도 HTTP 200이었다.
+- US cache run `492627`은 `PARTIAL`로 terminal 종료했고 refresh/worker lock은 해제됐다. 요약은 적격 4,820종목, 일봉 성공 4,820, 실패 2, D/W/M 모두 due, wall duration 약 3시간 39분이다. 누적 fetch duration 약 9시간 5분 및 DB write duration 약 4시간 38분은 병렬 작업 합계라 wall time으로 해석하지 않는다.
+- KR run `492783`은 02:32:05 UTC 시작 후 02:47 UTC까지 `RUNNING`, refresh/worker lock held였다. DB 세션은 `idle/ClientRead`, transaction age 없음이었다. KOSDAQ 1,570/1,570 및 KOSPI 743/743의 `20261216` latest coverage는 확인됐다. KOSDAQ latest fetchedAt은 02:43:49 UTC로 갱신돼 진행 가능성이 있으나 debug progress는 비어 있어 worker 단계를 확정할 수 없다.
+- 02:52 UTC KR run `492783`은 `SUCCESS` 종료, processed 2,313, 실패 0, 약 18분 20초 소요 및 양 시장 lock 해제를 확인했다. 직후 02:50:36 UTC 시작된 US `POST_CLOSE_CATCHUP` run `492808`은 02:53 UTC에도 RUNNING/두 lock held였다. Upstream Deploy OCI #1979도 Activate release 단계라 추가 배포를 중첩하지 않는다.
+- 02:41 UTC `includeDbActivity=true`와 허용된 15분 `stockman.service` journal을 함께 요청한 진단은 40초 timeout이었다. 직후 기본 status는 200으로 돌아왔으나 execution health projection은 null이었다. 이 응답 지연은 overload 가능성을 높이지만 worker 정지의 직접 증거는 아니다.
+- 다음 배포 전 인증된 KR/US debug status를 재조회해 모든 refresh/worker lock 해제를 확인한다. lock held, 인증 오류, 진단 timeout이면 activation을 수행하지 않는다. 세션을 terminate하거나 서비스를 재시작해 lock을 강제 해제하지 않는다.
+- `lib/us-daily-price-cache-warm.ts`는 due timeframe lane을 D→W→M 순차 실행하고, `lib/kr-daily-cache-job.ts`는 종목의 요청 timeframe을 D/W/M 순서로 직렬 처리한다. 이는 장시간 catch-up의 성능 가설이며, 운영 측정 없이 특정 run 전체 duration의 원인으로 단정하지 않는다.
+
 ## 진단 범위와 근거
 
 - 확인 대상: `deploy/oci/stockman-cron.timer`, `scripts/oci-cron.sh`, 국내·미국 cron route 및 운영 read-only 점검.
