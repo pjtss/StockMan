@@ -21,7 +21,11 @@
 - 사용자에게서 실패 ticker와 오류 문구/HTTP 상태를 받아 이 완화 경로가 실제 증상과 일치하는지 검증한다.
 
 ### 커밋·푸시·배포
-- 미완료: 전체 배포 검증, 커밋·푸시, OCI workflow 및 운영 SHA/health 확인을 진행한다.
+- `npm run deploy:verify`: 최신 원격 커밋 재기반 후 통과. 테스트 2,149개 통과·26개 스킵, 타입 검사, production build, 런타임 smoke, 문서/API/인증/KIS/cron 감사를 확인했다.
+- 커밋 `bbbadc057017a109064a383c0a6fa6721e315fa6`을 `origin/oci`에 푸시했다. OCI workflow `49803911941`은 패키징·업로드 후 `Activate release` 단계에서 실패했다.
+- 배포 실패 원인: GitHub 공개 Actions API는 관리자 권한 없이는 job log 다운로드를 403으로 거부해 서버의 구체적인 실패 원인을 확인할 수 없었다. 워크플로우 단계 상태상 활성화만 실패했고 배포 전 PostgreSQL 검증은 통과했다.
+- 운영 확인: `/api/health`와 `/price-detection`은 HTTP 200이며 health 상태는 `ok`지만, `/health-check` 적용 SHA는 `41b2240b08bd50d0b21f52a645e8cdb5a11e53be`로 새 커밋보다 오래됐다. 따라서 새 버전은 아직 운영 적용되지 않았고 배포는 미완료다.
+- 보안/영향: 서버 접근 권한 우회나 강제 활성화 조치는 하지 않았다. 현재 운영은 기존 버전으로 서비스 중이다. 다음 조치: 저장소 관리자 권한으로 workflow 로그에서 `Activate release` 오류를 확인한 뒤 원인에 맞게 복구하고 재배포한다.
 
 ## [2026-12-16] 시세감지 등록 기본 시장 및 운영 상태 재확인
 

@@ -1,3 +1,11 @@
+## OCI 릴리스 활성화 실패 (2026-12-16)
+
+- **관찰된 증상**: GitHub Actions `Deploy OCI` run `49803911941`은 DB 사전 검증, 패키징 및 아카이브 업로드를 통과했으나 `Activate release` 단계에서 실패했다. 운영 `/api/health`와 `/price-detection`은 HTTP 200을 반환했고 기존 서비스는 유지됐다.
+- **원인 판정**: GitHub Actions 공개 REST API는 repository admin 권한이 없어 job log 다운로드를 HTTP 403으로 차단했다. 따라서 현재 증거만으로 activation 실패의 구체적 원인은 확인 불가다.
+- **영향**: 새 커밋 `bbbadc057017a109064a383c0a6fa6721e315fa6`은 활성 운영 버전으로 확인되지 않았다. 공개 `/health-check`에 표시된 적용 커밋은 `41b2240b08bd50d0b21f52a645e8cdb5a11e53be`였다.
+- **대응 및 재발 감지**: 강제 전환이나 인증 우회를 하지 않고 기존 릴리스 상태를 유지했다. 배포 완료는 workflow 성공과 `/health-check` SHA 일치를 함께 확인한다. 관리자가 Actions의 실패 step 로그를 확인한 뒤 그 원인을 수정하고 재배포해야 한다.
+- **남은 위험**: activation script가 실패한 실제 지점과 서버의 복구/rollback 상세는 Actions 로그 접근 권한이 없어 미확인이다.
+
 ## 시세감지 등록 후 응답 유실 (2026-12-16)
 
 - **실패 모드**: 등록 POST가 DB 저장 후 응답 전달에 실패하면 화면은 결과를 확정할 수 없어 같은 코드를 재입력할 수 있다. 이번 사용자 신고의 직접 원인인지는 ticker/응답 정보가 없어 미확정이다.
