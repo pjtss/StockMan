@@ -1,3 +1,30 @@
+## [2026-12-16] 시세감지 등록 기본 시장 및 운영 상태 재확인
+
+### 목표
+- 사용자가 요청한 종목 등록 기본값 미국/NAS와 최근 시세감지 등록 실패/배포 상태를 확인한다.
+
+### 반영
+- `components/price-detection-workbench.tsx`에서 신규 등록 `blankDraft`가 `market: "US"`, `exchange: "NAS"`로 설정되고 시장을 미국으로 전환할 때도 NAS가 선택되는 것을 확인했다. 이미 운영에 반영된 동작이므로 코드 변경은 하지 않았다.
+- 등록 화면의 복수 종목 batch 처리와 `Retry-After` 안내가 존재한다. 실제 실패 ticker와 응답 내용은 제공되지 않아 원인을 특정하지 않았다.
+- 운영 GET에서 `/api/health`, `/health-check`, `/price-detection` 모두 HTTP 200을 확인했다. `/health-check` 적용 SHA는 `1efc017025c7cff5e66b6b3c9e59a751abec8462`이며 `origin/oci`와 일치한다. 보호 daily-cache 진단은 인증 정보 부재로 HTTP 401이어서 lock 상태는 재확인하지 못했다.
+- 보안 검토: 공개된 화면/health GET만 사용했고 보호 진단의 인증을 우회하지 않았다. 소스·문서에서 credential 원문을 출력하거나 수정하지 않았다.
+
+### 검증
+- `npm run docs:check` 통과. 문서 catalog 478개/8개 분류, 매뉴얼 523개, 문서 36개 진입점 및 migration 208개 검증.
+- `npm run deploy:verify` 통과: dependency audit 취약점 0건, activation recovery smoke, API surface 120 routes/69 public GET, production build, standalone 및 Chrome smoke, Vitest 2,142 passed/26 skipped, Node 테스트 1개, typecheck, docs, verify-scope/KIS/auth/cron 감사를 확인했다.
+- `/api/health`, `/health-check`, `/price-detection` 운영 응답은 각각 HTTP 200.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-16-138
+- 성과 판정: PARTIAL
+- 근거: 요청한 기본값은 기존 코드와 운영 화면에서 확인했다. 사용자의 등록 실패 재현 정보가 없어 원인 해결을 확인할 수 없다.
+
+### 다음 개선
+- 실제 실패 ticker, 화면 오류 문구 또는 API 응답 상태를 확보해 등록 실패를 재현하고, 다중 등록의 항목별 결과와 rate limit 동작을 대조한다.
+
+### 커밋·푸시·배포
+- 미완료: 검증과 보안 검토를 마쳤다. 이번 문서 변경의 커밋·푸시 및 배포 workflow/최종 운영 SHA 확인이 남아 있다.
+
 ## [2026-12-16] 시장 시간 공통 모듈 적용 범위 보완
 
 ### 목표
@@ -40,6 +67,7 @@
 
 ### 최신 원격 시간대 변경 및 배포 상태
 - 원격 `origin/oci`의 `1efc0170`에 `accumulation-session`과 `us-market-date` DST helper 변경을 보존해 통합했다. 원격 CI-136은 이 변경이므로 candle grouping을 CI-137로 식별한다.
+- 최신 원격 `f36428ca`의 시세감지 기본 시장·운영 확인 기록도 통합하고 ID를 CI-138로 정리했다. 정본 운영 문서와 생성 매뉴얼을 일치시켰다.
 - Deploy OCI #1983에서 read-only preflight는 invalid index 0, KR/US cache refresh 및 worker lock clear, snapshot holder 없음, Flyway V208을 확인했다. Activate 단계가 성공했으나 Nginx localhost canonical HTTPS probe는 실패 경고를 남겼다.
 - 외부 GET에서 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 asset SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462` 일치를 확인했다. Nginx 경고는 후속 조사 대상으로 남긴다.
 - 최종 병합 후 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery smoke, API/docs/security/KIS/auth/cron 검사, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 368 test files passed/6 skipped, 2,143 tests passed/26 skipped, Node 테스트 1 passed, typecheck 통과. verify 내부 standalone runtime smoke를 실행 증거로 삼았다.

@@ -13,6 +13,21 @@
 - 남은 위험과 다음 개선: 운영 row volume·scan latency·heap은 미측정이다. 운영 활성 SHA 확인 후 동일 universe의 p50/p95와 heap을 비교한다.
 - 상태: IMPLEMENTED; 배포 확인은 CI-135 후속과 함께 추적.
 
+## CI-2026-12-16-138 — 시세감지 등록 기본 시장 및 등록 실패 조사
+
+- 발견일: 2026-12-16
+- 영역/API: `components/price-detection-workbench.tsx`, 시세감지 공개 등록 API
+- 문제와 사용자 영향: 사용자가 종목 추가 반복 실패를 보고했으며 등록 화면 기본 시장을 미국/NAS로 지정해 달라고 요청했다.
+- 근본 원인: 신규 draft 기본값은 이미 US/NAS이고 미국 선택 전환도 NAS로 설정한다. 다중 ticker는 batch POST로 처리되고 항목별 결과 및 Retry-After 안내가 있지만 실제 실패 ticker/응답이 없어 재현 원인은 확정할 수 없다.
+- 수정 범위 및 결과: 화면 기본값은 기존 구현으로 충족되어 소스 변경은 하지 않았다. 운영 `/price-detection`은 HTTP 200이며 공개 health와 health-check도 정상이다.
+- 재발 자동 감지 방법: price detection workbench의 기본 draft/시장 변경 테스트와 다중 등록·429 Retry-After 테스트를 `npm run deploy:verify`에서 실행한다.
+- 보안 영향: 공개 GET만 조회했고 보호 진단은 인증 정보가 없어 접근하지 않았다. 인증 우회나 비밀정보 노출은 없다.
+- 남은 위험: 정확한 등록 실패 원인 및 운영 등록 rate limit 발생률은 미확정/미계측이다.
+- 상태: PARTIAL
+- 다음 개선: 실패 ticker와 응답 상태/오류 문구를 확보해 재현한다.
+- 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 2,142 passed/26 skipped, Node 테스트 1개 통과, dependency audit 취약점 0건, build/runtime/browser smoke 및 typecheck 통과.
+- 운영: 기존 `origin/oci` SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462`에 `/api/health`, `/health-check`, `/price-detection` HTTP 200을 확인했다. 이번 문서 후속 변경은 아직 배포되지 않았다.
+
 ## CI-2026-12-16-136 — 시장 시간 공통 모듈 적용 범위 보완
 
 - 발견일: 2026-12-16
@@ -26,7 +41,7 @@
 - 재발 자동 감지 방법: `us-market-date.test.ts`, `market-time.test.ts`, 누적 세션 관련 테스트 및 `npm run deploy:verify`.
 - 배포 후 비교할 지표: KST/뉴욕 현지 날짜·장마감 판정과 미국 일봉 기준일의 DST 전후 운영 결과.
 - 상태: IMPLEMENTED
-- 남은 위험: 거래소 휴장일과 조기 폐장 일정은 이 시간대 helper의 책임이 아니며 기존 범위대로 별도 캘린더가 필요하다. 운영 배포와 실시간 관찰 전이다.
+- 남은 위험: 거래소 휴장일과 조기 폐장 일정은 이 시간대 helper의 책임이 아니며 기존 범위대로 별도 캘린더가 필요하다. 최신 운영 health/SHA는 별도 후속 기록 CI-2026-12-16-138에서 확인했다.
 
 ## CI-2026-12-16-133 — 시세감지 등록 제한 안내
 
@@ -51,6 +66,7 @@
 - 04:27 UTC 재확인: `/api/health` HTTP 200/status=ok/3,504ms, `/health-check` HTTP 200/5,195ms이며 정적 asset SHA는 이전 운영 버전 `dd052aff267df97670c8225d401f0b308f55afc4`다. 보호 daily-cache status GET은 HTTP 401, `.env.local`과 OCI/CRON environment credentials, SSH private key 및 local PostgreSQL endpoint가 없어서 snapshot count를 확인할 수 없다.
 - 08:41 UTC run #1983: preflight는 invalid index 0, KR/US cache refresh·worker lock clear 및 snapshot holder 없음, Flyway V208을 확인했고 activation 성공했다. 세션 종료는 없었다.
 - 08:43 UTC run #1983: localhost Nginx canonical HTTPS route probe는 실패 경고를 냈지만 release는 active로 남았다. 후속 외부 GET은 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200이며 asset SHA가 `1efc017025c7cff5e66b6b3c9e59a751abec8462`와 일치했다. 경고 원인은 미확정이며 Nginx 내부 route 점검이 남는다.
+- 후속 확인: run `49754887399`는 SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462` 적용에 성공했고 외부 health-check도 해당 SHA와 일치했다.
 - 남은 위험: 보호 상태는 activation 시점에만 확인됐다. route probe 경고를 해결할 원인 자료와 운영 관찰이 필요하며 외부 health 성공만으로 localhost Nginx probe를 설명하지 않는다.
 
 ## CI-2026-12-16-132 — KIS 요청 대기열 만료
