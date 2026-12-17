@@ -21,7 +21,8 @@
 - 3차 `npm run deploy:verify`는 `5ae13ba3` 기준 통과했다: dependency audit 0건, OCI activation recovery 및 docs/API/KIS/auth/cron 게이트, production build, standalone HTTP와 Chrome desktop/mobile smoke, Vitest 372 files (2,158 passed·27 skipped), Node test 1 passed, typecheck.
 - 검증 중 원격 `oci`가 `fb74f990` 운영 로그 커밋으로 전진했다. 해당 커밋을 반영하고 배포 전 전체 게이트를 다시 실행했다.
 - 첫 재검증에서 build는 통과했으나 모바일 차트 smoke가 `/charts` 모달의 250ms `slideUp` 애니메이션 종료 전에 크기를 측정해 일시 scale 1.00158(390px 폭 대비 0.62px)로 실패했다. smoke가 모달 자체 CSS animation의 `finished`를 기다리도록 수정한 뒤 최신 `fb74f990` 기준 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI recovery/docs/API/KIS/auth/cron 게이트, production build, standalone HTTP 및 desktop/mobile Chrome smoke, Vitest 372 files(2,158 passed·27 skipped), Node test 1 passed, typecheck.
-- 푸시 전 원격 `oci`가 가격감지 batch 등록 DB 왕복 축소 commit `89b0f580`으로 다시 전진했다. 새 등록 경로 및 테스트를 포함해 재기반했고, 해당 최신 SHA 기준 전체 게이트를 다시 확인한다.
+- 푸시 전 원격 `oci`가 가격감지 batch 등록 DB 왕복 축소 commit `89b0f580`으로 다시 전진했다. 새 등록 경로 및 테스트를 포함해 재기반했고, 해당 SHA 기준 전체 게이트도 통과했다: dependency audit 0건, OCI recovery/docs/API/auth/KIS/cron 게이트, production build, standalone HTTP 및 Chrome smoke, Vitest 2,158 passed/27 skipped, Node test 1 passed, typecheck.
+- 후속 원격 `4f086033`은 앞선 `89b0f580` 운영 배포 결과를 기록한 문서 전용 commit이다. 기록을 보존해 통합했으며 해당 최신 SHA 기준 최종 `npm run deploy:verify`도 통과했다: 전체/운영 dependency audit 0건, OCI activation recovery, docs/API/KIS/auth/cron 게이트, production build, standalone HTTP와 desktop/mobile Chrome smoke, Vitest 372 files(2,158 passed·27 skipped), Node test 1 passed, typecheck.
 - 보안 검토: 수정은 기존 SQL의 활동 자격 조건에 양수 거래량 필터를 추가하는 범위이며 사용자 입력은 쿼리 구조에 관여하지 않는다.
 
 ### 재발 감지 및 남은 위험
@@ -37,7 +38,7 @@
 - 근거: 회귀 조건을 테스트에 추가했으며 실행·운영 영향은 아직 확인하지 않았다.
 
 ### 커밋·푸시·배포
-- 미완료: `fb74f990` 기반 전체 로컬 검증을 통과했다. 최신 `89b0f580` 기반 전체 게이트, 원격 CI, OCI 활성화 및 운영 health/SHA 확인이 남아 있다.
+- 미완료: `4f086033` 기반 전체 로컬 검증을 통과했다. 원격 CI, OCI 활성화 및 운영 health/SHA 확인이 남아 있다.
 
 ## [2026-12-17] 모바일 모달 smoke 측정 안정화
 
@@ -49,7 +50,7 @@
 - 제품 스타일과 사용자 화면 동작은 변경하지 않았다.
 
 ### 검증
-- 수정 후 최신 `fb74f990` 기준 전체 `npm run deploy:verify`를 통과했다. desktop/mobile Chrome smoke, 2,158 tests, build/typecheck/docs/audits 통과. 그 뒤 `89b0f580`가 추가되어 해당 기준 검증을 재실행한다.
+- 수정 후 `4f086033` 기준 전체 `npm run deploy:verify`를 통과했다. desktop/mobile Chrome smoke, 2,158 tests, build/typecheck/docs/audits 통과.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-146
@@ -75,10 +76,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-147
 - 성과 판정: PARTIAL
-- 근거: lockfile 패치, 전체/production 감사 0건 및 `fb74f990` 기반 전체 배포 게이트 통과를 확인했다. 원격 CI·운영 health를 확인한다.
+- 근거: lockfile 패치, 전체/production 감사 0건 및 `4f086033` 기반 전체 배포 게이트 통과를 확인했다. 원격 CI·운영 health를 확인한다.
 
 ### 커밋·푸시·배포
-- 미완료: 취약점 제거와 `fb74f990` 기반 전체 검증은 통과했다. 원격 CI 및 운영 SHA/health가 확인되어야 완료다.
+- 미완료: 취약점 제거와 `4f086033` 기반 전체 검증은 통과했다. 원격 CI 및 운영 SHA/health가 확인되어야 완료다.
 
 ## [2026-12-17] 시세감지 복수 종목 등록 성능 개선
 
