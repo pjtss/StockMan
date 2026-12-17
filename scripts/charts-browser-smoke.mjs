@@ -51,7 +51,9 @@ export async function runChartsBrowserSmoke(baseUrl) {
       const closeButton = modal.getByRole("button", { name: "닫기" });
       await closeButton.waitFor({ state: "visible" });
       if (viewport.name === "mobile") {
-        await page.waitForTimeout(300);
+        await modal.evaluate(async (element) => {
+          await Promise.all(element.getAnimations().map((animation) => animation.finished));
+        });
         const layout = await page.evaluate(() => {
           const dialog = document.querySelector('[role="dialog"]');
           const close = dialog?.querySelector('button[aria-label="닫기"]');

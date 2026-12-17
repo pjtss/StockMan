@@ -19,7 +19,8 @@
 - 깨끗한 `npm ci`에서 전체 의존성 감사가 Vite 개발 의존성 critical 1건을 검출했다. `npm audit fix`가 기존 manifest 범위에서 Vite/Rolldown lock을 보안 패치 버전으로 갱신했다. 재감사 결과 전체 의존성 0건, production 의존성 0건.
 - 1차 `npm run deploy:verify`는 최신 로그의 `### 다음 개선` 누락으로 `docs:check`에서 실패했다. 섹션을 보완한 뒤 2차 전체 검증 통과: 의존성 감사, 문서/API/KIS/auth/cron 게이트, production build, standalone HTTP 및 Chrome 데스크톱·모바일 smoke, Vitest 372 files (2,157 passed·26 skipped), Node test 1 passed, typecheck.
 - 3차 `npm run deploy:verify`는 `5ae13ba3` 기준 통과했다: dependency audit 0건, OCI activation recovery 및 docs/API/KIS/auth/cron 게이트, production build, standalone HTTP와 Chrome desktop/mobile smoke, Vitest 372 files (2,158 passed·27 skipped), Node test 1 passed, typecheck.
-- 검증 중 원격 `oci`가 `fb74f990` 운영 로그 커밋으로 전진했다. 해당 커밋 반영 후 배포 전 전체 게이트를 다시 실행한다.
+- 검증 중 원격 `oci`가 `fb74f990` 운영 로그 커밋으로 전진했다. 해당 커밋을 반영하고 배포 전 전체 게이트를 다시 실행했다.
+- 첫 재검증에서 build는 통과했으나 모바일 차트 smoke가 `/charts` 모달의 250ms `slideUp` 애니메이션 종료 전에 크기를 측정해 일시 scale 1.00158(390px 폭 대비 0.62px)로 실패했다. smoke가 모달 자체 CSS animation의 `finished`를 기다리도록 수정한 뒤 최신 `fb74f990` 기준 전체 `npm run deploy:verify` 통과: dependency audit 0건, OCI recovery/docs/API/KIS/auth/cron 게이트, production build, standalone HTTP 및 desktop/mobile Chrome smoke, Vitest 372 files(2,158 passed·27 skipped), Node test 1 passed, typecheck.
 - 보안 검토: 수정은 기존 SQL의 활동 자격 조건에 양수 거래량 필터를 추가하는 범위이며 사용자 입력은 쿼리 구조에 관여하지 않는다.
 
 ### 재발 감지 및 남은 위험
@@ -35,7 +36,24 @@
 - 근거: 회귀 조건을 테스트에 추가했으며 실행·운영 영향은 아직 확인하지 않았다.
 
 ### 커밋·푸시·배포
-- 미완료: `5ae13ba3` 기준 전체 로컬 검증을 통과했으며 최신 `fb74f990` 반영 후 재검증한다. 원격 CI, OCI 활성화 및 운영 health/SHA 확인이 남아 있다.
+- 미완료: `fb74f990` 기반 전체 로컬 검증을 통과했다. 원격 CI, OCI 활성화 및 운영 health/SHA 확인이 남아 있다.
+
+## [2026-12-17] 모바일 모달 smoke 측정 안정화
+
+### 원인 및 영향
+- 최신 배포 검증에서 모달이 표시된 직후 250ms scale animation이 끝나기 전에 viewport 크기를 측정해 경계값보다 0.62px 크게 관측됐다. 제품 레이아웃 문제가 아닌 검증 시점 오류로, 배포 게이트가 간헐 실패할 수 있었다.
+
+### 수정 및 재발 감지
+- `scripts/charts-browser-smoke.mjs`가 모바일 모달 요소 자체 animation의 `finished`를 기다린 뒤 레이아웃을 측정한다. 데스크톱/모바일 차트 상호작용 및 정확한 viewport 측정은 전체 `npm run deploy:verify`에서 계속 검사한다.
+- 제품 스타일과 사용자 화면 동작은 변경하지 않았다.
+
+### 검증
+- 수정 후 최신 `fb74f990` 기준 전체 `npm run deploy:verify`를 통과했다. desktop/mobile Chrome smoke, 2,158 tests, build/typecheck/docs/audits 통과.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-146
+- 성과 판정: UNMEASURED
+- 근거: 전체 배포 게이트에서 모달 animation completion 대기, viewport geometry assertion, 전체 desktop/mobile smoke가 통과했다.
 
 ## [2026-12-17] 개발 의존성 Vite critical advisory 수정
 
@@ -56,10 +74,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-147
 - 성과 판정: PARTIAL
-- 근거: lockfile 패치, 전체/production 감사 0건 및 `5ae13ba3` 기준 전체 배포 게이트 통과를 확인했다. 최신 운영 로그 커밋을 반영해 재검증하고 원격 CI·운영 health를 확인한다.
+- 근거: lockfile 패치, 전체/production 감사 0건 및 `fb74f990` 기반 전체 배포 게이트 통과를 확인했다. 원격 CI·운영 health를 확인한다.
 
 ### 커밋·푸시·배포
-- 미완료: 취약점 제거와 `5ae13ba3` 기준 전체 검증은 통과했다. 최신 `fb74f990` 반영 후 재검증하며 원격 CI 및 운영 SHA/health가 확인되어야 완료다.
+- 미완료: 취약점 제거와 `fb74f990` 기반 전체 검증은 통과했다. 원격 CI 및 운영 SHA/health가 확인되어야 완료다.
 
 ## [2026-12-17] 시세감지 복수 종목 등록 성능 개선
 
