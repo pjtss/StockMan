@@ -39,12 +39,16 @@
 ### 검증
 - `npx vitest run lib/discord-delivery-retry.test.ts app/api/debug/price-detection-status/route.test.ts`: 15 tests passed. SQLSTATE 분류, claim 충돌, 민감 오류 문자열 비노출을 확인했다.
 - `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, 문서/API/auth/KIS/cron 감사, production build, standalone 및 Chrome desktop/mobile smoke, 372 test files passed/6 skipped (2,157 tests passed/26 skipped), Node test 1 passed, typecheck.
+- 최종 상태 검증: 안전 로그 분류 포함 최신 트리에서 `npm run deploy:verify` 재통과. OCI activation recovery, dependency audit 0 vulnerabilities, production build, standalone/HTTP 및 Chrome desktop/mobile smoke, Vitest 372 files(2,157 passed/26 skipped), Node test 1 passed, typecheck, 문서·API·인증·KIS·cron 감사 통과.
+- 후속 오류 탐지: 등록 실패 때 API는 일반 오류만 반환하고 서버도 원인을 기록하지 않아 DB 장애와 기타 실패를 구분할 수 없었다. 등록 경로에 기능명과 PostgreSQL SQLSTATE 또는 허용된 네트워크 오류 코드만 로그하고, 오류 원문·ticker·payload는 기록하지 않도록 보강했다. 거래소 제안 조회 실패도 같은 안전 분류로 기록한다.
+- 후속 회귀 테스트: `npx vitest run lib/price-detection-registration.test.ts components/price-detection-workbench.test.tsx` 8개 통과. 등록 실패는 일반 API 오류를 유지하며 로그에는 SQLSTATE만 포함하고 테스트 비밀 문자열은 제외되는지 확인한다.
+- 공식 기준: PostgreSQL 오류는 메시지 대신 안정적인 5자리 SQLSTATE로 판별할 것을 안내한다: https://www.postgresql.org/docs/current/errcodes-appendix.html.
 - 보안 검수: 새 진단 API는 기존 `CRON_SECRET` 인증을 유지하고 SELECT-only이며, 응답은 오류 분류 allowlist·정수 건수만 포함한다. 웹훅·ticker·예외 원문은 응답에 포함하지 않는다.
 - 배포 후 운영 확인: Deploy OCI run `49927205350` / SHA `687b82a0d54548834ea2ef15f4bb2ac72f7864f3` 전체 성공. `https://stockman.r-e.kr/api/health` HTTP 200/status=ok, `/health-check`, `/price-detection`, 공개 규칙 API도 HTTP 200이다. 보호 진단 GET은 로컬 `.env.local`에 CRON_SECRET이 없어 호출하지 않았다. 한 차례 health 응답은 3,369ms였고 지속 성능 분포는 확인하지 않았다.
 
 ### 보안 및 재발 감지
 - SQLSTATE 5자리 코드만 노출하고 원문 메시지, payload, ticker, webhook URL은 반환하지 않는다. 보호 API 인증과 SELECT-only 조회를 유지한다.
-- 남은 위험: 등록 실패의 직접 원인은 사용자가 본 종목/응답이 없어 여전히 미확정이다. 운영 진단 API는 배포됐으나 CRON_SECRET 부재로 큐 분류를 읽지 못했다.
+- 남은 위험: 등록 실패의 직접 원인은 사용자가 본 종목/응답이 없어 여전히 미확정이다. 운영 진단 API는 배포됐으나 CRON_SECRET 부재로 큐 분류를 읽지 못했다. 새 등록 오류 로그는 이후 배포부터 관측 가능하다.
 
 ### 다음 개선
 - 다음 실행에서 운영 진단 GET의 delivery.persistence 분류를 확인하고 해당 SQLSTATE 또는 claim 충돌을 재현 가능한 통합 조건과 대조한다. 종목 등록 UI/API 오류도 실제 응답과 서버 로그를 분리 수집해 직접 원인을 확정한다.
@@ -53,9 +57,10 @@
 - 개선 과제 ID: CI-2026-12-17-142
 - 성과 판정: PARTIAL
 - 근거: 전체 검증 및 OCI activation 성공, 운영 health/화면/API 확인. 진단 API 실제 응답은 인증정보가 없어 확인하지 않았다.
+- 후속 코드 검증: `npm run docs:check` 및 `npm run deploy:verify` 통과. 최신 검증은 dependency audit 0 취약점, 372 Vitest 파일(2,157 passed/26 skipped), Node test 1 passed, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke 포함.
 
 ### 커밋·푸시·배포
-- 상태: 코드·운영 배포 완료; 운영 큐 원인 및 사용자 종목 등록 실패 원인 확인은 미완료.
+- 상태: 앞선 진단 코드 배포 완료; 등록 로그 보강은 커밋·푸시·배포 대기. 운영 큐 원인과 사용자 종목 등록 실패 원인은 미완료.
 
 ## [2026-12-17] 일봉 bulk 중복 요청 순서 회귀 수정
 
