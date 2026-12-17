@@ -1,3 +1,66 @@
+## [2026-12-17] 일봉 활동 상태에서 거래량 0 봉 제외
+
+### 목표
+- 국내·미국 보통주의 `daily_active` 상태는 최근 7일 내 유효한 양수 거래량 일봉이 있을 때만 활성으로 판정한다.
+
+### 원인 및 영향
+- 활동 상태 동기화는 최근 7일 안의 유효 OHLCV 봉 존재 여부만 확인해 거래량 0인 봉도 실제 거래 활동으로 간주할 수 있었다. 거래가 없던 종목이 active 상태로 남으면 후속 스캔의 종목 적격성이 과대평가될 수 있다.
+
+### 반영 및 보안 검토
+- `daily_activity_status.ts`의 eligible common stock 제한, 유효 봉 검증, 시장 최신일 기준은 그대로 두고 활동 판정에 `volume > 0` 조건을 추가한다. 국내·미국 쿼리 회귀 테스트에 해당 조건을 고정한다.
+- 인증, 공개 API, 외부 입력, 비밀정보, 스키마 및 SQL 식별자 선택은 변경하지 않는다. 시장 목록과 테이블 이름은 기존 내부 상수만 사용한다.
+
+### 운영 브랜치 대조
+- legacy 작업 트리의 가격 감지, Discord 발송 로그, 일봉 gzip 및 DST 공용 시간 모듈은 최신 `origin/oci`에 더 발전된 구현과 테스트가 이미 있어 덮어쓰지 않는다.
+- legacy daily-cache job의 후처리 `syncDailyActivityStatus` 호출은 동기화 오류가 이미 저장된 refresh를 실패로 바꿀 수 있고 국내 job 회귀 테스트가 없어 그대로 이식하지 않았다. 별도 오류 격리·실패 의미·운영 비용 검증이 필요하다.
+
+### 검증
+- `npx vitest run lib/daily-activity-status.test.ts`: 1개 파일 3개 테스트 통과.
+- 깨끗한 `npm ci`에서 전체 의존성 감사가 Vite 개발 의존성 critical 1건을 검출했다. `npm audit fix`가 기존 manifest 범위에서 Vite/Rolldown lock을 보안 패치 버전으로 갱신했다. 재감사 결과 전체 의존성 0건, production 의존성 0건.
+- 1차 `npm run deploy:verify`는 최신 로그의 `### 다음 개선` 누락으로 `docs:check`에서 실패했다. 섹션을 보완한 뒤 2차 전체 검증 통과: 의존성 감사, 문서/API/KIS/auth/cron 게이트, production build, standalone HTTP 및 Chrome 데스크톱·모바일 smoke, Vitest 372 files (2,157 passed·26 skipped), Node test 1 passed, typecheck.
+- 3차 `npm run deploy:verify`는 `5ae13ba3` 기준 통과했다: dependency audit 0건, OCI activation recovery 및 docs/API/KIS/auth/cron 게이트, production build, standalone HTTP와 Chrome desktop/mobile smoke, Vitest 372 files (2,158 passed·27 skipped), Node test 1 passed, typecheck.
+- 검증 중 원격 `oci`가 `fb74f990` 운영 로그 커밋으로 전진했다. 해당 커밋 반영 후 배포 전 전체 게이트를 다시 실행한다.
+- 보안 검토: 수정은 기존 SQL의 활동 자격 조건에 양수 거래량 필터를 추가하는 범위이며 사용자 입력은 쿼리 구조에 관여하지 않는다.
+
+### 재발 감지 및 남은 위험
+- 국내·미국 각각의 생성 SQL에 `c.volume > 0`가 있고 보통주·유효 봉 제한이 유지되는지 테스트한다.
+- DB에서 기존 행이 실제로 어떻게 재분류되는지는 배포 후 다음 활동 상태 동기화 및 운영 health 확인으로 관찰한다. 운영 DB 결과는 아직 확인하지 않았다.
+
+### 다음 개선
+- 배포 후 다음 국내·미국 활동 상태 동기화 결과에서 재분류 행 수를 확인하고, 거래량 0 종목이 active universe에 남지 않는지 인증된 read-only 상태에서 검증한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-145
+- 성과 판정: UNMEASURED
+- 근거: 회귀 조건을 테스트에 추가했으며 실행·운영 영향은 아직 확인하지 않았다.
+
+### 커밋·푸시·배포
+- 미완료: `5ae13ba3` 기준 전체 로컬 검증을 통과했으며 최신 `fb74f990` 반영 후 재검증한다. 원격 CI, OCI 활성화 및 운영 health/SHA 확인이 남아 있다.
+
+## [2026-12-17] 개발 의존성 Vite critical advisory 수정
+
+### 목표
+- 깨끗한 설치에서 검출된 개발 서버 취약점을 안전한 범위 내 패치 버전으로 해결한다.
+
+### 원인 및 영향
+- lockfile이 Vite 8.3.4와 관련 Rolldown 1.2.x에 고정돼 npm 감사가 Vite 8.3.0–8.3.6 개발 서버 원격 코드 실행 advisory를 보고했다. 해당 패키지는 개발 의존성이며 운영 의존성 감사에는 취약점이 없었다.
+
+### 반영 및 보안 검토
+- manifest 범위 내에서 `npm audit fix`를 실행해 lockfile의 Vite/Rolldown을 패치된 버전으로 올렸다. package manifest와 애플리케이션 런타임 코드는 바꾸지 않았다.
+- 전체/운영 의존성 재감사 모두 취약점 0건. 변경 lock은 `npm run deploy:verify`에서 전체 테스트·타입검사·빌드·standalone/Chrome smoke를 통과했다.
+
+### 재발 감지 및 남은 위험
+- `npm ci` 후 `npm audit`와 `npm audit --omit=dev --audit-level=moderate`를 배포 전 자동 검증한다.
+- 전체 배포 게이트 결과는 해당 작업의 최종 검증에 포함한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-147
+- 성과 판정: PARTIAL
+- 근거: lockfile 패치, 전체/production 감사 0건 및 `5ae13ba3` 기준 전체 배포 게이트 통과를 확인했다. 최신 운영 로그 커밋을 반영해 재검증하고 원격 CI·운영 health를 확인한다.
+
+### 커밋·푸시·배포
+- 미완료: 취약점 제거와 `5ae13ba3` 기준 전체 검증은 통과했다. 최신 `fb74f990` 반영 후 재검증하며 원격 CI 및 운영 SHA/health가 확인되어야 완료다.
+
 ## [2026-12-17] 시세감지 복수 종목 등록 성능 개선
 
 ### 목표

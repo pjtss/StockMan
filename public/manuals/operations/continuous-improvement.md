@@ -1,5 +1,29 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-17-147 — Vite 개발 의존성 critical advisory 수정
+
+- 발견일: 2026-12-17
+- 영역: `package-lock.json`, 개발 의존성 Vite/Rolldown
+- 문제/영향: 깨끗한 설치에서 npm audit가 Vite 8.3.0–8.3.6 개발 서버 원격 코드 실행 advisory를 critical로 검출했다. lockfile은 Vite 8.3.4였다. production dependency audit는 0건이었다.
+- 근본 원인: 이전 lockfile에 advisory 영향 범위의 개발 의존성이 고정돼 있었다.
+- 수정: manifest 범위에서 `npm audit fix`를 적용해 lockfile Vite 8.4.4 및 일치하는 Rolldown dependency를 설치했다. `package.json`과 앱 코드는 변경하지 않았다.
+- 보안/재발 감지: 전체 `npm audit` 및 `npm audit --omit=dev --audit-level=moderate` 모두 0 vulnerabilities. `npm ci` 이후 전체 audit를 계속 실행한다.
+- 남은 위험/후속: 최신 `origin/oci` commit `5ae13ba3` 반영 후 전체 게이트, 원격 CI 및 운영 SHA 확인이 필요하다.
+- 상태: IMPLEMENTED; audit/보안 수정 검증, 최신 upstream 전체 게이트 재검증 중.
+
+## CI-2026-12-17-145 — 활동 종목 판정에서 거래량 0 봉 제외
+
+- 발견일: 2026-12-17
+- 영역: `lib/daily-activity-status.ts`, `kr_common_stock_universe.daily_active`, `us_common_stock_universe.daily_active`
+- 문제/영향: 최근 7일 내 유효 OHLCV 행이 존재하면 거래량이 0이어도 종목을 `daily_active`로 유지할 수 있었다. 거래 활동이 없는 보통주가 downstream active universe에 포함될 수 있다.
+- 근본 원인: 유효 봉·시장 최신일·보통주 조건은 적용했지만 거래량 양수 조건은 빠져 있었다.
+- 수정: 최신 시장 거래일 기준 7일 범위의 유효 일봉 중 `volume > 0`인 봉만 활동 근거로 인정한다. 자격 종목·유효 봉 SQL과 대상 시장 상수는 유지한다.
+- 보안 영향: 사용자 입력·인증·공개 API·비밀정보·DDL 변경 없음. 테이블/시장 식별자는 내부 고정값이며 호출 실패는 기존처럼 호출자에게 전파된다.
+- 재발 자동 감지: 국내·미국 query fixture가 양수 거래량 조건, 적격 보통주 조인, 일봉 품질 필터를 검사한다.
+- 남은 위험/다음 조치: DB 상태 변경 규모와 downstream 스캔 영향은 미측정이다. 배포 후 자연 동기화 결과 및 health를 확인한다.
+- upstream 대조: price-detection, Discord log, gzip 및 DST 작업의 최신 구현은 origin에 이미 있어 재적용하지 않는다. 일봉 cache job 후처리 동기화 변경은 오류 격리 및 국내 job 회귀 테스트가 부족해 이식 보류.
+- 상태: IMPLEMENTED; 기능 테스트 통과, 최신 upstream 전체 게이트 재검증 중.
+
 ## CI-2026-12-17-144 — 시세감지 복수 종목 등록 DB 왕복 축소
 
 - 발견일: 2026-12-17

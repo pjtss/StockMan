@@ -1,3 +1,22 @@
+## npm audit가 개발 Vite critical advisory를 검출하는 경우 (2026-12-17)
+
+- **증상**: 깨끗한 설치에서 전체 `npm audit`는 critical을 보고하지만 production dependency audit는 0건일 수 있다.
+- **근본 원인**: lockfile이 공개 Vite 개발 서버 advisory의 영향 버전을 고정했다.
+- **영향**: 개발 서버가 네트워크에 노출되는 환경에서 원격 코드 실행 위험이 생길 수 있다. 운영 프로덕션 패키지에는 해당 취약점이 포함되지 않았다.
+- **대응**: manifest 범위의 `npm audit fix`로 패치 버전을 고정하고 전체·운영 의존성 감사를 다시 실행한다. 해결되지 않는다면 lockfile만 임의 변경하거나 강제 major 업데이트하지 않고 배포를 중단한다.
+- **재발 감지**: `npm ci`, `npm audit`, `npm audit --omit=dev --audit-level=moderate`, 전체 배포 검증.
+- **확인 결과**: 패치 후 전체 의존성 감사 0건, 전체 테스트·typecheck·production build·standalone/Chrome smoke 통과.
+- **남은 위험**: 새 lockfile이 운영 CI 및 활성 OCI 버전에 반영됐는지는 원격 배포 후 SHA로 확인해야 한다.
+
+## 일봉 활동 상태가 거래량 0인 종목을 유지하는 경우 (2026-12-17)
+
+- **증상**: 최근 유효 일봉이 있지만 거래량이 0인 국내·미국 보통주가 `daily_active=true`로 남을 수 있다.
+- **근본 원인**: 활동 상태 SQL이 candle 유효성과 최근 7일 날짜만 확인하고 거래량 조건을 적용하지 않았다.
+- **영향**: 후속 active universe 조회·스캔에 실제 거래량이 없는 종목이 포함될 수 있다.
+- **수정**: 최신 시장 거래일 기준 최근 7일 내 `volume > 0`인 유효 일봉이 있는 경우에만 active로 판정한다. 국내·미국 SQL 회귀 테스트가 조건을 고정한다.
+- **재발 감지**: `lib/daily-activity-status.test.ts`에서 양 시장의 양수 거래량 조건과 공통 종목 적격성·봉 품질 제한을 확인하고 전체 배포 검증을 수행한다.
+- **남은 위험**: 운영 DB의 재분류 종목 수 및 scan 영향은 배포 후 동기화 결과로 확인해야 한다.
+
 ## OCI 릴리스 활성화 실패 (2026-12-16)
 
 - **관찰된 증상**: GitHub Actions `Deploy OCI` run `49803911941`은 DB 사전 검증, 패키징 및 아카이브 업로드를 통과했으나 `Activate release` 단계에서 실패했다. 운영 `/api/health`와 `/price-detection`은 HTTP 200을 반환했고 기존 서비스는 유지됐다.

@@ -26,6 +26,7 @@ describe("syncDailyActivityStatus", () => {
     expect(text).not.toContain("u.daily_active=true");
     expect(text).toContain("c.high >= GREATEST(c.open, c.low, c.close)");
     expect(text).toContain("UPDATE kr_common_stock_universe");
+    expect(text).toContain("c.volume > 0");
   });
 
   it("restricts US market freshness to active common stocks", async () => {
@@ -36,6 +37,7 @@ describe("syncDailyActivityStatus", () => {
     expect(text).toContain("COALESCE(u.is_warrant,false)=false");
     expect(text).toContain("COALESCE(u.is_leveraged,false)=false");
     expect(text).not.toContain("u.daily_active=true");
+    expect(text).toContain("c.volume > 0");
   });
 
   it("propagates database failures without caching a false success", async () => {
