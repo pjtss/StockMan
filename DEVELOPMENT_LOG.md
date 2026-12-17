@@ -40,6 +40,7 @@
 - `npx vitest run lib/discord-delivery-retry.test.ts app/api/debug/price-detection-status/route.test.ts`: 15 tests passed. SQLSTATE 분류, claim 충돌, 민감 오류 문자열 비노출을 확인했다.
 - `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, 문서/API/auth/KIS/cron 감사, production build, standalone 및 Chrome desktop/mobile smoke, 372 test files passed/6 skipped (2,157 tests passed/26 skipped), Node test 1 passed, typecheck.
 - 최종 상태 검증: 안전 로그 분류 포함 최신 트리에서 `npm run deploy:verify` 재통과. OCI activation recovery, dependency audit 0 vulnerabilities, production build, standalone/HTTP 및 Chrome desktop/mobile smoke, Vitest 372 files(2,157 passed/26 skipped), Node test 1 passed, typecheck, 문서·API·인증·KIS·cron 감사 통과.
+- 배포 후속 문서 커밋 `f1a2d6e6`의 Deploy OCI run `49943649229`는 `read-only-flyway-preflight`에서 중단됐다. 사전 검사 시 미국 OBV 스냅샷 DB 쿼리와 parallel worker가 active였고 transaction age 189초로 기존 safety gate가 release 활성화를 거부했다. DB 세션 강제 종료는 하지 않았다. 직전 코드 SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`는 운영 `/health-check`에 남아 있고 `/api/health` 200/status=ok다. 진단 로그 문서 갱신은 이 실행에 아직 적용되지 않았다.
 - 후속 오류 탐지: 등록 실패 때 API는 일반 오류만 반환하고 서버도 원인을 기록하지 않아 DB 장애와 기타 실패를 구분할 수 없었다. 등록 경로에 기능명과 PostgreSQL SQLSTATE 또는 허용된 네트워크 오류 코드만 로그하고, 오류 원문·ticker·payload는 기록하지 않도록 보강했다. 거래소 제안 조회 실패도 같은 안전 분류로 기록한다.
 - 후속 회귀 테스트: `npx vitest run lib/price-detection-registration.test.ts components/price-detection-workbench.test.tsx` 8개 통과. 등록 실패는 일반 API 오류를 유지하며 로그에는 SQLSTATE만 포함하고 테스트 비밀 문자열은 제외되는지 확인한다.
 - 공식 기준: PostgreSQL 오류는 메시지 대신 안정적인 5자리 SQLSTATE로 판별할 것을 안내한다: https://www.postgresql.org/docs/current/errcodes-appendix.html.
@@ -60,7 +61,7 @@
 - 후속 코드 검증: `npm run docs:check` 및 `npm run deploy:verify` 통과. 최신 검증은 dependency audit 0 취약점, 372 Vitest 파일(2,157 passed/26 skipped), Node test 1 passed, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke 포함.
 
 ### 커밋·푸시·배포
-- 상태: 등록 실패 안전 오류 로그 보강 배포 완료. Deploy OCI run `49940288095` 성공, 운영 `/health-check` SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`, `/api/health` 200/status=ok, `/price-detection` 및 공개 규칙 API HTTP 200. 운영 큐 원인과 사용자 종목 등록 실패 원인은 ticker/화면 오류 증거 및 보호 진단 자격증명 부재로 미확정.
+- 상태: 등록 실패 안전 오류 로그 보강은 Deploy OCI run `49940288095` 성공으로 배포 완료. 후속 배포 기록(run `49943649229`)은 활성 DB 스냅샷 보호 검사에서 실패해 미적용. 운영은 `/health-check` SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`, `/api/health` 200/status=ok, `/price-detection` 및 공개 규칙 API HTTP 200. 운영 큐 원인과 사용자 종목 등록 실패 원인은 ticker/화면 오류 증거 및 보호 진단 자격증명 부재로 미확정.
 
 ## [2026-12-17] 일봉 bulk 중복 요청 순서 회귀 수정
 
