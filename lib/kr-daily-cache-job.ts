@@ -10,6 +10,7 @@ import { upsertWeeklyFromDaily } from "@/lib/daily-to-weekly-upsert";
 import { measureCandleRefresh } from "@/lib/candle-refresh-observability";
 import { withAutomationLock } from "@/lib/automation-lock";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { syncDailyActivityStatusBestEffort, type DailyActivityStatusSyncReport } from "@/lib/daily-activity-status";
 
 type JobStatus = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
 type KrDailyCacheOptions = { timeframes?: ReadonlyArray<"D" | "W" | "M">; force?: boolean; onProgress?: (progress: Record<string, unknown>) => void };
@@ -26,6 +27,7 @@ type Job = {
   savedCandleCount: number;
   dailyDiscardedOrDuplicateCandleCount: number;
   dailyCoverage?: Array<{ market: string; eligibleCount: number; cachedCount: number; latestDateCount: number; gapCount: number; latestMarketDate: string | null }>;
+  dailyActivityStatus?: DailyActivityStatusSyncReport | { status: "SKIPPED"; reason: string };
   partialFailureCount: number;
   historyLookupDurationMs?: number;
   fetchDurationMs?: number;
@@ -226,6 +228,12 @@ async function run(job: Job, options: KrDailyCacheOptions = {}) {
       latestFetchedAt: row.latest_fetched_at == null ? null : new Date(row.latest_fetched_at as string | Date).toISOString(),
     }));
     job.partialFailureCount = selectedTimeframes.includes("D") ? job.dailyCoverage.reduce((total, market) => total + market.gapCount, 0) : 0;
+    if (selectedTimeframes.includes("D") && dailySuccessCount > 0) {
+      job.dailyActivityStatus = await syncDailyActivityStatusBestEffort("KR");
+      if (job.dailyActivityStatus.status === "FAILED") console.warn(`[KR_DAILY_REFRESH] daily activity follow-up failed code=${job.dailyActivityStatus.errorCode}`);
+    } else {
+      job.dailyActivityStatus = { status: "SKIPPED", reason: "no_successful_daily_candles" };
+    }
     job.status = "COMPLETED";
     (job as any).dailySuccessCount = dailySuccessCount;
     const followupStartedAt = performance.now();

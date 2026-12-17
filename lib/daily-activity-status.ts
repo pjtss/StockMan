@@ -3,16 +3,25 @@ import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export type DailyActivityPool = { query: (text: string, values?: unknown[]) => Promise<{ rowCount?: number | null }> };
+export type DailyActivityStatusSyncReport =
+  | { status: "COMPLETED"; updatedRows: Record<string, number> }
+  | { status: "FAILED"; errorCode: string };
+export type DailyActivityStatusSyncOptions = { force?: boolean };
 
 /** 시장별 최신 일봉에서 7일을 초과해 지연된 종목과 일봉이 없는 종목을 비활성화한다. */
 const ACTIVITY_STATUS_TTL_MS = 60_000;
 const activityStatusCache = new Map<string, { expiresAt: number; value: Record<string, number> }>();
 const activityStatusInflight = new Map<string, Promise<Record<string, number>>>();
 
-export async function syncDailyActivityStatus(market?: "KR" | "US", poolOverride?: DailyActivityPool) {
+export async function syncDailyActivityStatus(market?: "KR" | "US", poolOverride?: DailyActivityPool, options: DailyActivityStatusSyncOptions = {}) {
   // Test/diagnostic pools must not read or write the process-wide production cache.
   if (poolOverride) return syncDailyActivityStatusUncached(market, poolOverride);
   const inflightKey = market ?? "ALL";
+  if (options.force) {
+    const prior = activityStatusInflight.get(inflightKey);
+    if (prior) await prior.catch(() => undefined);
+    activityStatusCache.delete(inflightKey);
+  }
   const cached = activityStatusCache.get(inflightKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   const existing = activityStatusInflight.get(inflightKey);
@@ -25,6 +34,20 @@ export async function syncDailyActivityStatus(market?: "KR" | "US", poolOverride
     return value;
   } finally {
     if (activityStatusInflight.get(inflightKey) === request) activityStatusInflight.delete(inflightKey);
+  }
+}
+
+/** Keep a completed candle refresh successful when this optional follow-up fails. */
+export async function syncDailyActivityStatusBestEffort(
+  market: "KR" | "US",
+  sync: (market: "KR" | "US", poolOverride?: DailyActivityPool, options?: DailyActivityStatusSyncOptions) => Promise<Record<string, number>> = syncDailyActivityStatus,
+): Promise<DailyActivityStatusSyncReport> {
+  try {
+    return { status: "COMPLETED", updatedRows: await sync(market, undefined, { force: true }) };
+  } catch (error) {
+    const candidate = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    const errorCode = /^[A-Za-z0-9_-]{1,32}$/.test(candidate) ? candidate : "UNKNOWN";
+    return { status: "FAILED", errorCode };
   }
 }
 

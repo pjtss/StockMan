@@ -44,9 +44,9 @@
 - 보안 영향: 사용자 입력·인증·공개 API·비밀정보·DDL 변경 없음. 테이블/시장 식별자는 내부 고정값이며 호출 실패는 기존처럼 호출자에게 전파된다.
 - 재발 자동 감지: 국내·미국 query fixture가 양수 거래량 조건, 적격 보통주 조인, 일봉 품질 필터를 검사한다.
 - 남은 위험/다음 조치: DB 상태 변경 규모와 downstream 스캔 영향은 미측정이다. 다음 활동 상태 동기화 후 재분류 행 수를 확인한다. 운영 health는 `/api/health` HTTP 200/status=ok로 확인했다.
-- upstream 대조: price-detection, Discord log, gzip 및 DST 작업의 최신 구현은 origin에 이미 있어 재적용하지 않는다. 일봉 cache job 후처리 동기화 변경은 오류 격리 및 국내 job 회귀 테스트가 부족해 이식 보류.
-- 상태: IMPLEMENTED; 기능 테스트, 전체 배포 게이트 및 OCI 운영 배포 확인 완료.
-- 배포: Deploy OCI #2018 (`49982371270`) 성공; 적용 SHA `dde15de9dcbc521b218cb0987e384a97f08b57ae` 일치, `/health-check`·`/api/health` HTTP 200/status=ok 확인.
+- upstream 대조: price-detection, Discord log, gzip 및 DST 작업은 최신 구현이 이미 있어 재적용하지 않았다. 일봉 cache job 후처리 동기화는 양 시장에서 일봉 저장 성공 후 best-effort로 호출하며, 실패 시 기존 refresh 결과를 보존하고 오류 코드는 제한된 형식만 기록한다. KR job 실패 격리·force refresh 회귀 테스트를 추가했다.
+- 상태: IMPLEMENTED; 양수 거래량 판정은 OCI 운영 배포 완료. 후처리 재조정 격리의 기능/실패 경로 테스트 및 최신 upstream 통합 기준 전체 `npm run deploy:verify` 통과; 후속 OCI 적용 SHA 확인 대기.
+- 배포: 최초 기능 배포 Deploy OCI #2018 (`49982371270`) 성공; 적용 SHA `dde15de9dcbc521b218cb0987e384a97f08b57ae` 일치, `/health-check`·`/api/health` HTTP 200/status=ok 확인.
 
 ## CI-2026-12-17-144 — 시세감지 복수 종목 등록 DB 왕복 축소
 

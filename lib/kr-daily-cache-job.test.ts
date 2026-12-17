@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   scopes: vi.fn(),
   execute: vi.fn(),
   refresh: vi.fn(),
+  dailyActivity: vi.fn().mockResolvedValue({ status: "COMPLETED", updatedRows: {} }),
 }));
 vi.mock("@/lib/kr-instruments", () => ({ loadStoredKrInstrumentScopes: mocks.scopes }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ execute: mocks.execute }) }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/daily-cache-followup", () => ({
   refreshDailyGoldenCrossCache: vi.fn(),
 }));
 vi.mock("@/lib/daily-to-weekly-upsert", () => ({ upsertWeeklyFromDaily: vi.fn() }));
+vi.mock("@/lib/daily-activity-status", () => ({ syncDailyActivityStatusBestEffort: mocks.dailyActivity }));
 vi.mock("@/lib/automation-lock", () => ({ withAutomationLock: async (_key: string, run: () => unknown) => run() }));
 
 import { runKrDailyCacheNow } from "./kr-daily-cache-job";
@@ -42,4 +44,17 @@ it("prioritizes missing daily candles while bounding weekly and monthly refreshe
   for (const [timeframe, count] of [["D", 101], ["W", 100], ["M", 100]] as const) {
     expect(mocks.refresh.mock.calls.filter(([, lane]) => lane === timeframe)).toHaveLength(count);
   }
+});
+
+it("keeps a successful candle refresh completed when daily-activity reconciliation fails", async () => {
+  mocks.scopes.mockResolvedValue({ scopes: [{ market: "KOSPI", code: "005930" }] });
+  mocks.execute.mockResolvedValue({ rows: [] });
+  mocks.refresh.mockResolvedValue({ diagnostics: { savedCandleCount: 1 } });
+  mocks.dailyActivity.mockResolvedValue({ status: "FAILED", errorCode: "42P01" });
+
+  const result = await runKrDailyCacheNow({ timeframes: ["D"], force: true });
+
+  expect(result.status).toBe("COMPLETED");
+  expect(result.dailyActivityStatus).toEqual({ status: "FAILED", errorCode: "42P01" });
+  expect(mocks.dailyActivity).toHaveBeenCalledWith("KR");
 });

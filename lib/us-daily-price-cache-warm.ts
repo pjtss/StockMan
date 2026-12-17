@@ -9,6 +9,7 @@ import { refreshDailyBollingerCaches, refreshDailyGoldenCrossCache } from "@/lib
 import { withAutomationLock } from "@/lib/automation-lock";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
+import { syncDailyActivityStatusBestEffort } from "@/lib/daily-activity-status";
 import { runBoundedProducerConsumer } from "@/lib/bounded-producer-consumer";
 
 export function buildUsWarmEligibilitySql(alias = "u", requireDailyActive = false) {
@@ -411,6 +412,10 @@ async function executeWarm(options: WarmOptions = {}) {
   reportStage("followups", processedCount, instruments.length);
   const followupBlocked = dailySuccessCount === 0;
   const skippedFollowup = { skipped: true, reason: "no_successful_daily_candles", failureCount: failures.length };
+  const dailyActivityStatus = dailySuccessCount > 0
+    ? await syncDailyActivityStatusBestEffort("US")
+    : { status: "SKIPPED" as const, reason: "no_successful_daily_candles" };
+  if (dailyActivityStatus.status === "FAILED") console.warn(`[US_DAILY_REFRESH] daily activity follow-up failed code=${dailyActivityStatus.errorCode}`);
   const followupStartedAt = performance.now();
   const [bollingerCache, goldenCrossCache] = followupBlocked
     ? [skippedFollowup, skippedFollowup]
@@ -462,7 +467,7 @@ async function executeWarm(options: WarmOptions = {}) {
     followupDurationMs,
     ...planningDurations,
   };
-  return { ok: universeAvailable && failures.length === 0, status: universeAvailable ? undefined : "FAILED", universeAvailable, universe: universe.universe, dueTimeframes, dailySuccessCount, dailyCoverage, dailyCoverageStatus: dailyCoverage.length ? "AVAILABLE" : "UNAVAILABLE", weeklyDerived, backfillDailyCount: underfilledDaily.size, skippedTimeframes: (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !dueTimeframes.includes(timeframe)), startedAt, completedAt, durationMs, durationSeconds: Number((durationMs / 1000).toFixed(2)), instrumentCount: instruments.length, concurrency, successCount, failureCount: failures.length, savedCandleCount: candleCount, discardedOrDuplicateCandleCount, ...metrics, failures, bollingerCache, goldenCrossCache };
+  return { ok: universeAvailable && failures.length === 0, status: universeAvailable ? undefined : "FAILED", universeAvailable, universe: universe.universe, dueTimeframes, dailySuccessCount, dailyActivityStatus, dailyCoverage, dailyCoverageStatus: dailyCoverage.length ? "AVAILABLE" : "UNAVAILABLE", weeklyDerived, backfillDailyCount: underfilledDaily.size, skippedTimeframes: (Object.keys(freshness) as Array<keyof typeof freshness>).filter((timeframe) => !dueTimeframes.includes(timeframe)), startedAt, completedAt, durationMs, durationSeconds: Number((durationMs / 1000).toFixed(2)), instrumentCount: instruments.length, concurrency, successCount, failureCount: failures.length, savedCandleCount: candleCount, discardedOrDuplicateCandleCount, ...metrics, failures, bollingerCache, goldenCrossCache };
 }
 
 export function warmUsDailyPriceCache(options: WarmOptions = {}) {

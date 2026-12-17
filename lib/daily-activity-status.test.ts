@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { getPool } = vi.hoisted(() => ({ getPool: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getPool }));
 
-import { syncDailyActivityStatus } from "./daily-activity-status";
+import { syncDailyActivityStatus, syncDailyActivityStatusBestEffort } from "./daily-activity-status";
 
 describe("syncDailyActivityStatus", () => {
   beforeEach(() => {
@@ -47,5 +47,26 @@ describe("syncDailyActivityStatus", () => {
     const healthyQuery = vi.fn().mockResolvedValue({ rowCount: 0 });
     await expect(syncDailyActivityStatus(undefined, { query: healthyQuery })).resolves.toEqual({ kr_common_stock_universe: 0, us_common_stock_universe: 0 });
     expect(healthyQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it("records only a safe error code when the optional daily-status follow-up fails", async () => {
+    const failure = Object.assign(new Error("sensitive driver details"), { code: "42P01" });
+    await expect(syncDailyActivityStatusBestEffort("KR", async () => { throw failure; }))
+      .resolves.toEqual({ status: "FAILED", errorCode: "42P01" });
+    await expect(syncDailyActivityStatusBestEffort("US", async () => { throw new Error("sensitive details"); }))
+      .resolves.toEqual({ status: "FAILED", errorCode: "UNKNOWN" });
+  });
+
+  it("forces a fresh reconciliation after a candle refresh instead of reusing the short-lived cache", async () => {
+    const firstQuery = vi.fn().mockResolvedValue({ rowCount: 0 });
+    const secondQuery = vi.fn().mockResolvedValue({ rowCount: 1 });
+    getPool.mockReturnValueOnce({ query: firstQuery }).mockReturnValueOnce({ query: secondQuery });
+
+    await syncDailyActivityStatus("KR");
+    await expect(syncDailyActivityStatus("KR", undefined, { force: true }))
+      .resolves.toEqual({ kr_common_stock_universe: 1 });
+
+    expect(firstQuery).toHaveBeenCalledOnce();
+    expect(secondQuery).toHaveBeenCalledOnce();
   });
 });

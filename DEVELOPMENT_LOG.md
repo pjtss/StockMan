@@ -28,6 +28,27 @@
 ### 커밋·푸시·배포
 - 상태: 완료. 한국어 상세 커밋 `b622107a4094af64fa02fbed5a1d5fd93c1be80d`를 `oci`에 push했다. Deploy OCI #2020 (`49987568915`) 성공; 운영 `/health-check` SHA 일치, `/api/health` HTTP 200/status=ok, `/price-detection` HTTP 200 확인.
 
+## [2026-12-17] 미커밋 legacy 작업 트리 대조 및 일봉 상태 후처리 안전화
+
+### 목표 및 범위
+- 프로젝트 기본 작업 트리의 미커밋 코드를 최신 OCI 운영 기준과 대조해 안전한 누락분만 반영한다.
+- 기본 작업 트리에는 79개 tracked 변경과 1,586개 untracked 경로가 있었다. 기본 branch는 당시 OCI 기준보다 677개 commit 뒤였고 별도 로컬 commit도 있어 legacy tree 전체를 운영 branch로 push하지 않았다.
+- untracked 데이터·연구 산출물·백업·캐시와 로컬 credential artifact는 배포에서 제외했고 원문을 출력하지 않았다.
+
+### 대조 결과 및 보안 검토
+- 가격 감지와 Discord 로그의 legacy V184/V185 draft 및 관련 화면/API 코드는 최신 OCI의 V188/V189/V209, batch registration, 인증·same-origin·rate-limit 검증으로 대체되어 있었다. gzip 일봉 응답, DST 처리, 시장 날짜, cache bounds, API surface도 최신 branch의 개선 구현을 확인해 legacy 파일을 덮어쓰지 않았다.
+- 일봉 양수 거래량 판정은 이전 기능 commit에 포함해 배포했다. 캐시 refresh 직후 활동 상태를 다시 계산하는 유일한 후속 동작은 legacy 구현 그대로면 후처리 DB 오류가 저장된 candle refresh를 실패 처리할 수 있어 격리 로직과 회귀 테스트를 추가한 뒤 반영했다.
+- 후처리는 D 캔들 저장 성공 후에만 실행하고 forced reconciliation으로 60초 프로세스 캐시를 우회한다. 실패는 cache job 완료 상태를 되돌리지 않으며 허용 형식의 DB error code만 보고한다. 오류 메시지, 연결 정보, credential은 결과/로그에 포함하지 않는다.
+- 원격 OCI가 `b622107a` 및 `5384c588`로 전진한 것을 확인해 두 commit을 먼저 통합하고 최신 branch 기준으로 전체 검증을 다시 실행했다.
+
+### 검증
+- 후처리 회귀 테스트: 2 files, 7 tests 통과. 최신 통합 기준 `npm run deploy:verify` 통과: Vitest 372 files(2,162 passed·27 skipped), Node test 1 passed, typecheck, production build, standalone API/HTTP smoke, Chrome desktop/mobile smoke, 문서/API/KIS/auth/cron 감사. dependency audit 0 vulnerabilities.
+- 새 코드의 credential 패턴 검사에서 0건, `git diff --check` 통과.
+
+### 남은 위험 및 배포 상태
+- 다음 자연 KR/US activity sync 뒤 실제 재분류 건수와 scanner 반영 상태를 운영 read-only 확인한다.
+- 코드 commit·OCI push·운영 SHA/health 확인은 아래 완료 기록을 업데이트한 후 수행한다.
+
 ## [2026-12-17] 일봉 활동 상태에서 거래량 0 봉 제외
 
 ### 목표
@@ -42,7 +63,8 @@
 
 ### 운영 브랜치 대조
 - legacy 작업 트리의 가격 감지, Discord 발송 로그, 일봉 gzip 및 DST 공용 시간 모듈은 최신 `origin/oci`에 더 발전된 구현과 테스트가 이미 있어 덮어쓰지 않는다.
-- legacy daily-cache job의 후처리 `syncDailyActivityStatus` 호출은 동기화 오류가 이미 저장된 refresh를 실패로 바꿀 수 있고 국내 job 회귀 테스트가 없어 그대로 이식하지 않았다. 별도 오류 격리·실패 의미·운영 비용 검증이 필요하다.
+- 원래 작업 트리를 재감사한 결과 79개 추적 변경과 1,586개 미추적 경로가 남아 있었다. 가격 감지/Discord 로그의 구형 V184/V185 draft는 현재 브랜치의 V188/V209 구현으로 대체됐고, gzip·DST·날짜·캐시·API 감사 변경도 현재 코드에 더 발전된 구현이 이미 반영돼 있어 덮어쓰지 않았다. 데이터·백업·캐시·로컬 credential artifact는 배포 대상으로 삼지 않았으며 credential 원문은 출력하지 않았다.
+- legacy daily-cache job 후처리 `syncDailyActivityStatus`는 최초에는 저장된 refresh를 실패로 바꿀 위험과 KR 회귀 테스트 부재 때문에 보류했다. 이후 양 시장 캐시 갱신 성공 뒤에만 실행하고, 실패 시 기존 candle refresh 결과를 유지하며 안전한 오류 코드만 보고하는 best-effort 경로를 추가했다. 강제 재조정은 60초 process cache를 우회한다.
 
 ### 검증
 - `npx vitest run lib/daily-activity-status.test.ts`: 1개 파일 3개 테스트 통과.
@@ -54,6 +76,7 @@
 - 푸시 전 원격 `oci`가 가격감지 batch 등록 DB 왕복 축소 commit `89b0f580`으로 다시 전진했다. 새 등록 경로 및 테스트를 포함해 재기반했고, 해당 SHA 기준 전체 게이트도 통과했다: dependency audit 0건, OCI recovery/docs/API/auth/KIS/cron 게이트, production build, standalone HTTP 및 Chrome smoke, Vitest 2,158 passed/27 skipped, Node test 1 passed, typecheck.
 - 후속 원격 `4f086033`은 앞선 `89b0f580` 운영 배포 결과를 기록한 문서 전용 commit이다. 기록을 보존해 통합했으며 해당 최신 SHA 기준 최종 `npm run deploy:verify`도 통과했다: 전체/운영 dependency audit 0건, OCI activation recovery, docs/API/KIS/auth/cron 게이트, production build, standalone HTTP와 desktop/mobile Chrome smoke, Vitest 372 files(2,158 passed·27 skipped), Node test 1 passed, typecheck.
 - 운영 배포 완료: GitHub Actions Deploy OCI #2018 (`49982371270`) 성공, `/health-check` 적용 SHA `dde15de9dcbc521b218cb0987e384a97f08b57ae`가 배포 commit과 일치한다. `/health-check`와 `/api/health`는 HTTP 200, health status `ok`(215ms), `/price-detection`도 HTTP 200을 반환했다. 보안 검수 및 전체 `npm run deploy:verify` 결과는 위 기록과 같다.
+- 후속 활동 상태 동기화 격리 테스트: `npx vitest run lib/daily-activity-status.test.ts lib/kr-daily-cache-job.test.ts` 통과(2 files, 7 tests). 전체 배포 게이트는 위의 최신 upstream 통합 결과를 따른다.
 - 보안 검토: 수정은 기존 SQL의 활동 자격 조건에 양수 거래량 필터를 추가하는 범위이며 사용자 입력은 쿼리 구조에 관여하지 않는다.
 
 ### 재발 감지 및 남은 위험
