@@ -1,4 +1,4 @@
-import { createPriceRule, findEligiblePriceRuleExchanges, parsePriceRuleInput, type PriceRuleInput } from "@/lib/price-detection-rules";
+import { createPriceRule, createPriceRulesBatch, findEligiblePriceRuleExchanges, findEligiblePriceRuleExchangesBatch, parsePriceRuleInput, resolveEligiblePriceRules, type PriceRuleInput } from "@/lib/price-detection-rules";
 
 function safeFailureClass(error: unknown) {
   const code = error && typeof error === "object" ? (error as { code?: unknown }).code : null;
@@ -31,13 +31,46 @@ export async function registerPriceRule(input: PriceRuleInput) {
 }
 
 export async function registerPriceRules(items: unknown[]) {
-  const results = [];
-  // Bound database pressure and preserve input order.
-  for (const item of items) {
-    const input = parsePriceRuleInput(item);
-    results.push(input
-      ? { code: input.code, ...await registerPriceRule(input) }
-      : { code: "", ok: false as const, error: "INVALID_RULE" });
+  const parsed = items.map(item => parsePriceRuleInput(item));
+  const inputs = parsed.filter((input): input is PriceRuleInput => Boolean(input));
+  let eligible: Map<number, { market: string; code: string; name: string }>;
+  try {
+    eligible = await resolveEligiblePriceRules(inputs);
+  } catch (error) {
+    logRegistrationFailure("price_rule_eligibility_batch_failed", error);
+    return parsed.map(input => input ? { code: input.code, ok: false as const, error: "PRICE_RULE_CREATE_FAILED" } : { code: "", ok: false as const, error: "INVALID_RULE" });
   }
-  return results;
+  let saved: Map<number, Awaited<ReturnType<typeof createPriceRulesBatch>> extends Map<number, infer V> ? V : never>;
+  try {
+    saved = await createPriceRulesBatch(parsed.flatMap(input => input ? [input] : []), eligible);
+  } catch (error) {
+    logRegistrationFailure("price_rule_batch_create_failed", error);
+    const unmatched = inputs.filter((_, index) => !eligible.has(index) && inputs[index].market === "US");
+    let suggestions = new Map<string, string[]>();
+    try { suggestions = await findEligiblePriceRuleExchangesBatch(unmatched); }
+    catch (lookupError) { logRegistrationFailure("price_rule_exchange_batch_lookup_failed", lookupError); }
+    let validIndex = -1;
+    return parsed.map(input => {
+      if (!input) return { code: "", ok: false as const, error: "INVALID_RULE" };
+      const index = ++validIndex;
+      return eligible.has(index)
+        ? { code: input.code, ok: false as const, error: "PRICE_RULE_CREATE_FAILED" }
+        : { code: input.code, ok: false as const, error: "INSTRUMENT_NOT_ELIGIBLE", suggestedExchanges: (suggestions.get(input.code) ?? []).filter(exchange => exchange !== input.exchange) };
+    });
+  }
+  const unmatchedUs = inputs.filter((input, index) => input.market === "US" && !eligible.has(index));
+  let exchanges = new Map<string, string[]>();
+  if (unmatchedUs.length) {
+    try { exchanges = await findEligiblePriceRuleExchangesBatch(unmatchedUs); }
+    catch (error) { logRegistrationFailure("price_rule_exchange_batch_lookup_failed", error); }
+  }
+  let validIndex = -1;
+  return parsed.map(input => {
+    if (!input) return { code: "", ok: false as const, error: "INVALID_RULE" };
+    const index = ++validIndex;
+    if (!eligible.has(index)) return { code: input.code, ok: false as const, error: "INSTRUMENT_NOT_ELIGIBLE", suggestedExchanges: (exchanges.get(input.code) ?? []).filter(exchange => exchange !== input.exchange) };
+    const outcome = saved.get(index);
+    if (outcome && typeof outcome === "object") return { code: input.code, ok: true as const, rule: outcome };
+    return { code: input.code, ok: false as const, error: outcome ?? "PRICE_RULE_CREATE_FAILED" };
+  });
 }

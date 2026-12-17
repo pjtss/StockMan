@@ -1,3 +1,38 @@
+## [2026-12-17] 시세감지 복수 종목 등록 성능 개선
+
+### 목표
+- 복수 종목 등록에서 반복되는 종목 검증 및 DB transaction 비용을 줄이고, 화면의 신규 등록 기본값 US/NAS를 확인한다.
+
+### 반영
+- 확인 대상: 공개 rules GET과 등록 route/service/rule 저장소, DB migration의 unique constraint, workbench 기본 draft 및 회귀 테스트.
+- 공개 운영 rules GET은 `ok=true`, 0 rules였다. 기존 사용자 실패 원인은 입력 종목/HTTP 응답이 없어 확정할 수 없다.
+- 기존 batch는 최대 20개를 순차 처리하며 각 종목별 eligibility query + client/transaction/advisory lock/count/INSERT를 수행했다.
+- 시장별 JSONB batch eligibility 조회와 단일 저장 transaction/advisory lock/count/기존 중복 조회/bulk INSERT를 구현했다. partial result 순서 및 오류별 결과, 공식 COMMON_STOCK 확인, 국내 시가총액 300억 하한, US 거래소 추천, 최대 500개 정책을 보존한다.
+- `components/price-detection-workbench.tsx`의 신규/초기화 기본 draft가 이미 `US/NAS`이고 화면 테스트에도 해당 기대값이 있어 화면 코드는 수정하지 않았다.
+
+### 근거
+- 코드에서 확인한 성능 원인은 batch가 종목별로 같은 저장 transaction을 반복하는 구조다. 사용자 개별 등록 실패와 직접 관련 있다고 단정하지 않는다.
+- 최대 같은 시장 20종목이면 eligibility query 및 transaction/잠금/INSERT 호출이 각각 20회에서 1회로 감소한다. 서로 다른 시장이면 eligibility query 최대 2회. 실제 운영 지연 효과는 배포 뒤 측정한다.
+- 오류 원인/영향: 확인된 성능 문제는 batch가 종목별로 같은 저장 transaction을 반복하는 구조다. 사용자 개별 등록 실패와 직접 관련 있다고 단정하지 않는다.
+- 재발 자동 감지: 등록 테스트는 batch 부분 성공·비보통주 미일치·안전 오류 로그를 검사하고, 화면 테스트는 US/NAS 기본값·저장 뒤 초기화를 검사한다.
+
+### 검증
+- 보안 검토: same-origin/rate limit/batch 20 제한과 파라미터 바인딩, 서버 고정 SQL, COMMON_STOCK fail-closed, 마스킹된 SQLSTATE 로그를 유지한다. webhook·KIS 자격증명·ticker·예외 원문을 새로 노출하지 않는다.
+- Focused tests: `npx vitest run lib/price-detection-registration.test.ts components/price-detection-workbench.test.tsx` 8개 통과. `git diff --check` 통과.
+- 전체 `npm run deploy:verify` 통과: dependency audit 취약점 0건, 372개 test files에서 2,158 passed/27 skipped, Node test 1개 passed, TypeScript, production build, standalone HTTP 및 Chrome desktop/mobile smoke, docs/API/auth/KIS/cron audits.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-144
+- 성과 판정: PARTIAL
+- 근거: 같은 시장 20종목에서 eligibility query와 저장 transaction/lock/INSERT 반복을 각 20회에서 1회로 줄이는 경로와 전체 배포 게이트를 확인했다. 실제 운영 latency 확인 전이다.
+
+### 다음 개선
+- 남은 위험: 실제 운영 종목 등록 오류 원인과 latency 효과 미확정; 정식 OCI 배포 및 운영 확인 필요.
+- 정식 OCI 배포 후 적용 SHA/health/page를 확인하고 실제 batch 등록 지연을 관측한다.
+
+### 커밋·푸시·배포
+- 상태: 미실행. 전체 검증은 통과했으며 Korean commit/push 및 OCI 배포 진행 예정.
+
 ## [2026-12-17] 미국 OBV 스냅샷 날짜 조회 경로 인덱스 최적화
 
 ### 목표

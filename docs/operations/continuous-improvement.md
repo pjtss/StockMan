@@ -1,5 +1,19 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-17-144 — 시세감지 복수 종목 등록 DB 왕복 축소
+
+- 발견일: 2026-12-17
+- 영역: `/api/public/price-detection/rules/write`, `lib/price-detection-registration.ts`, `lib/price-detection-rules.ts`
+- 문제/영향: 복수 등록은 종목별로 공식 보통주 적격성 조회, 연결 획득, transaction, advisory lock, 전체 count, INSERT를 순차 수행했다. 20개 요청에서 동일한 잠금 구간을 최대 20회 반복해 지연과 연결 점유가 커질 수 있었다. 사용자 등록 오류의 특정 ticker 원인은 운영 응답 자료가 없어 미확정이다.
+- 변경: 시장별 JSONB recordset 조회로 적격성 검증을 묶고, 규칙 저장은 잠금·개수/중복 조회·bulk INSERT를 한 transaction으로 처리한다. 기존 부분 성공, 입력 순서, 비보통주 제외, KR 시가총액 하한, US 거래소 제안, DB 최대 500개, SQLSTATE 안전 로그를 유지한다.
+- 성능 범위: 20개 같은 시장 등록 시 적격성 조회 20→1, 저장 transaction/잠금/INSERT 20→1로 줄인다. 서로 다른 두 시장은 적격성 조회 최대 2회다. 이 수치는 코드 경로 횟수이며 운영 latency 개선은 배포 뒤 측정해야 한다.
+- 보안/재발 감지: 공개 write의 same-origin·rate limit·최대 batch 20은 유지한다. SQL 테이블/컬럼/조건은 코드 고정이며 요청 값은 parameter 처리, 웹훅/자격증명/예외 원문은 기록하지 않는다. registration 및 workbench 회귀 테스트와 전체 deploy verification으로 감지한다.
+- 화면 기본값: 신규 등록/초기화는 기존 `blankDraft`와 화면 테스트에서 US/NAS로 확인했다. 이 요청 범위에서는 화면 기본값을 변경할 필요가 없다.
+- 남은 위험: 운영 종목 오류 원인과 실제 배포 후 batch latency는 아직 관측되지 않았다. DB 운영 연결 확인과 OCI 배포 및 운영 SHA/health 확인이 필요하다.
+- 상태: PARTIAL; 전체 검증 통과, OCI 배포/운영 관측 전.
+- 검증 결과: `npm run deploy:verify` 통과. 2,158 tests passed/27 skipped(372 files/7 skipped), Node test 1 passed, typecheck, build, standalone/Chrome smoke, dependency audit 0 vulnerabilities, API/auth/KIS/cron 및 docs audit 통과.
+- 다음: 정식 OCI 배포, `/health-check` SHA, `/api/health`, `/price-detection` 확인 후 실제 batch 등록 지연을 관측한다.
+
 ## CI-2026-12-17-143 — 미국 OBV 스냅샷 날짜 조회 인덱스 사용
 
 - 발견일: 2026-12-17
