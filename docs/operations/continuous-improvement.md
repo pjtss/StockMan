@@ -1,5 +1,19 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-17-143 — 미국 OBV 스냅샷 날짜 조회 인덱스 사용
+
+- 발견일: 2026-12-17
+- 영역: `lib/us-obv-divergence-scan.ts`, `us_instrument_universe_candles`, OCI release preflight
+- 문제/영향: OCI activation run `49943649229`와 `49946856659`가 같은 `stockman-us-obv-snapshot` active transaction 및 parallel worker 때문에 read-only Flyway preflight에서 중단됐다. transaction age는 각각 189초, 396초였다. 기존 후보 조회는 각 종목의 모든 candle_date를 CASE/to_date/date cast로 변환·정렬해 `(market,code,timeframe,candle_date)` 인덱스로 날짜 범위와 정렬을 제한하지 못했다. 해당 scan이 장기 holder의 직접 원인인지는 기존 자료만으로 단정할 수 없다.
+- 근본 원인 및 변경: 날짜 표현식이 기존 인덱스 key와 달라 bounded per-symbol 조회가 원시 날짜 인덱스를 사용할 수 없었다. compact `YYYYMMDD`와 ISO `YYYY-MM-DD`를 동일한 정렬키로 처리하고 V210 partial expression index `(market,code,timeframe,replace(candle_date,'-','') DESC,fetched_at DESC)`를 추가했다. 날짜 cutoff도 동일 key로 비교한다. 동시 인덱스 실패는 기존 OCI index preflight의 승인된 repair 목록에 등록했다.
+- 의미 보존: 기존 날짜 변환이 정상 지원하던 compact 및 ISO 날짜만 조회하도록 명시한다. candle 입력 정규화는 ISO만 통과시키므로 결과 날짜 의미는 같다. 그 밖의 비표준 날짜 문자열은 현재 데이터 계약 밖이며 보존 여부는 운영 DB 점검이 필요하다.
+- 보안: SQL은 서버 고정문이며 새로운 공개 route, 인증 예외, 외부 데이터, 자격증명 노출이 없다. 인덱스는 일봉 테이블에 concurrent 방식으로 빌드한다.
+- 재발 자동 감지: snapshot query-shape 회귀 테스트, PostgreSQL integration 결과 parity 및 EXPLAIN index 사용 확인, CI Deploy OCI DB job, activation preflight의 active snapshot gate를 유지한다.
+- 남은 위험: 운영 날짜 문자열 분포와 실제 실행계획/scan 소요 개선은 배포 후 관측 전이다. 반복 preflight holder의 원 요청은 아직 미확정이다. 성공적인 로컬/CI explain은 production latency를 보장하지 않는다.
+- 검증: 아래 DEVELOPMENT_LOG 날짜 항목에 실행 결과를 갱신한다.
+- 상태: 진행 중; 검증·배포 전.
+- 다음: 전체 `npm run deploy:verify`, 빌드·테스트·실행, 보안검수 후 OCI 정식 배포. 운영 SHA/health와 다음 자연 스냅샷 query duration·holder 발생을 확인한다.
+
 ## CI-2026-12-17-004 — 공개 일봉 API 단계별 응답시간 계측
 
 - 발견일: 2026-12-17

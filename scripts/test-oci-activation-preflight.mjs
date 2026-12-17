@@ -9,9 +9,16 @@ if ((activationSource.match(/FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false/g) ?? []
   || !activationSource.includes("V192__us_accumulation_daily_cover.sql")
   || !activationSource.includes("V207__sec_disclosure_filing_date_index.sql")
   || !activationSource.includes("V208__automation_run_overlap_index.sql")
+  || !activationSource.includes("V210__us_obv_candle_date_lookup_index.sql")
   || !readFileSync("scripts/oci-flyway-v168-preflight.mjs", "utf8").includes('"208"')
+  || !readFileSync("scripts/oci-flyway-v168-preflight.mjs", "utf8").includes('"210"')
   || !readFileSync("scripts/oci-flyway-v168-preflight.mjs", "utf8").includes('"207"')) {
   throw new Error("Concurrent index migrations require Flyway session locks and approved preflight targets");
+}
+const workflowSource = readFileSync(".github/workflows/deploy-oci.yml", "utf8");
+if (!workflowSource.includes("./db/migration/V210__us_obv_candle_date_lookup_index.sql'")
+  || !workflowSource.includes("./db/migration/V210__us_obv_candle_date_lookup_index.sql.conf'")) {
+  throw new Error("OCI archive must verify the V210 index migration and Flyway config are packaged");
 }
 
 const bashCandidates = process.platform === "win32"

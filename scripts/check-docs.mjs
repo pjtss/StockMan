@@ -5614,7 +5614,7 @@ if (rssRetentionMigrations.some((migration) => !migration)
   || migrationStageStarts <= maintenanceWindowStarts
   || !activationScriptSource.includes("V173__market_rss_72h_retention_indexes.sql")
   || !activationScriptSource.includes("V176__market_rss_query_order_indexes.sql")
-  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198", "207", "208"])')
+  || !preflightScriptSource.includes('new Set(["168", "170", "173", "176", "178", "179", "191", "192", "194", "197", "198", "207", "208", "210"])')
   || !activationScriptSource.includes("FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false")
   || !preflightScriptSource.includes("DROP INDEX ${concurrent}IF EXISTS")) {
   console.error("Operational index migration audit failed; V173/V176/V178/V179 must use the quiesced maintenance window, and OCI preflight must inspect/repair known partial indexes.");
@@ -5627,6 +5627,14 @@ if (!secDisclosureIndex.includes("CREATE INDEX CONCURRENTLY IF NOT EXISTS sec_su
   || !/^executeInTransaction=false\s*$/m.test(secDisclosureIndexConfig)
   || !activationScriptSource.includes("V207__sec_disclosure_filing_date_index.sql")) {
   throw new Error("V207 must package and preflight the concurrent SEC disclosure date index");
+}
+const usObvDateIndex = migrationSources.find(({ fileName }) => /^V210__/i.test(fileName))?.contents ?? "";
+const usObvDateIndexConfig = readFileSync(join(migrationDir, "V210__us_obv_candle_date_lookup_index.sql.conf"), "utf8");
+if (!usObvDateIndex.includes("CREATE INDEX CONCURRENTLY IF NOT EXISTS us_obv_candles_date_lookup_idx")
+  || !usObvDateIndex.includes("replace(candle_date, '-', '')")
+  || !/^executeInTransaction=false\s*$/m.test(usObvDateIndexConfig)
+  || !activationScriptSource.includes("V210__us_obv_candle_date_lookup_index.sql")) {
+  throw new Error("V210 must package and preflight the concurrent US OBV candle date index");
 }
 const missingForwardIndexes = findMissingForwardOperationalIndexes(schemaHealthSource, migrationSources, 157);
 if (missingForwardIndexes.length) {

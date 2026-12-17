@@ -13,7 +13,7 @@ describe("refreshUsObvDivergenceSnapshot", () => {
       if (query === "BEGIN" || query === "ROLLBACK" || query === "COMMIT") return { rows: [] };
       if (query.includes("set_config")) return { rows: [] };
       if (query.includes("pg_try_advisory_xact_lock")) return { rows: [{ locked: true }] };
-      if (query.includes("MAX(CASE")) return { rows: [{ latest_date: new Date("2026-10-29T00:00:00.000Z") }] };
+      if (query.includes("MAX(to_date(replace(c.candle_date")) return { rows: [{ latest_date: new Date("2026-10-29T00:00:00.000Z") }] };
       if (query.includes("FOR UPDATE")) return { rows: [] };
       if (query.includes("official_count")) return { rows: [{ official_count: "1500", valid_us_market_cap_count: "1500", eligible_count: "1500" }] };
       if (query.includes("COUNT(*)::text")) return { rows: [{ count: "1500" }] };
@@ -41,5 +41,16 @@ describe("refreshUsObvDivergenceSnapshot", () => {
     expect(clientQueryMock).toHaveBeenCalledWith("SELECT set_config('application_name', 'stockman-us-obv-snapshot', true)");
     expect(clientQueryMock).toHaveBeenCalledWith("SELECT set_config('statement_timeout', '900000ms', true)");
     expect(clientQueryMock).toHaveBeenCalledWith("SELECT set_config('idle_in_transaction_session_timeout', '60000ms', true)");
+  });
+
+  it("uses the indexed sortable date key for supported compact and ISO candle dates", async () => {
+    await expect(refreshUsObvDivergenceSnapshot()).rejects.toThrow("LOW_DATA_COVERAGE");
+    const queries = clientQueryMock.mock.calls.map(([query]) => String(query));
+    const latestDateQuery = queries.find((query) => query.includes("MAX(to_date(replace(c.candle_date"))!;
+    const candleQuery = queries.find((query) => query.includes("SELECT c.candle_date, c.open"))!;
+    expect(latestDateQuery).toContain("replace(c.candle_date, '-', '') <= to_char($1::date, 'YYYYMMDD')");
+    expect(latestDateQuery).toContain("c.candle_date ~ '^(\\d{8}|\\d{4}-\\d{2}-\\d{2})$'");
+    expect(candleQuery).toContain("ORDER BY replace(c.candle_date, '-', '') DESC, c.fetched_at DESC");
+    expect(candleQuery).toContain("replace(c.candle_date, '-', '') <= to_char($1::date, 'YYYYMMDD')");
   });
 });

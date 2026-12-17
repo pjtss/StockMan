@@ -8,6 +8,11 @@
 
 ## 후속 문서 배포에서 반복된 OCI snapshot 차단 (2026-12-16)
 
+- 2026-12-17 추가 관측: 문서 후속 배포 run `49943649229`와 `49946856659`가 `stockman-us-obv-snapshot` active client/parallel worker를 보고했고 transaction age는 각각 189초·396초였다. 같은 preflight 차단이 재현됐다.
+- 성능 개선: `lib/us-obv-divergence-scan.ts`의 per-symbol candle 날짜 CASE 변환 및 정렬을 compact/ISO 공통 `replace(candle_date,'-','')` key로 변경하고 V210 concurrent partial expression index를 추가했다. 운영 쿼리 자체가 유일한 holder 원인이라는 증거는 없으므로 원인 판정은 계속 제한한다.
+- 자동 회귀 감지: CI PostgreSQL 17 integration test가 이전 날짜 정규화 조회와 결과 parity 및 EXPLAIN index 사용을 검사한다. Deploy OCI activation은 holder가 30초 넘게 유지될 때 기존처럼 release를 안전하게 거부한다.
+- 검증·배포 상태: 구현 후 전체 게이트 및 운영 관측 결과는 `DEVELOPMENT_LOG.md`의 2026-12-17 V210 항목에 기록한다.
+
 - 증상과 영향: 코드 배포 run `49809357777`은 성공해 `/health-check` SHA `28ae468cbacada3f2170ed497a27cc706f9cf581` 및 `/api/health` 200/status=ok를 확인했다. 배포 결과 로그만 갱신한 후속 문서 배포 run `49811170766`은 Activate 단계에서 `read-only-flyway-preflight`가 old database snapshots를 감지해 중단했다. 실제 scan 지연 성능은 동일한 릴리스에서 이미 적용됐으며, 후속 로그 커밋의 활성화만 미완료다.
 - 추가 근거: 해당 run의 sanitized preflight는 holder 3개를 출력했다. 가장 오래된 client backend는 active/DataFileRead로 약 1,375초, 다른 active client transaction은 약 47초였다. SQL/연결문자열은 기록하지 않았다. 후속 재조회 `/api/health`는 200/status=ok/399ms, `/health-check`는 200이지만 SHA는 계속 코드 배포 SHA를 가리켰다.
 - 판정과 한계: 같은 현상이 2회 관측됐지만 holder PID/application metadata와 transaction age만으로 원 요청·프로세스를 특정할 수 없다. active DataFileRead가 정확히 어느 API, worker 또는 요청을 뜻하는지 단정하지 않는다. PostgreSQL `pg_stat_activity`의 `backend_xmin`, `xact_start`, `state`, `wait_event`를 함께 추적해야 한다.

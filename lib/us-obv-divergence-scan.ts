@@ -22,9 +22,10 @@ const EVALUATED_NO_SIGNAL = new Set([
   "POSSIBLE_SPLIT_OR_UNADJUSTED_CORPORATE_ACTION",
 ]);
 export const UNIVERSE_FILTER = `${commonStockEligibilitySql("US", "u")} AND u.market IN ('NAS', 'NYS', 'AMS')`;
-const CANONICAL_CANDLE_DATE = `CASE WHEN c.candle_date ~ '^\\d{8}$'
-  THEN to_date(c.candle_date, 'YYYYMMDD')
-  ELSE c.candle_date::date END`;
+// Compact KIS dates and ISO dates have the same sortable YYYYMMDD key. Keep
+// this expression identical to V210 so per-symbol range/order lookup uses it.
+const CANONICAL_CANDLE_DATE_KEY = `replace(c.candle_date, '-', '')`;
+const CANONICAL_CANDLE_DATE = `to_date(${CANONICAL_CANDLE_DATE_KEY}, 'YYYYMMDD')`;
 
 type CandleRow = {
   market: string; code: string; name: string; candle_date: string | Date | null;
@@ -73,7 +74,9 @@ export async function findLatestCompletedUsDailyDate(client: PoolClient, dateLim
     `SELECT MAX(${CANONICAL_CANDLE_DATE}) AS latest_date
        FROM us_common_stock_universe u
        JOIN us_instrument_universe_candles c ON c.market = u.market AND c.code = u.code
-      WHERE ${UNIVERSE_FILTER} AND c.timeframe = 'D' AND ${CANONICAL_CANDLE_DATE} <= $1::date`,
+      WHERE ${UNIVERSE_FILTER} AND c.timeframe = 'D'
+        AND ${CANONICAL_CANDLE_DATE_KEY} <= to_char($1::date, 'YYYYMMDD')
+        AND c.candle_date ~ '^(\\d{8}|\\d{4}-\\d{2}-\\d{2})$'`,
     [dateLimit],
   );
   return isoDate(result.rows[0]?.latest_date ?? null);
@@ -131,11 +134,9 @@ export async function scanUsObvDivergenceWithClient(
          SELECT c.candle_date, c.open, c.high, c.low, c.close, c.volume, c.fetched_at
            FROM us_instrument_universe_candles c
           WHERE c.market = u.market AND c.code = u.code AND c.timeframe = 'D'
-            AND (CASE WHEN c.candle_date ~ '^\\d{8}$'
-                  THEN to_date(c.candle_date, 'YYYYMMDD') ELSE c.candle_date::date END) <= $1::date
-          ORDER BY CASE WHEN c.candle_date ~ '^\\d{8}$'
-                  THEN to_date(c.candle_date, 'YYYYMMDD') ELSE c.candle_date::date END DESC,
-                   c.fetched_at DESC
+            AND replace(c.candle_date, '-', '') <= to_char($1::date, 'YYYYMMDD')
+            AND c.candle_date ~ '^(\\d{8}|\\d{4}-\\d{2}-\\d{2})$'
+          ORDER BY replace(c.candle_date, '-', '') DESC, c.fetched_at DESC
           LIMIT 160
        ) selected ON true
       WHERE ${UNIVERSE_FILTER}

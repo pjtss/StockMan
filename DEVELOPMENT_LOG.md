@@ -1,3 +1,45 @@
+## [2026-12-17] 미국 OBV 스냅샷 날짜 조회 경로 인덱스 최적화
+
+### 목표
+- 반복된 OCI Flyway 사전검사 차단과 미국 OBV snapshot의 장기 DB transaction 위험을 줄이고, compact/ISO 날짜 의미를 유지한다.
+
+### 문제·원인·영향
+- 문서 후속 배포 run `49943649229`와 `49946856659` 모두 `stockman-us-obv-snapshot` client/parallel worker가 활성 상태여서 read-only Flyway preflight에서 중단됐다. transaction age는 각각 189초와 396초였다. 기존 scan은 종목별 candle 이력을 날짜 CASE/to_date/date cast로 변환하고 정렬해 기존 원시 `candle_date` 인덱스가 cutoff/order를 충분히 제한하지 못할 수 있었다.
+- 두 차례 동일 holder가 확인됐지만 이 scan이 장기 transaction의 직접 원인이라는 운영 query text 증거는 없다. 성능 개선은 후보 원인에 대한 개선이며 운영 실행시간 감소는 아직 확인되지 않았다.
+
+### 반영
+- compact `YYYYMMDD` 및 ISO `YYYY-MM-DD`를 `replace(candle_date,'-','')` sortable key로 비교·정렬하고, 같은 predicate/key를 사용하는 V210 partial concurrent expression index를 추가했다. `findLatestCompletedUsDailyDate`도 이 정규화 key를 쓴다.
+- OCI Activate의 read-only preflight, failed concurrent-index 복구 허용목록, archive 내 V210 SQL/config 포함 assertion을 연결했다.
+- query shape regression 및 PostgreSQL 17 integration gate를 추가한다. 날짜 형식 parity와 EXPLAIN에서 인덱스 사용을 검사한다.
+- 기존 가격 감지 화면은 신규 등록/초기화 시 미국/NAS가 이미 기본값이어서 UI 변경은 하지 않았다.
+
+### 보안·회귀 방지
+- 공개 API, auth, Discord webhook, credentials, DB 조회 권한 경계는 바뀌지 않았다. SQL 및 index identifier는 고정이며 ticker·오류 원문을 기록하지 않는다.
+- `npm run deploy:verify`가 archive, migration, API/auth 감사를 매 변경에서 재검사한다. CI PostgreSQL test가 parity 및 index plan을 검증하며 activation preflight는 장기 snapshot이 남으면 release를 거부한다.
+
+### 검증
+- `npm run deploy:verify`: 통과. 전체 테스트 2,158 passed/27 skipped, build/runtime smoke/typecheck/audits 통과. 신규 PostgreSQL integration은 로컬 DB 부재로 skip.
+- 근거: 사전 운영 API 확인은 HTTP 200; 새 변경의 운영 적용은 아직 확인하지 않았다.
+
+### 검증 및 환경
+- 문서/API 구조 검사, dependency audit(취약점 0), 배포 activation recovery test, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 전체 Vitest 372 files(2,158 passed/27 skipped), Node test 1, typecheck, API/auth/KIS/cron audit 모두 `npm run deploy:verify` 통과.
+- 로컬 PostgreSQL endpoint가 없어 신규 PostgreSQL integration은 로컬에서 skip됐다. Deploy OCI workflow에서 PostgreSQL 17 service를 사용해 실행되도록 연결했다. 운영 데이터 날짜 분포와 실제 query plan은 아직 미확인.
+- 변경 범위 보안 검토: 새 공개 경로나 쓰기 요청 없음. webhook/자격증명 미사용. `git diff --check` 통과. 운영 health `/api/health`, `/health-check`, `/price-detection`은 변경 전 HTTP 200.
+
+### 다음 개선
+- 운영 DB read-only 날짜 분포와 V210 execution plan을 확인하고 다음 자연 OBV snapshot 처리시간/holder 지속 여부를 비교한다.
+
+### 남은 위험·다음 개선
+- 날짜 변환이 허용하던 compact/ISO 이외의 비표준 문자열이 운영 DB에 있는지 확인하지 못했다. 운영 DB 접근 가능 시 read-only 분포 집계와 V210 plan을 대조한다.
+- 배포 뒤 Flyway V210 및 적용 SHA/health를 확인하고, 다음 자연 snapshot에서 duration·preflight holder 발생 여부를 확인한다. 성능 개선은 해당 운영 관측 전까지 PARTIAL이다.
+- 실제 종목 등록 실패 원인은 사용자 종목/화면 응답이 없어 미확정이며 기존 safe server logging 배포에서 관측을 시작한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-17-143
+- 성과 판정: PARTIAL (성능 개선 구현 및 로컬 전체 게이트 통과; PostgreSQL CI·운영 query plan/latency 확인 전)
+
+### 커밋·푸시·배포
+- 상태: 미실행. 검증 통과 후 `codex/price-detection-deploy-confirmation-20261216`에서 commit/push하고 Deploy OCI run 및 운영 SHA/health를 확인한다. 기존 production SHA는 `4cb7f23df0110ada30668de6a98ff6377cf9f30b`.
 ## [2026-12-17] 공개 일봉 API 서버 처리시간 계측 추가
 
 ### 목표
@@ -75,7 +117,7 @@
 - `buildDailyCandleBulkItems`는 요청 코드마다 그룹을 재방문하면서 공유 candle 배열에 `reverse()`를 적용했다. 같은 종목 코드가 2회 포함되면 반환된 4개 market 결과의 candle 순서가 날짜 오름차순/내림차순으로 번갈아 바뀌고 grouped 입력도 요청 후 변형됐다.
 - 종목 코드 중복은 허용되는 기존 입력이며 동일 그룹의 결과 순서는 요청 반복 횟수에 따라 달라질 수 있었다. 실제 운영 요청에서 이 변동이 발생했는지는 확인되지 않았다.
 
-### 변경과 정량 결과
+### 반영과 정량 결과
 - `lib/daily-candle-bulk-items.ts`에서 market/code 그룹마다 candle 배열을 한 번 복사해 reverse하고 metadata를 계산한 후, 기존 요청 코드 순서에 따라 정규화 항목을 반환한다. 원본 데이터는 변경되지 않는다.
 - 중복 횟수 `r`, 그룹 봉 수 `c`에서 metadata 방문은 최악 `r×c`에서 `c`로 감소한다. 단일 요청의 결과 DTO, requested code order, market order는 유지된다.
 - `lib/daily-candle-bulk-items.test.ts`는 A를 2회 요청해 NAS/NYS 4개 결과의 날짜 순서가 모두 오름차순인지, grouped 원본 배열이 불변인지 확인한다.
@@ -114,7 +156,7 @@
 - 기존 `buildDailyCandleBulkItems`는 결과 그룹의 모든 candle에 `Array.reduce` callback을 호출해 `dataUpdatedAt` 최댓값을 계산했다. 300개 그룹 × 120봉이면 응답마다 36,000개 candle timestamp 비교가 필요하다.
 - 기능 오류나 잘못된 metadata는 관측되지 않았다. 영향은 대량 bulk 응답 구성의 CPU 작업량에 한정되며 운영 종단 지연 기여도는 아직 미측정이다.
 
-### 변경
+### 반영
 - `lib/daily-candle-bulk-items.ts`에서 `reduce`를 단일 indexed loop로 교체하고, `Array.at(-1)` 대신 동등한 마지막 원소 접근을 사용했다. 정렬, 종목/거래소 순서, reverse 동작과 API DTO는 유지한다.
 - `lib/daily-candle-bulk-items.test.ts`의 fetchedAt 값을 날짜 순서와 다르게 두어 timestamp 최댓값이 올바르게 유지되는지 검사한다.
 - `scripts/benchmark-daily-candle-bulk-items.ts`에 기존 indexed reduce와 새 loop의 parity 및 교대 timing 비교를 추가했다.
@@ -5770,7 +5812,7 @@
 - b09 review, accession ledger, definitions, 운영 보고서 및 canonical events를 업데이트했다. official event source와 accession을 분리하고 filing exclusion state를 두 원장에 연결했다.
 - SEC scan failed array/integer 포맷, 전체 성공 coverage, future-date candidate decisions, review-ledger parity, eventKey uniqueness 및 legacy coverage compatibility를 generator/validator/docs contract에 반영했다. API docs와 133-document manual catalog도 갱신했다.
 
-### 변경 파일 및 확인 대상
+### 반영 파일 및 확인 대상
 - scripts/generate-us-smallcap-event-batch.mjs, scripts/validate-us-smallcap-event-data.mjs, package.json
 - data/market-impact-events.json 및 b09 review/ledger/definitions JSON
 - docs/operations/us-smallcap-event-review-20261104-b09.md, us-smallcap-event-data-contract.md, docs/ERROR_HANDLING.md, DEVELOPMENT_LOG.md, public/document-catalog.json
@@ -5809,7 +5851,7 @@
 - 재발 방지를 위해 generator가 이전 동일 배치 event ID와 현재 비-SEC 정의와 같은 identity의 obsolete canonical 이벤트를 제거하고 새 이벤트를 upsert하도록 바꿨다. 모든 canonical US 이벤트에 importer와 동일한 identity 중복검사를 추가해 CI가 배포 전 감지하게 했다.
 - 후속 public API 확인에서 일정의 현지/KST 시간이 API가 허용하는 `eventDetails` 필드에 실리지 않는 것을 찾아 `localDate/localTime/localTimezone/kstDate/kstTime` 구조를 추가했다. 미확인 시간은 `null`로 보존하고, validator가 canonical eventDate와 상세 날짜 일치 및 미확인 시간 null을 검사한다. 이벤트 데이터 계약에도 공개 필드를 기록했다.
 
-### 변경 파일 및 확인 대상
+### 반영 파일 및 확인 대상
 - `scripts/generate-us-smallcap-event-batch.mjs`, `scripts/validate-us-smallcap-event-data.mjs`, `package.json`
 - `data/market-impact-events.json`, `data/us-smallcap-event-review-20261104-b08.json`, `data/us-smallcap-filing-review-ledger-20261104-b08.json`, `data/us-smallcap-event-defs-20261104-b08.json`
 - `docs/operations/us-smallcap-event-review-20261104-b08.md`, `docs/operations/us-smallcap-event-data-contract.md`, `public/document-catalog.json`
@@ -5852,7 +5894,7 @@
 - 배치 validator를 docs:check 체인에 연결하고, 전체 universe fundamentals 응답 수와 후보 선택 분모를 review에 기록·검증하도록 개선했다. 동일 accession에서 여러 이벤트가 생길 수 있으므로 이벤트 수와 공시 수를 잘못 같은 것으로 보는 체크를 고유 accession set 비교로 수정했다. 기존 issuer 중복도 fail-closed 검사한다.
 - event batch generator는 같은 eventId 재생성 때 canonical event를 교체(upsert)하도록 수정해 재실행 후 이벤트 위험·요약이 예전 내용으로 남지 않게 했다. 이벤트별 위험을 definition 입력으로 기록한다.
 
-### 변경 파일
+### 반영 파일
 - scripts/generate-us-smallcap-event-batch.mjs
 - scripts/validate-us-smallcap-event-data.mjs
 - package.json
@@ -5898,7 +5940,7 @@
 - 자동 갱신 주기 문서에는 OCI cron 24시간 간격이 명시돼 있다. 공개 관리자 실행 이력 API는 401이라 현재 서버 실행 결과를 읽지 못했고, localhost automation_runs의 최신 실제 실행은 2026-08-25로 확인돼 현재 운영 근거로 사용하지 않았다. cron 실패 원인은 미확인이다.
 - 표본 CMCT 운영 metadata는 시총 $9,402,493, 관측시각 2026-11-02T07:49:57Z, marketDataFreshness=STALE, age 161,983초로 반환됐다. 현재 시총 적격성을 입증하는 100개가 없어 batch7 issuer 확정과 SEC 원문 수집을 시작하지 않았다. 운영 API/DB write는 없었다.
 
-### 변경 파일
+### 반영 파일
 - DEVELOPMENT_LOG.md
 
 ### 검증
@@ -5935,7 +5977,7 @@
 - 검증 자동화에서 b03 legacy 원장에는 batchId가 없는데 `--batch`를 전달해 false failure가 발생했다. 저장 스키마 확인 후 b03은 legacy 호환 검증으로 두고 b04~b06은 batchId/100 issuer 강한 검증을 사용하도록 `docs:check`를 정비했다. 기존 API surface·catalog 검사도 보존했다.
 - 배치 보고서, issuer review JSON, accession ledger, 재현용 event definitions, canonical events를 ticker·CIK·accession·eventId로 연결했다. 문서 관리 계약에는 stale 시총 보고 원칙, CIK fail-closed 기준, 배치 validator/catalog 등록 절차를 추가했다.
 
-### 변경 파일
+### 반영 파일
 - data/market-impact-events.json, data/us-smallcap-event-review-20261104-b06.json, data/us-smallcap-filing-review-ledger-20261104-b06.json, data/us-smallcap-event-defs-20261104-b06.json
 - docs/operations/us-smallcap-event-review-20261104-b06.md, docs/operations/us-smallcap-event-data-contract.md, public/document-catalog.json
 - scripts/generate-us-smallcap-event-batch.mjs, package.json, DEVELOPMENT_LOG.md
@@ -5974,7 +6016,7 @@
 - 타깃 SEC 원문 604건 중 초기 440건 HTTP 429를 paced retry로 604/604 HTTP 200 복구했다. 주총·Nasdaq 기한·공모·인수 등 직접 원문 구간 확인 43건은 TARGETED_SECTION_REVIEW, 나머지 4,577건은 INVENTORY_ONLY로 기록했다. 미국 동부 시간과 KST를 구분해 DLPN 11월 4일 10:00 ET 주총을 예정 일정으로 유지했다.
 - review JSON, accession ledger, 재현 입력 event definitions, canonical event 43건과 운영 보고서를 추가했다. 재사용 배치 생성기와 validator를 연결하고, 6개 비보통주 플래그 및 reviewed filing batch/SEC URL CIK 확인을 강화했다. SEC 429 재수집 절차를 자료 관리 계약에 기록했다.
 
-### 변경 파일
+### 반영 파일
 - data/market-impact-events.json, data/us-smallcap-event-review-20261104-b05.json, data/us-smallcap-filing-review-ledger-20261104-b05.json, data/us-smallcap-event-defs-20261104-b05.json
 - docs/operations/us-smallcap-event-review-20261104-b05.md, docs/operations/us-smallcap-event-data-contract.md, public/document-catalog.json
 - scripts/generate-us-smallcap-event-batch.mjs, scripts/validate-us-smallcap-event-data.mjs, package.json, DEVELOPMENT_LOG.md
@@ -6680,7 +6722,7 @@
 - SEC EDGAR, StockTitan, GlobeNewswire에서 필터링 없이 수집한 기사는 Discord 전송 전에 제목만 한국어 번역 상태인지 강제한다. summary/body/content는 provider 입력에 포함하지 않는다.
 - 번역 실패·quota skip은 미번역 원문 발송으로 우회하지 않고 대기시킨다. 월간 provider 한도는 사용자 승인 없이 변경하지 않는다.
 
-### 변경 및 검증
+### 반영 및 검증
 - `lib/market-rss-notification-translation-gate.ts`: `TRANSLATED` 행은 한국어 대상 언어, 비-fallback, non-empty translated title을 요구한다. 동일 언어 원제목 보존으로 SKIPPED된 행은 `already_in_target_language` 근거와 함께 동등성을 확인한다. 알림 PENDING 외 상태를 임의로 끌어오지 않는다.
 - `lib/market-rss-notification-translation-gate.test.ts`: 데이터베이스 eligibility 조건에 대한 회귀 검증을 보강했다. provider 입력은 `item.title`만 사용하며 본문/요약 번역 회귀 검증을 유지한다.
 - 최종 `npm.cmd run deploy:verify` 통과: dependency audit 0 취약점, production build 및 HTTP/browser/API smoke, 전체 302개 테스트 파일(301 pass·1 skipped; 1,518 tests pass·3 skipped), typecheck, docs/migrations, scope, KIS, auth, OCI cron 검증 통과.
@@ -9682,7 +9724,7 @@ Azure 포털의 Text Translation endpoint를 그대로 환경변수에 설정해
 ### 목적
 - 1분봉 종가×거래량 근사값 대신 KIS 누적 거래대금의 직전 관측값 차분을 우선 사용한다.
 
-### 변경
+### 반영
 - `lib/intraday-turnover.ts`: 누적 거래대금 차분 및 검증 불가 시 fallback 계산을 모듈화했다.
 - `lib/kis-us-minute-turnover.ts`, `lib/kr-minute-candle-cache.ts`: KIS 누적 거래대금 필드를 보존한다.
 - `lib/intraday-detection-worker.ts`: `KIS_CUMULATIVE_DELTA`를 우선 사용하고, 누락·리셋 시 `PRICE_VOLUME_FALLBACK`을 사용한다.
@@ -9755,7 +9797,7 @@ ext build` 시작 메시지 이후 2분 이상 출력·종료가 없어 중단�
 ### 목적
 - 운영 RSS 조회·로컬 호재분석 결과를 사용자가 열어볼 수 있는 HTML 파일로 정리한다.
 
-### 변경 파일 및 산출물
+### 반영 파일 및 산출물
 - `operating-rss-bullish-analysis-2026-09-22.html` 생성.
 - `C:\Users\dldbs\Downloads\operating-rss-bullish-analysis-2026-09-22.html`로 복사 완료.
 
@@ -10939,7 +10981,7 @@ pm.cmd run deploy:verify`를 실행한다.
 - 해외 공통주식 종목별 일봉 이력을 최대 1,200개까지 확보할 수 있도록 일회용 백필 스크립트를 추가했다.
 - 기존 캐시 저장 함수와 KIS 조회 모듈을 재사용했으며, 정규 갱신 작업이나 스캐너의 기본 이력 길이는 변경하지 않았다.
 
-### 변경 파일 및 동작
+### 반영 파일 및 동작
 
 - `scripts/us-daily-1200-backfill.ts`: 응답의 가장 오래된 거래일을 다음 `BYMD`로 넘겨 페이지를 반복 조회하고, 중복 제거 후 최대 1,200개를 저장한다. 기본 동시성은 4이며 요청 횟수는 종목당 20회로 제한한다.
 - `scripts/run-us-daily-1200-backfill.mjs`: `.env.local` 값을 우선 주입한 뒤 일회용 스크립트를 실행하는 래퍼다. 자격증명 원문은 출력하지 않는다.
@@ -13720,7 +13762,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 ### 목적·범위
 - 운영 DB에 직접 접속하지 않고, 운영 서버 관리자 API가 KIS Open API 주식기본조회(CTPF1002R)로 활성 국내 COMMON_STOCK 종목의 표준산업분류 코드와 명칭을 조회·저장하도록 한다.
 
-### 변경
+### 반영
 - `V160__kr_common_stock_standard_industry.sql`에 보통주 및 특수상품 유니버스 표준산업분류 코드/명칭 컬럼을 추가했다.
 - `/api/admin/domestic-industry-sync`를 추가했다. 관리자 전용 POST는 페이지별 KIS 응답 검증 후 트랜잭션 저장하고, GET은 관리자 세션 또는 읽기 전용 API 키로 집계 상태만 반환한다.
 - 운영 유니버스 관리 화면에 10종목 단위 진행·재시도 가능한 갱신 버튼을 추가했다. 산업분류 확인이 불가능한 종목은 임의 추정하지 않고 중단한다.
@@ -13935,7 +13977,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 ### 목표 및 범위
 - 운영 `market-rss` 실행에서 Azure 번역은 성공하지만 숫자 검증 단계에서 제목이 전량 fallback되는 현상을 판별하기 위해, 이미 관리자 세션 또는 cron secret 인증을 요구하는 `/api/admin/debug-suite?checks=rss` 응답에 최근 실패 번역 후보를 제한적으로 포함한다.
 
-### 변경
+### 반영
 - `app/api/admin/debug-suite/route.ts`: 세 RSS 허용 출처의 `translation_numeric_hallucination`, `translation_output_incomplete`, `target_language_not_detected` 실패 중 번역 후보가 저장된 최신 행 최대 20건을 조회한다. 원문/후보 제목을 각각 500자로 제한하고 제어문자를 정리한다. 공개 번역 상태 API는 수정하지 않는다.
 - `app/api/admin/debug-suite/route.test.ts`: 관리자 인증 차단, 범위·limit, 응답 제목 정리 테스트를 추가했다.
 
@@ -14034,7 +14076,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 사용자는 SEC EDGAR·StockTitan·GlobeNewswire의 기사 전체를 Discord로 발송하되 제목만 한국어 번역하기를 요청했다. 2026-10-25 운영 집계에서 pending 기사가 남아 있고, 실패 후보는 `METALS`, `FILES`, `REPORT` 같은 all-caps 일반 영어 단어를 보호 토큰으로 오인해 번역 입력에서 빠지는 점을 확인했다.
 - SEC Form 4 `Reporting` 표준 제목도 provider 재시도 대기 횟수·오래된 queue 위치에 따라 수분 이상 untranslated로 남을 수 있었다.
 
-### 변경
+### 반영
 - `lib/market-rss-translation-tokens.mjs`: RSS all-caps 제목에서 자주 쓰는 영어 동사·명사·시점 표현을 번역 입력에 남긴다. 단, `| ZIP Stock News` 같이 영어 단어와 같은 철자의 ticker 접미 및 괄호 속 symbol은 계속 보호한다.
 - `lib/market-rss-pipeline.ts`, `lib/market-rss-sec-filing-localization.ts`: SEC EDGAR의 엄격한 표준 form/CIK/role 제목을 provider와 독립적으로 선별해 매 실행 최대 1,000건 한국어 제목화한다. `translatedSummary`와 `translatedContent`는 각 행의 원문 summary/content를 그대로 저장하고 알림 전송 게이트를 통과시킨다. 비표준 제목은 자동 추정하지 않는다.
 - `app/api/admin/debug-suite/route.ts`: source별 `deterministic_localized` 집계를 추가해 운영에서 직접 현지화 증가 여부를 확인한다.
@@ -14176,7 +14218,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - SEC EDGAR, StockTitan, GlobeNewswire RSS 기사에서 검증된 한국어 제목만 Discord로 발송한다.
 - 기존 SQL 게이트는 `translation_status=TRANSLATED` 또는 `SKIPPED/already_in_target_language`만 확인했다. 상태값 외 저장 불변식(`translation_fallback=false`, `translation_target_language=ko`, `translated_title` 존재)을 함께 강제하지 않아 데이터 불일치 시 원문/빈 제목이 발송 후보가 될 수 있었다.
 
-### 변경
+### 반영
 - `lib/market-rss-notification-translation-gate.ts`: 두 허용 상태 모두 fallback 아님, target language `ko`, translated title 비어 있지 않음(현재 DB guard는 NULL 차단)을 요구하도록 게이트를 강화했다. 이미 한국어로 처리된 제목은 저장 제목이 원문 title과 같은지도 요구한다.
 - `lib/market-rss-notification-translation-gate.test.ts`: SQL이 fallback/ko/non-null 및 이미 한국어 제목의 원문 일치 조건을 갖는지 assertion을 추가했다.
 - 본 변경은 provider에 원문 summary/content를 전달하지 않으며 RSS 분류/eligibility/backlog 필터를 추가하지 않는다.
@@ -14293,7 +14335,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 운영 무인증 GET 표본에서 GENK는 앞선 CIK fallback 수정으로 식별·facts 5개가 연결됐지만 AAPL, NVDA, TSLA, BABA는 `company`와 `financials`가 비어 있었다. 각각 `/api/sec/company-facts?cik=...`도 HTTP 404여서 저장 snapshot이 없는 상태였다.
 - SEC 공식 `company_tickers_exchange.json`은 10,423행이며 네 ticker의 CIK·회사명이 모두 있었다. 기존 일일 Company Facts cron은 설정 CIK 목록만 처리했고, 목록이 비면 전체 job을 건너뛰어 `sec_companies`에 전체 종목 CIK/회사명 매핑을 만들지 않았다.
 
-### 변경
+### 반영
 - 일일 SEC cron은 공식 ticker/exchange master를 받아 enabled COMMON_STOCK가 KIS 미국 종목 마스터에서 확인된 issuer의 SEC 회사명, CIK, 전체 ticker/exchange 배열을 `sec_companies`에 갱신한다. 적격성에는 SEC ticker 텍스트 추정을 쓰지 않고 기존 fail-closed KIS 분류 게이트를 사용한다.
 - SEC Company Facts 본문 수집은 계속 명시 설정한 CIK만 호출한다. 공개 GET은 계속 DB 읽기만 수행하며 외부 요청이나 쓰기를 하지 않는다. SEC ticker master 프로세스 캐시를 12시간으로 제한해 장기 실행 서버가 갱신을 영구 보류하지 않도록 했고, 10,423 SEC 행을 검사하는 보통주 eligibility grouping을 O(n²)에서 O(n)으로 줄였다.
 - 기능 모듈 설명, 설계 문서, 운영 runbook과 이 로그를 갱신했다. 추가 schema/migration은 없다.
@@ -14515,7 +14557,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 배포 뒤 운영 `/api/collection-status`에서 market-rss `eventLedgerStatus=FAILED`, source `UNVERIFIED`, 12시간 report/events 0건을 확인했다. 기존 상태 DTO는 `fetched/stored/failed/errorCode`를 숨겨 실제 수집 실패와 정상 0건을 구분하기 어려웠다.
 - event materializer의 개별 저장 실패를 PostgreSQL 원문 오류 없이 고정 코드로 집계하고, 공개 status/report에 실행 시각 및 제한된 실패 건수를 제공한다. 실패 메세지·접속정보는 공개하지 않는다.
 
-### 변경
+### 반영
 - `lib/stockman-events.ts`: DB error classifier, SEC/RSS row 실패코드 집계, collection status의 안전한 eventLedger summary 조회/검증.
 - SEC/RSS cron route: materializer query-level 예외도 동일한 안전 error code로 기록.
 - API 문서와 현황/운영 문서: 실제 OCI 배포 성공과 관측한 FAILED 상태를 반영.
@@ -14547,7 +14589,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 배포된 안전 진단에서 `SCHEMA_TABLE_MISSING_SEC_CODEX_ANALYSIS_QUEUE`와 `SCHEMA_TABLE_MISSING_MARKET_RSS_LLM_ANALYSES`를 순차 확인했다. 기존 V141/V142 정의의 두 source-analysis relation이 운영에서 누락되어 event materializer의 LEFT JOIN이 실패했다.
 - 임의 신규 schema가 아니라 코드가 이미 참조하는 기존 source table contract를 forward-only migration으로 복구한다. 기존 행은 삭제·덮어쓰기 하지 않는다.
 
-### 변경
+### 반영
 - `db/migration/V167__restore_missing_source_analysis_tables.sql`: V141 RSS analysis revisions/agent state/index와 V142 SEC Codex queue/index를 원 migration DDL과 같은 column/constraint/index 계약으로 `IF NOT EXISTS` 생성.
 - `db/README.md`, Stockman current-analysis/operations 및 `docs/ERROR_HANDLING.md`에 누락 원인, 복구, 운영 검증 기준 기록.
 
@@ -14643,7 +14685,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 2026-11-06 read-only 운영 점검에서 SEC feed/source는 신규 항목을 제공했으나 SEC event ledger는 비어 있었고, 최신 SKIPPED automation run이 앞선 실제 RSS 성공 상태를 가려 collection-status가 UNVERIFIED로 보이는 문제를 확인했다.
 - SEC RSS 후보 Submissions 수집은 module registry의 sec-edgar schedule, 설정 CIK의 확장 SEC 작업은 sec-realtime schedule을 각각 적용해 주말에도 candidate coverage를 수행하고 서로 다른 실행 범위를 유지한다.
 
-### 변경
+### 반영
 - app/api/cron/sec-edgar/route.ts 및 테스트: RSS issuer 후보 동기화를 sec-edgar automation run으로 분리, configured CIK 중복 동기화 제외, 후보 모듈 조회/동기화 실패를 coverage와 HTTP 503으로 반환. 기존 sec-realtime schedule에서는 설정 CIK/XBRL/문서 분석 흐름 유지.
 - lib/stockman-events.ts 및 테스트: collection status에 sec-edgar coverage를 분류하고 최신 non-SKIPPED run을 RSS/SEC 모듈별로 표시. 후보 lookup 성공 후 후보 0건은 SUCCESS로 구분.
 - 이벤트 API/운영 문서 갱신. 운영 DB 직접 변경, cron 수동 호출, backfill 없음.
@@ -14659,7 +14701,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 커밋 7163b07f를 OCI에 배포한 뒤 공개 health API는 정상(200/status=ok)이었으나, collection-status의 sec-edgar run이 장시간 RUNNING으로 남았고 /api/events?hours=24 전체 pagination 663건에서 SEC_EDGAR 이벤트가 0건이었다.
 - 코드 확인 결과 기존 syncSecCompany()는 RSS 후보의 단일 accession 처리에도 CIK 전체 SEC filing history JSON 파일을 추가 요청하고 모든 제출을 개별 upsert한다. OCI cron HTTP 제한은 180초라 RSS 보강에 과도한 범위이며 정상 종료/coverage를 검증하기 어려웠다.
 
-### 변경
+### 반영
 - lib/sec-edgar-repository.ts: 별도 기존 전체 syncSecCompany() 동작을 보존하면서 공식 recent Submissions 문서에서 RSS가 지정한 accession만 저장하는 syncSecRssCandidateSubmissions()를 추가했다. 원본 Submissions 응답은 기존 content-addressed snapshot에 보관하고, 일치한 accession row 및 분류를 batch upsert한다.
 - RSS candidate query는 최근 90일 SEC_EDGAR 원문에서 issuer별 미저장 accession을 그룹핑한다. SEC recent metadata와 일치하지 않은 accession 수는 collection coverage에서 숨기지 않는다.
 - app/api/cron/sec-edgar/route.ts와 단위 테스트, collection-status coverage sanitizer, API/운영 문서를 갱신했다. 기존 configured CIK의 전체 SEC 동기화/XBRL/원문 분석 및 기존 API는 변경하지 않았다.
@@ -15066,7 +15108,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 국내 일봉 호출이 OCI cron에 없었고, 미국 일봉은 장시간 선행 작업 뒤에 배치돼 KST schedule window를 놓칠 수 있었다.
 - 운영 read-only 점검에서 KR 표본 최신 거래일은 `20261118`, US NAS/NYS는 `20261117`이었다. US run 최근 10건은 모두 `SKIPPED/outside_schedule`이었다. 운영 timer 자체의 미실행 여부는 OCI host journal을 직접 조회하지 못해 미확정이다.
 
-### 변경 및 검증
+### 반영 및 검증
 - `scripts/oci-cron.sh`: 국내·미국 일봉 endpoint를 health probe 직후에 실행하도록 이동/추가.
 - `scripts/check-oci-cron.mjs`: 두 endpoint 존재와 장시간 작업 전 순서를 검사.
 - `vitest.config.mts`: 전체 배포 검증의 첫 테스트 시도가 15분 제한을 넘겼다. Vitest 기본 worker 수가 머신의 전체 병렬 수를 사용해 로컬에서 과도한 프로세스 경합을 유발했으므로, 공식 `maxWorkers` 옵션을 4로 제한한다.
@@ -16642,7 +16684,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 ### 원인과 영향
 - PR #25의 호스트 측 root 조회 4건은 시간 초과, stockman 조회 4건은 종료 코드 1이었다. 실패 원인은 확정되지 않았다. 매 배포마다 최대 약 64초의 진단 비용이 발생할 수 있었다.
 
-### 변경 및 재발 방지
+### 반영 및 재발 방지
 - `.github/workflows/deploy-oci.yml`에 수동 입력 `journal_probe`를 추가하고 수동 실행에서만 진단한다. 기본값은 false다. 운영 health 확인은 유지한다.
 - `docs/operations/continuous-improvement.md`에 CI-2026-12-15-011을 기록했다. 진단 지연은 남아 있어 추가 호스트 조사 시 수동 실행한다.
 
@@ -16657,7 +16699,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 ### 원인과 영향
 - 기본 jsdom 환경이 DOM을 사용하지 않는 서버 테스트에도 적용됐다. 직전 전체 테스트에서 260.81초가 관측됐다.
 
-### 변경 및 근거
+### 반영 및 근거
 - `vitest.config.mts`의 기본 환경을 node로 변경하고 8개 컴포넌트 테스트에 jsdom 주석을 지정했다. `vitest.setup.ts`는 DOM 환경에서만 DOM 매처를 로드한다.
 - [Vitest 공식 환경 문서](https://vitest.dev/guide/environment.html)의 파일별 환경 지정 방식을 적용했다. 개선 과제 CI-2026-12-15-012에 기록했다.
 
@@ -16862,7 +16904,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - 하나의 breaking-news radar 응답에 반복 등장한 ticker의 KIS 가격 상세 거래소 탐색을 줄이고 기존 후보 판정을 보존한다.
 - 같은 ticker가 NYS/AMS에 상장된 경우, 매 뉴스 후보에서 NAS 실패 요청을 다시 수행할 수 있었다.
 
-### 변경 및 보안 검수
+### 반영 및 보안 검수
 - `detectNewsCandidates()` 요청 범위에 성공 검증한 ticker의 거래소만 저장한다. 같은 ticker의 다음 뉴스는 검증 거래소부터 조회하고 실패하면 NAS/NYS/AMS fallback을 이어간다.
 - 새 전역/DB 캐시는 사용하지 않는다. ticker 형식 검증, 뉴스 원문 확인, 응답 계약은 그대로다. 외부 입력 경로, DB, 인증, secret, logging/API surface 변경이 없다.
 - 설계와 잔여 위험은 `docs/operations/continuous-improvement.md` CI-2026-12-16-114 및 `docs/ERROR_HANDLING.md`에 기록했다.
@@ -16919,7 +16961,7 @@ ode --check scripts/sync-daily-cache-async.mjs` 통과. 초기 smoke 실행에�
 - RSS 요약 결과의 최대 세 문장 정책을 보존하면서 요약문 전체 문장 배열 생성 비용을 줄인다.
 - 기존 코드는 전체 본문을 `split`/`map`/`filter`한 뒤 처음 세 문장만 결과에 반영했다.
 
-### 변경 및 정량 결과
+### 반영 및 정량 결과
 - 기존 sentence boundary를 사용해 순차 추출하고 세 문장에 도달하면 탐색을 멈추는 `takeFirstMarketRssSentences()`를 적용했다.
 - Node v24.14.0, 각 180문장인 요약 256개, 12회 iteration, 9회 교대 benchmark 중앙값: 기준 162.42ms, 제한 순회 1.74ms, 98.9% 단축. 전체 split 기준 결과 parity와 checksum이 일치했다. 긴 합성 요약에서의 추출 단계 성과이며 운영 종단시간을 의미하지 않는다.
 - 전체 extractor 함수 기준 재측정도 `scripts/benchmark-market-rss-summary.ts`에 추가했다. HTML 문단 180문장인 요약 256개, 라운드당 6회, 9회 교대에서 legacy/current 전체 출력 parity를 확인했고 469.42ms→419.73ms(10.6% 단축), checksum 일치였다. HTML 정규화와 summary 추출 전체를 포함하지만 긴 합성 입력이다.
