@@ -17,5 +17,5 @@ export function normalizeOHLCVCandles(candles: OHLCVCandle[]): OHLCVCandle[] {
   if (ordered) return valid;
   // Duplicate dates retain the last valid candle, matching the original behavior.
   return Array.from(new Map(valid.map(candle => [candle.date, candle])).values())
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 }

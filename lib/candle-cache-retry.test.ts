@@ -3,7 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { getPool, query } = vi.hoisted(() => ({ getPool: vi.fn(), query: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getPool }));
 
-import { enqueueCandleCacheRetry, listDueCandleCacheRetryTimeframes, loadDueCandleCacheRetries, markCandleCacheRetrySuccess } from "./candle-cache-retry";
+import { enqueueCandleCacheRetry, indexCandleCacheRetries, listDueCandleCacheRetryTimeframes, loadDueCandleCacheRetries, markCandleCacheRetrySuccess } from "./candle-cache-retry";
+
+describe("indexCandleCacheRetries", () => {
+  it("builds retry keys, row lookup, and timeframe set in one pass", () => {
+    const first = { market: "nas", code: "aapl", timeframe: "D" as const, attempts: 1 };
+    const second = { market: "NAS", code: "AAPL", timeframe: "W" as const, attempts: 2 };
+    const indexes = indexCandleCacheRetries([first, second]);
+    expect([...indexes.keys]).toEqual(["NAS:AAPL:D", "NAS:AAPL:W"]);
+    expect(indexes.rowsByKey.get("NAS:AAPL:D")).toBe(first);
+    expect(indexes.rowsByKey.get("NAS:AAPL:W")).toBe(second);
+    expect([...indexes.timeframes]).toEqual(["D", "W"]);
+  });
+});
 
 describe("loadDueCandleCacheRetries", () => {
   beforeEach(() => {
@@ -35,6 +47,22 @@ describe("loadDueCandleCacheRetries", () => {
     expect(sql).not.toContain("FOR UPDATE");
     expect(sql).not.toContain("UPDATE instrument_candle_cache_retries");
     expect(parameters).toEqual([["KOSPI"], ["005930"], ["D", "W", "M"]]);
+  });
+
+  it("normalizes and deduplicates eligible instruments before binding retry queries", async () => {
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
+    await listDueCandleCacheRetryTimeframes([
+      { market: " nas ", code: " aapl " },
+      { market: "NAS", code: "AAPL" },
+      { market: " kospi", code: "005930" },
+    ]);
+    expect(query.mock.calls[0][1]).toEqual([["NAS", "KOSPI"], ["AAPL", "005930"], ["D", "W", "M"]]);
+    await loadDueCandleCacheRetries([
+      { market: " nas ", code: " aapl " },
+      { market: "NAS", code: "AAPL" },
+      { market: " kospi", code: "005930" },
+    ], 50);
+    expect(query.mock.calls[1][1]).toEqual([50, ["NAS", "KOSPI"], ["AAPL", "005930"], ["D", "W", "M"]]);
   });
 
   it("claims only the timeframes selected by the worker policy", async () => {

@@ -1,4 +1,6 @@
 import { bollingerWindowStatistics } from "@/lib/bollinger-window-statistics";
+import { orderCandlesAscending } from "@/lib/candle-date-order";
+import { performance } from "node:perf_hooks";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { loadStoredKrInstrumentScopes } from "@/lib/kr-instruments";
 import {
@@ -95,15 +97,13 @@ export function calculateKrBollingerBands(
   period = 20,
   multiplier = 2,
 ) {
-  const rows = [...candles]
-    .filter(
+  const rows = orderCandlesAscending(candles.filter(
       (c) =>
         Number.isFinite(c.close) &&
         c.close > 0 &&
         Number.isFinite(c.low) &&
         c.low > 0,
-    )
-    .sort((a, b) => a.date.localeCompare(b.date));
+    ));
   const points: any[] = [];
   for (let i = period - 1; i < rows.length; i++) {
     const { middle, variance } = bollingerWindowStatistics(rows, i, period);
@@ -134,6 +134,7 @@ export function calculateKrBollingerBands(
 export async function scanStoredKrBollingerBands(
   options: { policy?: Partial<KrBollingerPolicy>; moduleKey?: "kr-bollinger-band" | "kr-bollinger-middle-lower"; sourceCheckedAt?: string } = {},
 ) {
+  const scanStartedAt = performance.now();
   const sourceCheckedAt = options.sourceCheckedAt ?? await getKisCacheSourceTimestamp();
   const moduleKey = options.moduleKey ?? "kr-bollinger-band";
   const loaded = await loadKrBollingerPolicy(moduleKey);
@@ -180,10 +181,13 @@ export async function scanStoredKrBollingerBands(
   // until a replacement quote cache is configured.
   const metrics = new Map<string, { marketCap: number | null; turnoverRatio: number | null }>();
   const results: KrBollingerResult[] = [];
+  let candleRowCount = 0;
+  const calculationStartedAt = performance.now();
   for (const item of universe.scopes) {
     const key = `${item.market}:${item.code}`;
     try {
       const series = candles.get(key) ?? [];
+      candleRowCount += series.length;
       const points = calculateKrBollingerBands(
         series,
         policy.period,
@@ -271,6 +275,7 @@ export async function scanStoredKrBollingerBands(
       });
     }
   }
+  const calculationDurationMs = Math.round(performance.now() - calculationStartedAt);
   const successCount = results.filter((r) => r.status !== "FAILED" && r.status !== "INSUFFICIENT_HISTORY").length;
   const failureCount = results.filter((r) => r.status === "FAILED" || r.status === "INSUFFICIENT_HISTORY").length;
   const complete = universeAvailable && successCount === universe.scopes.length && failureCount === 0;
@@ -296,6 +301,7 @@ export async function scanStoredKrBollingerBands(
       currentDayExcluded: false,
     },
     instrumentCount: universe.scopes.length,
+    scanMetrics: { candleRowCount, calculationDurationMs, totalDurationMs: 0 },
     successCount,
     failureCount,
     statistics: {
@@ -311,6 +317,7 @@ export async function scanStoredKrBollingerBands(
     results,
     cacheHit: false,
   };
+  output.scanMetrics.totalDurationMs = Math.round(performance.now() - scanStartedAt);
   if (complete && RESULT_CACHE_TTL_MS > 0) resultCache.set(cacheKey, { expiresAt: Date.now() + RESULT_CACHE_TTL_MS, value: output });
   return output;
 }

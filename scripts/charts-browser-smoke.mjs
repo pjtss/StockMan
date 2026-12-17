@@ -77,7 +77,8 @@ export async function runChartsBrowserSmoke(baseUrl) {
         });
         if (layout.viewportWidth !== 390) throw new Error(`mobile viewport width expected 390px, got ${layout.viewportWidth}px`);
         if (layout.documentWidth > layout.viewportWidth) throw new Error(`mobile document overflows horizontally: ${JSON.stringify(layout)}`);
-        if (layout.dialogWidth !== layout.viewportWidth || layout.dialogHeight !== layout.viewportHeight) throw new Error(`mobile chart modal does not fill the viewport: ${JSON.stringify(layout)}`);
+        const viewportRoundingTolerance = 1;
+        if (Math.abs(layout.dialogWidth - layout.viewportWidth) > viewportRoundingTolerance || Math.abs(layout.dialogHeight - layout.viewportHeight) > viewportRoundingTolerance) throw new Error(`mobile chart modal does not fill the viewport: ${JSON.stringify(layout)}`);
         if (layout.closeWidth < 44 || layout.closeHeight < 44 || layout.closeRight > layout.viewportWidth || layout.closeBottom > layout.viewportHeight) throw new Error(`mobile close control is too small or outside the viewport: ${JSON.stringify(layout)}`);
         if (layout.chartWidth < 300 || layout.chartHeight < 200) throw new Error(`mobile chart area is too small: ${JSON.stringify(layout)}`);
       }

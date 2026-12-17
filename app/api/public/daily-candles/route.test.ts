@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gunzipSync } from "node:zlib";
 
-const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
-vi.mock("@/lib/db", () => ({ getPool: () => ({ query: queryMock }) }));
+const { queryMock, connectMock, releaseMock } = vi.hoisted(() => ({ queryMock: vi.fn(), connectMock: vi.fn(), releaseMock: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getPool: () => ({ connect: connectMock }) }));
 
 import { GET } from "./route";
 
@@ -12,7 +12,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&codes=AAPL&timeframe=D&limit=300&format=gzip"));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/gzip");
-    expect(response.headers.get("server-timing")).toMatch(/^db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
+    expect(response.headers.get("server-timing")).toMatch(/^pool;dur=\d+\.\d{2}, db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     const body = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
     expect(body).toMatchObject({ ok: true, market: "US", timeframe: "D", items: [{ code: "AAPL", candles: [{ date: "20261014" }], metadata: { returnedCount: 1 } }] });
   });
@@ -25,6 +25,8 @@ describe("GET /api/public/daily-candles market aliases", () => {
   beforeEach(() => {
     vi.stubEnv("DAILY_CACHE_READ_API_KEY", "test-key");
     queryMock.mockReset().mockResolvedValue({ rows: [{ candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00.000Z" }] });
+    releaseMock.mockReset();
+    connectMock.mockReset().mockResolvedValue({ query: queryMock, release: releaseMock });
   });
 
   afterEach(() => vi.unstubAllEnvs());
@@ -41,7 +43,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const [query, values] = queryMock.mock.calls[0] as [string, unknown[]];
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("server-timing")).toMatch(/^db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
+    expect(response.headers.get("server-timing")).toMatch(/^pool;dur=\d+\.\d{2}, db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     expect(body.ok).toBe(true);
     expect(body.candles).toHaveLength(1);
     expect(query).toContain(table);
@@ -87,6 +89,21 @@ describe("GET /api/public/daily-candles market aliases", () => {
     expect(queryMock.mock.calls[0][0]).toContain("COALESCE(u.name, '') !~*");
   });
 
+  it("preserves freshness metadata from malformed rows and includes valid candles without fetchedAt", async () => {
+    queryMock.mockResolvedValue({ rows: [
+      { market: "NAS", name: "Apple Inc.", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-16T01:00:00Z" },
+      { market: "NAS", name: "Apple Inc.", candle_date: "20261013", open: 10, high: 10.5, low: 9, close: 11, volume: 100, fetched_at: "2026-10-15T01:00:00Z" },
+      { market: "NAS", name: "Apple Inc.", candle_date: "20261012", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: null },
+    ] });
+    const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&code=AAPL"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.candles.map((candle: { date: string; fetchedAt: string | null }) => candle.date)).toEqual(["20261012", "20261014"]);
+    expect(body.candles[0].fetchedAt).toBeNull();
+    expect(body.metadata).toEqual({ latestCandleDate: "20261014", dataUpdatedAt: "2026-10-16T01:00:00.000Z", returnedCount: 2 });
+  });
+
   it("prefers stored official turnover for KR daily candles and falls back to close times volume", async () => {
     queryMock.mockResolvedValue({ rows: [{ market: "KOSPI", code: "005930", name: "Samsung Electronics", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, trading_value: 1200, fetched_at: "2026-10-14T01:00:00.000Z" }] });
     const response = await GET(new Request("http://localhost/api/public/daily-candles?market=KOSPI&codes=005930&timeframe=D&limit=120"));
@@ -104,7 +121,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("server-timing")).toMatch(/^db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
+    expect(response.headers.get("server-timing")).toMatch(/^pool;dur=\d+\.\d{2}, db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     expect(body.items).toHaveLength(1);
     expect(body.items[0]).toMatchObject({
       market: "NAS",
@@ -119,6 +136,18 @@ describe("GET /api/public/daily-candles market aliases", () => {
     });
     expect(body.items[0].candles[0]).toMatchObject({ open: 10, high: 12, low: 9, close: 11, volume: 100 });
     expect(queryMock.mock.calls[0][0]).toContain("requested.code");
+  });
+
+  it("queries duplicate bulk codes once and repeats stable items in request order", async () => {
+    queryMock.mockResolvedValue({ rows: [{ market: "NAS", code: "AAPL", name: "Apple Inc.", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00Z" }] });
+    const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&codes=AAPL%2CAAPL&timeframe=D&limit=120"));
+    const body = await response.json();
+    const [, values] = queryMock.mock.calls[0] as [string, unknown[]];
+
+    expect(response.status).toBe(200);
+    expect(values).toEqual(["US", ["AAPL"], "D", 120]);
+    expect(body.items).toHaveLength(2);
+    expect(body.items.map((item: { code: string; candles: unknown[] }) => [item.code, item.candles.length])).toEqual([["AAPL", 1], ["AAPL", 1]]);
   });
 
   it("pages through the official active common-stock universe without authentication", async () => {
@@ -155,5 +184,34 @@ describe("GET /api/public/daily-candles market aliases", () => {
     const response = await GET(new Request("http://localhost/api/public/daily-candles?market=KR&universe=true&pageSize=101"));
     expect(response.status).toBe(400);
     expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it("releases the checked-out database client when a query fails", async () => {
+    queryMock.mockRejectedValueOnce(new Error("query failed"));
+    const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&code=AAPL"));
+
+    expect(response.status).toBe(503);
+    expect(releaseMock).toHaveBeenCalledOnce();
+  });
+
+  it("reports pool checkout and client query elapsed time separately", async () => {
+    let clock = 0;
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    connectMock.mockImplementation(async () => {
+      clock += 4;
+      return {
+        query: async () => {
+          clock += 9;
+          return { rows: [{ market: "NAS", name: "Apple Inc.", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00Z" }] };
+        },
+        release: releaseMock,
+      };
+    });
+    try {
+      const response = await GET(new Request("http://localhost/api/public/daily-candles?market=US&code=AAPL"));
+      expect(response.headers.get("server-timing")).toBe("pool;dur=4.00, db;dur=9.00, app;dur=13.00");
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

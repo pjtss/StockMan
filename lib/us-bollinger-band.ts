@@ -1,4 +1,6 @@
 import { bollingerWindowStatistics } from "@/lib/bollinger-window-statistics";
+import { orderCandlesAscending } from "@/lib/candle-date-order";
+import { performance } from "node:perf_hooks";
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import type { UsDailyCandle } from "@/lib/kis-us-daily-price";
 import { createUsDailyScanContext, type UsDailyScanContext } from "@/lib/us-daily-scan-context";
@@ -67,9 +69,7 @@ export type UsBollingerResult = {
 export function calculateBollingerBands(candles: UsDailyCandle[], period = DEFAULT_BOLLINGER_PERIOD, stdDevMultiplier = DEFAULT_BOLLINGER_MULTIPLIER): BollingerPoint[] {
   if (!Number.isInteger(period) || period < 2) throw new Error("Bollinger period must be at least 2");
   if (!Number.isFinite(stdDevMultiplier) || stdDevMultiplier <= 0) throw new Error("Bollinger standard deviation multiplier must be positive");
-  const rows = [...candles]
-    .filter((candle) => Number.isFinite(candle.close) && candle.close > 0)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const rows = orderCandlesAscending(candles.filter((candle) => Number.isFinite(candle.close) && candle.close > 0));
   const points: BollingerPoint[] = [];
   for (let index = period - 1; index < rows.length; index += 1) {
     const { middle, variance } = bollingerWindowStatistics(rows, index, period);
@@ -115,6 +115,7 @@ export async function loadUsBollingerPolicy(moduleKey: "us-bollinger-band" | "us
 }
 
 export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsBollingerPolicy>; concurrency?: number; context?: UsDailyScanContext; moduleKey?: "us-bollinger-band" | "us-bollinger-middle-lower"; sourceCheckedAt?: string } = {}) {
+  const scanStartedAt = performance.now();
   const sourceCheckedAt = options.sourceCheckedAt ?? await getKisCacheSourceTimestamp();
   const moduleKey = options.moduleKey ?? "us-bollinger-band";
   const configured = options.policy ? { ...(await loadUsBollingerPolicy(moduleKey)), ...options.policy } : await loadUsBollingerPolicy(moduleKey);
@@ -148,6 +149,8 @@ export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsB
   const metrics = new Map<string, { marketCap: number | null; turnoverRatio: number | null }>();
   const results: UsBollingerResult[] = [];
   const startedAt = Date.now();
+  const calculationStartedAt = performance.now();
+  let candleRowCount = 0;
   let cursor = 0;
   const concurrency = Math.max(1, Math.min(Math.floor(options.concurrency ?? 4), 8));
   async function worker() {
@@ -157,6 +160,7 @@ export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsB
       const key = `${instrument.market}:${instrument.code}`;
       try {
         const candles = context.candles.get(key) ?? [];
+        candleRowCount += candles.length;
         const points = calculateBollingerBands(candles, policy.period, policy.stdDevMultiplier);
         const latest = points.at(-1);
         const latestCandle = candles.find((candle) => candle.date === latest?.date);
@@ -186,6 +190,7 @@ export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsB
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, instruments.length)) }, worker));
+  const calculationDurationMs = Math.round(performance.now() - calculationStartedAt);
   results.sort((a, b) => Number(b.qualifies) - Number(a.qualifies) || a.market.localeCompare(b.market) || a.code.localeCompare(b.code));
   const successCount = results.filter((result) => result.status !== "FAILED" && result.status !== "INSUFFICIENT_HISTORY").length;
   const failureCount = results.filter((result) => result.status === "FAILED" || result.status === "INSUFFICIENT_HISTORY").length;
@@ -198,6 +203,7 @@ export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsB
     checkedAt: new Date().toISOString(),
     sourceCheckedAt,
     durationMs: Date.now() - startedAt,
+    scanMetrics: { candleRowCount, calculationDurationMs, totalDurationMs: 0 },
     universeAvailable,
     universe: context.universe.universe,
     policy,
@@ -211,6 +217,7 @@ export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsB
     results,
     cacheHit: false,
   };
+  output.scanMetrics.totalDurationMs = Math.round(performance.now() - scanStartedAt);
   if (complete && !options.context && RESULT_CACHE_TTL_MS > 0) resultCache.set(cacheKey, { expiresAt: Date.now() + RESULT_CACHE_TTL_MS, value: output });
   return output;
 }

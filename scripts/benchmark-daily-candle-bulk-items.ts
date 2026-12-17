@@ -8,22 +8,12 @@ function fixture() {
   for (const market of ["NAS", "NYS", "AMS"]) for (const code of codes) {
     grouped.set(market + ":" + code, { market, code, name: code, candles: Array.from({ length: 120 }, (_, i) => ({
       date: String(20260000 + i), open: 10, high: 12, low: 9, close: 11, volume: 20, tradingValue: 220,
-      fetchedAt: "2026-12-16T00:00:00.000Z",
+      fetchedAt: `2026-12-${String(1 + (i % 16)).padStart(2, "0")}T00:00:00.000Z`,
     })) });
   }
   return grouped;
 }
-function baseline(requested: string[], grouped: Map<string, DailyBulkItem>) {
-  return requested.flatMap(code => [...grouped.values()].filter(item => item.code === code).map(item => {
-    const candles = item.candles.reverse();
-    return { market: item.market, code, name: item.name, candles, metadata: {
-      latestCandleDate: candles.at(-1)?.date ?? null,
-      dataUpdatedAt: candles.reduce<string | null>((latest, candle) => !latest || candle.fetchedAt > latest ? candle.fetchedAt : latest, null),
-      returnedCount: candles.length,
-    } };
-  }));
-}
-function indexedReduce(requested: string[], grouped: Map<string, DailyBulkItem>) {
+function twoPassReference(requested: string[], grouped: Map<string, DailyBulkItem>) {
   const byCode = new Map<string, DailyBulkItem[]>();
   for (const item of grouped.values()) {
     const matches = byCode.get(item.code);
@@ -31,34 +21,39 @@ function indexedReduce(requested: string[], grouped: Map<string, DailyBulkItem>)
     else byCode.set(item.code, [item]);
   }
   return requested.flatMap(code => (byCode.get(code) ?? []).map(item => {
-    const candles = item.candles.reverse();
+    const candles = [...item.candles].reverse();
+    let dataUpdatedAt: string | null = null;
+    for (const candle of candles) {
+      if (dataUpdatedAt === null || candle.fetchedAt > dataUpdatedAt) dataUpdatedAt = candle.fetchedAt;
+    }
     return { market: item.market, code, name: item.name, candles, metadata: {
       latestCandleDate: candles.at(-1)?.date ?? null,
-      dataUpdatedAt: candles.reduce<string | null>((latest, candle) => !latest || candle.fetchedAt > latest ? candle.fetchedAt : latest, null),
+      dataUpdatedAt,
       returnedCount: candles.length,
     } };
   }));
 }
-assert.deepEqual(buildDailyCandleBulkItems(codes, fixture()), baseline(codes, fixture()));
-assert.deepEqual(buildDailyCandleBulkItems(codes, fixture()), indexedReduce(codes, fixture()));
-function measure(fn: typeof baseline) {
+const expectedGrouped = fixture();
+const actualGrouped = fixture();
+const snapshot = (grouped: Map<string, DailyBulkItem>) => [...grouped].map(([key, item]) => [key, item.candles.map(candle => candle.date)]);
+const expectedInput = snapshot(expectedGrouped);
+const actualInput = snapshot(actualGrouped);
+assert.deepEqual(buildDailyCandleBulkItems(codes, actualGrouped), twoPassReference(codes, expectedGrouped));
+assert.deepEqual(snapshot(expectedGrouped), expectedInput);
+assert.deepEqual(snapshot(actualGrouped), actualInput);
+
+function measure(fn: typeof twoPassReference) {
   const data = fixture(), start = performance.now();
   let count = 0;
   for (let i = 0; i < 30; i++) count += fn(codes, data).length;
   assert.equal(count, 9000);
-  return Math.round(performance.now() - start);
+  return performance.now() - start;
 }
-const before: number[] = [], after: number[] = [], reduce: number[] = [];
-for (let i = 0; i < 5; i++) {
-  const order = i % 3 === 0 ? [baseline, indexedReduce, buildDailyCandleBulkItems]
-    : i % 3 === 1 ? [buildDailyCandleBulkItems, baseline, indexedReduce]
-      : [indexedReduce, buildDailyCandleBulkItems, baseline];
-  for (const fn of order) {
-    const elapsed = measure(fn);
-    if (fn === baseline) before.push(elapsed);
-    else if (fn === indexedReduce) reduce.push(elapsed);
-    else after.push(elapsed);
-  }
+const reference: number[] = [], fused: number[] = [];
+for (let i = 0; i < 9; i++) {
+  const order = i % 2 === 0 ? [twoPassReference, buildDailyCandleBulkItems] : [buildDailyCandleBulkItems, twoPassReference];
+  for (const fn of order) (fn === twoPassReference ? reference : fused).push(measure(fn));
 }
-const median = (values: number[]) => values.sort((a, b) => a - b)[2];
-console.log(JSON.stringify({ scanBaselineMs: median(before), indexedReduceMs: median(reduce), indexedLoopMs: median(after), codes: 100, groups: 300, candlesPerGroup: 120, iterations: 30, rounds: 5 }));
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const referenceMedianMs = median(reference), fusedMedianMs = median(fused);
+console.log(JSON.stringify({ referenceTwoPassMedianMs: +referenceMedianMs.toFixed(2), fusedOnePassMedianMs: +fusedMedianMs.toFixed(2), improvementPercent: +((referenceMedianMs - fusedMedianMs) / referenceMedianMs * 100).toFixed(1), codes: 100, groups: 300, candlesPerGroup: 120, iterations: 30, rounds: 9, synthetic: true }));

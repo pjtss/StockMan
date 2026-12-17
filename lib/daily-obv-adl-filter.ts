@@ -1,7 +1,16 @@
 export type IndicatorCandle = { date: string; close: number; high?: number; low?: number; volume?: number };
 
 export function calculateObvAdlSignal(candles: IndicatorCandle[], obvPeriod = 9, adlPeriod = 9) {
-  const rows = candles.filter((row) => Number.isFinite(row.close) && row.close > 0).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = candles.filter((row) => Number.isFinite(row.close) && row.close > 0);
+  let ascending = true;
+  let strictlyDescending = rows.length > 1;
+  for (let index = 1; index < rows.length; index++) {
+    const order = rows[index - 1].date.localeCompare(rows[index].date);
+    if (order > 0) ascending = false;
+    else strictlyDescending = false;
+  }
+  if (strictlyDescending) rows.reverse();
+  else if (!ascending) rows.sort((a, b) => a.date.localeCompare(b.date));
   if (rows.length < Math.max(obvPeriod, adlPeriod) + 1) return { ready: false, obv: null, obvSignal: null, adl: null, adlSignal: null, obvAboveSignal: false, adlAboveSignal: false };
   const obvAlpha = 2 / (obvPeriod + 1);
   const adlAlpha = 2 / (adlPeriod + 1);
