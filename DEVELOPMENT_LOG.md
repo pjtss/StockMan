@@ -15,7 +15,7 @@
 ### 검증
 - `npx vitest run components/price-detection-workbench.test.tsx`: 7개 통과. 기존 US/NAS 기본값, 부분 실패, 응답 유실 회귀도 함께 통과.
 - 보안 검토: 변경은 클라이언트 응답 구조 검증에 한정된다. API 인증/공개 범위, SQL, DB 권한, 비밀정보, 사용자 입력 로그를 변경하지 않는다.
-- 원격 `dde15de9`까지 통합한 코드에서 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery, docs/API/auth/KIS/cron 감사, production build, standalone/HTTP 및 Chrome desktop/mobile smoke, Vitest 372 files(2,159 passed/27 skipped), Node test 1 passed, typecheck. 이후 `a370172e`는 upstream 운영 결과 기록용 문서 변경만 포함한다.
+- 원격 `dde15de9`까지 통합한 코드에서 `npm run deploy:verify` 통과: dependency audit 0건, OCI activation recovery, docs/API/auth/KIS/cron 감사, production build, standalone/HTTP 및 Chrome desktop/mobile smoke, Vitest 372 files(2,159 passed/27 skipped), Node test 1 passed, typecheck. 이후 `a370172e`는 upstream 운영 결과 기록용 문서 변경만 포함했다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-17-148
@@ -26,7 +26,7 @@
 - 최신 원격 `oci` 변경을 보존한 상태로 전체 검증을 마치고 배포한다. 운영 SHA/health와 실제 등록 API 계약을 확인하고, POST와 rules GET이 함께 실패하는 상황의 저장 여부는 별도 관측한다.
 
 ### 커밋·푸시·배포
-- 상태: 검증 완료. 코드 통합 전체 게이트와 `a370172e` 반영 후 docs:check가 통과했다. 한국어 상세 커밋을 최신 `oci`에 push하고 OCI 배포 및 운영 확인을 진행한다.
+- 상태: 완료. 한국어 상세 커밋 `b622107a4094af64fa02fbed5a1d5fd93c1be80d`를 `oci`에 push했다. Deploy OCI #2020 (`49987568915`) 성공; 운영 `/health-check` SHA 일치, `/api/health` HTTP 200/status=ok, `/price-detection` HTTP 200 확인.
 
 ## [2026-12-17] 일봉 활동 상태에서 거래량 0 봉 제외
 

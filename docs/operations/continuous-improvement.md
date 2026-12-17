@@ -8,9 +8,9 @@
 - 근본 원인 및 변경: 응답 행 수·순서·코드·`ok` 필드가 요청과 일치하는지 확인하지 않았다. 각 결과를 입력 코드와 대조하고 계약이 맞지 않으면 저장 결과를 미확정으로 처리해 기존 규칙 목록을 조회하며, 확인되지 않은 코드를 입력란에 유지한다.
 - 보안/회귀 감지: 공개 API/auth/DB 경계는 변경하지 않는다. API 응답을 렌더링하기 전 구조만 검사한다. 화면 테스트는 빈 결과 응답에서 거짓 성공 메시지가 없고 모든 입력 코드가 보존되는지 검증한다.
 - 남은 위험: 저장 뒤 POST 결과와 후속 rules GET이 모두 실패하면 저장 여부를 확정할 수 없다. UI는 코드를 입력란에 보존하고 사용자에게 목록 확인을 요청한다.
-- 상태: PARTIAL; 변경 코드 전체 `npm run deploy:verify` 통과, upstream 문서 기록 반영 및 docs:check 확인, OCI 배포/운영 확인 전.
-- 검증: focused UI 7 tests 통과; 전체 2,159 passed/27 skipped, Node test 1 passed, typecheck/build/runtime smoke, dependency audit 0건 및 docs/API/auth/KIS/cron 감사 통과. upstream `a370172e`는 문서 기록만 변경했다.
-- 다음: Korean 상세 커밋을 최신 `oci`에 push하고 OCI 배포 및 운영 SHA/health를 확인한다.
+- 상태: IMPROVED (전체 검증 및 OCI 운영 배포 완료; 실제 사용자 등록 결과/latency 관측 전)
+- 검증: focused UI 7 tests 통과; 전체 2,159 passed/27 skipped, Node test 1 passed, typecheck/build/runtime smoke, dependency audit 0건 및 docs/API/auth/KIS/cron 감사 통과. upstream `a370172e`는 문서 기록만 변경했다. Deploy OCI #2020 (`49987568915`) 성공; 운영 SHA `b622107a4094af64fa02fbed5a1d5fd93c1be80d` 일치, `/api/health` HTTP 200/status=ok, `/price-detection` HTTP 200.
+- 다음: 실제 등록 요청에서 잘못된/누락 응답이 발생하는지와 배치 등록 지연을 자연 운영 관측으로 확인한다. 종목과 exchange eligibility에 의한 기존 실패 원인은 입력/응답 근거가 없어 미확정이다.
 
 ## CI-2026-12-17-146 — 모바일 모달 smoke 애니메이션 완료 대기
 
