@@ -12,17 +12,6 @@
 - 검증: focused UI 7 tests 통과; 전체 2,159 passed/27 skipped, Node test 1 passed, typecheck/build/runtime smoke, dependency audit 0건 및 docs/API/auth/KIS/cron 감사 통과. upstream `a370172e`는 문서 기록만 변경했다. Deploy OCI #2020 (`49987568915`) 성공; 운영 SHA `b622107a4094af64fa02fbed5a1d5fd93c1be80d` 일치, `/api/health` HTTP 200/status=ok, `/price-detection` HTTP 200.
 - 다음: 실제 등록 요청에서 잘못된/누락 응답이 발생하는지와 배치 등록 지연을 자연 운영 관측으로 확인한다. 종목과 exchange eligibility에 의한 기존 실패 원인은 입력/응답 근거가 없어 미확정이다.
 
-## CI-2026-12-17-146 — 모바일 모달 smoke 애니메이션 완료 대기
-
-- 발견일: 2026-12-17
-- 영역: `scripts/charts-browser-smoke.mjs`
-- 문제/영향: `role=dialog`가 visible 된 직후 CSS `slideUp` scale animation이 끝나기 전에 크기를 측정해 viewport보다 0.62px 크게 읽히고 전체 배포 검증이 실패할 수 있었다.
-- 근본 원인: smoke가 고정 300ms 대기만 사용해 브라우저 렌더링 지연 뒤에도 animation completion을 보장하지 못했다.
-- 수정: 모바일 레이아웃 측정 전에 모달 요소의 Web Animations `finished` Promise들을 기다린다. 제품 CSS/UI는 변경하지 않았다.
-- 재발 자동 감지: 전체 배포 검증의 desktop/mobile Chrome modal interaction 및 viewport geometry assertions.
-- 남은 위험/다음 조치: 원격 CI, 운영 SHA 및 health를 확인한다.
-- 상태: IMPLEMENTED; `4f086033` 기반 전체 배포 검증 통과.
-
 ## CI-2026-12-17-147 — Vite 개발 의존성 critical advisory 수정
 
 - 발견일: 2026-12-17
@@ -33,6 +22,17 @@
 - 보안/재발 감지: 전체 `npm audit` 및 `npm audit --omit=dev --audit-level=moderate` 모두 0 vulnerabilities. `npm ci` 이후 전체 audit를 계속 실행한다.
 - 남은 위험/후속: 새 lockfile 적용 후 실제 개발 서버를 통한 exploit 여부는 별도 실증하지 않았다. advisory 범위 감사는 `npm audit`로 재감지한다.
 - 상태: IMPLEMENTED; Deploy OCI #2018 성공, 운영 SHA `dde15de9dcbc521b218cb0987e384a97f08b57ae` 적용 및 health 확인 완료.
+
+## CI-2026-12-17-146 — 모바일 모달 smoke 애니메이션 완료 대기
+
+- 발견일: 2026-12-17
+- 영역: `scripts/charts-browser-smoke.mjs`
+- 문제/영향: `role=dialog`가 visible 된 직후 CSS `slideUp` scale animation이 끝나기 전에 크기를 측정해 viewport보다 0.62px 크게 읽히고 전체 배포 검증이 실패할 수 있었다.
+- 근본 원인: smoke가 고정 300ms 대기만 사용해 브라우저 렌더링 지연 뒤에도 animation completion을 보장하지 못했다.
+- 수정: 모바일 레이아웃 측정 전에 모달 요소의 Web Animations `finished` Promise들을 기다린다. 제품 CSS/UI는 변경하지 않았다.
+- 재발 자동 감지: 전체 배포 검증의 desktop/mobile Chrome modal interaction 및 viewport geometry assertions.
+- 남은 위험/다음 조치: 원격 CI, 운영 SHA 및 health를 확인한다.
+- 상태: IMPLEMENTED; `4f086033` 기반 전체 배포 검증 통과.
 
 ## CI-2026-12-17-145 — 활동 종목 판정에서 거래량 0 봉 제외
 
@@ -76,17 +76,6 @@
 - 상태: 진행 중; 검증·배포 전.
 - 다음: 전체 `npm run deploy:verify`, 빌드·테스트·실행, 보안검수 후 OCI 정식 배포. 운영 SHA/health와 다음 자연 스냅샷 query duration·holder 발생을 확인한다.
 
-## CI-2026-12-17-004 — 공개 일봉 API 단계별 응답시간 계측
-
-- 발견일: 2026-12-17
-- 영역: `GET /api/public/daily-candles`
-- 문제/영향: NGINX는 1초 이상 성공 요청만 기록하므로 sub-second bulk 요청의 서버 처리시간과 DB 소요시간을 구분할 수 없었다.
-- 변경: 성공 JSON/gzip 응답에 표준 `Server-Timing`의 `db` 누적 쿼리시간과 `app` 전체 서버 처리시간을 밀리초로 제공한다. query 값·종목 식별자·비밀정보는 포함하지 않는다.
-- 보안/재발 감지: 테스트가 JSON/gzip 헤더 형식과 OpenAPI 응답 헤더를 검사한다. 공개 응답은 이미 무인증이며 header에는 고정 metric명과 숫자만 담긴다.
-- 정량 관측: 제어된 운영 GET 5회(US 8종목×60봉) 모두 HTTP 200, 8종목·480봉. client elapsed median 261.9ms, min 239.2ms, max 1,846.8ms. 이 값은 의도적으로 실행한 probe이며 자연 요청 분포/p50/p95를 대표하지 않는다. 이전 응답에는 단계별 서버 timing이 없어 DB 기여도는 분리할 수 없었다.
-- 남은 위험/후속: 이 수정은 이후 요청만 계측한다. 배포 후 자연 운영 bulk 호출 표본을 모아 DB/app 분포와 관측 가능한 요청 수를 산출한다.
-- 상태: PARTIAL.
-
 ## CI-2026-12-17-142 — 가격 감지 Discord 큐 실패 상태 진단
 
 - 발견일: 2026-12-17
@@ -102,6 +91,228 @@
 - 상태: 진단 API와 등록 오류 로그 보강 운영 배포 완료; 근본 원인 규명 PARTIAL.
 - 배포: Deploy OCI run `49940288095`, 운영 `/health-check` SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`, `/api/health` 200/status=ok 확인.
 - 후속 문서 배포: run `49943649229`는 read-only Flyway preflight에서 미국 OBV snapshot 쿼리 및 parallel worker가 active(transaction age 189초)라 활성화 거부. 운영 safety gate가 release 활성화를 중단했고 기존 SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`의 health는 정상 유지됐다. DB 세션은 종료하지 않았다. 이 운영 결과 기록은 snapshot holder가 해제된 뒤 OCI 배포로 반영한다.
+
+## CI-2026-12-17-141 — 시세감지 배포 설계 문서와 구현 대조
+
+- 발견일: 2026-12-17
+- 영역/API: `/price-detection`, `POST /api/cron/price-detection`, OCI 전용 분당 timer, Discord delivery queue
+- 문제와 영향: 설계 문서는 가격 스캐너·cron·Discord 전송이 미구현 또는 배포 대기라고 표시했으나 저장소에는 이미 scanner, per-symbol quote grouping, 제한 동시성, durable delivery/retry 및 전용 timer가 존재한다. 문서 불일치로 실제 범위와 미검증 운영 항목을 혼동할 수 있었다.
+- 근본 원인: 단계별 구현과 배포 후 후속 기록을 설계 문서의 상태표와 수용 기준에 반영하지 않았다.
+- 변경 및 결과: 설계 문서에 구현 연결 관계와 미국/NAS 신규값을 반영하고, 남은 미검증 사항을 실제 운영 scan 지연·KIS 실패율·자연 발생 Discord receipt로 한정했다. 구현 코드에서 종목 그룹 동시성은 4이며 기존 KIS throttle을 사용한다.
+- 보안 영향: 공개 운영 GET과 저장소 정적 검토만 수행했다. webhook secret을 읽거나 노출하지 않았고 규칙 CRUD, KIS API 호출, Discord 메시지 전송은 실행하지 않았다.
+- 재발 자동 감지: `npm run deploy:verify`의 테스트, `npm run cron:check`, 운영 health/SHA 및 독립 timer 상태를 유지한다. 문서 상태 변경은 코드와 서비스 unit 근거를 함께 확인한다.
+- 남은 위험: 휴장일 달력이 없어 평일 휴장일에도 scan이 실행될 수 있다. 실제 규칙의 자연 발생 충족이 없어 production end-to-end Discord receipt와 운영 성능 분포는 미측정이다.
+- 상태: PARTIAL
+- 다음 개선: 배포 뒤 자연 발생 시그널에서 Discord receipt와 scan 지표를 확인한다. KIS 공식 상세 API 명세의 호출 제한·가격시각을 계속 대조한다.
+- 검증: 소스 경로 정적 대조와 KIS Developers 공식 API 카탈로그 확인. `npm run deploy:verify` 통과(취약점 0건, Vitest 2,153 passed/26 skipped, Node test 1개, typecheck, build 및 runtime smoke). Deploy OCI #2000 (`49837496956`) 성공; 운영 `/health-check` SHA `aed4dae8e912bb2199aac1f09ea341ac3540d176` 일치, `/api/health` HTTP 200/status=ok/7,011ms, `/price-detection` HTTP 200.
+- 운영 지연 해석: health 7,011ms는 단일 확인 표본이므로 성능 저하 추세나 원인으로 판단하지 않는다. 반복 계측을 남은 위험으로 유지한다.
+
+## CI-2026-12-17-021 — Bollinger history top-N query 후보 측정
+
+- 발견일: 2026-12-17
+- 영역: `scripts/measure-bollinger-history.mjs`의 읽기 전용 history query
+- 가설/영향: `ROW_NUMBER()`로 90일 history 전체를 순위화하는 대신 module당 `LATERAL ... LIMIT`을 쓰면 처리 행을 줄일 수 있다고 예상했다.
+- 실험: 30,000개 합성 automation run을 넣은 PGlite에서 기존 query와 lateral 후보의 반환 행 parity 및 `EXPLAIN ANALYZE`의 relation row visits를 비교했다.
+- 결과/결정: 두 경로 모두 30,000행 방문으로 집계됐고 lateral 후보의 정량 이득이 입증되지 않았다. 성능 주장을 보류하고 lateral 변경 및 불합격 assertion을 제거해 기존 query를 유지한다. 이 결과는 PGlite 관측이며 production PostgreSQL query plan 성능을 단정하지 않는다.
+- 보안/재발 감지: 실 운영 DB나 종목/사용자 데이터를 읽지 않았다. 합성 fixture만 사용했다. Native PostgreSQL에서 동일한 인덱스/분포로 계획을 재측정할 근거가 생기면 후보를 다시 평가한다.
+- 운영 상태: GitHub OCI run `49984671424`는 `Activate release`까지 성공했고 deploy SHA는 `a370172e…`이다. 해당 SHA의 GitHub 원본 KR/US Bollinger 파일에는 CI-018 날짜 fast path와 CI-019 scan metrics가 없어 운영 p50/p95는 여전히 미측정이다. CI-011..020을 통합한 작업 브랜치는 최신 `origin/oci` `5b5051da`까지 fast-forward됐다.
+- 검증: PGlite 최종 회귀 2 tests 통과; candidate probe는 기존 대비 30,000→30,000 relation rows로 확인되어 적용을 취소했다. 최신 upstream 두 커밋 통합 후 `npm run deploy:verify` 통과(Vitest 375 files, 2,179 passed/27 skipped; Node test 1; typecheck/build/standalone HTTP·API 및 Chrome desktop/mobile smoke; docs·security·API/KIS/auth/cron/scope audits; production dependency audit 취약점 0건), 별도 `docs:check`도 통과했다. 최신 OCI 상태는 workflow run/job summaries에서 read-only 확인했다.
+- 남은 위험/다음 개선: 코드·계측은 아직 운영 배포되지 않았고 실 DB 조회도 하지 않았다. 커밋 `ddcbb025`를 push하고 `oci` 대상 초안 PR #84를 생성했다. PR 병합 및 배포 후 운영 p50/p95 표본을 모아 변화량과 표본 수를 확인한다.
+- 상태: UNCHANGED (측정 이득이 확인되지 않은 query 변경을 적용하지 않음; 신규 측정 기능은 최신 OCI SHA에 미포함).
+
+## CI-2026-12-17-020 — Bollinger 운영 계측 p50/p95 읽기 전용 집계
+
+- 발견일: 2026-12-17
+- 영역: KR/US Bollinger automation history의 scanner 규모·시간 비교
+- 문제/영향: CI-019에서 행 수와 단계별 시간 지표를 보존했지만, 해당 값을 운영 history에서 일관되게 요약하는 재현 가능한 측정 명령은 없었다. OCI blocker 때문에 현재 운용 DB에 접속하거나 실제 표본을 수집할 수 없다.
+- 변경: `npm run measure:bollinger-history`를 추가한다. `.env.local`을 기존 측정 스크립트와 동일하게 주입하고, automation_runs만 `BEGIN READ ONLY`로 조회한다. 최근 90일의 성공 run 중 cache hit가 아닌 각 module 최대 10,000행을 대상으로 module/market/timeframe/**policy별** 표본 수와 candle rows, calculation/scan/automation duration p50/p95를 출력한다. ticker/원문 summary는 출력하지 않는다.
+- 보안/재발 감지: query는 지정된 3개 module key와 시간 범위로 제한되며 DB transaction을 read-only로 고정한다. 출력에는 집계 수치와 비교를 위한 비밀이 아닌 scanner policy 설정만 포함하며 ticker나 종목명은 없다. 향후 측정에서 그룹별 표본 수와 p50/p95가 생성되는지 명령으로 감지한다.
+- 회귀 테스트: `scripts/bollinger-history-report.test.ts`가 PGlite에서 대상 모듈·90일/성공/cache-hit 필터, 정책별 percentile 그룹화, 모듈별 독립 상한을 검증한다.
+- 검증: 집중 테스트 1 file/2 tests 통과, `node --check scripts/measure-bollinger-history.mjs`, `git diff --check`, `npm run deploy:verify` 통과. 배포 검증은 dependency audit(취약점 0), OCI 사전검사 구조 smoke, docs/API/security/KIS/cron/scope audits, production build, standalone HTTP/API + Chrome desktop·390px mobile smoke, Vitest 375 files passed/6 skipped(2,173 passed/26 skipped), Node test 1 passed, typecheck를 포함한다. DB 조회는 수행하지 않았다.
+- 남은 위험/다음 개선: 모듈당 최신 10,000행 상한 때문에 그보다 오래된 표본은 제외된다. 운영 표본과 ms/row는 아직 미측정이다.
+- 상태: PARTIAL (측정 harness만 준비, 실제 운영 분포 미확인; OCI activation blocker 지속).
+
+## CI-2026-12-17-019 — Bollinger scanner별 실행·입력 규모 계측
+
+- 발견일: 2026-12-17
+- 영역: KR/US daily Bollinger scan 결과 및 `automation_runs.summary`
+- 조사 결과: US `durationMs`는 scanner의 종목 처리 단계만 재며 universe/candle 준비 시간을 제외했다. KR 결과에는 해당 단계 시간도 없었다. 양 시장 결과는 종목별 `candleCount`를 반환하지만 `compactAutomationSummary()`가 결과 배열 전체 대신 최대 3개만 남겨 전체 candle row 합계가 운영 이력에서 사라졌다. `automation_runs.duration_ms`는 completion handling을 포함하는 바깥 실행 시간이다.
+- 근본 원인/영향: 공통 계측 DTO와 전체 입력량 합계가 없어 KR/US의 계산 시간, scanner 전체 시간, 입력 크기를 같은 운영 run 단위로 비교할 수 없었다.
+- 변경: 두 scanner 결과에 `scanMetrics`를 추가해 `candleRowCount`, `calculationDurationMs`, `totalDurationMs`를 기록한다. 기존 `compactAutomationSummary()`는 이 bounded object를 그대로 보존하므로 automation run summary에서 조회 가능하다. 기존 US `durationMs` 호환 필드는 유지한다. result-cache hit은 `cacheHit: true`로 표시하고 그 metrics는 원래 계산된 결과의 수치다.
+- 보안/재발 감지: 신규 기록은 총량·시간 세 수치로 제한하고 종목별 ticker/name, candle price, credentials는 담지 않는다. scanner test는 양 시장의 row sum, nonnegative duration, total≥calculation, compact summary 보존을 검사한다.
+- 남은 위험/다음 개선: 실제 운영 표본은 아직 얻지 못했다. 새 버전이 OCI blocker 해소 후 배포되면 같은 market/policy의 successful runs에서 `candleRowCount`, `calculationDurationMs`, `totalDurationMs`, `automation_runs.duration_ms` p50/p95를 산출한다. context를 외부에서 주입하는 US 테스트 호출은 context 생성 시간을 scanner total에 포함하지 않는다.
+- 상태: PARTIAL (계측 구현 및 자동 감지 추가, production 표본 미확보/운영 미배포).
+
+## CI-2026-12-17-018 — KR/US Bollinger 날짜 정렬 fast path
+
+- 발견일: 2026-12-17
+- 영역: `calculateKrBollingerBands`, `calculateBollingerBands`
+- 문제/근본 원인: 두 계산기가 종목별 candle 입력을 항상 locale sort했다. 실제 KR bulk query는 종목별 `candle_date DESC`를 반환하고 KR/US cache normalization도 DESC candle을 보존하므로 반복 정렬이 불필요한 경로다.
+- 변경: `lib/candle-date-order.ts`는 이미 필터된 배열을 한 번 검사한다. strictly descending unique dates는 reverse, ascending은 no-op, mixed/tied dates는 기존 stable `localeCompare` sort를 유지한다. 각 계산기의 기존 candle validity filter, 밴드 수식, 출력과 입력 원본은 유지한다.
+- 공식 기준: [ECMAScript 2024 Array.prototype.sort 명세](https://tc39.es/ecma262/2024/multipage/indexed-collections.html#sec-array.prototype.sort)는 comparator 결과가 같은 원소의 상대 순서를 안정적으로 유지하도록 요구한다. 동률 가능성이 있는 입력은 이 정렬 경로를 그대로 사용한다.
+- 호출 경로 근거: `loadCachedKrDailyCandlesBulkUncached`는 각 ticker candle을 `ORDER BY c.candle_date DESC`로 수집하고 normalize 결과를 DESC로 정렬한다. US bulk query도 row를 candle_date DESC로 반환하고 cache normalizer가 DESC를 유지한다.
+- 정량 검증: `npm run benchmark:bollinger-candle-date-order`, synthetic 300 instruments × 120 descending candles, KR+US 전체 band calculation, 6 passes × 7 교차 rounds. 두 실행에서 기존 filter+locale sort+계산과 전체 output parity 및 checksum 일치. 실행 A 1,561.98ms→1,169.93ms(25.1%), 실행 B 984.57ms→714.99ms(27.4%). runtime은 달랐으므로 개선율 범위로 기록한다. 합성 함수 benchmark이며 운영 scan 종단시간은 아니다.
+- 검증기 후속: 첫 standalone mobile smoke에서 modal이 390×844 viewport 대비 390.00024×844.00061 CSS px로 측정되어 exact float equality가 실패했다. document scrollWidth는 390px였고 다른 overflow 조건도 통과해 실제 overflow는 아니었다. `scripts/charts-browser-smoke.mjs`는 크기 차이 1 CSS px 초과만 실패시키며 document overflow와 close control bounds는 계속 엄격히 검사한다.
+- 보안/재발 감지: 수식·EMA/OBV/ADL·공통주 eligibility·데이터 범위·API/DB/auth/secrets/logging 변경 없음. helper tests는 descending/ascending/mixed/duplicate 입력을 검사하고 KR/US tests는 120봉 오름/내림 입력 전체 output 동일성을 검증한다.
+- 남은 위험/다음 개선: 실제 KR/US 스캔 row count·stage duration 분포는 이번 측정에서 확보되지 않았다. 운영 telemetry에서 정렬 전후 종단시간 및 입력 순서를 판정한다.
+- 상태: PARTIAL (합성 계산 경로 효과 확인, 운영 종단시간 미측정, 전체 로컬 검증 통과. OCI #2008 blocker로 운영 배포/적용 검증은 보류).
+
+## CI-2026-12-17-017 — OBV/ADL 내림차순 candle 정렬 fast path
+
+- 발견일: 2026-12-17
+- 영역: KR/US Bollinger에서 공유하는 `calculateObvAdlSignal`
+- 문제/영향: candle loader가 날짜 내림차순 결과를 보장하는데도 신호 필터가 종목마다 locale sort로 상승 순서를 다시 만들었다.
+- 변경: close 유효 행을 모으며 방향을 확인한다. strictly descending input은 같은 결과 배열을 reverse, 이미 ascending은 no-op, mixed/tied descending은 기존 stable sort를 유지한다.
+- 호출 경로 근거: KR loader의 `normalizeCachedCandles`는 날짜 내림차순으로 반환하며 US bulk query는 `ORDER BY c.candle_date DESC`를 사용한다.
+- 정량 검증: synthetic 120 rows, 2,000 iterations × 9 interleaved rounds 및 parity. 실행 A 79.93→67.89ms(15.1%), 실행 B 125.54→90.95ms(27.5%) 감소.
+- 전체 signal 함수 후속 검증: 300 synthetic instruments × 120 descending candles, 12 passes × 9 interleaved rounds. Legacy filter+locale sort+OBV/ADL+EMA 대비 current 결과를 300종목 모두 deep-equal 확인. 중앙값 382.54ms→268.07ms(29.9% 감소), checksum 일치. 합성 전체 함수 microbenchmark이며 운영 스캔 지연 개선을 뜻하지 않는다.
+- 보안/재발 감지: signal formula, data eligibility/scope, API, secrets/logging 변경 없음. reference tests mixed/duplicate ordering와 input immutability를 검사한다.
+- 남은 위험/후속: 수치는 synthetic filter/order stage 전용이며 full scanner runtime/운영 latency는 미측정이다. 운영 Bollinger telemetry로 candle rows와 stage duration을 확인한다.
+- 추가 측정 한계: full signal 계산도 합성 300종목×120봉 기준이다. 실측 가능한 운영 row-count/stage-duration 자료로 효과를 다시 판정한다.
+- 상태: PARTIAL (전체 운영 scan 영향 미측정, OCI activation blocker 지속).
+
+## CI-2026-12-17-016 — 국내 분봉 버킷 OHLCV 집계 단일 순회
+
+- 발견일: 2026-12-17
+- 영역: `aggregateDomesticMinuteRows`의 grouped candle projection
+- 문제/영향: 각 그룹에서 고가 배열과 저가 배열을 각각 생성·필터하고 거래량 reduce를 별도 수행했다.
+- 변경: 한 순회에서 high/low 후보와 total volume을 집계한다. 후보가 없을 때 null, 숫자 선택, bucket 및 candle 순서는 유지한다.
+- 정량 검증: 120행, 10,000회 반복, 1 warm-up + 9 교차 rounds. 5분 24 groups 118.80→33.76ms(71.6%), 임시 high/low arrays 48→0; 30분 4 groups 60.62→8.27ms(86.4%), 8→0; 60분 2 groups 53.05→9.78ms(81.6%), 4→0. 모든 결과 parity 통과.
+- 보안/재발 감지: KIS boundary/auth, common-stock eligibility, API response/snapshot unchanged. route tests check aggregate OHLCV, invalid-row rejection and date bucket isolation.
+- 남은 위험/후속: synthetic aggregation CPU만 측정했으며 KIS latency/API runtime distribution은 미측정이다. 기존 snapshots에는 interval별 input row count가 별도 보존되지 않는다.
+- 추가 후보 판정: chart cache candle `flatMap`→loop 합성 microbenchmark는 2.7% 느려 적용하지 않았다.
+- 상태: PARTIAL (운영 interval 분포/route 영향 미측정, OCI activation blocker 지속).
+
+## CI-2026-12-17-015 — 국내 분봉 숫자 필드 fallback 임시 배열 제거
+
+- 발견일: 2026-12-17
+- 영역: 국내 `/api/kis/market-flow?mode=minute` 행 검증
+- 문제/영향: 각 행에서 open/high/low/close/volume 후보값을 고르며 필드당 `keys.map(...).find(...)` 임시 배열과 callback을 만들었다.
+- 변경: 최대 세 후보를 순서대로 직접 읽는다. null/undefined만 fallback하고 빈 문자열·잘못된 값은 기존처럼 실패하도록 보존한다.
+- 정량 검증: 120행, 20,000회 × 9 교차 rounds, 값 결과 parity 통과. 기존 중앙값 4,961.98ms, 직접 검사 3,498.88ms(29.5% 감소), 필드당 임시 배열 1→0.
+- 보안/재발 감지: KIS 경계, 인증, stock eligibility, response, snapshot 변경 없음. route test와 전후 reader parity benchmark로 검증한다.
+- 남은 위험/후속: 합성 field extraction CPU일 뿐 route latency가 아니다. snapshot에는 요청 주기·input row count가 별도 기록되지 않아 자연 call distribution은 미확인이다.
+- 상태: PARTIAL (운영 route 영향 미측정, OCI activation blocker 지속).
+
+## CI-2026-12-17-014 — domestic minute 버킷 누적 배열 복사 제거
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/kis/market-flow?mode=minute` 국내 다분 집계
+- 문제/영향: 각 행마다 이전 bucket array를 spread 복사하고 새 배열로 교체해 같은 버킷에서 누적 복사가 발생했다.
+- 변경: 버킷 생성 시 한 번 저장하고 이후 행은 동일 배열에 append한다. 정렬·그룹·응답 순서는 유지한다.
+- 정량 검증: 합성 120행, 5,000회 × 9 교차 rounds. 5분 중앙값 383.19→334.12ms(12.8%), 복사 360→120; 30분 397.88→315.18ms(20.8%), 복사 1,860→120; 60분 425.49→322.80ms(24.1%), 복사 3,660→120. 세 결과 모두 parity 통과.
+- 보안/재발 감지: KIS boundary/auth, common-stock eligibility, response 및 snapshot schema 불변. route test에서 5분 OHLCV aggregation 및 서로 다른 날짜 bucket 분리를 확인한다.
+- 남은 위험/후속: synthetic grouping CPU이며 실제 KIS route latency는 미측정. 모니터링에서 interval 빈도와 운영 input rows를 얻을 수 있는지 확인한다.
+- 상태: PARTIAL (운영 입력분포/지연 미계측, OCI activation blocker 지속).
+
+## CI-2026-12-17-013 — 차트 봉 숫자 날짜 코드 단위 정렬
+
+- 발견일: 2026-12-17
+- 영역: `normalizeOHLCVCandles`의 disorder fallback sort
+- 문제/영향: 정렬 비교마다 locale-aware `localeCompare`를 실행한다. 유효 날짜는 정규식으로 8자리 또는 14자리 숫자에 한정되어 locale collation이 필요하지 않다.
+- 변경: 날짜 문자열 코드 단위 비교로 바꾸며 유효성 검사, last-write duplicate 처리, OHLCV normalization은 그대로 둔다.
+- 정량 검증: 5,000개 역순 숫자 날짜 × 300회 × 9 교차 rounds. 최종 재실행 locale 비교 중앙값 319.39ms, 코드 단위 비교 44.33ms(86.1% 감소), sorted output parity 통과.
+- 보안/재발 감지: API, response, eligibility, secret 경계 변경 없음. unit test는 일자/시각 혼합 정렬과 duplicate 결과를 확인한다.
+- 남은 위험/후속: 합성 comparator 정렬의 CPU 시간이며 차트 전체 렌더링 및 unsorted 입력 비율은 미측정이다. 코드 조사 결과 현재 경로가 정렬 상태를 저장하지 않아 자연 disorder 빈도는 산출할 수 없다.
+- 상태: PARTIAL (운영 입력빈도와 렌더 영향 미측정, OCI activation blocker 지속).
+
+## CI-2026-12-17-012 — US retry row 인덱스 단일 순회
+
+- 발견일: 2026-12-17
+- 영역: US daily cache warm의 claimed retry row 인덱싱
+- 문제/영향: 최대 500행 결과에서 keys, row lookup, timeframes를 별도 map/map/map으로 만들며 입력을 3회 순회하고 임시 배열 3개를 생성했다. composite key도 두 번 만들었다.
+- 변경: 공통 `indexCandleCacheRetries` helper가 key Set, row Map, timeframe Set을 한 루프에서 채운다. US warm caller만 전환해 다른 caller의 메모리 비용은 늘리지 않는다.
+- 정량 검증: 500행, 500회 반복 × 9 교차 rounds의 합성 parity benchmark에서 기존 경로 중앙값 417.23ms, 단일 순회 230.98ms(44.6% 감소). 순회 3→1, 임시 map 배열 3→0.
+- 보안/재발 감지: SQL, retry lifecycle, eligibility, secrets 및 API 경계 불변. unit test가 key, row reference, timeframe 결과를 검사한다.
+- 남은 위험/후속: 수치는 bounded synthetic JS indexing 전용이며 운영 row 분포/job 지연은 미계측이다. blocker 해소 및 배포 후 warm 단계 지연을 확인한다.
+- 상태: PARTIAL (운영 영향 미측정, OCI activation blocker 지속).
+
+## CI-2026-12-17-011 — candle retry 종목 정규화·dedupe 중간 배열 제거
+
+- 발견일: 2026-12-17
+- 영역: `listDueCandleCacheRetryTimeframes`, `loadDueCandleCacheRetries`
+- 문제/영향: 입력 종목마다 `trim().toUpperCase()`를 key와 value 구성에서 각각 반복(시장/코드 총 4회 정규화)하고, `map`으로 전체 중간 배열을 생성한 뒤 Map에 전달했다.
+- 변경: 입력을 한 번 순회하며 market/code를 각각 1회 정규화하고 바로 Map에 집어넣는다. 첫 등장 순서와 대소문자/공백 정규화 후 dedupe 동작을 보존한다.
+- 정량 검증: 5,000개 input/3,000개 unique, 30 iterations × 9 interleaved rounds에서 기존 경로 59.74ms, 단일 순회 42.81ms(28.3% 감소). bind parameter 및 unique 결과 parity 통과.
+- 보안/재발 감지: retry eligibility query, timeframe, claim/backoff 동작과 종목 eligibility는 변경하지 않는다. test가 혼합 case/공백 중복 입력의 query bind를 확인한다.
+- 남은 위험/후속: 입력 크기는 합성 고정값이며 운영 retry 대상의 크기/중복률은 미계측이다. 차기 job telemetry에 aggregate input/unique counts를 추가할지 실제 scope 근거를 보고 판단한다.
+- 상태: PARTIAL (CPU 결과는 합성 측정; job 운영시간 영향 미측정).
+
+## CI-2026-12-17-010 — bulk candle 그룹 Map 저장을 그룹당 1회로 제한
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/public/daily-candles?codes=...` 결과 그룹화
+- 문제/영향: candle 한 행을 그룹에 append할 때마다 같은 mutable group을 `Map.set`으로 다시 저장했다. 300 groups × 120 candles에서 36,000회 set이 발생했다.
+- 변경: 그룹이 없을 때만 객체를 만들고 Map에 저장한다. 이후 행은 해당 객체의 candle 배열만 갱신한다. 유효 candle이 없어도 첫 행에 그룹을 생성하는 동작을 유지한다.
+- 정량 검증: 36,000행/300그룹 합성 입력 parity 통과. 20회 반복 × 9 interleaved rounds 중앙값은 기존 62.99ms, 그룹 첫 저장만 하는 경로 57.93ms(8.0% 감소). Map.set 호출은 36,000에서 300으로 99.2% 감소했다.
+- 보안/재발 감지: SQL, query, 종목 eligibility, API DTO와 secrets는 바뀌지 않는다. benchmark가 그룹·candle 내용 parity 및 set 호출 수를 assert한다.
+- 남은 위험/후속: 비용 및 시간 결과는 JS grouping CPU microbenchmark이며 운영 response latency는 미측정이다. 배포 후 `app` timing 및 반환 rows 표본으로 재평가한다.
+- 상태: PARTIAL (OCI activation blocker 해소 전).
+
+## CI-2026-12-17-009 — bulk 요청 코드 중복 제거 후 응답 순서 보존
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/public/daily-candles?codes=...`
+- 문제/영향: `codes` 입력에 동일 코드가 여러 번 있으면 SQL `unnest`가 해당 코드의 candle 행을 중복 반환하고, route grouping이 이를 같은 candle 배열에 누적했다. 응답 helper가 요청 중복을 다시 펼치면서 candle 수까지 중복될 수 있었다.
+- 변경: DB 조회 전 `Set`으로 query code만 고유화한다. 원래 `codes` 배열은 결과 조립에 계속 사용해 요청한 중복 항목과 순서를 보존한다.
+- 정량 결과: 동일 종목을 R회 요청하면 해당 종목의 DB candle 결과는 기존 최대 `R×limit`에서 `limit`으로 감소한다. 예: 동일 코드 2회, 120봉 요청은 240행에서 120행으로 50% 감소하며 응답은 각 120봉 항목 2개로 유지된다.
+- 보안/재발 감지: API query cap 100과 eligibility predicate는 변경하지 않는다. route test는 SQL bind values에 고유 코드만 존재하고 두 응답 항목 각각에 candle 1개만 있는지 확인한다.
+- 남은 위험/후속: unique code 비율이 높은 보통 요청은 결과행 수가 달라지지 않는다. 자연 duplicate 비율은 관측되지 않아 운영 전체 효과는 미확정이다.
+- 상태: IMPROVED (중복 요청 정확성 수정 및 중복 DB row 제거; OCI 적용은 별도 배포 blocker 참조).
+
+## CI-2026-12-17-008 — OHLCV 검증 scalar 분기 최적화 후보 기각
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/public/daily-candles`의 `validDailyCandle`
+- 가설: 봉마다 숫자 배열을 할당하고 `every`/`Math.min`/`Math.max`를 호출하는 대신 scalar 비교식을 쓰면 유효성 검사 비용이 감소할 수 있다.
+- 검증: 유효·무효 OHLCV, NaN/Infinity, 음수 volume, invalid calendar date가 섞인 300 candle에서 두 구현의 판정 결과가 일치했다. 500회 × 9 interleaved rounds 중앙값은 배열식 250.20ms, scalar식 257.52ms로 scalar 후보가 2.9% 느렸다.
+- 결정: 추측성 복잡도만 늘릴 수 있어 scalar 변경은 되돌렸다. production validator는 수정하지 않는다.
+- 남은 위험/후속: CPU 노이즈가 있을 수 있지만 측정 이득이 없으므로 다시 최적화하지 않는다. 다른 병목 후보는 별도 근거로 선정한다.
+- 상태: REJECTED (현 동작 유지).
+
+## CI-2026-12-17-007 — 단일 일봉 응답 투영과 최신시각 계산 결합
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/public/daily-candles?code=...`
+- 문제/영향: 단일 종목 응답은 DB 행을 map/filter/reverse로 처리한 뒤, freshness metadata 계산에서 다시 순회하며 `fetched_at`을 ISO 문자열로 중복 변환했다.
+- 변경: DB 결과를 뒤에서 앞으로 한 번 순회해 응답 오름차순 candle 배열을 구성하고, 같은 루프에서 기존과 동일하게 모든 행의 `fetched_at` 최댓값을 계산한다. OHLCV 검증에 탈락한 행도 metadata freshness에는 영향을 주며 fetchedAt 없는 유효 candle은 null로 포함한다.
+- 정량 검증: 300행 중 malformed OHLCV 15행과 fetchedAt 결측을 포함한 합성 fixture의 parity를 확인했다. 300행×300회, 교차 9 rounds 중앙값은 기존 235.61ms, 결합 117.96ms로 49.9% 낮았다.
+- 보안/재발 감지: SQL·인증·보통주 적격성 및 응답 계약은 변경하지 않았다. 회귀 테스트는 잘못된 OHLCV 행의 freshness 반영, candle 순서, fetchedAt null, metadata count를 확인한다.
+- 남은 위험/후속: 성능값은 합성 route projection만 측정하며 DB/HTTP 운영 지연을 의미하지 않는다. 자연 운영 timing과 함께 평가한다.
+- 상태: PARTIAL (OCI activation blocker 미해결; `DEVELOPMENT_LOG.md` 최신 항목 참조).
+
+## CI-2026-12-17-006 — 벌크 일봉 역순 복사와 timestamp 최댓값 순회 결합
+
+- 발견일: 2026-12-17
+- 영역: `lib/daily-candle-bulk-items.ts`, bulk response DTO 조립
+- 문제/영향: 각 그룹의 결과 배열을 복사·역순화한 뒤 동일한 candle을 다시 순회해 최신 `fetchedAt`을 찾았다. 300 groups × 120 candles 합성 입력에서 그룹당 두 번 읽는다.
+- 변경: 역순 출력 배열을 채우는 한 번의 indexed loop 안에서 timestamp 최댓값도 계산한다. 원본 배열과 candle 객체는 변경하지 않고 결과 순서 및 metadata를 유지한다.
+- 정량 검증: 출력 deep equality와 원본 입력 불변성을 확인했다. 100 codes, 300 groups, 120 candles/group, 30 iterations/round, 9 interleaved rounds의 합성 벤치마크 중앙값은 2-pass reference 30.88ms, fused 1-pass 27.53ms로 10.9% 감소했다.
+- 보안/재발 감지: auth, SQL, 적격성, API schema 및 secrets 접근 변경이 없다. unit test와 benchmark가 동등성·입력 불변성을 검사한다.
+- 남은 위험/후속: microbenchmark 결과는 production latency가 아니며 실제 분포·엔진 스케줄 영향은 미확정이다. 운영 배포 뒤 자연 요청 timing으로 재평가한다.
+- 상태: PARTIAL (OCI activation은 active PostgreSQL snapshot으로 차단되어 있음; `DEVELOPMENT_LOG.md` 최신 항목 참조).
+
+## CI-2026-12-17-005 — 일봉 API pool 대기와 query 왕복 계측 분리
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/public/daily-candles`
+- 문제/영향: 첫 `Server-Timing`의 `db`는 `pool.query()` 전체 경과시간이라 node-postgres pool checkout 대기도 포함했다. 이 값을 DB 작업시간으로만 해석하면 pool 포화 지연을 DB 실행 지연으로 잘못 분류할 수 있다.
+- 근거: node-postgres 공식 Pool API는 `pool.query()`가 idle client를 내부적으로 acquire/release한다고 설명하고, `pool.connect()`는 모든 client가 사용 중이면 FIFO queue에서 대기한다고 명시한다: https://node-postgres.com/apis/pool.
+- 변경: `pool`은 client checkout 대기, `db`는 checkout 후 `client.query()` 왕복시간, `app`은 응답 직렬화·gzip을 포함한 전체 route 처리시간을 별도 기록한다. `db`는 서버 내부 SQL 실행시간 단독값으로 문서화하지 않는다.
+- 보안/재발 감지: 요청·종목·SQL 내용을 헤더에 포함하지 않는다. JSON/gzip timing 헤더와 query 실패 시 client release를 regression test로 확인한다.
+- 남은 위험/후속: 로컬에서 metric contract와 client 반환 동작을 검증할 수 있지만, 자연 운영 분포는 OCI activation 전이라 미측정이다. 운영 관리자가 DB snapshot holder를 확인하고 preflight가 통과한 뒤 배포해 pool/db/app p50/p95를 수집한다.
+- 상태: PARTIAL (OCI activation is blocked by the active PostgreSQL snapshot documented in `DEVELOPMENT_LOG.md`).
+
+## CI-2026-12-17-004 — 공개 일봉 API 단계별 응답시간 계측
+
+- 발견일: 2026-12-17
+- 영역: `GET /api/public/daily-candles`
+- 문제/영향: NGINX는 1초 이상 성공 요청만 기록하므로 sub-second bulk 요청의 서버 처리시간과 DB 소요시간을 구분할 수 없었다.
+- 변경: 성공 JSON/gzip 응답에 표준 `Server-Timing`의 `db` 누적 쿼리시간과 `app` 전체 서버 처리시간을 밀리초로 제공한다. query 값·종목 식별자·비밀정보는 포함하지 않는다.
+- 보안/재발 감지: 테스트가 JSON/gzip 헤더 형식과 OpenAPI 응답 헤더를 검사한다. 공개 응답은 이미 무인증이며 header에는 고정 metric명과 숫자만 담긴다.
+- 정량 관측: 제어된 운영 GET 5회(US 8종목×60봉) 모두 HTTP 200, 8종목·480봉. client elapsed median 261.9ms, min 239.2ms, max 1,846.8ms. 이 값은 의도적으로 실행한 probe이며 자연 요청 분포/p50/p95를 대표하지 않는다. 이전 응답에는 단계별 서버 timing이 없어 DB 기여도는 분리할 수 없었다.
+- 남은 위험/후속: 이 수정은 이후 요청만 계측한다. 배포 후 자연 운영 bulk 호출 표본을 모아 DB/app 분포와 관측 가능한 요청 수를 산출한다.
+- 상태: PARTIAL.
 
 ## CI-2026-12-17-003 — 중복 bulk 요청의 candle 순서 안정화
 
@@ -147,22 +358,6 @@
 - 다음 개선: 정상 요청에서 기록된 slow-scan 요약을 수집해 market별 phase 및 heap 분포와 DB snapshot 진단을 대조한다. 표본이 충분해지면 p50/p95를 계산하고 병목 원인을 확인한다.
 - 검증: 합성 입력 42.5% 감소와 indicator digest parity, PGlite query test, observation threshold test, docs:check 및 전체 deploy:verify 통과를 확인했다. Deploy OCI #1998 (`49830987996`) 성공; 사전 PostgreSQL 검증, 배포 검증, Activate 및 query-plan 진단 통과, journal latency 진단 skipped. 운영 `/health-check` HTTP 200에서 SHA `019994f9ab15aa27df38f575209cd4cf95855894`, `/api/health` HTTP 200/status=ok/216ms를 확인했다.
 
-
-## CI-2026-12-17-141 — 시세감지 배포 설계 문서와 구현 대조
-
-- 발견일: 2026-12-17
-- 영역/API: `/price-detection`, `POST /api/cron/price-detection`, OCI 전용 분당 timer, Discord delivery queue
-- 문제와 영향: 설계 문서는 가격 스캐너·cron·Discord 전송이 미구현 또는 배포 대기라고 표시했으나 저장소에는 이미 scanner, per-symbol quote grouping, 제한 동시성, durable delivery/retry 및 전용 timer가 존재한다. 문서 불일치로 실제 범위와 미검증 운영 항목을 혼동할 수 있었다.
-- 근본 원인: 단계별 구현과 배포 후 후속 기록을 설계 문서의 상태표와 수용 기준에 반영하지 않았다.
-- 변경 및 결과: 설계 문서에 구현 연결 관계와 미국/NAS 신규값을 반영하고, 남은 미검증 사항을 실제 운영 scan 지연·KIS 실패율·자연 발생 Discord receipt로 한정했다. 구현 코드에서 종목 그룹 동시성은 4이며 기존 KIS throttle을 사용한다.
-- 보안 영향: 공개 운영 GET과 저장소 정적 검토만 수행했다. webhook secret을 읽거나 노출하지 않았고 규칙 CRUD, KIS API 호출, Discord 메시지 전송은 실행하지 않았다.
-- 재발 자동 감지: `npm run deploy:verify`의 테스트, `npm run cron:check`, 운영 health/SHA 및 독립 timer 상태를 유지한다. 문서 상태 변경은 코드와 서비스 unit 근거를 함께 확인한다.
-- 남은 위험: 휴장일 달력이 없어 평일 휴장일에도 scan이 실행될 수 있다. 실제 규칙의 자연 발생 충족이 없어 production end-to-end Discord receipt와 운영 성능 분포는 미측정이다.
-- 상태: PARTIAL
-- 다음 개선: 배포 뒤 자연 발생 시그널에서 Discord receipt와 scan 지표를 확인한다. KIS 공식 상세 API 명세의 호출 제한·가격시각을 계속 대조한다.
-- 검증: 소스 경로 정적 대조와 KIS Developers 공식 API 카탈로그 확인. `npm run deploy:verify` 통과(취약점 0건, Vitest 2,153 passed/26 skipped, Node test 1개, typecheck, build 및 runtime smoke). Deploy OCI #2000 (`49837496956`) 성공; 운영 `/health-check` SHA `aed4dae8e912bb2199aac1f09ea341ac3540d176` 일치, `/api/health` HTTP 200/status=ok/7,011ms, `/price-detection` HTTP 200.
-- 운영 지연 해석: health 7,011ms는 단일 확인 표본이므로 성능 저하 추세나 원인으로 판단하지 않는다. 반복 계측을 남은 위험으로 유지한다.
-
 ## CI-2026-12-16-140 — 시세감지 등록 개선 운영 적용 및 배포 차단 해소
 
 - 발견일: 2026-12-16
@@ -191,6 +386,21 @@
 - 검증: 관련 UI 테스트 6개 통과. 전체 `npm run deploy:verify`는 배포 전 실행한다.
 - 운영 후속 확인 (2026-12-16): Deploy OCI #1995 성공 후 `/health-check` 적용 SHA `10389ca1adfc0bff4bf8d47a8dee44499ee1dad8`, `/api/health` status=ok, `/price-detection` HTTP 200, 공개 규칙 GET 17개를 확인했다. 운영 JavaScript에 등록 개선 로직이 포함됨을 확인했으나 실제 사용자의 등록 결과와 최초 실패 원인은 ticker/응답 미제공으로 미확정이다.
 
+## CI-2026-12-16-138 — 시세감지 등록 기본 시장 및 등록 실패 조사
+
+- 발견일: 2026-12-16
+- 영역/API: `components/price-detection-workbench.tsx`, 시세감지 공개 등록 API
+- 문제와 사용자 영향: 사용자가 종목 추가 반복 실패를 보고했으며 등록 화면 기본 시장을 미국/NAS로 지정해 달라고 요청했다.
+- 근본 원인: 신규 draft 기본값은 이미 US/NAS이고 미국 선택 전환도 NAS로 설정한다. 다중 ticker는 batch POST로 처리되고 항목별 결과 및 Retry-After 안내가 있지만 실제 실패 ticker/응답이 없어 재현 원인은 확정할 수 없다.
+- 수정 범위 및 결과: 화면 기본값은 기존 구현으로 충족되어 소스 변경은 하지 않았다. 운영 `/price-detection`은 HTTP 200이며 공개 health와 health-check도 정상이다.
+- 재발 자동 감지 방법: price detection workbench의 기본 draft/시장 변경 테스트와 다중 등록·429 Retry-After 테스트를 `npm run deploy:verify`에서 실행한다.
+- 보안 영향: 공개 GET만 조회했고 보호 진단은 인증 정보가 없어 접근하지 않았다. 인증 우회나 비밀정보 노출은 없다.
+- 남은 위험: 정확한 등록 실패 원인 및 운영 등록 rate limit 발생률은 미확정/미계측이다.
+- 상태: PARTIAL
+- 다음 개선: 실패 ticker와 응답 상태/오류 문구를 확보해 재현한다.
+- 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 2,142 passed/26 skipped, Node 테스트 1개 통과, dependency audit 취약점 0건, build/runtime/browser smoke 및 typecheck 통과.
+- 배포: Deploy OCI run `49788705731` 성공. `/health-check`는 SHA `f36428ca8686de7055c14e5aaf235af9039a7407`을 보고하고 `/api/health`, `/price-detection`은 HTTP 200이다.
+
 ## CI-2026-12-16-137 — 다중 시간봉 candle grouping 할당 축소
 
 - 발견일: 2026-12-16
@@ -208,21 +418,6 @@
 - 남은 위험과 다음 개선: 쿼리 문법과 결과 경계는 PGlite 및 Deploy OCI PostgreSQL bounded lookup에서 확인했다. phase/heap 계측은 적용됐으나 실제 slow scan 관측값과 p50/p95는 아직 없다. 자동 호출 또는 정상 사용에서 생기는 여러 실제 로그를 집계해 분포를 만들고, 장기 DB snapshot holder·OS memory와 시간 상관을 확인한다.
 - 상태: grouping(`565fe809…`), candle bounds(`28ae468c…`) 및 slow-scan observability(`10389ca1…`) 배포·health 확인 완료. 측정은 synthetic benchmark와 SQL 검증에서 개선됐으나 운영 latency effect는 미입증.
 
-## CI-2026-12-16-138 — 시세감지 등록 기본 시장 및 등록 실패 조사
-
-- 발견일: 2026-12-16
-- 영역/API: `components/price-detection-workbench.tsx`, 시세감지 공개 등록 API
-- 문제와 사용자 영향: 사용자가 종목 추가 반복 실패를 보고했으며 등록 화면 기본 시장을 미국/NAS로 지정해 달라고 요청했다.
-- 근본 원인: 신규 draft 기본값은 이미 US/NAS이고 미국 선택 전환도 NAS로 설정한다. 다중 ticker는 batch POST로 처리되고 항목별 결과 및 Retry-After 안내가 있지만 실제 실패 ticker/응답이 없어 재현 원인은 확정할 수 없다.
-- 수정 범위 및 결과: 화면 기본값은 기존 구현으로 충족되어 소스 변경은 하지 않았다. 운영 `/price-detection`은 HTTP 200이며 공개 health와 health-check도 정상이다.
-- 재발 자동 감지 방법: price detection workbench의 기본 draft/시장 변경 테스트와 다중 등록·429 Retry-After 테스트를 `npm run deploy:verify`에서 실행한다.
-- 보안 영향: 공개 GET만 조회했고 보호 진단은 인증 정보가 없어 접근하지 않았다. 인증 우회나 비밀정보 노출은 없다.
-- 남은 위험: 정확한 등록 실패 원인 및 운영 등록 rate limit 발생률은 미확정/미계측이다.
-- 상태: PARTIAL
-- 다음 개선: 실패 ticker와 응답 상태/오류 문구를 확보해 재현한다.
-- 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 2,142 passed/26 skipped, Node 테스트 1개 통과, dependency audit 취약점 0건, build/runtime/browser smoke 및 typecheck 통과.
-- 배포: Deploy OCI run `49788705731` 성공. `/health-check`는 SHA `f36428ca8686de7055c14e5aaf235af9039a7407`을 보고하고 `/api/health`, `/price-detection`은 HTTP 200이다.
-
 ## CI-2026-12-16-136 — 시장 시간 공통 모듈 적용 범위 보완
 
 - 발견일: 2026-12-16
@@ -237,15 +432,6 @@
 - 배포 후 비교할 지표: KST/뉴욕 현지 날짜·장마감 판정과 미국 일봉 기준일의 DST 전후 운영 결과.
 - 상태: IMPLEMENTED
 - 남은 위험: 거래소 휴장일과 조기 폐장 일정은 이 시간대 helper의 책임이 아니며 기존 범위대로 별도 캘린더가 필요하다. 최신 운영 health/SHA는 별도 후속 기록 CI-2026-12-16-138에서 확인했다.
-
-## CI-2026-12-16-133 — 시세감지 등록 제한 안내
-
-- 원인: 공개 등록 API는 per-client 요청 제한과 `Retry-After`를 제공하지만 화면에서 대기 시간을 숨겨 재시도 시점을 알기 어려웠다.
-- 변경: UI가 유효한 `Retry-After`를 초 또는 분으로 안내한다. 제한 기준과 DB 등록 정책은 유지한다.
-- 재발 감지: workbench 테스트가 125초 응답 헤더의 안내와 입력 종목 보존을 확인하고 전체 배포 검증에 포함한다.
-- 남은 위험: 실제 사용자 실패 원인은 ticker와 오류 내용을 확보해야 확정할 수 있다. 운영 등록 rate limit 발생 수는 별도 계측되지 않는다.
-- 상태: IMPROVING
-- 다음 개선: 배포 후 화면 안내를 확인하고 실제 사용자 실패 ticker 및 오류 문구와 대조한다.
 
 ## CI-2026-12-16-135 — Flyway 사전검사의 장기 snapshot 안전 차단
 
@@ -263,6 +449,15 @@
 - 08:43 UTC run #1983: localhost Nginx canonical HTTPS route probe는 실패 경고를 냈지만 release는 active로 남았다. 후속 외부 GET은 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200이며 asset SHA가 `1efc017025c7cff5e66b6b3c9e59a751abec8462`와 일치했다. 경고 원인은 미확정이며 Nginx 내부 route 점검이 남는다.
 - 후속 확인: run `49754887399`는 SHA `1efc017025c7cff5e66b6b3c9e59a751abec8462` 적용에 성공했고 외부 health-check도 해당 SHA와 일치했다.
 - 남은 위험: 보호 상태는 activation 시점에만 확인됐다. route probe 경고를 해결할 원인 자료와 운영 관찰이 필요하며 외부 health 성공만으로 localhost Nginx probe를 설명하지 않는다.
+
+## CI-2026-12-16-133 — 시세감지 등록 제한 안내
+
+- 원인: 공개 등록 API는 per-client 요청 제한과 `Retry-After`를 제공하지만 화면에서 대기 시간을 숨겨 재시도 시점을 알기 어려웠다.
+- 변경: UI가 유효한 `Retry-After`를 초 또는 분으로 안내한다. 제한 기준과 DB 등록 정책은 유지한다.
+- 재발 감지: workbench 테스트가 125초 응답 헤더의 안내와 입력 종목 보존을 확인하고 전체 배포 검증에 포함한다.
+- 남은 위험: 실제 사용자 실패 원인은 ticker와 오류 내용을 확보해야 확정할 수 있다. 운영 등록 rate limit 발생 수는 별도 계측되지 않는다.
+- 상태: IMPROVING
+- 다음 개선: 배포 후 화면 안내를 확인하고 실제 사용자 실패 ticker 및 오류 문구와 대조한다.
 
 ## CI-2026-12-16-132 — KIS 요청 대기열 만료
 
@@ -434,6 +629,13 @@
 - 보안·영향: 평가 내부 순회만 변경했다. 데이터 접근, 공개 API, 인증/권한, 외부 연결 및 비밀정보 경계는 변경하지 않았다.
 - 남은 위험과 다음 개선: 운영 universe의 실제 봉 분포와 종단 지연은 아직 미측정이다. 배포 전 readiness를 확인하고 배포 후 스캔 duration을 기존 관측 지표로 비교한다.
 
+## CI-2026-12-16-119 — RSS 항목 변환 루프 후보 기각
+
+- 조사: `parseMarketRss()` 항목 변환의 `flatMap()`을 직접 누적 배열로 바꿀 때 항목별 임시 배열 비용이 줄어드는지 전체 파싱 기준으로 비교했다.
+- 측정 근거: Node v24.14.0, 9회 교대, 라운드당 12개 feed. 항목 50개는 기준 7.90ms→직접 누적 7.61ms(-3.6%)였으나, 항목 500개는 72.34ms→76.31ms(+5.5% 느림)으로 방향이 달랐다. fixture output은 같았다. 예비 임시 측정에서는 둘 다 약 4% 개선이 나왔지만 내구성 benchmark에서 재현되지 않았다.
+- 결정: 입력 크기별 방향이 안정적으로 일치하지 않아 제품 코드를 변경하지 않았다. 조사용 스크립트는 제거했다.
+- 다음: 실제 입력 비율과 반복 실행에서도 재현되는 충분한 절감이 확보될 때만 변환 구조를 변경한다. RSS pipeline 운영 종단시간은 아직 별도 관측이 필요하다.
+
 ## CI-2026-12-16-118 — RSS 요약 앞부분 문장만 추출
 
 - 원인: 요약에는 최대 세 문장만 쓰는데 기존 처리는 긴 본문 전체를 split/map/filter해 모든 문장 배열을 만들었다.
@@ -443,12 +645,12 @@
 - 보안·영향: 요약 정규화 내부 연산만 변경했다. 외부 연결, HTML sanitization 범위, API, DB, 인증, secret 및 로그 경계는 변경하지 않는다.
 - 남은 위험과 다음 개선: publisher 실제 요약 길이 분포와 운영 RSS 종단시간은 미측정이다. live throughput은 배포/readiness 회복 뒤 확인한다.
 
-## CI-2026-12-16-119 — RSS 항목 변환 루프 후보 기각
+## CI-2026-12-16-117 — 부정 키워드 단일 정규식 후보 기각
 
-- 조사: `parseMarketRss()` 항목 변환의 `flatMap()`을 직접 누적 배열로 바꿀 때 항목별 임시 배열 비용이 줄어드는지 전체 파싱 기준으로 비교했다.
-- 측정 근거: Node v24.14.0, 9회 교대, 라운드당 12개 feed. 항목 50개는 기준 7.90ms→직접 누적 7.61ms(-3.6%)였으나, 항목 500개는 72.34ms→76.31ms(+5.5% 느림)으로 방향이 달랐다. fixture output은 같았다. 예비 임시 측정에서는 둘 다 약 4% 개선이 나왔지만 내구성 benchmark에서 재현되지 않았다.
-- 결정: 입력 크기별 방향이 안정적으로 일치하지 않아 제품 코드를 변경하지 않았다. 조사용 스크립트는 제거했다.
-- 다음: 실제 입력 비율과 반복 실행에서도 재현되는 충분한 절감이 확보될 때만 변환 구조를 변경한다. RSS pipeline 운영 종단시간은 아직 별도 관측이 필요하다.
+- 조사: 제목마다 고정 부정 키워드 13개를 각각 순회하는 경로를 사전 합성 정규식 + 매치 집합으로 바꾸는 후보를 기존 `scoreNewsTitle()`와 비교했다.
+- 근거: Node v24.14.0, 합성 제목 40,960개/라운드, 7회 교대 중앙값에서 현 경로 90.72ms, 후보 89.44ms(1.4% 단축). 512개 fixture의 전체 반환 객체 parity와 checksum은 일치했다.
+- 결정: 1.4% 차이는 측정 변동과 구분하기에 작고, 후보는 정규식 match를 다시 사전 순서로 복원할 코드도 요구하므로 반영하지 않았다. 임시 스크립트는 제거했다.
+- 다음: 더 큰 차이가 여러 교대 실행에서 재현되고 실입력 분포에서도 유지되는 후보가 나오기 전에는 현 경로를 유지한다. 운영 종단 지연은 별도 측정 대상이다.
 
 ## CI-2026-12-16-116 — 뉴스 제목 유니코드 정규화 단일 치환
 
@@ -458,13 +660,6 @@
 - 재발 감지: `npm run benchmark:news-title-normalizer`는 이전 두 단계 정규화와 현재 구현의 정규화 및 실제 점수화 시간을 보고하고 결과 동등성을 검사한다. `lib/news-title-filter.test.ts`의 Unicode punctuation/whitespace 사례와 filter 전체 회귀 테스트를 유지한다.
 - 보안·영향: 입력 정규화만 변경하고 외부 호출·DB·API·인증 경계는 바꾸지 않는다.
 - 남은 위험과 다음 개선: 운영 Node/실제 headline의 Unicode 분포와 radar 종단 지연은 아직 측정하지 않았다. 01:10Z protected status에서 KR refresh/worker lock held(age 4,329/4,292초)/run `RUNNING`, US lock held(age 9,483/9,480초)/run `FAILED/AUTOMATION_RUN_STALE`였다. 운영 lock-held 동안 OCI 반영을 보류하고 readiness 회복 뒤 live duration을 비교한다.
-
-## CI-2026-12-16-117 — 부정 키워드 단일 정규식 후보 기각
-
-- 조사: 제목마다 고정 부정 키워드 13개를 각각 순회하는 경로를 사전 합성 정규식 + 매치 집합으로 바꾸는 후보를 기존 `scoreNewsTitle()`와 비교했다.
-- 근거: Node v24.14.0, 합성 제목 40,960개/라운드, 7회 교대 중앙값에서 현 경로 90.72ms, 후보 89.44ms(1.4% 단축). 512개 fixture의 전체 반환 객체 parity와 checksum은 일치했다.
-- 결정: 1.4% 차이는 측정 변동과 구분하기에 작고, 후보는 정규식 match를 다시 사전 순서로 복원할 코드도 요구하므로 반영하지 않았다. 임시 스크립트는 제거했다.
-- 다음: 더 큰 차이가 여러 교대 실행에서 재현되고 실입력 분포에서도 유지되는 후보가 나오기 전에는 현 경로를 유지한다. 운영 종단 지연은 별도 측정 대상이다.
 
 ## CI-2026-12-16-114 — 뉴스 레이더 티커별 거래소 탐색 재사용
 
@@ -485,611 +680,6 @@
 - 보안·영향: 외부 입력 경로, 키워드/점수 정책, API, DB, 인증 경계는 변경하지 않았다. 사용자 가시 분류 결과 parity를 검증했다.
 - 후속 후보 측정: 여섯 그룹별 regex 검사를 긍정 키워드 전체의 단일 global regex `matchAll`로 합친 합성 후보는 40,960개 제목·7회 교대 측정에서 96.10ms→115.56ms(20.2% 느림)였다. 출력 parity는 확인했으나 단일 regex 스캔과 group 복원 비용이 커져 반영하지 않았다.
 - 남은 위험과 다음 개선: 실제 KIS news-radar 종단 지연·제목 분포는 운영 측정이 필요하다. 최신 코드 `npm run deploy:verify` 통과했으나 00:50Z KR/US refresh·worker locks가 모두 held이고 OCI Flyway snapshot preflight 이력이 있어 운영 적용은 보류했다. lock 해제와 snapshot preflight 후 배포 및 health를 검증한다.
-
-## CI-2026-12-16-108 — 최신 MACD 누적 계산
-
-- 원인: 최신 MACD 요청도 전체 EMA·MACD·신호 배열과 모든 지점을 생성한다.
-- 변경: EMA 상태를 순회하며 최근 두 지점만 반올림해 교차를 판정한다.
-- 재발 감지: 기간·이력 길이별 전체 시계열과 값·교차 플래그를 비교한다.
-- 남은 위험: 합성 지표 비용만 측정했다. 운영 스캔 시간은 미측정이다.
-
-## CI-2026-12-16-106 — 최신 MFI 구간 계산
-
-- 원인: 최신 MFI 요청이 전체 이력의 MFI 구간을 계산한다.
-- 변경: 최신 구간에 필요한 직전 대표가격과 자금 흐름만 계산한다.
-- 재발 감지: 기간·길이·제외 봉별 전체 시계열 마지막 값과 비교한다.
-- 남은 위험: 합성 계산만 측정했다. 운영 추천 전체 지연은 미측정이다.
-
-## CI-2026-12-16-104 — 기술 진입 분석 DMI 최근 지점 계산
-
-- 원인: DMI 전체 이력을 최대 세 번 계산해 최근 두 지점만 사용했다.
-- 변경: 전체 입력의 방향성 이력은 유지하고 최근 두 지점의 지표만 계산한다.
-- 재발 감지: 기간·길이·정렬·제외 봉별로 전체 계산의 마지막 두 결과와 비교한다.
-- 남은 위험: 합성 DMI 비용만 측정했다. 전체 추천 지연은 미측정이다.
-
-## CI-2026-12-16-102 — 다중 시간봉 날짜·자금 흐름 순회 통합
-
-- 원인: 전체 일봉 날짜를 펼쳐 정렬하고 자금 흐름 누적 배열을 별도로 생성했다.
-- 변경: 최신 날짜는 최댓값 순회로 찾고 OBV·ADL과 EMA를 함께 계산한다.
-- 재발 감지: 빈 이력부터 1,000봉까지 기존 계산과 정확히 비교한다.
-- 남은 위험: 합성 계산만 측정했다. 운영 DB 조회 및 전체 추천 시간은 미측정이다.
-
-## CI-2026-12-16-100 — 볼린저 구간 임시 배열 제거
-
-- 원인: 매 봉의 종가 구간을 복사하고 변환한 뒤 평균과 분산을 계산했다.
-- 변경: 국내·미국 공통 함수에서 종가를 순서대로 두 번 읽어 동일한 계산을 수행한다.
-- 재발 감지: 기간별 기존 배열 계산과 평균·분산의 정확한 일치를 검사한다.
-- 남은 위험: 합성 구간 벤치마크이며 운영 전체 스캔 시간은 미측정이다.
-
-## CI-2026-12-16-097 — 일봉 OBV·ADL 계산 순회 통합
-
-- 원인: 두 누적 지표와 EMA 계산에 중간 배열과 반복 순회가 필요했다.
-- 변경: 정렬된 유효 봉을 한 번 순회하며 누적값과 EMA를 계산한다.
-- 재발 감지: 기존 구현과 길이·순서·누락값·기간별 결과를 비교한다.
-- 남은 위험: 합성 계산 시간만 측정했다. 전체 스캔 시간은 미측정이다.
-
-## CI-2026-12-16-096 — 미국 일봉 지연 통계 정렬 공유
-
-- 원인: 수집과 DB 쓰기 표본을 P50·P95마다 각각 복사하고 정렬한다.
-- 변경: 표본별 한 번 정렬해 두 백분위수를 계산한다. 기존 최근접 순위와 반올림을 유지한다.
-- 재발 감지: 빈 표본, 원본 불변, 기존 계산과의 동등성을 단위 시험으로 검사한다.
-- 남은 위험: 합성 정렬 비용만 측정했다. 전체 수집 시간에 미치는 영향은 미측정이다.
-
-## CI-2026-12-16-095 — SEC 수집 상태 계약
-
-- 원인: SEC 수집 요약에 화면 판정에 필요한 미확인·저장·원본 건수 필드가 없었다.
-- 변경: 실제 제출 동기화 결과로 필드를 계산하고 후속 실패에도 성공 결과를 보존한다.
-- 재발 감지: 수집 요약과 공시 상태 투영의 계약 및 후속 실패 테스트를 실행한다.
-- 남은 위험: 과거 실행 기록은 그대로이며 운영 수집 대상과 다음 실행 결과는 추가 확인이 필요하다.
-
-## CI-2026-12-16-094 — 공시 RSS 본문 복원 쿼리 간소화
-
-- 원인: 선택된 RSS ID 조회에서 검색 조건과 정렬을 반복한다.
-- 변경: 같은 읽기 스냅샷의 내부 ID로 본문을 읽고 기존 페이지 순서로 복원한다.
-- 재발 감지: PostgreSQL 결과 동등성과 정렬 노드 제거를 OCI에서 검사한다.
-- 남은 위험: 운영 데이터의 검색·전송 비용과 hydrate 시간은 별도 측정이 필요하다.
-- 공식 근거: [PostgreSQL repeatable read](https://www.postgresql.org/docs/current/transaction-iso.html).
-
-## CI-2026-12-16-093 — SEC 공시 선택 행 조회
-
-- 원인: 깊은 페이지 병합 전에 선택되지 않을 SEC 행의 스냅샷까지 조회한다.
-- 변경: accession과 접수일로 병합한 뒤 선택된 행의 스냅샷만 조회한다.
-- 재발 감지: 선택 accession·순서·누락 단위 테스트와 PostgreSQL 통합 시험을 유지한다.
-- 남은 위험: 추가 SQL 왕복이 발생하며 운영 SEC 지연 개선 폭은 미확인이다.
-
-## CI-2026-12-16-092 — 공시 페이지 정렬 객체 경량화
-
-- 원인: RSS 키마다 본문용 빈 필드와 배열을 만들어 병합한다.
-- 변경: 정렬 필드만 투영하고 선택된 행을 완전히 조회한다.
-- 재발 감지: 날짜 정밀도별 정렬 필드·객체 크기와 PostgreSQL 혼합 페이지를 검사한다.
-- 남은 위험: 키 개수는 페이지 깊이에 비례한다. 운영 힙과 지연은 미측정이다.
-
-## CI-2026-12-16-091 — 깊은 페이지 RSS 본문 조회 제한
-
-- 원인: 깊은 페이지에서 병합 후 버리는 RSS 행의 본문까지 DB에서 읽는다.
-- 변경: 정렬 키를 먼저 조회하고 선택된 페이지의 RSS 본문만 읽는다.
-- 재발 감지: 선택 ID·순서·누락 검증과 운영 rows·hydrate 시간을 확인한다.
-- 남은 위험: 추가 SQL 왕복 비용과 원문 검색 조건의 DB 읽기 비용이 남는다.
-
-## CI-2026-12-16-090 — 국내 기술 스캔 공통 DB 로드
-
-- 원인: 국내 기술 스캔 3개가 매집 로드 캐시를 우회한다.
-- 변경: 시장·기준일별 공통 로더로 동시 요청을 합치고 15초 캐시를 공유한다.
-- 재발 감지: 4개 요청의 단일 로드와 시장·기준일 분리 및 실패 재시도를 테스트한다.
-- 남은 위험: 프로세스 간 공유는 없으며 운영 동시 요청 비율과 메모리 영향은 추가 측정이 필요하다.
-- 공식 근거: [Node.js global](https://nodejs.org/api/globals.html#global).
-
-## CI-2026-12-16-089 — 공시 응답 시간 측정
-
-- 원인 범위: 운영 10페이지 단일 요청이 1,123ms였고 단계별 기여도는 미확인이다.
-- 변경: 공시 응답의 Server-Timing에 건수 조회, 행 조회, 응답 조립, 전체 시간을 기록한다.
-- 재발 감지: 주입 시계를 이용한 시간 계산 테스트와 운영 응답 헤더를 확인한다.
-- 남은 위험: 네트워크 시간과 개별 SQL 시간은 이 헤더에서 구분되지 않는다.
-
-## CI-2026-12-16-088 — 공시 수집 상태 과거 이력 탐색 제한
-
-- 원인: 운영 상태 조회 두 방식이 8초 제한에 걸렸다. 과거 이력 탐색이 원인인지는 추가 확인이 필요하다.
-- 변경: 기간 내 시작 실행 우선 조회와 완료시각 인덱스 기반 과거 조회를 적용한다.
-- 재발 감지: PostgreSQL의 결과 동등성·방문 행과 OCI 제한 진단을 확인한다.
-- 남은 위험: 인덱스 구축 IO와 장기 미완료 실행 분포에 따른 비용이 있다.
-- 공식 근거: [PostgreSQL 표현식 인덱스](https://www.postgresql.org/docs/current/indexes-expressional.html).
-
-## CI-2026-12-16-087 — 공시 상태 조회 시간 초과 진단
-
-- 원인 범위: 운영 상태 조회 두 방식이 8초 제한에 걸렸다. 잠금과 실행계획의 기여도는 미확인이다.
-- 변경: 인덱스 유효 상태, 잠금 종류별 수와 실행 전 계획을 수집한다.
-- 재발 감지: 운영 진단의 시간 초과 코드와 계획을 확인한다.
-- 남은 위험: 진단은 제한된 읽기 부하를 발생시킨다.
-
-## CI-2026-12-16-084 — 공시 운영 계획 진단
-
-- 원인: SEC 조회 지연 편차의 DB 기여도가 확인되지 않았다.
-- 변경: OCI에서 날짜 count와 상태 조회 계획을 제한된 읽기 전용으로 측정한다.
-- 재발 감지: 스크립트 변경 시 배포 워크플로가 계획·시간·오류 코드를 출력한다.
-- 남은 위험: 제한된 읽기 부하가 발생하며 실제 HTTP 지연에는 연결 비용도 포함된다.
-
-## CI-2026-12-16-086 — 일봉 최신 조회 범위 제한
-
-- 원인: 날짜 유일 제약이 있는 일봉에서도 전체 이력에 순위를 계산한다.
-- 변경: 유효 봉을 날짜 역순으로 제한 조회한다.
-- 재발 감지: PostgreSQL 결과 동등성과 EXPLAIN ANALYZE 방문 행을 OCI 검증에서 검사한다.
-- 남은 위험: 운영 데이터 분포에 따른 실행 계획과 실제 지연은 추가 측정이 필요하다.
-- 공식 근거: [PostgreSQL 인덱스 정렬](https://www.postgresql.org/docs/current/indexes-ordering.html).
-
-## CI-2026-12-16-085 — 시세 감지 복수 종목 등록
-
-- 원인 범위: 종목별 요청이 쓰기 제한을 소진하거나 거래소가 마스터와 다를 수 있다. 사용자 요청의 직접 원인은 미확인이다.
-- 변경: 최대 20개를 한 요청으로 처리하고 항목별 결과와 검증된 거래소 제안을 제공한다.
-- 재발 감지: 기본값, 부분 실패, 거래소 선택, 등록 오류 테스트를 실행한다. 쓰기 제한은 종목 수에 비례한다.
-- 남은 위험: 마스터에 없는 종목과 DB 장애는 등록할 수 없다.
-
-## CI-2026-12-16-083 — 일봉 일괄 응답 코드 색인
-
-- 원인: 요청 코드마다 전체 조회 그룹을 복사하고 필터링한다.
-- 변경: 코드별 그룹 색인을 한 번 생성한다.
-- 재발 감지: 순서·거래소·메타데이터 테스트와 합성 벤치마크를 사용한다.
-- 남은 위험: 운영 전체 요청에서 DB·직렬화·네트워크 비용은 별도 측정이 필요하다.
-
-## CI-2026-12-16-082 — 공시 상태 최신 실행 조회
-
-- 원인: DISTINCT ON이 겹치는 실행 이력을 다수 읽을 수 있다.
-- 변경: 모듈별 인덱스 조회에서 최신 한 건만 선택한다.
-- 재발 감지: PGlite 결과 일치와 EXPLAIN ANALYZE 방문 행 테스트를 유지한다.
-- 남은 위험: 운영 데이터 분포와 오래 열린 실행에 따라 탐색 비용이 달라진다.
-- 공식 근거: [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL).
-
-## CI-2026-12-16-081 — 차트 봉 정규화 선형 처리
-
-- 원인: 정순 입력에도 중간 배열·맵·정렬이 실행된다.
-- 변경: 유효 봉을 단일 순회하고 엄격한 날짜순이면 즉시 반환한다.
-- 재발 감지: 중복·역순·비정상 값과 합성 벤치마크를 사용한다.
-- 남은 위험: 실제 차트 요청에서 이 단계의 지연 기여는 미확인이다.
-- 공식 근거: [ECMAScript 문자열 비교](https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.localecompare).
-
-## CI-2026-12-16-080 — SEC 공시 날짜 인덱스
-
-- 원인: SEC 날짜 단독 조건에 맞는 선두 인덱스가 없다.
-- 변경: filing_date·accession 동시 인덱스 생성과 OCI 복구 검사를 연결한다.
-- 재발 감지: PGlite 실행계획과 결과 동등성, OCI 사전 검사 테스트를 사용한다.
-- 남은 위험: 생성 IO·디스크 비용이 발생한다. 운영 지연 개선은 추가 확인이 필요하다.
-- 공식 근거: [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html).
-
-## CI-2026-12-16-079 — 공시 배치 PostgreSQL 회귀 검증
-
-- 원인: 배치 계획 단위 테스트만으로 실제 PostgreSQL 읽기 결과와 호출 수를 확인하기 어렵다.
-- 변경: 임시 테이블에서 이전 방식과 배치 계획의 결과 및 쿼리 수를 비교한다.
-- 재발 감지: OCI PostgreSQL 검증 단계에서 테스트를 실행한다.
-- 남은 위험: 운영 쿼리 지연과 대규모 OFFSET 비용은 추가 측정이 필요하다.
-
-## CI-2026-12-16-078 — 공시 배치 조회 절감
-
-- 원인: 전체 건수를 기준으로 반복하면서 이미 소진된 출처도 조회한다.
-- 변경: 출처별 남은 건수에 따라 배치 크기와 호출 여부를 결정한다.
-- 재발 감지: 불균형 건수·빈 결과·마지막 배치 테스트를 유지한다.
-- 남은 위험: 큰 OFFSET 비용과 운영 지연은 추가 관찰이 필요하다.
-- 공식 근거: [PostgreSQL LIMIT 및 OFFSET](https://www.postgresql.org/docs/current/queries-limit.html).
-
-## CI-2026-12-16-077 — SEC 공시 스냅샷 중복 조회 제거
-
-- 원인: 스냅샷 ID와 시각의 별도 하위 쿼리가 같은 원문을 반복 검사한다.
-- 변경: 최신 일치 스냅샷에서 두 필드를 함께 조회한다.
-- 재발 감지: PostgreSQL 결과 일치 및 EXPLAIN 스캔 횟수 테스트를 OCI 게이트에서 실행한다.
-- 남은 위험: 원문 JSON 검사 비용과 운영 지연은 추가 확인이 필요하다.
-- 공식 근거: [Drizzle lateral join](https://orm.drizzle.team/docs/joins#left-join-lateral), [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL).
-
-## CI-2026-12-16-076 — 매집 이력 검사 재사용
-
-- 원인: 동일한 버전의 모든 봉을 반복 검증한다.
-- 변경: 저장소 소유의 동결된 이력에만 지역별 검사 요약을 약한 키로 저장한다.
-- 재발 감지: 기준시각 경계·미래 수집·변경 가능 입력의 동등성 테스트와 반복 벤치마크를 사용한다.
-- 남은 위험: 초기 검사 비용과 요약 메모리가 추가된다. 운영 지연을 확인한다.
-- 공식 근거: [ECMAScript WeakMap](https://tc39.es/ecma262/2025/multipage/keyed-collections.html).
-
-## CI-2026-12-16-075 — 시장 RSS 동일 원문 파싱 재사용
-
-- 원인: 같은 XML을 주기적으로 다시 검증하고 파싱한다.
-- 변경: 동일 출처·URL·원문에 한해 파싱 결과를 복제해 반환한다.
-- 재발 감지: 변경·만료·격리·크기 제한 테스트와 반복 파싱 벤치마크를 사용한다.
-- 남은 위험: 프로세스 메모리 사용량과 운영 적중률은 추가 측정이 필요하다.
-- 공식 근거: [Node.js structuredClone](https://nodejs.org/docs/latest-v24.x/api/globals.html#structuredclonevalue-options).
-
-## CI-2026-12-16-074 — 매집 재사용 운영 측정
-
-- 원인: 반복 조회의 이력 전송 비용이 컸다.
-- 변경: 배포 버전의 읽기 전용 재사용률과 응답시간을 측정했다.
-- 재발 감지: packed 적중·재사용 건수와 로드·평가 시간을 함께 확인한다.
-- 남은 위험: 단일 표본으로 장기 성능을 판단할 수 없다. 메모리와 평가 지연을 관찰한다.
-
-## CI-2026-12-16-073 — 매집 이력 버전 재사용
-
-- 원인: 반복 조회에서도 동일한 이력 전체가 DB에서 전송된다.
-- 변경: 캐시 행 변경마다 UUID를 갱신하고 동일 스냅샷에서 버전이 일치하는 이력만 재사용한다.
-- 재발 감지: KR·US PostgreSQL 동등성 및 변경·무효화 테스트와 전송량 벤치마크를 사용한다.
-- 남은 위험: 캐시 메모리와 백필 WAL이 증가한다. 운영 지연과 재사용률을 확인한다.
-- 공식 근거: [PostgreSQL UUID](https://www.postgresql.org/docs/current/functions-uuid.html), [트랜잭션 격리](https://www.postgresql.org/docs/current/transaction-iso.html).
-
-## CI-2026-12-16-072 — 매집 캐시 적중 집계 생략
-
-- 원인: 캐시 적중에도 LATERAL 집계가 종목마다 실행됐다. 운영 표본은 4,820건 모두 캐시 적중이었다.
-- 변경: 원본 집계를 CASE의 미적중 분기로 이동한다.
-- 재발 감지: PostgreSQL 실행계획에서 전체 적중 시 집계 실행 횟수 0을 확인한다. 기존 대체 조회 통합 테스트를 유지한다.
-- 남은 위험: 합성 계획 시간 감소는 확인했으나 운영 전송시간과 전체 지연 효과는 미확인이다.
-- 공식 근거: [PostgreSQL 조건식](https://www.postgresql.org/docs/current/functions-conditional.html).
-
-## CI-2026-12-16-071 — 매집 JSON 저장 공백 제거
-
-- 원인: PostgreSQL JSON 생성 시 배열 구분자 주변 공백이 전송에 포함된다.
-- 변경: 문자열 밖 공백을 쓰기·백필 시 제거한다. 원본 JSON과 구조를 유지한다.
-- 재발 감지: PostgreSQL 문자열·숫자·트리거·백필 일치 테스트와 전송량 벤치마크를 사용한다.
-- 남은 위험: 백필 WAL 및 쓰기 CPU가 증가한다. 운영 응답시간은 추가 확인이 필요하다.
-- 공식 근거: [PostgreSQL JSON](https://www.postgresql.org/docs/current/datatype-json.html), [정규식](https://www.postgresql.org/docs/current/functions-matching.html), [트랜잭션](https://www.postgresql.org/docs/current/plpgsql-transactions.html).
-
-## CI-2026-12-16-070 — 매집 캐시 적중 집계
-
-- 원인: 쿼리 시간이 길지만 파생 이력 캐시 사용 여부가 관측되지 않았다.
-- 변경: 조회 행의 캐시 적중·압축 열 적중·원본 대체 건수를 집계한다.
-- 재발 감지: 캐시 무효화와 재생성 PostgreSQL 테스트 및 집계 단위 테스트를 사용한다.
-- 남은 위험: 집계는 DB 실행시간과 네트워크 시간을 분리하지 못한다.
-
-## CI-2026-12-16-069 — 매집 DB 로드 단계별 계측
-
-- 원인: 전체 로드 시간만으로 연결 대기와 DB 왕복·매핑 비용을 구분하기 어려웠다.
-- 변경: 지연·실패 로드의 단계별 횟수·합계·최댓값을 비식별 로그로 기록한다.
-- 재발 감지: 합계 및 병렬 경과시간 단위 테스트를 사용한다.
-- 남은 위험: 쿼리 시간에는 네트워크와 드라이버 디코딩이 포함된다. 실제 DB 실행시간은 별도 실행계획으로 확인한다.
-- 공식 근거: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html).
-
-## CI-2026-12-16-002 — 명시 기준시각 결과 캐시 분리
-
-- 원인: 분 단위 결과 키가 같은 분의 서로 다른 명시 기준시각을 구분하지 않았다.
-- 변경: 명시 기준시각은 밀리초 단위로 구분한다. 현재시각 조회의 짧은 캐시는 유지한다.
-- 재발 감지: 같은 분에 완료 여부가 바뀌는 봉과 checkedAt을 동시 요청으로 검사한다.
-- 남은 위험: 현재시각 응답은 15초 캐시 기간 동안 기존 평가 결과를 재사용한다.
-
-## CI-2026-12-16-001 — 매집 봉 시각 지연 변환
-
-- 원인: 밀리초로 받은 전체 봉 시각을 ISO로 변환한 후 장마감 판정에서 다시 파싱했다.
-- 변경: 안전한 정수 시각은 판정에 직접 사용하고 선택된 결과를 반환할 때 ISO로 변환한다.
-- 재발 감지: ISO 보고서 동등성, 장마감 경계 및 PostgreSQL 통합 테스트를 실행한다. `scripts/benchmark-accumulation-timestamps.ts`로 처리시간을 비교한다.
-- 남은 위험: 합성 CPU 개선은 운영 DB 전송 및 실제 요청 지연 개선을 보장하지 않는다.
-
-## CI-2026-12-16-068 — 매집 스캔 메모리 상한
-
-- 원인: 전체 원본 파티션이 매핑 결과와 동시에 유지되고 만료된 보고서는 접근 전까지 남았다.
-- 변경: 파티션별 매핑과 보고서 봉 수 상한·자동 만료를 적용한다.
-- 재발 감지: 스냅샷 일치, 선행 매핑, 캐시 만료·상한 테스트와 합성 힙 벤치마크를 사용한다.
-- 남은 위험: 운영 504 원인은 미확인이다. 캐시 적중률과 운영 힙을 추가 관찰한다.
-
-## CI-2026-12-15-068 — 시세 감지 등록 안내
-
-- 원인: 화면은 한 코드만 허용했고 실패 조건별 재시도 정보가 부족했다. 사용자의 최초 실패 원인은 미확인이다.
-- 변경: 복수 코드를 순서대로 등록하고 실패 코드만 입력에 보존한다. 미국/NAS 기본값과 서버 검증을 유지한다.
-- 재발 감지: 기본값, 중복 입력, 부분 실패와 네트워크 실패 화면 테스트를 실행한다.
-- 남은 위험: 공개 쓰기 요청 제한에 도달할 수 있고, 응답 유실 시 저장 여부를 목록에서 확인해야 한다.
-
-## CI-2026-12-15-067 — 매집 일봉 전송 시각 압축
-
-- 원인: 운영 US 표본에서 갱신시각 대부분이 고유해 반복 문자열 제거만으로는 전송량 감소가 제한적이었다.
-- 변경: 별도 캐시 열에 시각을 밀리초로 저장한다. 원본 열과 미변환 값의 조회 경로를 유지한다.
-- 재발 감지: PostgreSQL 왕복 결과 일치 및 JSON 크기 테스트, 합성 전송량·매핑 벤치마크를 사용한다.
-- 남은 위험: 저장 공간과 갱신 비용이 증가한다. 운영 응답시간 개선은 미확인이다.
-- 공식 근거: [PostgreSQL 날짜 함수](https://www.postgresql.org/docs/current/functions-datetime.html), [JSON 함수](https://www.postgresql.org/docs/current/functions-json.html), [트랜잭션 제어](https://www.postgresql.org/docs/current/plpgsql-transactions.html).
-
-## CI-2026-12-15-066 — 매집 UTC 시각 변환
-
-- 근거: 운영 US 표본은 갱신시각 대부분이 고유했다.
-- 변경: 유효한 표준 UTC 문자열을 직접 정규화한다. 나머지는 Date 파싱을 사용한다.
-- 재발 감지: 윤년·범위 초과·시간대·잘못된 값에 대해 Date 결과와 비교한다.
-- 남은 위험: 합성 CPU 개선은 확인했으나 운영 DB 전송 지연은 별도다.
-
-## CI-2026-12-15-065 — 매집 시각 변환 캐시 상한
-
-- 원인: 고유 시각이 많을 때 캐시가 매번 첫 항목을 삭제했다.
-- 변경: 8,192개 이후에는 새 값을 저장하지 않아 삭제 반복을 방지한다.
-- 재발 감지: 상한 이후에도 기존 변환값이 재사용되는지 테스트한다. 운영 진단은 크기와 반복 수만 기록한다.
-- 남은 위험: 실제 갱신시각 분포와 DB 전송 비용은 배포 후 확인한다.
-
-## CI-2026-12-15-064 — 매집 입력 캐시 비용 측정
-
-- 근거: 입력 재사용의 시간·메모리 효과를 동일 조건으로 재현할 필요가 있다.
-- 변경: 합성 JSON 파싱·매핑과 실제 입력 캐시를 비교하는 벤치마크를 추가한다.
-- 재발 감지: 캐시 사용 여부에 따른 로드 횟수와 참조 동일성을 검증한다.
-- 남은 위험: 합성 결과는 운영 DB·네트워크·GC 부하를 대변하지 않는다.
-
-
-## CI-2026-12-15-063 — 매집 필터 조회 재사용
-
-- 원인: 필터별 완료 결과 키가 달라 연속 요청도 DB 이력을 다시 읽었다.
-- 변경: 시장·기준일별 성공 이력을 15초간 재사용하고 각 필터는 별도로 평가한다.
-- 재발 감지: 만료·시장 분리·실패 후 재시도 테스트를 적용한다.
-- 남은 위험: 최대 두 시장의 이력이 메모리에 남으며 원본 변경 반영이 최대 15초 지연될 수 있다.
-
-## CI-2026-12-15-062 — 매집 일봉 이력 캐시
-
-- 원인: 종목마다 원본 유효 일봉 인덱스를 반복 조회해 운영 스캔의 읽기 비용이 커졌다.
-- 변경: 공식 활성 보통주의 120봉을 캐시하고 원본 변경 시 무효화한다. 과거 기준일과 캐시 미적중은 원본을 조회한다.
-- 재발 감지: PostgreSQL 통합 테스트에서 캐시·원본 결과와 원본 실행 반복 수를 비교한다. 유효봉과 종목 적격 조건의 SQL 일치도 검사한다.
-- 남은 위험: 초기화 및 저장 비용이 추가된다. 운영 적중률과 응답시간은 배포 후 측정한다.
-- 공식 근거: [PostgreSQL 트리거](https://www.postgresql.org/docs/current/sql-createtrigger.html), [트랜잭션 제어](https://www.postgresql.org/docs/current/plpgsql-transactions.html), [Flyway 스크립트 설정](https://documentation.red-gate.com/flyway/reference/script-configuration).
-
-## CI-2026-12-15-061 — 매집 연속 갱신시각 파싱 재사용
-
-- 원인: 동일 갱신시각도 봉마다 반복 파싱했다.
-- 변경: 연속된 동일 시각의 파싱값만 재사용한다. 검사 기준시각은 매번 비교한다.
-- 재발 감지: 잘못된 시각과 변경된 검사 기준시각 테스트를 유지한다.
-- 남은 위험: 봉별 시각이 모두 다르면 성능 개선 효과가 제한적이다.
-
-## CI-2026-12-15-058 — Nginx 배포 점검 재시도
-
-- 근거: 운영 배포에서 HTTPS 점검 경고가 발생했다. 당시 네트워크 원인은 미확인이다.
-- 변경: 일시 연결 실패와 502·503·504를 한 번 재시도하고 전체 요청 기한을 둔다.
-- 재발 감지: 영구 실패 및 복구 후 커밋 검증 테스트를 유지한다.
-- 남은 위험: 실제 TLS 또는 경로 장애는 재시도 후에도 점검 실패로 보고한다.
-
-## CI-2026-12-15-056 — 매집 적격 표본 진단
-
-- 원인: 기존 표본은 적격 판정 전에 제한되어 유효 이력이 없는 종목을 측정할 수 있었다.
-- 변경: 적격·유효 이력이 있는 종목에서 표본을 선택한다. 실행계획에 힙 조회 수를 추가한다.
-- 재발 감지: PostgreSQL 호환 테스트에서 양 시장의 표본과 전체 조회 결과를 비교한다.
-- 남은 위험: 진단은 표본에 한정된다. 운영 전체 스캔 성능은 별도 확인한다.
-
-## CI-2026-12-15-054 — 매집 장마감 판정 재사용
-
-- 원인: 전체 봉을 두 번 검사하면서 동일한 장마감 시각 판정이 반복됐다.
-- 변경: 첫 순회의 미완성 봉을 두 번째 순회에서 재사용한다.
-- 재발 감지: 매집 스캔의 미완성 과거 봉 및 시점 경계 테스트와 보고서 일치 검증을 유지한다.
-- 남은 위험: 미완성 봉이 많으면 추가 메모리가 필요하다. 운영 DB 병목은 별도 관찰한다.
-
-## CI-2026-12-15-020 — 매집 일봉 커버링 인덱스
-
-- 근거: 운영 표본에서 종목별 일봉 인덱스 읽기가 반복됐고, 일괄 조회와 중첩 루프 억제도 15초 내 완료하지 못했다.
-- 변경: KR·US 일봉 인덱스에 조회에 필요한 시간·OHLCV를 포함한다. 동시 인덱스 생성과 유효성 검사를 적용한다.
-- 재발 감지: PostgreSQL 호환 인덱스 검사와 배포 후 제한된 실행계획으로 확인한다.
-- 남은 위험: 인덱스 저장 공간과 쓰기 비용이 증가한다. 실제 index-only 효과는 visibility map과 운영 계획에 좌우된다.
-- 공식 근거: [PostgreSQL 커버링 인덱스](https://www.postgresql.org/docs/current/indexes-index-only-scans.html), [동시 인덱스 생성](https://www.postgresql.org/docs/current/sql-createindex.html)
-
-## CI-2026-12-15-019 — 매집 조인 계획 비교
-
-- PR #34의 일괄 후보도 추정 계획에서 중첩 루프를 선택했고 양 시장 모두 15초 내 완료하지 못했다.
-- 진단 트랜잭션에서만 `enable_nestloop=off`를 적용해 대체 계획을 측정한다. 운영 설정은 유지한다.
-- [PostgreSQL 계획 설정 문서](https://www.postgresql.org/docs/current/runtime-config-query.html)를 참고했다. 상태: PARTIAL.
-
-## CI-2026-12-15-018 — 매집 일괄 조회 후보 검증
-
-- 근거: 운영 적격 종목 KR 2,029개, US 4,820개. US 10종목은 약 901ms였고 100종목은 5초 제한을 넘었다. KR 100종목은 약 1.65초였다.
-- 후보는 최근 210일을 일괄 순위화하고 120봉 미만이면 이전 유효봉을 보충한다. 날짜 범위는 최종 봉 수를 제한하지 않는다.
-- PGlite에서 기존 조회와 후보의 결과를 비교한다. 운영에서는 후보 EXPLAIN ANALYZE를 15초로 제한한다.
-- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 후보는 진단 전용이며 운영 조회에는 아직 적용하지 않았다.
-
-## CI-2026-12-15-017 — 매집 조회 구간별 측정
-
-- PR #32 운영 계획은 양 시장에서 인덱스를 사용했으나 전체 ANALYZE는 12초 제한에 걸렸다.
-- 적격 종목 수와 1·10·100종목 실행계획을 각각 5초 내 측정한다. 실제 행 수·반복 수·필터 제거 수만 기록한다.
-- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 표본 결과에 따라 실제 비용이 큰 단계부터 개선한다.
-
-## CI-2026-12-15-016 — 운영 매집 실행계획 측정
-
-- 근거: PR #31 후에도 미국은 약 30초에 503, 국내는 40초 내 시간 초과였다. DB 실행계획이 없어 지연 원인은 미확정이다.
-- 변경: 배포 SSH에서 동일 SQL의 제한된 읽기 전용 EXPLAIN 및 실행계획을 측정한다. 진단 스크립트 변경 시에만 실행하며 수동 선택도 지원한다.
-- 보안: 서비스 환경의 DB URL은 출력하지 않는다. 권한을 stockman으로 낮춘 뒤 연결하고 계획의 필터·SQL·행 값은 기록하지 않는다.
-- 제한: 연결 5초, 문장 12초. 진단 실패는 릴리스 활성화 결과를 변경하지 않는다.
-- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 운영 계획 수집 후 쿼리 비용과 대기 원인을 확인한다.
-
-## CI-2026-12-15-015 — 매집 일봉 전송 행 수 축소
-
-- 근거: PR #30 배포 후 국내·미국 매집 GET은 약 30초에 HTTP 503을 반환했다. 정상 결과는 아직 확인되지 않았다.
-- 변경: 종목별 최대 120봉을 SQL에서 배열로 집계해 종목당 한 행을 반환한다. 전역 일봉 정렬과 반복 종목 메타데이터 전송을 제거한다.
-- 재발 감지: PostgreSQL 실행 테스트에서 양 시장의 봉 순서·상한·필터·빈 이력을 검사한다.
-- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 운영 실행 시간과 SQL 실행계획은 배포 후 검증이 필요하다.
-
-## CI-2026-12-15-014 — 매집 스캔 중복 조회 및 대기 제한
-
-- 근거: PR #28 이후에도 운영 양 시장 GET이 60초 내 응답하지 않았다. 지연 단계는 미확인이다.
-- 변경: 같은 시장·기준일의 동시 DB 조회를 공유하고 연결 획득 5초, SQL 실행 30초 제한을 적용한다.
-- 재발 감지: 실패 롤백, 늦은 연결 반환, 중복 조회 및 재시도를 테스트한다.
-- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 운영 지연과 조회 계획은 배포 후 확인해야 한다.
-- 공식 근거: [PostgreSQL statement timeout](https://www.postgresql.org/docs/current/runtime-config-client.html), [node-postgres 트랜잭션](https://node-postgres.com/features/transactions)
-
-## CI-2026-12-15-013 — 매집 스캔 쿼리 제한 및 실행 검증
-
-- 운영 미국 매집 GET 3회가 각각 45초 내 응답하지 않았다. 기존 SQL은 유효 이력을 전체 순위화했다.
-- 종목별 인덱스 조건을 사용하는 LATERAL 조회에서 유효 일봉 최대 120개를 선택한다. 국내 쿼리의 시총 통화 필터에 필요한 `currency` 투영 누락도 수정했다.
-- [PostgreSQL LATERAL 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)와 [PGlite 실행 문서](https://pglite.dev/docs/)를 근거로 양 시장 SQL 실행 테스트를 추가했다.
-- 재발 감지에 SQL 실제 실행과 유효봉 상한·보통주 필터 테스트를 사용한다. 합성 데이터에서 기존 순위 조회와 결과가 일치했다.
-- 상태: PARTIAL — 운영 쿼리 계획과 응답 지연은 배포 후 확인이 필요하다.
-
-## CI-2026-12-15-012 — 테스트 환경 초기화 비용 감소
-
-- 문제: 서버 및 순수 로직 테스트까지 jsdom을 초기화해 전체 테스트 실행 비용이 커졌다.
-- 근거: 이전 전체 테스트 260.81초, 환경 분리 후 61.78초가 관측됐다. 실행 부하가 달라 수치는 단일 관측값이다.
-- 변경: 기본 환경은 node로 설정하고 DOM 컴포넌트 테스트는 파일별 jsdom 주석을 사용한다. DOM 매처는 DOM 환경에서만 로드한다.
-- 재발 자동 감지: 전체 테스트와 배포 검증에서 DOM 및 서버 테스트를 모두 실행한다.
-- 남은 위험: 신규 DOM 테스트에는 `@vitest-environment jsdom` 지정이 필요하다.
-- 공식 근거: [Vitest 테스트 환경 문서](https://vitest.dev/guide/environment.html)
-
-## CI-2026-12-15-011 — journal 진단 배포 비용 제한
-
-- 근거: PR #25 운영 측정에서 root 조회 4건은 모두 시간 초과했고 stockman 조회 4건은 종료 코드 1이었다. 정확한 권한 실패 원인은 확인되지 않았다.
-- 변경: `journal_probe`를 수동 workflow 실행 시에만 선택하도록 제한한다. 일반 배포에서는 진단을 건너뛴다.
-- 재발 자동 감지: workflow 조건과 수동 실행 입력을 검토한다. 운영 health 검증은 기존대로 수행한다.
-- 남은 위험: journal 조회 지연은 지속된다. 수동 진단도 조회당 최대 8초가 필요하다.
-
-## CI-2026-12-15-010 — OCI 호스트 journal 조회 진단
-
-- 발견일: 2026-12-15
-- 영역/API: OCI 배포 workflow, `scripts/oci-journal-probe.sh`
-- 문제와 사용자 영향: 보호 journal 조회가 시간 초과해 운영 오류와 지연 원인을 확인하기 어렵다.
-- 근본 원인 및 관측 한계: main 대체 조회는 0건, cron 대체 조회는 시간 초과였다. 호스트 권한과 journal IO 원인은 아직 미확정이다.
-- 우선순위와 이유: 높음. 운영 성능 개선 효과를 확인하는 데 필요한 진단 경로다.
-- 측정 근거: PR #24 배포 후 main 30분/100행 36.2초, cron 10분/30행 28.2초.
-- 목표 및 수용 기준: 호스트에서 권한과 검색 방식별 성공 여부 및 시간을 확보해 다음 조치를 결정한다.
-- 수정 범위: 배포 SSH에서 고정 unit과 두 조회 방식의 읽기 전용 probe를 실행한다. 우선순위만 읽고 시간·종료 코드·행 수만 출력한다.
-- 재발 자동 감지 방법: 배포 workflow의 `JournalProbe` 결과를 확인한다.
-- 상태: PARTIAL — PR #25 배포에서 root 조회 시간 초과 4건, stockman 종료 코드 1이 4건 확인됐다.
-- 남은 위험: probe당 8초 제한으로 최대 약 64초가 추가될 수 있고 모든 조회가 실패할 수 있다.
-- 후속 개선: 측정 결과에 따라 journal 접근 권한 또는 조회 부하를 개선한다.
-
-## CI-2026-12-15-009 — journal 서비스 필드 직접 조회
-
-- 발견일: 2026-12-15
-- 영역/API: `lib/server-journal.ts`, 보호된 journal 진단 GET
-- 문제와 사용자 영향: 기존 대체 조회 배포 후에도 main과 cron journal이 시간 초과해 장애 분석이 지연됐다.
-- 근본 원인 및 관측 한계: 두 경로 모두 `--unit` 검색을 사용했다. 호스트 IO 원인은 미확정이다.
-- 우선순위와 이유: 높음. 운영 오류 조사와 복구에 필요한 기록 접근이 막힌다.
-- 측정 근거: PR #23 배포 후 main 30분/100행 34.5초, main 1분/5행 44.9초, cron 10분/30행 35.2초에 모두 timeout.
-- 목표 및 수용 기준: 대체 조회의 성공 여부와 시간 범위를 확인하고 반환 범위를 명시한다.
-- 수정 범위: 대체 조회에 고정 unit의 `_SYSTEMD_UNIT` 필드 검색과 `--system`을 사용한다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
-- 재발 자동 감지 방법: 대체 조회 인자, 시간 필터, sourceScope 회귀 테스트를 실행한다.
-- 배포 후 비교할 지표: 응답 시간, available, readMode, sourceScope, 오류 코드.
-- 상태: PARTIAL — 운영 재측정 대기.
-- 남은 위험: 대체 조회는 서비스 자체 메시지만 포함한다. 호스트 IO 문제가 지속되면 시간 초과할 수 있다.
-- 후속 개선: 동일 요청을 재측정해 호스트 진단 필요 여부를 판단한다.
-
-## CI-2026-12-15-008 — 운영 journal 조회 시간 초과 대응
-
-- 발견일: 2026-12-15
-- 영역/API: `lib/server-journal.ts`, 보호된 journal 진단 GET
-- 문제와 사용자 영향: 운영 main 및 cron journal 조회가 반복 시간 초과해 오류 원인을 조사하기 어렵다.
-- 근본 원인 및 관측 한계: 제한 행·시간을 줄여도 timeout이 반복됐다. 호스트 journal IO나 systemd 내부 원인은 아직 확인되지 않았다.
-- 우선순위와 이유: 높음. 운영 오류 분석과 성능 측정에 직접 영향을 준다.
-- 측정 근거: main 30분/100행 timeout, main 1분/5행 27.5초 후 timeout, cron 10분/30행 31.7초 후 timeout.
-- 목표 및 수용 기준: 시간 범위 조회 실패 시 제한된 최근 기록으로 복구하고 지정 시간 범위 밖의 항목은 반환하지 않는다.
-- 수정 범위: JSON 출력 필드를 제한하고 15초 timeout 뒤 최대 10초의 최근 기록 조회를 수행한다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
-- 재발 자동 감지 방법: 조회 인자, timeout 대체 경로, 시간 필터 및 기존 마스킹 회귀 테스트를 실행한다.
-- 배포 후 비교할 지표: 조회 소요 시간, `readMode`, `available`, 오류 코드.
-- 상태: PARTIAL — 운영 재측정 대기.
-- 남은 위험: 호스트 IO 문제가 지속되면 두 조회 방식 모두 실패할 수 있다.
-- 후속 개선: 배포 후 동일 unit의 조회 결과를 비교하고 필요하면 호스트 journal 상태를 조사한다.
-
-## CI-2026-12-15-007 — 미국 분봉 감지 데이터 완전성 및 로그 감소
-
-- 발견일: 2026-12-15
-- 영역/API: `lib/kis-us-minute-turnover.ts`, `lib/us-minute-obv-adl.ts`
-- 문제와 사용자 영향: 후속 페이지 실패와 누락 거래량이 신호 계산에 사용되어 잘못된 알림과 캐시가 생길 수 있다. 종목별 요청 로그도 반복된다.
-- 근본 원인 및 관측 한계: 첫 응답의 성공과 전체 페이지 완료를 분리하지 않았고 누락 거래량을 0으로 변환했다. 운영에서 잘못된 알림 발생 여부는 확인되지 않았다.
-- 우선순위와 이유: 높음. 거래량 기반 신호의 정확성과 분당 로그량에 영향을 준다.
-- 측정 근거: KIS 조회 코드와 감지기 경로에서 누락을 확인했다. 보호 journal은 KST 09:43 무렵 skip 중심이었고 별도 요약 3건은 `outside_schedule`이었다.
-- 목표 및 수용 기준: 불완전한 페이지에서 신호와 캐시가 생성되지 않고, 누락 거래량을 0으로 계산하지 않으며, 감지의 종목별 상세 로그를 줄인다.
-- 수정 범위: 페이지 종료 상태와 누락 거래량을 분류하고 감지기의 실패 처리 및 로그 옵션을 변경한다. 명시된 0 거래량은 유지한다.
-- 재발 자동 감지 방법: 페이지 종료, 감지 실패, 캐시 미저장 및 로그 옵션 테스트를 전체 배포 게이트에서 실행한다.
-- 배포 후 비교할 지표: 활성 구간 failureCodeCounts, 실행 duration, fetch p50/p95, journal 로그량.
-- 상태: PARTIAL — 로컬 검증 완료, 운영 활성 구간 관찰 대기.
-- 남은 위험: 기존 10페이지 상한은 유지한다. 실제 페이지 실패 빈도와 로그 감소량은 미확인이다.
-- 후속 개선: 활성 시간 journal에서 실패 유형과 지연을 측정하고 원인별로 개선한다.
-
-## CI-2026-12-15-006 — OCI 배포 사전 검증의 실제 대기 제거
-
-- 발견일: 2026-12-15
-- 영역/API: `scripts/test-oci-activation-preflight.mjs`, `npm run deploy:verify`
-- 문제와 사용자 영향: preflight의 backoff 검사가 실제 sleep을 실행해 모든 배포 검증을 불필요하게 약 80초 지연시켰다.
-- 근본 원인 및 관측 한계: 운영 backoff 조각을 테스트 harness에서 실행하면서 sleep을 대체하지 않았다. 변경 전후 로컬 Windows 각 1회만 측정했다.
-- 우선순위와 이유: 중간. 배포 검증마다 반복되는 지연이며 운영 서비스의 실행 시간에는 영향이 없다.
-- 측정 근거: 변경 전 preflight 91,926ms, 변경 후 11,067ms 통과. 약 80,859ms 단축.
-- 목표 및 수용 기준: 실제 대기 없이 동일한 backoff 배열과 sleep 호출 인자를 검증하고 전체 배포 게이트를 통과한다.
-- 수정 범위: 해당 테스트 harness에서만 sleep을 인자 검증 함수로 대체한다. 운영 activation 코드는 유지한다.
-- 재발 자동 감지 방법: preflight가 delay 배열과 sleep 인자 일치를 검사하며 전체 배포 검증에서 실행된다.
-- 배포 후 비교할 지표: preflight 및 전체 verify 소요 시간, 성공 여부.
-- 상태: PARTIAL — 로컬 전체 deploy verify 통과, preflight 11,312ms. CI/운영 배포 검증 대기.
-- 남은 위험: 다른 실행 환경에서는 전체 시간과 단축 폭이 달라질 수 있다.
-- 후속 개선: 다음 정식 배포의 preflight 시간과 전체 게이트 결과를 확인한다.
-
-## CI-2026-12-15-005 — 운영 health 지연 및 배포 전환 5xx 재현성 조사
-
-- 발견일: 2026-12-15
-- 영역/API: 운영 공개 `GET /api/health`, `/health-check`, OCI 배포 activation
-- 문제와 사용자 영향: health에서 10,056ms 단일 응답과 배포 활성화 중 502 한 번이 관측되어 운영 health 지연 또는 전환 중단이 반복될 경우 감시·화면 요청에 영향을 줄 수 있다.
-- 근본 원인 및 관측 한계: 두 이상 표본의 원인은 확인되지 않았다. 반복 8회는 모두 `ok` (server p50/p95 181/380ms), 추가 6회도 모두 `ok` (120/197ms)였고, 502는 배포 activation 중 한 번 발생한 뒤 약 15초 내 복구됐다. 임시 지연 원인을 DB, 네트워크, cold start 중 하나로 단정할 수 없다.
-- 우선순위와 이유: 중간. 증상은 일시적이고 자동 복구됐으나, 재현되면 health/API 요청에 장시간 대기 또는 짧은 실패를 줄 수 있다.
-- 측정 근거: 2026-12-15 UTC 00:05–00:14 운영 API 표본, PR #20 activation 시각, 배포 SHA `0213262a8dc5b46e8b5b9a87206c93b8cc76af82`; 상세 결과는 `DEVELOPMENT_LOG.md` 최신 날짜 항목.
-- 목표 및 수용 기준: 같은 배포 전환을 포함한 반복 표본에서 health 5xx 재발 여부를 확인한다. 지속 지연이 같은 운영 조건에서 재현될 경우에만 구체적인 서버 병목 증거를 확보해 수정한다.
-- 수정 범위: 현재 코드 변경 없음. 공개 health GET을 순차 측정하고 health status/SHA를 대조했다.
-- 재발 자동 감지 방법: OCI 배포 workflow의 activation 검증과 `/api/health`·`/health-check` 운영 확인, 동일 URL의 6–8회 순차 응답시간 표본을 사용한다. 반복 5xx 또는 높은 지연 시 protected logs와 서버 측 metrics로 조사한다.
-- 배포 후 비교할 지표: API status, server `responseTimeMs` p50/p95/max, client duration, deploy activation 중 5xx 횟수, 복구 시간, deployed SHA.
-- 상태: PARTIAL — 단일 이상 표본은 연속 측정에서 재현되지 않았다. 원인 판별을 위한 server trace와 장기 자료는 없다.
-- 남은 위험: 간헐적 cold instance 또는 DB/네트워크 구간 지연을 배제하지 못했다. 다음 활성 scan 구간을 포함한 배포 샘플이 필요하다.
-- 후속 개선: 이후 배포의 health 표본 및 활성 구간 journal과 함께 재발 여부를 비교하고, 동일 원인이 확인되면 해당 경로만 수정한다.
-
-## CI-2026-12-15-004 — 분당 OBV/ADL journal 운영 지표 접근성
-
-- 발견일: 2026-12-15
-- 영역/API: 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`
-- 문제와 사용자 영향: 공개 health만으로 분당 runner의 실제 cadence, 오류 분류, scanner 지연을 확인할 수 없어 배포 기능의 운영 효과 및 재발 여부를 측정할 수 없었다.
-- 근본 원인 및 관측 한계: 기존 보호 journal unit allowlist에 전용 service가 빠져 있었고, 로컬 실행 환경에 `CRON_SECRET`/`.env.local`이 없어 인증된 운영 조회도 수행할 수 없었다. 기존 구간은 기능 활성 시간 전의 공개 health 표본뿐이다.
-- 우선순위와 이유: 높음. 주기 실행의 유효성 및 실제 병목·실패 원인을 확인해야 기능 완성 여부와 안전한 성능 개선을 판단할 수 있다.
-- 측정 근거: 2026-12-15 UTC 00:06–00:14의 공개 health 14회가 모두 `ok`; 첫 8회 server p50/p95 181/380ms, 이어진 6회 p50/p95 120/197ms. 별도 단일 표본 10,056ms는 재현되지 않았다. PR #20 배포 활성화 중 502 한 번 뒤 약 15초 내 `ok`로 복구됐고 `/health-check` SHA와 배포 SHA가 일치했다. 모든 표본은 KST 17:00 시작 전이다.
-- 목표 및 수용 기준: 활성 구간에서 인증된 journal의 연속 실행 시각, 실행 duration, 실패 코드, fetch p50/p95를 모아 실제 운용·성능 여부를 판단한다. 같은 운영 기간과 scanner 대상 기준으로 반복 가능한 병목이 확인돼야 코드 개선을 승격한다.
-- 수정 범위: 기존 보호 read-only journal 경로의 정확한 systemd unit을 허용하고 UI/API의 지원 unit 목록을 공통화했다. 이번 health 표본만으로 코드는 변경하지 않았다.
-- 재발 자동 감지 방법: `server-journal.test.ts`가 unit 허용과 lookback/line bound를 검증한다. 배포 후 공개 health와 health SHA로 서비스 상태/적용 버전을 확인하고, 다음 활성 구간의 보호 journal로 cadence와 실패/지연 통계를 감시한다.
-- 배포 후 비교할 지표: trigger 시작 간격, 실행 duration, overlap, success/failure count, failure category, fetch p50/p95, health status 및 배포 전환 중 5xx 복구 여부.
-- 상태: PARTIAL — journal 진단 경로와 배포/health SHA를 확인했으나 활성 시간 운영 지표는 미측정이다. health의 10초 단일 지연은 반복되지 않았고 일시 502 원인은 특정되지 않았다.
-- 남은 위험: CRON_SECRET/SSH 접근이 없으면 보호 journal을 읽을 수 없다. 다음 활성 구간 지표가 없는 상태에서 KIS 부하나 minute timer 성능 개선을 주장할 수 없다.
-- 후속 개선: KST 17:00 이후 보호 journal 접근을 확보해 실제 실행 자료를 수집하고, 반복 확인된 오류·병목만 수정·재측정한다.
-
-## CI-2026-12-15-003 — 미국 1분 OBV/ADL 예약 주기와 내부 실행 인증
-
-- 발견일: 2026-12-15
-- 영역/API: `deploy/oci/stockman-cron.timer`, `stockman-us-minute-obv-adl.timer`, `POST /api/cron/us-minute-obv-adl`
-- 문제와 사용자 영향: OBV/ADL module은 `intervalSeconds=60`, top 100, concurrency 최대 8을 설정했으나 hourly shared cron 후반에 호출돼 실제 알림과 진단 갱신이 한 시간 이상 늦어질 수 있었다. 동일 POST route에는 CRON_SECRET 검사가 없어 외부 요청자가 예정 외 KIS/DB/Discord 실행을 일으킬 수 있었다.
-- 근본 원인 및 관측 한계: interval 설정과 OCI timer 주기를 다른 파일/계층에 나눠 두고 `cron:check`가 minute job과 hourly job 간격 parity를 검사하지 않았다. middleware는 request id만 처리한다. 악용 여부 또는 실제 공급자 호출량은 확인하지 않았다. 사용자 가격 감지는 별도 minute RSS timer가 이미 호출한다.
-- 우선순위와 이유: 높음. 알림 속도·장애 관찰 주기와 내부 실행 endpoint 보안에 직접 영향을 준다.
-- 측정 근거: `feature-module-settings.ts`의 US minute OBV/ADL interval 60초/100종목 설정, `stockman-cron.timer` hourly cadence, route의 cron auth 부재, scanner bounded concurrency≤8, shared KIS throttle≤10 TPS.
-- 목표 및 수용 기준: 전용 분당 timer를 설치하고 route의 60초 schedule/feature guards를 통과시킨다. 인증 없는 POST는 settings/DB/KIS 전에 401이어야 한다. 장중 활성 운영 run이 중첩 없이 예정 cadence에서 완료되며 safe timing/failure metrics를 제공해야 한다.
-- 수정 범위: 전용 `oci-us-minute-obv-adl-cron.sh` + service/timer로 분리하고, hourly pipeline 호출을 제거한다. runner는 CRON_SECRET으로 요청하고 제한된 safe summary만 남긴다. auth audit, activation rollback/diagnostics, deployment archive 및 구조 audit을 갱신한다.
-- 재발 자동 감지 방법: route auth test와 `audit:bearer-auth`가 missing guard를 실패시키고, `cron:check`가 1-minute timer, bounded authenticated runner, KIS throttle, activation/package wiring과 hourly separation을 검증한다.
-- 배포 후 비교할 지표: trigger 시작 간격, scanner duration, concurrency overlap, instrument success/failure, failure code, fetch p50/p95, provider rate-limit count, Discord status.
-- 상태: PARTIAL — 코드 검증과 배포 뒤 timer active check가 필요하며, 장중 성능·rate-limit 효과는 다음 session 관측을 기다린다.
-- 남은 위험: 장중 100종목×매분 요청은 공용 throttle을 사용하지만 외부 호출/타 서비스와 합산된 KIS 부하는 운영에서 측정해야 한다. 실행시간이 60초 이상이면 timer는 중첩을 피하고 다음 기회를 지연시킬 수 있다.
-- 후속 개선: 분당 timer 배포와 active 확인은 완료했다. 다음 활성 window에서 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`로 safe summary를 읽고 cadence·실행시간·실패 category를 확인한다. 고부하 또는 interval 초과가 반복되면 종목 수·필요 데이터량·공급자 제한 근거를 함께 계측해 조정한다.
-
-## CI-2026-12-15-002 — 미국 1분 OBV/ADL 실패 분류와 fetch 지연
-
-- 발견일: 2026-12-15
-- 영역/API: `lib/us-minute-obv-adl.ts`, `GET /api/health`, `/health-check`
-- 문제와 사용자 영향: 운영 health에서 118개 중 90개가 실패로 집계됐지만 보호된 journal 조회는 `JOURNAL_READ_TIMEOUT`으로 개별 원인을 제공하지 못했다. 스캐너는 provider 응답 오류를 빈 봉 부족으로 오분류할 수 있었다.
-- 근본 원인 및 관측 한계: scan 경로가 turnover fetch의 HTTP/provider 상태를 평가하지 않고 봉 계산을 실행했으며 catch 예외 원문을 결과로 돌려줄 수 있었다. journal timeout으로 운영의 90건 각각의 원인은 미확정이다. 확인된 것은 코드의 실패 분류 결함이며 실제 KIS 장애 원인은 아니다.
-- 우선순위와 이유: 높음. 건강 상태의 90/118 실패가 데이터 부족인지 token/provider/timeout/network인지 알아야 장애 대응 및 반복 API 지연을 줄일 수 있다.
-- 측정 근거: 운영 health 28 success/90 failure, instrumentCount 118. 상세 service journal은 두 unit 모두 read timeout. 변경 전에는 개별 KIS 요청 latency histogram 및 안전한 provider code aggregate가 없었다.
-- 목표 및 수용 기준: 다음 활성 실행에서 failure code 및 요청 지연 통계를 제공해 지배 실패 원인을 분리한다. 원인 식별 뒤 해당 경로를 최소 수정하고 동일한 universe/schedule 조건의 반복 실행에서 실패율·지연 감소를 확인한다.
-- 수정 범위: 응답 HTTP/KIS 오류를 봉 부족과 분리하고, KIS timeout/request/token class, per-request duration, fetch total/p50/p95, whole-run duration을 수집한다. raw provider/error message는 반환하지 않고 안전한 code 집계만 health에 허용한다.
-- 재발 자동 감지 방법: OBV/ADL scanner 및 health serializer tests가 오류 분류, 봉 부족 구분, 예외 원문 제거와 allowlisted metric serialization을 검사한다. 배포 후 failureCodeCounts/providerMessageCodeCounts와 latency summary를 비교한다.
-- 배포 후 비교할 지표: instrument success/failure, 각 failure code count, safe provider code count, fetch p50/p95, total duration.
-- 상태: PARTIAL — 전체 게이트와 운영 배포/health SHA 확인 완료. 다음 활성 스케줄의 실패 category·지연 관측과 원인별 개선 효과 검증은 대기.
-- 남은 위험: journal timeout이 계속되면 개별 실패 로그의 원인 분석은 막힌다. 기록된 원인이 실제 공급자/네트워크 문제라면 계측 변경은 실패율 자체를 개선하지 않는다.
-- 후속 개선: 전체 deploy verify와 정식 배포 뒤 다음 활성 스케줄에서 안전 metric을 수집한다. 주된 원인을 확인한 뒤 운영 조건을 맞춰 다시 측정한다.
-
-상태가 `완료`로 끝나는 기능은 없다. 배포된 기능은 항상 운영 관찰 대상이며, 관찰 결과는 개선 백로그의 입력이 된다.
-
-### CI-2026-12-14-001 — 미국 일봉 underfilled 계획 병목·오류 진단
-
-- 발견일: 2026-12-14
-- 영역/API: `lib/us-daily-price-cache-warm.ts`, protected `GET /api/debug/daily-cache-status?market=US`, UUID `GET /api/public/daily-cache/refresh/status`
-- 문제와 사용자 영향: US 일봉 약 4,820종목 run의 underfilled planning이 run `480185`에서 287.175초, `487933`에서 553.335초, `488049`에서 645.204초였다. `487933`의 gap/failure는 다음 실행에서 모두 해소됐으나 planning 지연은 반복된다.
-- 근본 원인 및 관측 한계: underfilled SQL은 종목별 35개 유효 봉 및 빈 raw payload 여부를 상관 하위쿼리로 검사한다. 세부 IO/scan 원인을 확인할 운영 실행계획은 아직 없다. `487933`의 단일 실패는 aggregate `OTHER`이며 journal timeout으로 원문을 복구하지 못했다.
-- 우선순위와 이유: 높음. `488049`에서 데이터 정합성은 회복됐으나 반복 planning 비용만 10분 45초로 전체 32분 51초 run의 상당 부분을 차지했다.
-- 측정 근거: `480185`는 4,820 대상, 481,573봉, 7,282행 변경, 1,673.3초. `487933`은 4,819/4,820 success, 481,561봉, 18,625행 변경, 2,609.8초. `488049`은 4,623/4,820 due 종목 성공, failure 0, 462,300봉, 4,625행 변경, 1,971.9초. 두 최신 run의 처리 행 규모가 달라 전체 wall time을 직접 비교하지 않는다. `488049` AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 최신일 `20261214`.
-- 목표 및 수용 기준: 동일 대상/timeframe 및 비슷한 변경 행 수에서 30분 이내, 실패 0, NAS/NYS/AMS 최신일 coverage 각각 100%. underfilled scan은 계획/실행 비용이 확인된 뒤 기준보다 감소해야 한다.
-- 수정 범위: phaseElapsedMs progress, 보호 recent-run summary의 planning duration allowlist, public status 숫자 serializer를 구현해 배포했다. 이번 반복 run으로 계측 효과는 확인했으며 쿼리·인덱스 실행계획 기반 최적화는 다음 조치.
-- 재발 자동 감지 방법: run `status`, failureCount, per-market latestDateCount, underfilledLookupDurationMs, p95 및 locks를 terminal까지 확인한다. `OTHER` 분류를 보호 진단에서 허용된 안전 class로 더 구체화한다.
-- 배포 후 비교할 지표: planning subphase duration, worker total duration, changed rows, fetch/save p50/p95, 실패/재시도 class, market latest-date coverage.
-- 상태: PARTIAL — 분기 병목 원인 및 V190 수정 배포 완료, 동일 규모 운영 성능 검증 대기.
-- 개선 반영: commit `864f9248`, OCI Deploy `49211787464` 성공; health 200/status=ok, 적용 SHA 확인.
-- 후속 개선: `487933`의 PARTIAL은 run `488049`에서 recovery되어 4,623 due 성공·failure 0·전 시장 최신일 coverage 100%로 확인됐다. 다만 underfilled lookup은 645.204초로 반복됐다. 실패 분류는 보호 집계 `OTHER`로 남아 원인 미확정. 동일 worker SQL로 보호된 read-only EXPLAIN 경로를 추가하고 계획과 기존 인덱스 비용을 확인한 뒤 최적화한다.
-- 남은 위험: 매 실행 9–11분 planning 비용으로 30분 목표 미달 가능성이 높다. 실행계획 전에는 원인별 scan 비용·쓰기 부하를 알 수 없으며, 새 대형 인덱스는 여전히 보류한다.
-- 계획 수집 경로: authenticated `GET /api/debug/daily-cache-status?market=US&underfilledPlanOnly=true`는 worker와 공유하는 `buildUsUnderfilledDailyWarmQuery()`의 동일 SQL을 `EXPLAIN (FORMAT JSON)`으로만 계획한다. `underfilledPlanCandidate=grouped`는 worker와 동일한 공식 종목 적격성/유효 봉 규칙의 grouped single-pass 후보를 계획할 뿐 worker를 변경하지 않는다. 응답은 node/relation/index 이름 및 planner estimated cost/rows/width allowlist다. raw predicate, output/ticker, SQL, error message는 응답하지 않고 `ANALYZE`도 실행하지 않는다. PostgreSQL 문서상 일반 `EXPLAIN`은 planner가 만든 계획을 표시하고 실제 실행/IO runtime을 측정하지 않는다. 따라서 후보의 추정 비용만으로 실행시간 개선을 주장하지 않고, 구현 전에 실제 계획과 별도 통제된 D-only run으로 검증한다. [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html).
-- 운영 관찰: correlated plan root estimated cost 1,831,223.74/rows 71; universe active-common index scan과 candle derivation index-only 및 candle lookup index scan을 선택했다. grouped candidate root estimated cost 321,159.14/rows 63이며 candle Seq Scan→aggregate/sort/parallel gather→merge join을 선택했다. 플래너 cost만 보면 grouped가 82.5% 낮지만 candle table live estimate는 2,566,233 rows, candidate valid-D scan estimate는 29,420 rows로 약 87배 차이가 있다. table 3.24GB, index 2.15GB, all-visible 99.71%, `pg_stat_statements` 미사용. 두 plan은 모두 non-ANALYZE라 실제 runtime/IO를 보여주지 않고, grouped candidate는 full relation scan과 group/sort 비용이 있다. worker 교체 및 대형 추가 인덱스는 보류하고, stats source/age/target을 확인한 뒤 비운영 benchmark로 runtime을 검증한다.
-- 통계 원인 구분을 위해 protected `exportStorageOnly=true`에는 `pg_stat_user_tables`의 manual/auto analyze 시각, `n_mod_since_analyze`, analyze counts, `pg_class.reltuples` 대비 `n_live_tup`, candle의 `market/code/timeframe/candle_date` `pg_stats` numeric summary와 `attstattarget`만 추가한다. MCV 값, histogram 경계, SQL 표현식, ticker는 반환하지 않는다. 이 경로는 읽기 전용이며 ANALYZE나 통계 변경을 실행하지 않는다. PostgreSQL 문서: [`pg_stat_all_tables`](https://www.postgresql.org/docs/current/monitoring-stats.html), [`pg_stats`](https://www.postgresql.org/docs/current/view-pg-stats.html).
-- 운영 통계 관찰: last autoanalyze `2026-12-06T17:14:22Z`, `n_mod_since_analyze=139,559`(live estimate 2,566,233의 5.44%), manual analyze 없음. timeframe distinct 3. Threshold/scale factor override와 D/W/M 분포는 아직 노출하지 않아 autoanalyze threshold 미도달인지, D row fraction/quality-filter selectivity 오추정인지 분리되지 않았다. 다음 route 증분은 table reloptions 및 server defaults에서 analyze threshold/scale만 허용해 반환하고, timeframe MCV는 알려진 D/W/M 코드의 빈도/추정 행 수로 축약한다. 이로부터 전체 값 배열이나 code/ticker는 내보내지 않는다.
-- 후속 진단 배포: protected storage 진단 route에서 `pg_stats` MCV anyarray unnest/type 및 alias 오류를 운영 SQLSTATE `42804`/`42846`/`42703`으로 순차 식별하고 수정했다. 현재 Deploy #1839 SHA 일치, health 200, endpoint 200. 운영에서 D/W/M 비중은 49.573%/27.840%/22.587%, 추정 행 1,272,167/714,439/579,626. autovacuum analyze 예상 threshold 256,674행 대비 변경 139,559행으로 trigger 미도달과 일치한다. grouped plan의 valid D rows 추정 29,420은 D MCV 행 추정치보다 약 43배 낮아 planner selectivity 오류가 확인됐지만, runtime 성능 원인은 아직 결론 낼 수 없다. production ANALYZE/worker 변경은 하지 않았으며 통계 조정 및 grouped 후보는 비운영 복제본 benchmark 뒤 검토한다.
-- 최신 query evidence: Deploy #1839 protected plan route를 다시 조회해 기존 추정치(원 correlated 1,831,223.74 cost/71 rows, grouped 321,159.14/63 rows 및 Seq Scan 29,420 rows)가 현재도 그대로임을 확인했다. relation에는 D+close NOT NULL partial `us_daily_weekly_derivation_idx`가 216MB이고 본문 quality predicate는 포함하지 않는다. 새 predicate estimate endpoint 운영 조회에서 timeframe-only 1,272,167, date regex 1,272,098, basic numeric 1,271,565, full-valid 29,420으로 줄었다. 문자열 형식과 단순 양수 범위 검사는 행추정을 거의 바꾸지 않으나 나머지 품질 검사 조합은 약 97.7% 감소시킨다. 날짜 calendar/finite numeric/OHLC consistency 추정을 각각 비교하도록 동일 production calendar SQL 조각을 재사용하고 7단계로 넓혔다. `EXPLAIN (FORMAT JSON)`만 사용하고 ticker/SQL/predicate/ANALYZE는 반환·실행하지 않는다. 다음 배포 뒤 조건별 estimates를 확인한 뒤 비운영 runtime 실험 범위를 좁힌다.
-- 세부 estimate: Deploy #1842에서 calendar-valid 개별식은 265,035행, finite numeric 1,270,964행, OHLC consistency 58,897행, 전체 품질 predicate 29,420행으로 추정됐다. 달력과 OHLC consistency가 각각 planner 추정에 큰 감소를 만들지만 서로 독립 추정이라 combined result의 원인은 단일 조건으로 확정되지 않는다. 실제 25개 ticker hash sample을 사용해 worker와 동일한 underfilled EXISTS predicate를 실행하는 보호 프로파일 경로 `underfilledSampleAnalyzeOnly=true`를 추가했다. `BEGIN READ ONLY` + transaction-local 15s statement timeout 안에서만 `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`를 수행하며 응답은 ticker/SQL/predicate를 제거한 plan node rows/loops/buffers와 execution time allowlist다. 이는 작은 deterministic sample runtime이지 전체 4,820 ticker workload의 대체 근거는 아니며, full run 전 실제 row pattern/비용을 판별하는 기준점이다. 관련 공식 명세: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html), [transaction modes](https://www.postgresql.org/docs/current/sql-set-transaction.html), [SET/statement_timeout](https://www.postgresql.org/docs/current/runtime-config-client.html#GUC-STATEMENT-TIMEOUT).
-- bounded profile 실측(Deploy #1843, verified SHA `c0ca61af`, 후속 통계는 #1844): deterministic sample 25종목 실행 6,543.6ms 및 반복 조회 7,543.1ms, 결과 24종목 underfilled, top plan shared hit 922–924/read 4,371–4,380 blocks. candle validity Index Only Scan은 estimated 4 rows vs actual 35 rows × 25 loops, index `us_daily_weekly_derivation_idx`; raw_payload lookup Index Scan은 1 row × 25 loops, 2,966–2,967 shared read blocks, `Rows Removed by Filter=167` aggregate. 두 run 사이 결과가 근접해 raw payload lookup의 긴 탐색과 cold/read I/O가 underfilled 비용의 유력 후보지만 sample이 25 ticker뿐이고 ticker plan은 aggregate라 full workload 인과·latency로 일반화하지 않는다. history-count와 empty-payload 조건 각각을 같은 deterministic sample에서 분리 profile하도록 `underfilledSamplePart=short_history|empty_payload` 옵션을 추가한다. 프로덕션 worker SQL·인덱스·DB 통계는 수정하지 않았다.
-- 분기별 bounded profile은 short-history 0/25, 100.2ms; empty-payload 24/25, 1,719.9ms를 보였다(Deploy #1845/SHA `ff09209b`). V90 legacy backfill의 빈 raw payload가 최근 KIS 응답 범위 밖에서 계속 남는 구조를 확인했다. V190은 성공한 D fetch/save 뒤 종목별 분류 fingerprint 상태를 일봉 lane 끝에서 한 번의 batch upsert로 기록해 종목별 DB 왕복을 추가하지 않고 동일 분류의 빈 과거 payload가 전체 이력을 매시간 반복 탐색하는 것을 방지한다. fingerprint가 변경되면 재검사하고, 실패 경로는 기록하지 않는다. 35봉 부족 조건과 신규 종목 판정은 유지한다. 새 상태 테이블은 ticker당 한 행이며 신규 candle index는 없다.
-- 배포 결과: commit `b918c92196b11c8ea6a4bb03e7f0b2e1c00d9366`, OCI Deploy #1846 (`49286764888`) 성공. `/api/health` 200/status=ok 및 `/health-check` SHA 일치. protected `underfilledPlanOnly=true`는 `executed=false`/`explainAnalyze=false`로 성공해 V190 relation 및 새 SQL 문법을 계획했다. post-activation US refresh/worker locks는 false.
-- diagnostic regression 수정 및 배포: 배포 뒤 25-stock `empty_payload` profile이 SQLSTATE `42703`을 반환했다. profile `sample_universe` CTE에 fingerprint input fields 투영이 빠진 원인을 고치고 테스트로 고정했다. targeted 39/39/full deploy:verify 통과 후 commit `c08b5c74125bdc8c034315f74fcf482b7ed5e8b2`, OCI Deploy #1848 성공, live health/SHA 확인. 당시 state relation은 0 rows였고 pre-state sample은 empty payload 24/25였다. 첫 성공 D lane 이후 결과는 아래 run `489098` 관측을 참조한다.
-- 회귀 자동 감지: `us-daily-price-cache-warm.test.ts`는 worker 및 bounded sample SQL이 raw payload backfill state와 eligibility fingerprint를 사용하고 short-history 규칙을 유지하는지 확인한다. 배포 후 V190 적용 및 lock-free condition을 확인하고 동일 universe D-only 실행에서 underfilled duration, total duration, failure, changed rows, NAS/NYS/AMS coverage를 비교한다.
-- V190 첫 D-only 전수 운영 측정(#1849/SHA `79f4cdd0`, run `489098`): 4,820/4,820 success, failure 0, 481,661봉 처리·9,473행 변경, concurrency 4, 3,486.82s(58:06.82). Planning 957.949s 중 underfilled lookup 943.467s(98.5%). AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671은 모두 `20261214` 최신일·gap 0. 이전 run `488049`는 4,623 success/4,625 writes/1,971.38s로 처리량과 변경량이 달라 full wall-time을 직접 비교하지 않는다.
-- 상태 적재 뒤 같은 hash sample profile의 empty-payload 매치는 24/25에서 1/25, combined 80.3ms, short-history 311.2ms로 관측됐다. 이는 V190 state가 동작한다는 sample evidence이나 전체 worker runtime을 증명하지 않는다. 실제 첫 전체 실행의 underfilled 단계는 이전보다 길었으며 30분 목표는 미충족이다.
-- correlated plan-only cost는 1,881,936.93/71 estimated rows, grouped 후보는 321,159.14/63 rows다. grouped plan은 candle relation Seq Scan과 aggregation을 사용하고 실제 행 선택도 추정이 크게 낮을 수 있어 cost 비교는 runtime 개선 근거가 아니다. grouped candidate에 fingerprint join을 추가해 worker semantics를 맞추고 deterministic 25종목의 bounded read-only EXPLAIN ANALYZE 비교를 만든다. profile 성공 후에도 full worker SQL 교체 전까지 execution cost, coverage, memory/temp IO 위험을 검토한다.
 
 ## CI-2026-12-16-111 — OCI activation과 일봉 작업 충돌
 
@@ -1493,3 +1083,607 @@ manifest를 변경할 때는 `npm run audit:verify-scope`로 변경 diff에도 �
 - 남은 위험: tempdir assertion을 포함한 `397edca8` 배포와 운영 health 확인은 완료됐다. Linux에서는 Windows 전용 측정 실행 테스트가 skip되므로 Windows runner를 추가할 경우 CI matrix에 포함한다.
 
 작업 유형별 최소 기록 항목과 배포 적용은 [delivery-lifecycle.md](../development/delivery-lifecycle.md)를 따른다. 모든 작업은 `DEVELOPMENT_LOG.md`의 최신 날짜 항목에 `### 목표`, `### 반영`, `### 검증`, `### 다음 개선`, `### 개선 과제`와 `커밋·푸시·배포` 상태를 기록한다. 개선 과제에는 `CI-YYYY-MM-DD-NNN` 형식의 고유 ID, 허용된 성과 판정, 판정의 `근거:`를 남긴다. `### 검증`에는 실제 실행 명령 또는 측정값을, `### 다음 개선`에는 구체적인 목록을 포함한다. 배포 상태는 `미실행`, `완료`, `실패`, `차단` 중 하나로 기록하고, 완료 시 커밋 식별자를 남긴다. `npm run docs:check`가 이 계약과 값 형식, 전체 ID 중복 여부를 자동 검사하므로, 다음 개선이나 근거 있는 성과 판정 없이 기록만 누적되는 작업은 배포 전 게이트에서 차단한다.
+
+## CI-2026-12-16-108 — 최신 MACD 누적 계산
+
+- 원인: 최신 MACD 요청도 전체 EMA·MACD·신호 배열과 모든 지점을 생성한다.
+- 변경: EMA 상태를 순회하며 최근 두 지점만 반올림해 교차를 판정한다.
+- 재발 감지: 기간·이력 길이별 전체 시계열과 값·교차 플래그를 비교한다.
+- 남은 위험: 합성 지표 비용만 측정했다. 운영 스캔 시간은 미측정이다.
+
+## CI-2026-12-16-106 — 최신 MFI 구간 계산
+
+- 원인: 최신 MFI 요청이 전체 이력의 MFI 구간을 계산한다.
+- 변경: 최신 구간에 필요한 직전 대표가격과 자금 흐름만 계산한다.
+- 재발 감지: 기간·길이·제외 봉별 전체 시계열 마지막 값과 비교한다.
+- 남은 위험: 합성 계산만 측정했다. 운영 추천 전체 지연은 미측정이다.
+
+## CI-2026-12-16-104 — 기술 진입 분석 DMI 최근 지점 계산
+
+- 원인: DMI 전체 이력을 최대 세 번 계산해 최근 두 지점만 사용했다.
+- 변경: 전체 입력의 방향성 이력은 유지하고 최근 두 지점의 지표만 계산한다.
+- 재발 감지: 기간·길이·정렬·제외 봉별로 전체 계산의 마지막 두 결과와 비교한다.
+- 남은 위험: 합성 DMI 비용만 측정했다. 전체 추천 지연은 미측정이다.
+
+## CI-2026-12-16-102 — 다중 시간봉 날짜·자금 흐름 순회 통합
+
+- 원인: 전체 일봉 날짜를 펼쳐 정렬하고 자금 흐름 누적 배열을 별도로 생성했다.
+- 변경: 최신 날짜는 최댓값 순회로 찾고 OBV·ADL과 EMA를 함께 계산한다.
+- 재발 감지: 빈 이력부터 1,000봉까지 기존 계산과 정확히 비교한다.
+- 남은 위험: 합성 계산만 측정했다. 운영 DB 조회 및 전체 추천 시간은 미측정이다.
+
+## CI-2026-12-16-100 — 볼린저 구간 임시 배열 제거
+
+- 원인: 매 봉의 종가 구간을 복사하고 변환한 뒤 평균과 분산을 계산했다.
+- 변경: 국내·미국 공통 함수에서 종가를 순서대로 두 번 읽어 동일한 계산을 수행한다.
+- 재발 감지: 기간별 기존 배열 계산과 평균·분산의 정확한 일치를 검사한다.
+- 남은 위험: 합성 구간 벤치마크이며 운영 전체 스캔 시간은 미측정이다.
+
+## CI-2026-12-16-097 — 일봉 OBV·ADL 계산 순회 통합
+
+- 원인: 두 누적 지표와 EMA 계산에 중간 배열과 반복 순회가 필요했다.
+- 변경: 정렬된 유효 봉을 한 번 순회하며 누적값과 EMA를 계산한다.
+- 재발 감지: 기존 구현과 길이·순서·누락값·기간별 결과를 비교한다.
+- 남은 위험: 합성 계산 시간만 측정했다. 전체 스캔 시간은 미측정이다.
+
+## CI-2026-12-16-096 — 미국 일봉 지연 통계 정렬 공유
+
+- 원인: 수집과 DB 쓰기 표본을 P50·P95마다 각각 복사하고 정렬한다.
+- 변경: 표본별 한 번 정렬해 두 백분위수를 계산한다. 기존 최근접 순위와 반올림을 유지한다.
+- 재발 감지: 빈 표본, 원본 불변, 기존 계산과의 동등성을 단위 시험으로 검사한다.
+- 남은 위험: 합성 정렬 비용만 측정했다. 전체 수집 시간에 미치는 영향은 미측정이다.
+
+## CI-2026-12-16-095 — SEC 수집 상태 계약
+
+- 원인: SEC 수집 요약에 화면 판정에 필요한 미확인·저장·원본 건수 필드가 없었다.
+- 변경: 실제 제출 동기화 결과로 필드를 계산하고 후속 실패에도 성공 결과를 보존한다.
+- 재발 감지: 수집 요약과 공시 상태 투영의 계약 및 후속 실패 테스트를 실행한다.
+- 남은 위험: 과거 실행 기록은 그대로이며 운영 수집 대상과 다음 실행 결과는 추가 확인이 필요하다.
+
+## CI-2026-12-16-094 — 공시 RSS 본문 복원 쿼리 간소화
+
+- 원인: 선택된 RSS ID 조회에서 검색 조건과 정렬을 반복한다.
+- 변경: 같은 읽기 스냅샷의 내부 ID로 본문을 읽고 기존 페이지 순서로 복원한다.
+- 재발 감지: PostgreSQL 결과 동등성과 정렬 노드 제거를 OCI에서 검사한다.
+- 남은 위험: 운영 데이터의 검색·전송 비용과 hydrate 시간은 별도 측정이 필요하다.
+- 공식 근거: [PostgreSQL repeatable read](https://www.postgresql.org/docs/current/transaction-iso.html).
+
+## CI-2026-12-16-093 — SEC 공시 선택 행 조회
+
+- 원인: 깊은 페이지 병합 전에 선택되지 않을 SEC 행의 스냅샷까지 조회한다.
+- 변경: accession과 접수일로 병합한 뒤 선택된 행의 스냅샷만 조회한다.
+- 재발 감지: 선택 accession·순서·누락 단위 테스트와 PostgreSQL 통합 시험을 유지한다.
+- 남은 위험: 추가 SQL 왕복이 발생하며 운영 SEC 지연 개선 폭은 미확인이다.
+
+## CI-2026-12-16-092 — 공시 페이지 정렬 객체 경량화
+
+- 원인: RSS 키마다 본문용 빈 필드와 배열을 만들어 병합한다.
+- 변경: 정렬 필드만 투영하고 선택된 행을 완전히 조회한다.
+- 재발 감지: 날짜 정밀도별 정렬 필드·객체 크기와 PostgreSQL 혼합 페이지를 검사한다.
+- 남은 위험: 키 개수는 페이지 깊이에 비례한다. 운영 힙과 지연은 미측정이다.
+
+## CI-2026-12-16-091 — 깊은 페이지 RSS 본문 조회 제한
+
+- 원인: 깊은 페이지에서 병합 후 버리는 RSS 행의 본문까지 DB에서 읽는다.
+- 변경: 정렬 키를 먼저 조회하고 선택된 페이지의 RSS 본문만 읽는다.
+- 재발 감지: 선택 ID·순서·누락 검증과 운영 rows·hydrate 시간을 확인한다.
+- 남은 위험: 추가 SQL 왕복 비용과 원문 검색 조건의 DB 읽기 비용이 남는다.
+
+## CI-2026-12-16-090 — 국내 기술 스캔 공통 DB 로드
+
+- 원인: 국내 기술 스캔 3개가 매집 로드 캐시를 우회한다.
+- 변경: 시장·기준일별 공통 로더로 동시 요청을 합치고 15초 캐시를 공유한다.
+- 재발 감지: 4개 요청의 단일 로드와 시장·기준일 분리 및 실패 재시도를 테스트한다.
+- 남은 위험: 프로세스 간 공유는 없으며 운영 동시 요청 비율과 메모리 영향은 추가 측정이 필요하다.
+- 공식 근거: [Node.js global](https://nodejs.org/api/globals.html#global).
+
+## CI-2026-12-16-089 — 공시 응답 시간 측정
+
+- 원인 범위: 운영 10페이지 단일 요청이 1,123ms였고 단계별 기여도는 미확인이다.
+- 변경: 공시 응답의 Server-Timing에 건수 조회, 행 조회, 응답 조립, 전체 시간을 기록한다.
+- 재발 감지: 주입 시계를 이용한 시간 계산 테스트와 운영 응답 헤더를 확인한다.
+- 남은 위험: 네트워크 시간과 개별 SQL 시간은 이 헤더에서 구분되지 않는다.
+
+## CI-2026-12-16-088 — 공시 수집 상태 과거 이력 탐색 제한
+
+- 원인: 운영 상태 조회 두 방식이 8초 제한에 걸렸다. 과거 이력 탐색이 원인인지는 추가 확인이 필요하다.
+- 변경: 기간 내 시작 실행 우선 조회와 완료시각 인덱스 기반 과거 조회를 적용한다.
+- 재발 감지: PostgreSQL의 결과 동등성·방문 행과 OCI 제한 진단을 확인한다.
+- 남은 위험: 인덱스 구축 IO와 장기 미완료 실행 분포에 따른 비용이 있다.
+- 공식 근거: [PostgreSQL 표현식 인덱스](https://www.postgresql.org/docs/current/indexes-expressional.html).
+
+## CI-2026-12-16-087 — 공시 상태 조회 시간 초과 진단
+
+- 원인 범위: 운영 상태 조회 두 방식이 8초 제한에 걸렸다. 잠금과 실행계획의 기여도는 미확인이다.
+- 변경: 인덱스 유효 상태, 잠금 종류별 수와 실행 전 계획을 수집한다.
+- 재발 감지: 운영 진단의 시간 초과 코드와 계획을 확인한다.
+- 남은 위험: 진단은 제한된 읽기 부하를 발생시킨다.
+
+## CI-2026-12-16-086 — 일봉 최신 조회 범위 제한
+
+- 원인: 날짜 유일 제약이 있는 일봉에서도 전체 이력에 순위를 계산한다.
+- 변경: 유효 봉을 날짜 역순으로 제한 조회한다.
+- 재발 감지: PostgreSQL 결과 동등성과 EXPLAIN ANALYZE 방문 행을 OCI 검증에서 검사한다.
+- 남은 위험: 운영 데이터 분포에 따른 실행 계획과 실제 지연은 추가 측정이 필요하다.
+- 공식 근거: [PostgreSQL 인덱스 정렬](https://www.postgresql.org/docs/current/indexes-ordering.html).
+
+## CI-2026-12-16-085 — 시세 감지 복수 종목 등록
+
+- 원인 범위: 종목별 요청이 쓰기 제한을 소진하거나 거래소가 마스터와 다를 수 있다. 사용자 요청의 직접 원인은 미확인이다.
+- 변경: 최대 20개를 한 요청으로 처리하고 항목별 결과와 검증된 거래소 제안을 제공한다.
+- 재발 감지: 기본값, 부분 실패, 거래소 선택, 등록 오류 테스트를 실행한다. 쓰기 제한은 종목 수에 비례한다.
+- 남은 위험: 마스터에 없는 종목과 DB 장애는 등록할 수 없다.
+
+## CI-2026-12-16-084 — 공시 운영 계획 진단
+
+- 원인: SEC 조회 지연 편차의 DB 기여도가 확인되지 않았다.
+- 변경: OCI에서 날짜 count와 상태 조회 계획을 제한된 읽기 전용으로 측정한다.
+- 재발 감지: 스크립트 변경 시 배포 워크플로가 계획·시간·오류 코드를 출력한다.
+- 남은 위험: 제한된 읽기 부하가 발생하며 실제 HTTP 지연에는 연결 비용도 포함된다.
+
+## CI-2026-12-16-083 — 일봉 일괄 응답 코드 색인
+
+- 원인: 요청 코드마다 전체 조회 그룹을 복사하고 필터링한다.
+- 변경: 코드별 그룹 색인을 한 번 생성한다.
+- 재발 감지: 순서·거래소·메타데이터 테스트와 합성 벤치마크를 사용한다.
+- 남은 위험: 운영 전체 요청에서 DB·직렬화·네트워크 비용은 별도 측정이 필요하다.
+
+## CI-2026-12-16-082 — 공시 상태 최신 실행 조회
+
+- 원인: DISTINCT ON이 겹치는 실행 이력을 다수 읽을 수 있다.
+- 변경: 모듈별 인덱스 조회에서 최신 한 건만 선택한다.
+- 재발 감지: PGlite 결과 일치와 EXPLAIN ANALYZE 방문 행 테스트를 유지한다.
+- 남은 위험: 운영 데이터 분포와 오래 열린 실행에 따라 탐색 비용이 달라진다.
+- 공식 근거: [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL).
+
+## CI-2026-12-16-081 — 차트 봉 정규화 선형 처리
+
+- 원인: 정순 입력에도 중간 배열·맵·정렬이 실행된다.
+- 변경: 유효 봉을 단일 순회하고 엄격한 날짜순이면 즉시 반환한다.
+- 재발 감지: 중복·역순·비정상 값과 합성 벤치마크를 사용한다.
+- 남은 위험: 실제 차트 요청에서 이 단계의 지연 기여는 미확인이다.
+- 공식 근거: [ECMAScript 문자열 비교](https://tc39.es/ecma262/multipage/text-processing.html#sec-string.prototype.localecompare).
+
+## CI-2026-12-16-080 — SEC 공시 날짜 인덱스
+
+- 원인: SEC 날짜 단독 조건에 맞는 선두 인덱스가 없다.
+- 변경: filing_date·accession 동시 인덱스 생성과 OCI 복구 검사를 연결한다.
+- 재발 감지: PGlite 실행계획과 결과 동등성, OCI 사전 검사 테스트를 사용한다.
+- 남은 위험: 생성 IO·디스크 비용이 발생한다. 운영 지연 개선은 추가 확인이 필요하다.
+- 공식 근거: [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html).
+
+## CI-2026-12-16-079 — 공시 배치 PostgreSQL 회귀 검증
+
+- 원인: 배치 계획 단위 테스트만으로 실제 PostgreSQL 읽기 결과와 호출 수를 확인하기 어렵다.
+- 변경: 임시 테이블에서 이전 방식과 배치 계획의 결과 및 쿼리 수를 비교한다.
+- 재발 감지: OCI PostgreSQL 검증 단계에서 테스트를 실행한다.
+- 남은 위험: 운영 쿼리 지연과 대규모 OFFSET 비용은 추가 측정이 필요하다.
+
+## CI-2026-12-16-078 — 공시 배치 조회 절감
+
+- 원인: 전체 건수를 기준으로 반복하면서 이미 소진된 출처도 조회한다.
+- 변경: 출처별 남은 건수에 따라 배치 크기와 호출 여부를 결정한다.
+- 재발 감지: 불균형 건수·빈 결과·마지막 배치 테스트를 유지한다.
+- 남은 위험: 큰 OFFSET 비용과 운영 지연은 추가 관찰이 필요하다.
+- 공식 근거: [PostgreSQL LIMIT 및 OFFSET](https://www.postgresql.org/docs/current/queries-limit.html).
+
+## CI-2026-12-16-077 — SEC 공시 스냅샷 중복 조회 제거
+
+- 원인: 스냅샷 ID와 시각의 별도 하위 쿼리가 같은 원문을 반복 검사한다.
+- 변경: 최신 일치 스냅샷에서 두 필드를 함께 조회한다.
+- 재발 감지: PostgreSQL 결과 일치 및 EXPLAIN 스캔 횟수 테스트를 OCI 게이트에서 실행한다.
+- 남은 위험: 원문 JSON 검사 비용과 운영 지연은 추가 확인이 필요하다.
+- 공식 근거: [Drizzle lateral join](https://orm.drizzle.team/docs/joins#left-join-lateral), [PostgreSQL LATERAL](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-LATERAL).
+
+## CI-2026-12-16-076 — 매집 이력 검사 재사용
+
+- 원인: 동일한 버전의 모든 봉을 반복 검증한다.
+- 변경: 저장소 소유의 동결된 이력에만 지역별 검사 요약을 약한 키로 저장한다.
+- 재발 감지: 기준시각 경계·미래 수집·변경 가능 입력의 동등성 테스트와 반복 벤치마크를 사용한다.
+- 남은 위험: 초기 검사 비용과 요약 메모리가 추가된다. 운영 지연을 확인한다.
+- 공식 근거: [ECMAScript WeakMap](https://tc39.es/ecma262/2025/multipage/keyed-collections.html).
+
+## CI-2026-12-16-075 — 시장 RSS 동일 원문 파싱 재사용
+
+- 원인: 같은 XML을 주기적으로 다시 검증하고 파싱한다.
+- 변경: 동일 출처·URL·원문에 한해 파싱 결과를 복제해 반환한다.
+- 재발 감지: 변경·만료·격리·크기 제한 테스트와 반복 파싱 벤치마크를 사용한다.
+- 남은 위험: 프로세스 메모리 사용량과 운영 적중률은 추가 측정이 필요하다.
+- 공식 근거: [Node.js structuredClone](https://nodejs.org/docs/latest-v24.x/api/globals.html#structuredclonevalue-options).
+
+## CI-2026-12-16-074 — 매집 재사용 운영 측정
+
+- 원인: 반복 조회의 이력 전송 비용이 컸다.
+- 변경: 배포 버전의 읽기 전용 재사용률과 응답시간을 측정했다.
+- 재발 감지: packed 적중·재사용 건수와 로드·평가 시간을 함께 확인한다.
+- 남은 위험: 단일 표본으로 장기 성능을 판단할 수 없다. 메모리와 평가 지연을 관찰한다.
+
+## CI-2026-12-16-073 — 매집 이력 버전 재사용
+
+- 원인: 반복 조회에서도 동일한 이력 전체가 DB에서 전송된다.
+- 변경: 캐시 행 변경마다 UUID를 갱신하고 동일 스냅샷에서 버전이 일치하는 이력만 재사용한다.
+- 재발 감지: KR·US PostgreSQL 동등성 및 변경·무효화 테스트와 전송량 벤치마크를 사용한다.
+- 남은 위험: 캐시 메모리와 백필 WAL이 증가한다. 운영 지연과 재사용률을 확인한다.
+- 공식 근거: [PostgreSQL UUID](https://www.postgresql.org/docs/current/functions-uuid.html), [트랜잭션 격리](https://www.postgresql.org/docs/current/transaction-iso.html).
+
+## CI-2026-12-16-072 — 매집 캐시 적중 집계 생략
+
+- 원인: 캐시 적중에도 LATERAL 집계가 종목마다 실행됐다. 운영 표본은 4,820건 모두 캐시 적중이었다.
+- 변경: 원본 집계를 CASE의 미적중 분기로 이동한다.
+- 재발 감지: PostgreSQL 실행계획에서 전체 적중 시 집계 실행 횟수 0을 확인한다. 기존 대체 조회 통합 테스트를 유지한다.
+- 남은 위험: 합성 계획 시간 감소는 확인했으나 운영 전송시간과 전체 지연 효과는 미확인이다.
+- 공식 근거: [PostgreSQL 조건식](https://www.postgresql.org/docs/current/functions-conditional.html).
+
+## CI-2026-12-16-071 — 매집 JSON 저장 공백 제거
+
+- 원인: PostgreSQL JSON 생성 시 배열 구분자 주변 공백이 전송에 포함된다.
+- 변경: 문자열 밖 공백을 쓰기·백필 시 제거한다. 원본 JSON과 구조를 유지한다.
+- 재발 감지: PostgreSQL 문자열·숫자·트리거·백필 일치 테스트와 전송량 벤치마크를 사용한다.
+- 남은 위험: 백필 WAL 및 쓰기 CPU가 증가한다. 운영 응답시간은 추가 확인이 필요하다.
+- 공식 근거: [PostgreSQL JSON](https://www.postgresql.org/docs/current/datatype-json.html), [정규식](https://www.postgresql.org/docs/current/functions-matching.html), [트랜잭션](https://www.postgresql.org/docs/current/plpgsql-transactions.html).
+
+## CI-2026-12-16-070 — 매집 캐시 적중 집계
+
+- 원인: 쿼리 시간이 길지만 파생 이력 캐시 사용 여부가 관측되지 않았다.
+- 변경: 조회 행의 캐시 적중·압축 열 적중·원본 대체 건수를 집계한다.
+- 재발 감지: 캐시 무효화와 재생성 PostgreSQL 테스트 및 집계 단위 테스트를 사용한다.
+- 남은 위험: 집계는 DB 실행시간과 네트워크 시간을 분리하지 못한다.
+
+## CI-2026-12-16-069 — 매집 DB 로드 단계별 계측
+
+- 원인: 전체 로드 시간만으로 연결 대기와 DB 왕복·매핑 비용을 구분하기 어려웠다.
+- 변경: 지연·실패 로드의 단계별 횟수·합계·최댓값을 비식별 로그로 기록한다.
+- 재발 감지: 합계 및 병렬 경과시간 단위 테스트를 사용한다.
+- 남은 위험: 쿼리 시간에는 네트워크와 드라이버 디코딩이 포함된다. 실제 DB 실행시간은 별도 실행계획으로 확인한다.
+- 공식 근거: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html).
+
+## CI-2026-12-16-068 — 매집 스캔 메모리 상한
+
+- 원인: 전체 원본 파티션이 매핑 결과와 동시에 유지되고 만료된 보고서는 접근 전까지 남았다.
+- 변경: 파티션별 매핑과 보고서 봉 수 상한·자동 만료를 적용한다.
+- 재발 감지: 스냅샷 일치, 선행 매핑, 캐시 만료·상한 테스트와 합성 힙 벤치마크를 사용한다.
+- 남은 위험: 운영 504 원인은 미확인이다. 캐시 적중률과 운영 힙을 추가 관찰한다.
+
+## CI-2026-12-16-002 — 명시 기준시각 결과 캐시 분리
+
+- 원인: 분 단위 결과 키가 같은 분의 서로 다른 명시 기준시각을 구분하지 않았다.
+- 변경: 명시 기준시각은 밀리초 단위로 구분한다. 현재시각 조회의 짧은 캐시는 유지한다.
+- 재발 감지: 같은 분에 완료 여부가 바뀌는 봉과 checkedAt을 동시 요청으로 검사한다.
+- 남은 위험: 현재시각 응답은 15초 캐시 기간 동안 기존 평가 결과를 재사용한다.
+
+## CI-2026-12-16-001 — 매집 봉 시각 지연 변환
+
+- 원인: 밀리초로 받은 전체 봉 시각을 ISO로 변환한 후 장마감 판정에서 다시 파싱했다.
+- 변경: 안전한 정수 시각은 판정에 직접 사용하고 선택된 결과를 반환할 때 ISO로 변환한다.
+- 재발 감지: ISO 보고서 동등성, 장마감 경계 및 PostgreSQL 통합 테스트를 실행한다. `scripts/benchmark-accumulation-timestamps.ts`로 처리시간을 비교한다.
+- 남은 위험: 합성 CPU 개선은 운영 DB 전송 및 실제 요청 지연 개선을 보장하지 않는다.
+
+## CI-2026-12-15-068 — 시세 감지 등록 안내
+
+- 원인: 화면은 한 코드만 허용했고 실패 조건별 재시도 정보가 부족했다. 사용자의 최초 실패 원인은 미확인이다.
+- 변경: 복수 코드를 순서대로 등록하고 실패 코드만 입력에 보존한다. 미국/NAS 기본값과 서버 검증을 유지한다.
+- 재발 감지: 기본값, 중복 입력, 부분 실패와 네트워크 실패 화면 테스트를 실행한다.
+- 남은 위험: 공개 쓰기 요청 제한에 도달할 수 있고, 응답 유실 시 저장 여부를 목록에서 확인해야 한다.
+
+## CI-2026-12-15-067 — 매집 일봉 전송 시각 압축
+
+- 원인: 운영 US 표본에서 갱신시각 대부분이 고유해 반복 문자열 제거만으로는 전송량 감소가 제한적이었다.
+- 변경: 별도 캐시 열에 시각을 밀리초로 저장한다. 원본 열과 미변환 값의 조회 경로를 유지한다.
+- 재발 감지: PostgreSQL 왕복 결과 일치 및 JSON 크기 테스트, 합성 전송량·매핑 벤치마크를 사용한다.
+- 남은 위험: 저장 공간과 갱신 비용이 증가한다. 운영 응답시간 개선은 미확인이다.
+- 공식 근거: [PostgreSQL 날짜 함수](https://www.postgresql.org/docs/current/functions-datetime.html), [JSON 함수](https://www.postgresql.org/docs/current/functions-json.html), [트랜잭션 제어](https://www.postgresql.org/docs/current/plpgsql-transactions.html).
+
+## CI-2026-12-15-066 — 매집 UTC 시각 변환
+
+- 근거: 운영 US 표본은 갱신시각 대부분이 고유했다.
+- 변경: 유효한 표준 UTC 문자열을 직접 정규화한다. 나머지는 Date 파싱을 사용한다.
+- 재발 감지: 윤년·범위 초과·시간대·잘못된 값에 대해 Date 결과와 비교한다.
+- 남은 위험: 합성 CPU 개선은 확인했으나 운영 DB 전송 지연은 별도다.
+
+## CI-2026-12-15-065 — 매집 시각 변환 캐시 상한
+
+- 원인: 고유 시각이 많을 때 캐시가 매번 첫 항목을 삭제했다.
+- 변경: 8,192개 이후에는 새 값을 저장하지 않아 삭제 반복을 방지한다.
+- 재발 감지: 상한 이후에도 기존 변환값이 재사용되는지 테스트한다. 운영 진단은 크기와 반복 수만 기록한다.
+- 남은 위험: 실제 갱신시각 분포와 DB 전송 비용은 배포 후 확인한다.
+
+## CI-2026-12-15-064 — 매집 입력 캐시 비용 측정
+
+- 근거: 입력 재사용의 시간·메모리 효과를 동일 조건으로 재현할 필요가 있다.
+- 변경: 합성 JSON 파싱·매핑과 실제 입력 캐시를 비교하는 벤치마크를 추가한다.
+- 재발 감지: 캐시 사용 여부에 따른 로드 횟수와 참조 동일성을 검증한다.
+- 남은 위험: 합성 결과는 운영 DB·네트워크·GC 부하를 대변하지 않는다.
+
+## CI-2026-12-15-063 — 매집 필터 조회 재사용
+
+- 원인: 필터별 완료 결과 키가 달라 연속 요청도 DB 이력을 다시 읽었다.
+- 변경: 시장·기준일별 성공 이력을 15초간 재사용하고 각 필터는 별도로 평가한다.
+- 재발 감지: 만료·시장 분리·실패 후 재시도 테스트를 적용한다.
+- 남은 위험: 최대 두 시장의 이력이 메모리에 남으며 원본 변경 반영이 최대 15초 지연될 수 있다.
+
+## CI-2026-12-15-062 — 매집 일봉 이력 캐시
+
+- 원인: 종목마다 원본 유효 일봉 인덱스를 반복 조회해 운영 스캔의 읽기 비용이 커졌다.
+- 변경: 공식 활성 보통주의 120봉을 캐시하고 원본 변경 시 무효화한다. 과거 기준일과 캐시 미적중은 원본을 조회한다.
+- 재발 감지: PostgreSQL 통합 테스트에서 캐시·원본 결과와 원본 실행 반복 수를 비교한다. 유효봉과 종목 적격 조건의 SQL 일치도 검사한다.
+- 남은 위험: 초기화 및 저장 비용이 추가된다. 운영 적중률과 응답시간은 배포 후 측정한다.
+- 공식 근거: [PostgreSQL 트리거](https://www.postgresql.org/docs/current/sql-createtrigger.html), [트랜잭션 제어](https://www.postgresql.org/docs/current/plpgsql-transactions.html), [Flyway 스크립트 설정](https://documentation.red-gate.com/flyway/reference/script-configuration).
+
+## CI-2026-12-15-061 — 매집 연속 갱신시각 파싱 재사용
+
+- 원인: 동일 갱신시각도 봉마다 반복 파싱했다.
+- 변경: 연속된 동일 시각의 파싱값만 재사용한다. 검사 기준시각은 매번 비교한다.
+- 재발 감지: 잘못된 시각과 변경된 검사 기준시각 테스트를 유지한다.
+- 남은 위험: 봉별 시각이 모두 다르면 성능 개선 효과가 제한적이다.
+
+## CI-2026-12-15-058 — Nginx 배포 점검 재시도
+
+- 근거: 운영 배포에서 HTTPS 점검 경고가 발생했다. 당시 네트워크 원인은 미확인이다.
+- 변경: 일시 연결 실패와 502·503·504를 한 번 재시도하고 전체 요청 기한을 둔다.
+- 재발 감지: 영구 실패 및 복구 후 커밋 검증 테스트를 유지한다.
+- 남은 위험: 실제 TLS 또는 경로 장애는 재시도 후에도 점검 실패로 보고한다.
+
+## CI-2026-12-15-056 — 매집 적격 표본 진단
+
+- 원인: 기존 표본은 적격 판정 전에 제한되어 유효 이력이 없는 종목을 측정할 수 있었다.
+- 변경: 적격·유효 이력이 있는 종목에서 표본을 선택한다. 실행계획에 힙 조회 수를 추가한다.
+- 재발 감지: PostgreSQL 호환 테스트에서 양 시장의 표본과 전체 조회 결과를 비교한다.
+- 남은 위험: 진단은 표본에 한정된다. 운영 전체 스캔 성능은 별도 확인한다.
+
+## CI-2026-12-15-054 — 매집 장마감 판정 재사용
+
+- 원인: 전체 봉을 두 번 검사하면서 동일한 장마감 시각 판정이 반복됐다.
+- 변경: 첫 순회의 미완성 봉을 두 번째 순회에서 재사용한다.
+- 재발 감지: 매집 스캔의 미완성 과거 봉 및 시점 경계 테스트와 보고서 일치 검증을 유지한다.
+- 남은 위험: 미완성 봉이 많으면 추가 메모리가 필요하다. 운영 DB 병목은 별도 관찰한다.
+
+## CI-2026-12-15-020 — 매집 일봉 커버링 인덱스
+
+- 근거: 운영 표본에서 종목별 일봉 인덱스 읽기가 반복됐고, 일괄 조회와 중첩 루프 억제도 15초 내 완료하지 못했다.
+- 변경: KR·US 일봉 인덱스에 조회에 필요한 시간·OHLCV를 포함한다. 동시 인덱스 생성과 유효성 검사를 적용한다.
+- 재발 감지: PostgreSQL 호환 인덱스 검사와 배포 후 제한된 실행계획으로 확인한다.
+- 남은 위험: 인덱스 저장 공간과 쓰기 비용이 증가한다. 실제 index-only 효과는 visibility map과 운영 계획에 좌우된다.
+- 공식 근거: [PostgreSQL 커버링 인덱스](https://www.postgresql.org/docs/current/indexes-index-only-scans.html), [동시 인덱스 생성](https://www.postgresql.org/docs/current/sql-createindex.html)
+
+## CI-2026-12-15-019 — 매집 조인 계획 비교
+
+- PR #34의 일괄 후보도 추정 계획에서 중첩 루프를 선택했고 양 시장 모두 15초 내 완료하지 못했다.
+- 진단 트랜잭션에서만 `enable_nestloop=off`를 적용해 대체 계획을 측정한다. 운영 설정은 유지한다.
+- [PostgreSQL 계획 설정 문서](https://www.postgresql.org/docs/current/runtime-config-query.html)를 참고했다. 상태: PARTIAL.
+
+## CI-2026-12-15-018 — 매집 일괄 조회 후보 검증
+
+- 근거: 운영 적격 종목 KR 2,029개, US 4,820개. US 10종목은 약 901ms였고 100종목은 5초 제한을 넘었다. KR 100종목은 약 1.65초였다.
+- 후보는 최근 210일을 일괄 순위화하고 120봉 미만이면 이전 유효봉을 보충한다. 날짜 범위는 최종 봉 수를 제한하지 않는다.
+- PGlite에서 기존 조회와 후보의 결과를 비교한다. 운영에서는 후보 EXPLAIN ANALYZE를 15초로 제한한다.
+- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 후보는 진단 전용이며 운영 조회에는 아직 적용하지 않았다.
+
+## CI-2026-12-15-017 — 매집 조회 구간별 측정
+
+- PR #32 운영 계획은 양 시장에서 인덱스를 사용했으나 전체 ANALYZE는 12초 제한에 걸렸다.
+- 적격 종목 수와 1·10·100종목 실행계획을 각각 5초 내 측정한다. 실제 행 수·반복 수·필터 제거 수만 기록한다.
+- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 표본 결과에 따라 실제 비용이 큰 단계부터 개선한다.
+
+## CI-2026-12-15-016 — 운영 매집 실행계획 측정
+
+- 근거: PR #31 후에도 미국은 약 30초에 503, 국내는 40초 내 시간 초과였다. DB 실행계획이 없어 지연 원인은 미확정이다.
+- 변경: 배포 SSH에서 동일 SQL의 제한된 읽기 전용 EXPLAIN 및 실행계획을 측정한다. 진단 스크립트 변경 시에만 실행하며 수동 선택도 지원한다.
+- 보안: 서비스 환경의 DB URL은 출력하지 않는다. 권한을 stockman으로 낮춘 뒤 연결하고 계획의 필터·SQL·행 값은 기록하지 않는다.
+- 제한: 연결 5초, 문장 12초. 진단 실패는 릴리스 활성화 결과를 변경하지 않는다.
+- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 운영 계획 수집 후 쿼리 비용과 대기 원인을 확인한다.
+
+## CI-2026-12-15-015 — 매집 일봉 전송 행 수 축소
+
+- 근거: PR #30 배포 후 국내·미국 매집 GET은 약 30초에 HTTP 503을 반환했다. 정상 결과는 아직 확인되지 않았다.
+- 변경: 종목별 최대 120봉을 SQL에서 배열로 집계해 종목당 한 행을 반환한다. 전역 일봉 정렬과 반복 종목 메타데이터 전송을 제거한다.
+- 재발 감지: PostgreSQL 실행 테스트에서 양 시장의 봉 순서·상한·필터·빈 이력을 검사한다.
+- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 운영 실행 시간과 SQL 실행계획은 배포 후 검증이 필요하다.
+
+## CI-2026-12-15-014 — 매집 스캔 중복 조회 및 대기 제한
+
+- 근거: PR #28 이후에도 운영 양 시장 GET이 60초 내 응답하지 않았다. 지연 단계는 미확인이다.
+- 변경: 같은 시장·기준일의 동시 DB 조회를 공유하고 연결 획득 5초, SQL 실행 30초 제한을 적용한다.
+- 재발 감지: 실패 롤백, 늦은 연결 반환, 중복 조회 및 재시도를 테스트한다.
+- 상태: 코드·운영 배포 완료; 원인 진단 PARTIAL. 운영 지연과 조회 계획은 배포 후 확인해야 한다.
+- 공식 근거: [PostgreSQL statement timeout](https://www.postgresql.org/docs/current/runtime-config-client.html), [node-postgres 트랜잭션](https://node-postgres.com/features/transactions)
+
+## CI-2026-12-15-013 — 매집 스캔 쿼리 제한 및 실행 검증
+
+- 운영 미국 매집 GET 3회가 각각 45초 내 응답하지 않았다. 기존 SQL은 유효 이력을 전체 순위화했다.
+- 종목별 인덱스 조건을 사용하는 LATERAL 조회에서 유효 일봉 최대 120개를 선택한다. 국내 쿼리의 시총 통화 필터에 필요한 `currency` 투영 누락도 수정했다.
+- [PostgreSQL LATERAL 문서](https://www.postgresql.org/docs/current/queries-table-expressions.html)와 [PGlite 실행 문서](https://pglite.dev/docs/)를 근거로 양 시장 SQL 실행 테스트를 추가했다.
+- 재발 감지에 SQL 실제 실행과 유효봉 상한·보통주 필터 테스트를 사용한다. 합성 데이터에서 기존 순위 조회와 결과가 일치했다.
+- 상태: PARTIAL — 운영 쿼리 계획과 응답 지연은 배포 후 확인이 필요하다.
+
+## CI-2026-12-15-012 — 테스트 환경 초기화 비용 감소
+
+- 문제: 서버 및 순수 로직 테스트까지 jsdom을 초기화해 전체 테스트 실행 비용이 커졌다.
+- 근거: 이전 전체 테스트 260.81초, 환경 분리 후 61.78초가 관측됐다. 실행 부하가 달라 수치는 단일 관측값이다.
+- 변경: 기본 환경은 node로 설정하고 DOM 컴포넌트 테스트는 파일별 jsdom 주석을 사용한다. DOM 매처는 DOM 환경에서만 로드한다.
+- 재발 자동 감지: 전체 테스트와 배포 검증에서 DOM 및 서버 테스트를 모두 실행한다.
+- 남은 위험: 신규 DOM 테스트에는 `@vitest-environment jsdom` 지정이 필요하다.
+- 공식 근거: [Vitest 테스트 환경 문서](https://vitest.dev/guide/environment.html)
+
+## CI-2026-12-15-011 — journal 진단 배포 비용 제한
+
+- 근거: PR #25 운영 측정에서 root 조회 4건은 모두 시간 초과했고 stockman 조회 4건은 종료 코드 1이었다. 정확한 권한 실패 원인은 확인되지 않았다.
+- 변경: `journal_probe`를 수동 workflow 실행 시에만 선택하도록 제한한다. 일반 배포에서는 진단을 건너뛴다.
+- 재발 자동 감지: workflow 조건과 수동 실행 입력을 검토한다. 운영 health 검증은 기존대로 수행한다.
+- 남은 위험: journal 조회 지연은 지속된다. 수동 진단도 조회당 최대 8초가 필요하다.
+
+## CI-2026-12-15-010 — OCI 호스트 journal 조회 진단
+
+- 발견일: 2026-12-15
+- 영역/API: OCI 배포 workflow, `scripts/oci-journal-probe.sh`
+- 문제와 사용자 영향: 보호 journal 조회가 시간 초과해 운영 오류와 지연 원인을 확인하기 어렵다.
+- 근본 원인 및 관측 한계: main 대체 조회는 0건, cron 대체 조회는 시간 초과였다. 호스트 권한과 journal IO 원인은 아직 미확정이다.
+- 우선순위와 이유: 높음. 운영 성능 개선 효과를 확인하는 데 필요한 진단 경로다.
+- 측정 근거: PR #24 배포 후 main 30분/100행 36.2초, cron 10분/30행 28.2초.
+- 목표 및 수용 기준: 호스트에서 권한과 검색 방식별 성공 여부 및 시간을 확보해 다음 조치를 결정한다.
+- 수정 범위: 배포 SSH에서 고정 unit과 두 조회 방식의 읽기 전용 probe를 실행한다. 우선순위만 읽고 시간·종료 코드·행 수만 출력한다.
+- 재발 자동 감지 방법: 배포 workflow의 `JournalProbe` 결과를 확인한다.
+- 상태: PARTIAL — PR #25 배포에서 root 조회 시간 초과 4건, stockman 종료 코드 1이 4건 확인됐다.
+- 남은 위험: probe당 8초 제한으로 최대 약 64초가 추가될 수 있고 모든 조회가 실패할 수 있다.
+- 후속 개선: 측정 결과에 따라 journal 접근 권한 또는 조회 부하를 개선한다.
+
+## CI-2026-12-15-009 — journal 서비스 필드 직접 조회
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/server-journal.ts`, 보호된 journal 진단 GET
+- 문제와 사용자 영향: 기존 대체 조회 배포 후에도 main과 cron journal이 시간 초과해 장애 분석이 지연됐다.
+- 근본 원인 및 관측 한계: 두 경로 모두 `--unit` 검색을 사용했다. 호스트 IO 원인은 미확정이다.
+- 우선순위와 이유: 높음. 운영 오류 조사와 복구에 필요한 기록 접근이 막힌다.
+- 측정 근거: PR #23 배포 후 main 30분/100행 34.5초, main 1분/5행 44.9초, cron 10분/30행 35.2초에 모두 timeout.
+- 목표 및 수용 기준: 대체 조회의 성공 여부와 시간 범위를 확인하고 반환 범위를 명시한다.
+- 수정 범위: 대체 조회에 고정 unit의 `_SYSTEMD_UNIT` 필드 검색과 `--system`을 사용한다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
+- 재발 자동 감지 방법: 대체 조회 인자, 시간 필터, sourceScope 회귀 테스트를 실행한다.
+- 배포 후 비교할 지표: 응답 시간, available, readMode, sourceScope, 오류 코드.
+- 상태: PARTIAL — 운영 재측정 대기.
+- 남은 위험: 대체 조회는 서비스 자체 메시지만 포함한다. 호스트 IO 문제가 지속되면 시간 초과할 수 있다.
+- 후속 개선: 동일 요청을 재측정해 호스트 진단 필요 여부를 판단한다.
+
+## CI-2026-12-15-008 — 운영 journal 조회 시간 초과 대응
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/server-journal.ts`, 보호된 journal 진단 GET
+- 문제와 사용자 영향: 운영 main 및 cron journal 조회가 반복 시간 초과해 오류 원인을 조사하기 어렵다.
+- 근본 원인 및 관측 한계: 제한 행·시간을 줄여도 timeout이 반복됐다. 호스트 journal IO나 systemd 내부 원인은 아직 확인되지 않았다.
+- 우선순위와 이유: 높음. 운영 오류 분석과 성능 측정에 직접 영향을 준다.
+- 측정 근거: main 30분/100행 timeout, main 1분/5행 27.5초 후 timeout, cron 10분/30행 31.7초 후 timeout.
+- 목표 및 수용 기준: 시간 범위 조회 실패 시 제한된 최근 기록으로 복구하고 지정 시간 범위 밖의 항목은 반환하지 않는다.
+- 수정 범위: JSON 출력 필드를 제한하고 15초 timeout 뒤 최대 10초의 최근 기록 조회를 수행한다. [공식 journalctl 문서](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
+- 재발 자동 감지 방법: 조회 인자, timeout 대체 경로, 시간 필터 및 기존 마스킹 회귀 테스트를 실행한다.
+- 배포 후 비교할 지표: 조회 소요 시간, `readMode`, `available`, 오류 코드.
+- 상태: PARTIAL — 운영 재측정 대기.
+- 남은 위험: 호스트 IO 문제가 지속되면 두 조회 방식 모두 실패할 수 있다.
+- 후속 개선: 배포 후 동일 unit의 조회 결과를 비교하고 필요하면 호스트 journal 상태를 조사한다.
+
+## CI-2026-12-15-007 — 미국 분봉 감지 데이터 완전성 및 로그 감소
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/kis-us-minute-turnover.ts`, `lib/us-minute-obv-adl.ts`
+- 문제와 사용자 영향: 후속 페이지 실패와 누락 거래량이 신호 계산에 사용되어 잘못된 알림과 캐시가 생길 수 있다. 종목별 요청 로그도 반복된다.
+- 근본 원인 및 관측 한계: 첫 응답의 성공과 전체 페이지 완료를 분리하지 않았고 누락 거래량을 0으로 변환했다. 운영에서 잘못된 알림 발생 여부는 확인되지 않았다.
+- 우선순위와 이유: 높음. 거래량 기반 신호의 정확성과 분당 로그량에 영향을 준다.
+- 측정 근거: KIS 조회 코드와 감지기 경로에서 누락을 확인했다. 보호 journal은 KST 09:43 무렵 skip 중심이었고 별도 요약 3건은 `outside_schedule`이었다.
+- 목표 및 수용 기준: 불완전한 페이지에서 신호와 캐시가 생성되지 않고, 누락 거래량을 0으로 계산하지 않으며, 감지의 종목별 상세 로그를 줄인다.
+- 수정 범위: 페이지 종료 상태와 누락 거래량을 분류하고 감지기의 실패 처리 및 로그 옵션을 변경한다. 명시된 0 거래량은 유지한다.
+- 재발 자동 감지 방법: 페이지 종료, 감지 실패, 캐시 미저장 및 로그 옵션 테스트를 전체 배포 게이트에서 실행한다.
+- 배포 후 비교할 지표: 활성 구간 failureCodeCounts, 실행 duration, fetch p50/p95, journal 로그량.
+- 상태: PARTIAL — 로컬 검증 완료, 운영 활성 구간 관찰 대기.
+- 남은 위험: 기존 10페이지 상한은 유지한다. 실제 페이지 실패 빈도와 로그 감소량은 미확인이다.
+- 후속 개선: 활성 시간 journal에서 실패 유형과 지연을 측정하고 원인별로 개선한다.
+
+## CI-2026-12-15-006 — OCI 배포 사전 검증의 실제 대기 제거
+
+- 발견일: 2026-12-15
+- 영역/API: `scripts/test-oci-activation-preflight.mjs`, `npm run deploy:verify`
+- 문제와 사용자 영향: preflight의 backoff 검사가 실제 sleep을 실행해 모든 배포 검증을 불필요하게 약 80초 지연시켰다.
+- 근본 원인 및 관측 한계: 운영 backoff 조각을 테스트 harness에서 실행하면서 sleep을 대체하지 않았다. 변경 전후 로컬 Windows 각 1회만 측정했다.
+- 우선순위와 이유: 중간. 배포 검증마다 반복되는 지연이며 운영 서비스의 실행 시간에는 영향이 없다.
+- 측정 근거: 변경 전 preflight 91,926ms, 변경 후 11,067ms 통과. 약 80,859ms 단축.
+- 목표 및 수용 기준: 실제 대기 없이 동일한 backoff 배열과 sleep 호출 인자를 검증하고 전체 배포 게이트를 통과한다.
+- 수정 범위: 해당 테스트 harness에서만 sleep을 인자 검증 함수로 대체한다. 운영 activation 코드는 유지한다.
+- 재발 자동 감지 방법: preflight가 delay 배열과 sleep 인자 일치를 검사하며 전체 배포 검증에서 실행된다.
+- 배포 후 비교할 지표: preflight 및 전체 verify 소요 시간, 성공 여부.
+- 상태: PARTIAL — 로컬 전체 deploy verify 통과, preflight 11,312ms. CI/운영 배포 검증 대기.
+- 남은 위험: 다른 실행 환경에서는 전체 시간과 단축 폭이 달라질 수 있다.
+- 후속 개선: 다음 정식 배포의 preflight 시간과 전체 게이트 결과를 확인한다.
+
+## CI-2026-12-15-005 — 운영 health 지연 및 배포 전환 5xx 재현성 조사
+
+- 발견일: 2026-12-15
+- 영역/API: 운영 공개 `GET /api/health`, `/health-check`, OCI 배포 activation
+- 문제와 사용자 영향: health에서 10,056ms 단일 응답과 배포 활성화 중 502 한 번이 관측되어 운영 health 지연 또는 전환 중단이 반복될 경우 감시·화면 요청에 영향을 줄 수 있다.
+- 근본 원인 및 관측 한계: 두 이상 표본의 원인은 확인되지 않았다. 반복 8회는 모두 `ok` (server p50/p95 181/380ms), 추가 6회도 모두 `ok` (120/197ms)였고, 502는 배포 activation 중 한 번 발생한 뒤 약 15초 내 복구됐다. 임시 지연 원인을 DB, 네트워크, cold start 중 하나로 단정할 수 없다.
+- 우선순위와 이유: 중간. 증상은 일시적이고 자동 복구됐으나, 재현되면 health/API 요청에 장시간 대기 또는 짧은 실패를 줄 수 있다.
+- 측정 근거: 2026-12-15 UTC 00:05–00:14 운영 API 표본, PR #20 activation 시각, 배포 SHA `0213262a8dc5b46e8b5b9a87206c93b8cc76af82`; 상세 결과는 `DEVELOPMENT_LOG.md` 최신 날짜 항목.
+- 목표 및 수용 기준: 같은 배포 전환을 포함한 반복 표본에서 health 5xx 재발 여부를 확인한다. 지속 지연이 같은 운영 조건에서 재현될 경우에만 구체적인 서버 병목 증거를 확보해 수정한다.
+- 수정 범위: 현재 코드 변경 없음. 공개 health GET을 순차 측정하고 health status/SHA를 대조했다.
+- 재발 자동 감지 방법: OCI 배포 workflow의 activation 검증과 `/api/health`·`/health-check` 운영 확인, 동일 URL의 6–8회 순차 응답시간 표본을 사용한다. 반복 5xx 또는 높은 지연 시 protected logs와 서버 측 metrics로 조사한다.
+- 배포 후 비교할 지표: API status, server `responseTimeMs` p50/p95/max, client duration, deploy activation 중 5xx 횟수, 복구 시간, deployed SHA.
+- 상태: PARTIAL — 단일 이상 표본은 연속 측정에서 재현되지 않았다. 원인 판별을 위한 server trace와 장기 자료는 없다.
+- 남은 위험: 간헐적 cold instance 또는 DB/네트워크 구간 지연을 배제하지 못했다. 다음 활성 scan 구간을 포함한 배포 샘플이 필요하다.
+- 후속 개선: 이후 배포의 health 표본 및 활성 구간 journal과 함께 재발 여부를 비교하고, 동일 원인이 확인되면 해당 경로만 수정한다.
+
+## CI-2026-12-15-004 — 분당 OBV/ADL journal 운영 지표 접근성
+
+- 발견일: 2026-12-15
+- 영역/API: 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`
+- 문제와 사용자 영향: 공개 health만으로 분당 runner의 실제 cadence, 오류 분류, scanner 지연을 확인할 수 없어 배포 기능의 운영 효과 및 재발 여부를 측정할 수 없었다.
+- 근본 원인 및 관측 한계: 기존 보호 journal unit allowlist에 전용 service가 빠져 있었고, 로컬 실행 환경에 `CRON_SECRET`/`.env.local`이 없어 인증된 운영 조회도 수행할 수 없었다. 기존 구간은 기능 활성 시간 전의 공개 health 표본뿐이다.
+- 우선순위와 이유: 높음. 주기 실행의 유효성 및 실제 병목·실패 원인을 확인해야 기능 완성 여부와 안전한 성능 개선을 판단할 수 있다.
+- 측정 근거: 2026-12-15 UTC 00:06–00:14의 공개 health 14회가 모두 `ok`; 첫 8회 server p50/p95 181/380ms, 이어진 6회 p50/p95 120/197ms. 별도 단일 표본 10,056ms는 재현되지 않았다. PR #20 배포 활성화 중 502 한 번 뒤 약 15초 내 `ok`로 복구됐고 `/health-check` SHA와 배포 SHA가 일치했다. 모든 표본은 KST 17:00 시작 전이다.
+- 목표 및 수용 기준: 활성 구간에서 인증된 journal의 연속 실행 시각, 실행 duration, 실패 코드, fetch p50/p95를 모아 실제 운용·성능 여부를 판단한다. 같은 운영 기간과 scanner 대상 기준으로 반복 가능한 병목이 확인돼야 코드 개선을 승격한다.
+- 수정 범위: 기존 보호 read-only journal 경로의 정확한 systemd unit을 허용하고 UI/API의 지원 unit 목록을 공통화했다. 이번 health 표본만으로 코드는 변경하지 않았다.
+- 재발 자동 감지 방법: `server-journal.test.ts`가 unit 허용과 lookback/line bound를 검증한다. 배포 후 공개 health와 health SHA로 서비스 상태/적용 버전을 확인하고, 다음 활성 구간의 보호 journal로 cadence와 실패/지연 통계를 감시한다.
+- 배포 후 비교할 지표: trigger 시작 간격, 실행 duration, overlap, success/failure count, failure category, fetch p50/p95, health status 및 배포 전환 중 5xx 복구 여부.
+- 상태: PARTIAL — journal 진단 경로와 배포/health SHA를 확인했으나 활성 시간 운영 지표는 미측정이다. health의 10초 단일 지연은 반복되지 않았고 일시 502 원인은 특정되지 않았다.
+- 남은 위험: CRON_SECRET/SSH 접근이 없으면 보호 journal을 읽을 수 없다. 다음 활성 구간 지표가 없는 상태에서 KIS 부하나 minute timer 성능 개선을 주장할 수 없다.
+- 후속 개선: KST 17:00 이후 보호 journal 접근을 확보해 실제 실행 자료를 수집하고, 반복 확인된 오류·병목만 수정·재측정한다.
+
+## CI-2026-12-15-003 — 미국 1분 OBV/ADL 예약 주기와 내부 실행 인증
+
+- 발견일: 2026-12-15
+- 영역/API: `deploy/oci/stockman-cron.timer`, `stockman-us-minute-obv-adl.timer`, `POST /api/cron/us-minute-obv-adl`
+- 문제와 사용자 영향: OBV/ADL module은 `intervalSeconds=60`, top 100, concurrency 최대 8을 설정했으나 hourly shared cron 후반에 호출돼 실제 알림과 진단 갱신이 한 시간 이상 늦어질 수 있었다. 동일 POST route에는 CRON_SECRET 검사가 없어 외부 요청자가 예정 외 KIS/DB/Discord 실행을 일으킬 수 있었다.
+- 근본 원인 및 관측 한계: interval 설정과 OCI timer 주기를 다른 파일/계층에 나눠 두고 `cron:check`가 minute job과 hourly job 간격 parity를 검사하지 않았다. middleware는 request id만 처리한다. 악용 여부 또는 실제 공급자 호출량은 확인하지 않았다. 사용자 가격 감지는 별도 minute RSS timer가 이미 호출한다.
+- 우선순위와 이유: 높음. 알림 속도·장애 관찰 주기와 내부 실행 endpoint 보안에 직접 영향을 준다.
+- 측정 근거: `feature-module-settings.ts`의 US minute OBV/ADL interval 60초/100종목 설정, `stockman-cron.timer` hourly cadence, route의 cron auth 부재, scanner bounded concurrency≤8, shared KIS throttle≤10 TPS.
+- 목표 및 수용 기준: 전용 분당 timer를 설치하고 route의 60초 schedule/feature guards를 통과시킨다. 인증 없는 POST는 settings/DB/KIS 전에 401이어야 한다. 장중 활성 운영 run이 중첩 없이 예정 cadence에서 완료되며 safe timing/failure metrics를 제공해야 한다.
+- 수정 범위: 전용 `oci-us-minute-obv-adl-cron.sh` + service/timer로 분리하고, hourly pipeline 호출을 제거한다. runner는 CRON_SECRET으로 요청하고 제한된 safe summary만 남긴다. auth audit, activation rollback/diagnostics, deployment archive 및 구조 audit을 갱신한다.
+- 재발 자동 감지 방법: route auth test와 `audit:bearer-auth`가 missing guard를 실패시키고, `cron:check`가 1-minute timer, bounded authenticated runner, KIS throttle, activation/package wiring과 hourly separation을 검증한다.
+- 배포 후 비교할 지표: trigger 시작 간격, scanner duration, concurrency overlap, instrument success/failure, failure code, fetch p50/p95, provider rate-limit count, Discord status.
+- 상태: PARTIAL — 코드 검증과 배포 뒤 timer active check가 필요하며, 장중 성능·rate-limit 효과는 다음 session 관측을 기다린다.
+- 남은 위험: 장중 100종목×매분 요청은 공용 throttle을 사용하지만 외부 호출/타 서비스와 합산된 KIS 부하는 운영에서 측정해야 한다. 실행시간이 60초 이상이면 timer는 중첩을 피하고 다음 기회를 지연시킬 수 있다.
+- 후속 개선: 분당 timer 배포와 active 확인은 완료했다. 다음 활성 window에서 보호된 `GET /api/debug/daily-cache-status?market=US&includeServerLogs=true&logsOnly=true&logUnit=stockman-us-minute-obv-adl.service`로 safe summary를 읽고 cadence·실행시간·실패 category를 확인한다. 고부하 또는 interval 초과가 반복되면 종목 수·필요 데이터량·공급자 제한 근거를 함께 계측해 조정한다.
+
+## CI-2026-12-15-002 — 미국 1분 OBV/ADL 실패 분류와 fetch 지연
+
+- 발견일: 2026-12-15
+- 영역/API: `lib/us-minute-obv-adl.ts`, `GET /api/health`, `/health-check`
+- 문제와 사용자 영향: 운영 health에서 118개 중 90개가 실패로 집계됐지만 보호된 journal 조회는 `JOURNAL_READ_TIMEOUT`으로 개별 원인을 제공하지 못했다. 스캐너는 provider 응답 오류를 빈 봉 부족으로 오분류할 수 있었다.
+- 근본 원인 및 관측 한계: scan 경로가 turnover fetch의 HTTP/provider 상태를 평가하지 않고 봉 계산을 실행했으며 catch 예외 원문을 결과로 돌려줄 수 있었다. journal timeout으로 운영의 90건 각각의 원인은 미확정이다. 확인된 것은 코드의 실패 분류 결함이며 실제 KIS 장애 원인은 아니다.
+- 우선순위와 이유: 높음. 건강 상태의 90/118 실패가 데이터 부족인지 token/provider/timeout/network인지 알아야 장애 대응 및 반복 API 지연을 줄일 수 있다.
+- 측정 근거: 운영 health 28 success/90 failure, instrumentCount 118. 상세 service journal은 두 unit 모두 read timeout. 변경 전에는 개별 KIS 요청 latency histogram 및 안전한 provider code aggregate가 없었다.
+- 목표 및 수용 기준: 다음 활성 실행에서 failure code 및 요청 지연 통계를 제공해 지배 실패 원인을 분리한다. 원인 식별 뒤 해당 경로를 최소 수정하고 동일한 universe/schedule 조건의 반복 실행에서 실패율·지연 감소를 확인한다.
+- 수정 범위: 응답 HTTP/KIS 오류를 봉 부족과 분리하고, KIS timeout/request/token class, per-request duration, fetch total/p50/p95, whole-run duration을 수집한다. raw provider/error message는 반환하지 않고 안전한 code 집계만 health에 허용한다.
+- 재발 자동 감지 방법: OBV/ADL scanner 및 health serializer tests가 오류 분류, 봉 부족 구분, 예외 원문 제거와 allowlisted metric serialization을 검사한다. 배포 후 failureCodeCounts/providerMessageCodeCounts와 latency summary를 비교한다.
+- 배포 후 비교할 지표: instrument success/failure, 각 failure code count, safe provider code count, fetch p50/p95, total duration.
+- 상태: PARTIAL — 전체 게이트와 운영 배포/health SHA 확인 완료. 다음 활성 스케줄의 실패 category·지연 관측과 원인별 개선 효과 검증은 대기.
+- 남은 위험: journal timeout이 계속되면 개별 실패 로그의 원인 분석은 막힌다. 기록된 원인이 실제 공급자/네트워크 문제라면 계측 변경은 실패율 자체를 개선하지 않는다.
+- 후속 개선: 전체 deploy verify와 정식 배포 뒤 다음 활성 스케줄에서 안전 metric을 수집한다. 주된 원인을 확인한 뒤 운영 조건을 맞춰 다시 측정한다.
+
+상태가 `완료`로 끝나는 기능은 없다. 배포된 기능은 항상 운영 관찰 대상이며, 관찰 결과는 개선 백로그의 입력이 된다.
+
+### CI-2026-12-14-001 — 미국 일봉 underfilled 계획 병목·오류 진단
+
+- 발견일: 2026-12-14
+- 영역/API: `lib/us-daily-price-cache-warm.ts`, protected `GET /api/debug/daily-cache-status?market=US`, UUID `GET /api/public/daily-cache/refresh/status`
+- 문제와 사용자 영향: US 일봉 약 4,820종목 run의 underfilled planning이 run `480185`에서 287.175초, `487933`에서 553.335초, `488049`에서 645.204초였다. `487933`의 gap/failure는 다음 실행에서 모두 해소됐으나 planning 지연은 반복된다.
+- 근본 원인 및 관측 한계: underfilled SQL은 종목별 35개 유효 봉 및 빈 raw payload 여부를 상관 하위쿼리로 검사한다. 세부 IO/scan 원인을 확인할 운영 실행계획은 아직 없다. `487933`의 단일 실패는 aggregate `OTHER`이며 journal timeout으로 원문을 복구하지 못했다.
+- 우선순위와 이유: 높음. `488049`에서 데이터 정합성은 회복됐으나 반복 planning 비용만 10분 45초로 전체 32분 51초 run의 상당 부분을 차지했다.
+- 측정 근거: `480185`는 4,820 대상, 481,573봉, 7,282행 변경, 1,673.3초. `487933`은 4,819/4,820 success, 481,561봉, 18,625행 변경, 2,609.8초. `488049`은 4,623/4,820 due 종목 성공, failure 0, 462,300봉, 4,625행 변경, 1,971.9초. 두 최신 run의 처리 행 규모가 달라 전체 wall time을 직접 비교하지 않는다. `488049` AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671 최신일 `20261214`.
+- 목표 및 수용 기준: 동일 대상/timeframe 및 비슷한 변경 행 수에서 30분 이내, 실패 0, NAS/NYS/AMS 최신일 coverage 각각 100%. underfilled scan은 계획/실행 비용이 확인된 뒤 기준보다 감소해야 한다.
+- 수정 범위: phaseElapsedMs progress, 보호 recent-run summary의 planning duration allowlist, public status 숫자 serializer를 구현해 배포했다. 이번 반복 run으로 계측 효과는 확인했으며 쿼리·인덱스 실행계획 기반 최적화는 다음 조치.
+- 재발 자동 감지 방법: run `status`, failureCount, per-market latestDateCount, underfilledLookupDurationMs, p95 및 locks를 terminal까지 확인한다. `OTHER` 분류를 보호 진단에서 허용된 안전 class로 더 구체화한다.
+- 배포 후 비교할 지표: planning subphase duration, worker total duration, changed rows, fetch/save p50/p95, 실패/재시도 class, market latest-date coverage.
+- 상태: PARTIAL — 분기 병목 원인 및 V190 수정 배포 완료, 동일 규모 운영 성능 검증 대기.
+- 개선 반영: commit `864f9248`, OCI Deploy `49211787464` 성공; health 200/status=ok, 적용 SHA 확인.
+- 후속 개선: `487933`의 PARTIAL은 run `488049`에서 recovery되어 4,623 due 성공·failure 0·전 시장 최신일 coverage 100%로 확인됐다. 다만 underfilled lookup은 645.204초로 반복됐다. 실패 분류는 보호 집계 `OTHER`로 남아 원인 미확정. 동일 worker SQL로 보호된 read-only EXPLAIN 경로를 추가하고 계획과 기존 인덱스 비용을 확인한 뒤 최적화한다.
+- 남은 위험: 매 실행 9–11분 planning 비용으로 30분 목표 미달 가능성이 높다. 실행계획 전에는 원인별 scan 비용·쓰기 부하를 알 수 없으며, 새 대형 인덱스는 여전히 보류한다.
+- 계획 수집 경로: authenticated `GET /api/debug/daily-cache-status?market=US&underfilledPlanOnly=true`는 worker와 공유하는 `buildUsUnderfilledDailyWarmQuery()`의 동일 SQL을 `EXPLAIN (FORMAT JSON)`으로만 계획한다. `underfilledPlanCandidate=grouped`는 worker와 동일한 공식 종목 적격성/유효 봉 규칙의 grouped single-pass 후보를 계획할 뿐 worker를 변경하지 않는다. 응답은 node/relation/index 이름 및 planner estimated cost/rows/width allowlist다. raw predicate, output/ticker, SQL, error message는 응답하지 않고 `ANALYZE`도 실행하지 않는다. PostgreSQL 문서상 일반 `EXPLAIN`은 planner가 만든 계획을 표시하고 실제 실행/IO runtime을 측정하지 않는다. 따라서 후보의 추정 비용만으로 실행시간 개선을 주장하지 않고, 구현 전에 실제 계획과 별도 통제된 D-only run으로 검증한다. [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html).
+- 운영 관찰: correlated plan root estimated cost 1,831,223.74/rows 71; universe active-common index scan과 candle derivation index-only 및 candle lookup index scan을 선택했다. grouped candidate root estimated cost 321,159.14/rows 63이며 candle Seq Scan→aggregate/sort/parallel gather→merge join을 선택했다. 플래너 cost만 보면 grouped가 82.5% 낮지만 candle table live estimate는 2,566,233 rows, candidate valid-D scan estimate는 29,420 rows로 약 87배 차이가 있다. table 3.24GB, index 2.15GB, all-visible 99.71%, `pg_stat_statements` 미사용. 두 plan은 모두 non-ANALYZE라 실제 runtime/IO를 보여주지 않고, grouped candidate는 full relation scan과 group/sort 비용이 있다. worker 교체 및 대형 추가 인덱스는 보류하고, stats source/age/target을 확인한 뒤 비운영 benchmark로 runtime을 검증한다.
+- 통계 원인 구분을 위해 protected `exportStorageOnly=true`에는 `pg_stat_user_tables`의 manual/auto analyze 시각, `n_mod_since_analyze`, analyze counts, `pg_class.reltuples` 대비 `n_live_tup`, candle의 `market/code/timeframe/candle_date` `pg_stats` numeric summary와 `attstattarget`만 추가한다. MCV 값, histogram 경계, SQL 표현식, ticker는 반환하지 않는다. 이 경로는 읽기 전용이며 ANALYZE나 통계 변경을 실행하지 않는다. PostgreSQL 문서: [`pg_stat_all_tables`](https://www.postgresql.org/docs/current/monitoring-stats.html), [`pg_stats`](https://www.postgresql.org/docs/current/view-pg-stats.html).
+- 운영 통계 관찰: last autoanalyze `2026-12-06T17:14:22Z`, `n_mod_since_analyze=139,559`(live estimate 2,566,233의 5.44%), manual analyze 없음. timeframe distinct 3. Threshold/scale factor override와 D/W/M 분포는 아직 노출하지 않아 autoanalyze threshold 미도달인지, D row fraction/quality-filter selectivity 오추정인지 분리되지 않았다. 다음 route 증분은 table reloptions 및 server defaults에서 analyze threshold/scale만 허용해 반환하고, timeframe MCV는 알려진 D/W/M 코드의 빈도/추정 행 수로 축약한다. 이로부터 전체 값 배열이나 code/ticker는 내보내지 않는다.
+- 후속 진단 배포: protected storage 진단 route에서 `pg_stats` MCV anyarray unnest/type 및 alias 오류를 운영 SQLSTATE `42804`/`42846`/`42703`으로 순차 식별하고 수정했다. 현재 Deploy #1839 SHA 일치, health 200, endpoint 200. 운영에서 D/W/M 비중은 49.573%/27.840%/22.587%, 추정 행 1,272,167/714,439/579,626. autovacuum analyze 예상 threshold 256,674행 대비 변경 139,559행으로 trigger 미도달과 일치한다. grouped plan의 valid D rows 추정 29,420은 D MCV 행 추정치보다 약 43배 낮아 planner selectivity 오류가 확인됐지만, runtime 성능 원인은 아직 결론 낼 수 없다. production ANALYZE/worker 변경은 하지 않았으며 통계 조정 및 grouped 후보는 비운영 복제본 benchmark 뒤 검토한다.
+- 최신 query evidence: Deploy #1839 protected plan route를 다시 조회해 기존 추정치(원 correlated 1,831,223.74 cost/71 rows, grouped 321,159.14/63 rows 및 Seq Scan 29,420 rows)가 현재도 그대로임을 확인했다. relation에는 D+close NOT NULL partial `us_daily_weekly_derivation_idx`가 216MB이고 본문 quality predicate는 포함하지 않는다. 새 predicate estimate endpoint 운영 조회에서 timeframe-only 1,272,167, date regex 1,272,098, basic numeric 1,271,565, full-valid 29,420으로 줄었다. 문자열 형식과 단순 양수 범위 검사는 행추정을 거의 바꾸지 않으나 나머지 품질 검사 조합은 약 97.7% 감소시킨다. 날짜 calendar/finite numeric/OHLC consistency 추정을 각각 비교하도록 동일 production calendar SQL 조각을 재사용하고 7단계로 넓혔다. `EXPLAIN (FORMAT JSON)`만 사용하고 ticker/SQL/predicate/ANALYZE는 반환·실행하지 않는다. 다음 배포 뒤 조건별 estimates를 확인한 뒤 비운영 runtime 실험 범위를 좁힌다.
+- 세부 estimate: Deploy #1842에서 calendar-valid 개별식은 265,035행, finite numeric 1,270,964행, OHLC consistency 58,897행, 전체 품질 predicate 29,420행으로 추정됐다. 달력과 OHLC consistency가 각각 planner 추정에 큰 감소를 만들지만 서로 독립 추정이라 combined result의 원인은 단일 조건으로 확정되지 않는다. 실제 25개 ticker hash sample을 사용해 worker와 동일한 underfilled EXISTS predicate를 실행하는 보호 프로파일 경로 `underfilledSampleAnalyzeOnly=true`를 추가했다. `BEGIN READ ONLY` + transaction-local 15s statement timeout 안에서만 `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`를 수행하며 응답은 ticker/SQL/predicate를 제거한 plan node rows/loops/buffers와 execution time allowlist다. 이는 작은 deterministic sample runtime이지 전체 4,820 ticker workload의 대체 근거는 아니며, full run 전 실제 row pattern/비용을 판별하는 기준점이다. 관련 공식 명세: [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html), [transaction modes](https://www.postgresql.org/docs/current/sql-set-transaction.html), [SET/statement_timeout](https://www.postgresql.org/docs/current/runtime-config-client.html#GUC-STATEMENT-TIMEOUT).
+- bounded profile 실측(Deploy #1843, verified SHA `c0ca61af`, 후속 통계는 #1844): deterministic sample 25종목 실행 6,543.6ms 및 반복 조회 7,543.1ms, 결과 24종목 underfilled, top plan shared hit 922–924/read 4,371–4,380 blocks. candle validity Index Only Scan은 estimated 4 rows vs actual 35 rows × 25 loops, index `us_daily_weekly_derivation_idx`; raw_payload lookup Index Scan은 1 row × 25 loops, 2,966–2,967 shared read blocks, `Rows Removed by Filter=167` aggregate. 두 run 사이 결과가 근접해 raw payload lookup의 긴 탐색과 cold/read I/O가 underfilled 비용의 유력 후보지만 sample이 25 ticker뿐이고 ticker plan은 aggregate라 full workload 인과·latency로 일반화하지 않는다. history-count와 empty-payload 조건 각각을 같은 deterministic sample에서 분리 profile하도록 `underfilledSamplePart=short_history|empty_payload` 옵션을 추가한다. 프로덕션 worker SQL·인덱스·DB 통계는 수정하지 않았다.
+- 분기별 bounded profile은 short-history 0/25, 100.2ms; empty-payload 24/25, 1,719.9ms를 보였다(Deploy #1845/SHA `ff09209b`). V90 legacy backfill의 빈 raw payload가 최근 KIS 응답 범위 밖에서 계속 남는 구조를 확인했다. V190은 성공한 D fetch/save 뒤 종목별 분류 fingerprint 상태를 일봉 lane 끝에서 한 번의 batch upsert로 기록해 종목별 DB 왕복을 추가하지 않고 동일 분류의 빈 과거 payload가 전체 이력을 매시간 반복 탐색하는 것을 방지한다. fingerprint가 변경되면 재검사하고, 실패 경로는 기록하지 않는다. 35봉 부족 조건과 신규 종목 판정은 유지한다. 새 상태 테이블은 ticker당 한 행이며 신규 candle index는 없다.
+- 배포 결과: commit `b918c92196b11c8ea6a4bb03e7f0b2e1c00d9366`, OCI Deploy #1846 (`49286764888`) 성공. `/api/health` 200/status=ok 및 `/health-check` SHA 일치. protected `underfilledPlanOnly=true`는 `executed=false`/`explainAnalyze=false`로 성공해 V190 relation 및 새 SQL 문법을 계획했다. post-activation US refresh/worker locks는 false.
+- diagnostic regression 수정 및 배포: 배포 뒤 25-stock `empty_payload` profile이 SQLSTATE `42703`을 반환했다. profile `sample_universe` CTE에 fingerprint input fields 투영이 빠진 원인을 고치고 테스트로 고정했다. targeted 39/39/full deploy:verify 통과 후 commit `c08b5c74125bdc8c034315f74fcf482b7ed5e8b2`, OCI Deploy #1848 성공, live health/SHA 확인. 당시 state relation은 0 rows였고 pre-state sample은 empty payload 24/25였다. 첫 성공 D lane 이후 결과는 아래 run `489098` 관측을 참조한다.
+- 회귀 자동 감지: `us-daily-price-cache-warm.test.ts`는 worker 및 bounded sample SQL이 raw payload backfill state와 eligibility fingerprint를 사용하고 short-history 규칙을 유지하는지 확인한다. 배포 후 V190 적용 및 lock-free condition을 확인하고 동일 universe D-only 실행에서 underfilled duration, total duration, failure, changed rows, NAS/NYS/AMS coverage를 비교한다.
+- V190 첫 D-only 전수 운영 측정(#1849/SHA `79f4cdd0`, run `489098`): 4,820/4,820 success, failure 0, 481,661봉 처리·9,473행 변경, concurrency 4, 3,486.82s(58:06.82). Planning 957.949s 중 underfilled lookup 943.467s(98.5%). AMS 223/223, NAS 2,926/2,926, NYS 1,671/1,671은 모두 `20261214` 최신일·gap 0. 이전 run `488049`는 4,623 success/4,625 writes/1,971.38s로 처리량과 변경량이 달라 full wall-time을 직접 비교하지 않는다.
+- 상태 적재 뒤 같은 hash sample profile의 empty-payload 매치는 24/25에서 1/25, combined 80.3ms, short-history 311.2ms로 관측됐다. 이는 V190 state가 동작한다는 sample evidence이나 전체 worker runtime을 증명하지 않는다. 실제 첫 전체 실행의 underfilled 단계는 이전보다 길었으며 30분 목표는 미충족이다.
+- correlated plan-only cost는 1,881,936.93/71 estimated rows, grouped 후보는 321,159.14/63 rows다. grouped plan은 candle relation Seq Scan과 aggregation을 사용하고 실제 행 선택도 추정이 크게 낮을 수 있어 cost 비교는 runtime 개선 근거가 아니다. grouped candidate에 fingerprint join을 추가해 worker semantics를 맞추고 deterministic 25종목의 bounded read-only EXPLAIN ANALYZE 비교를 만든다. profile 성공 후에도 full worker SQL 교체 전까지 execution cost, coverage, memory/temp IO 위험을 검토한다.

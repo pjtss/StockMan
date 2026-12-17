@@ -18,6 +18,11 @@ describe("chart candle normalization", () => {
       .toEqual([["20260101", 12], ["20260102", 10], ["20260102120000", 10]]);
     expect(input[0].date).toBe("20260102120000");
   });
+  it("sorts fixed-width numeric timestamps by chronological code-unit order", () => {
+    const input = [candle("20261217153000"), candle("20261217"), candle("20261217090000")];
+    expect(normalizeOHLCVCandles(input).map(({ date }) => date))
+      .toEqual(["20261217", "20261217090000", "20261217153000"]);
+  });
   it("rejects invalid prices and accepts numeric input consistently", () => {
     const input = [candle("20260101", -1), { ...candle("20260102"), high: 1 },
       { ...candle("20260103"), volume: Infinity }, { ...candle("20260104"), close: "10" as unknown as number }];

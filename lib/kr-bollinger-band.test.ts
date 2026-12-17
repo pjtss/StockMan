@@ -17,4 +17,9 @@ describe("calculateKrBollingerBands", () => {
     expect(point.close).toBeGreaterThan(point.lower);
     expect(point.low).toBeLessThanOrEqual(point.lower);
   });
+
+  it("keeps the full output when cached candles arrive newest first", () => {
+    const ascending = Array.from({ length: 120 }, (_, index) => ({ date: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10).replace(/-/g, ""), open: 40 + index, high: 42 + index, low: 39 + index, close: 40 + index + Math.sin(index), volume: 1000 + index }));
+    expect(calculateKrBollingerBands([...ascending].reverse(), 20, 2)).toEqual(calculateKrBollingerBands(ascending, 20, 2));
+  });
 });

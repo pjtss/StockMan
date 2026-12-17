@@ -6060,7 +6060,7 @@
       "title": "지속 개선 운영 기준",
       "category": "operations",
       "format": "md",
-      "description": "상태가 완료로 끝나는 기능은 없다. 배포된 기능은 항상 운영 관찰 대상이며, 관찰 결과는 개선 백로그의 입력이 된다.",
+      "description": "운영 지표 수집 → 이상·반복 패턴 탐지 → 개선 과제 등록 → 영향·우선순위 평가",
       "url": "/manuals/operations/continuous-improvement.md",
       "indexUrl": "/manuals/operations/README.md",
       "relatedPaths": [
