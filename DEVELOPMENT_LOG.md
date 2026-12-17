@@ -47,7 +47,7 @@
 
 ### 남은 위험 및 배포 상태
 - 다음 자연 KR/US activity sync 뒤 실제 재분류 건수와 scanner 반영 상태를 운영 read-only 확인한다.
-- 코드 commit·OCI push·운영 SHA/health 확인은 아래 완료 기록을 업데이트한 후 수행한다.
+- 코드 commit `5b5051da`를 `oci`에 push했다. Deploy OCI #2022 (`49992355268`) 성공; `/health-check` 적용 SHA `5b5051dad15155607f7bf4f1a6095d7152ea78ea` 일치, `/api/health` HTTP 200/status=ok(200ms), 핵심 화면 `/price-detection` HTTP 200, 운영 스키마 이슈 표시 0건을 확인했다.
 
 ## [2026-12-17] 일봉 활동 상태에서 거래량 0 봉 제외
 
