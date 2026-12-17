@@ -60,7 +60,7 @@
 - 후속 코드 검증: `npm run docs:check` 및 `npm run deploy:verify` 통과. 최신 검증은 dependency audit 0 취약점, 372 Vitest 파일(2,157 passed/26 skipped), Node test 1 passed, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke 포함.
 
 ### 커밋·푸시·배포
-- 상태: 앞선 진단 코드 배포 완료; 등록 로그 보강은 커밋·푸시·배포 대기. 운영 큐 원인과 사용자 종목 등록 실패 원인은 미완료.
+- 상태: 등록 실패 안전 오류 로그 보강 배포 완료. Deploy OCI run `49940288095` 성공, 운영 `/health-check` SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`, `/api/health` 200/status=ok, `/price-detection` 및 공개 규칙 API HTTP 200. 운영 큐 원인과 사용자 종목 등록 실패 원인은 ticker/화면 오류 증거 및 보호 진단 자격증명 부재로 미확정.
 
 ## [2026-12-17] 일봉 bulk 중복 요청 순서 회귀 수정
 

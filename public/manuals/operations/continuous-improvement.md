@@ -21,10 +21,10 @@
 - 공식 근거: PostgreSQL은 오류 판별 시 현지화될 수 있는 메시지보다 안정적인 5자리 SQLSTATE를 사용할 것을 권고한다: [PostgreSQL Error Codes](https://www.postgresql.org/docs/current/errcodes-appendix.html).
 - 검증: 등록 및 화면 테스트 8개 통과. 최신 변경 트리의 `npm run deploy:verify`도 dependency audit 0건, 2,157 tests passed/26 skipped, Node test 1, typecheck, build, standalone 및 Chrome desktop/mobile smoke를 통과했다.
 - 보안/재발 감지: 인증 선행, read-only SELECT. SQLSTATE 분류·claim 충돌·민감 오류 문자열 비노출 회귀 테스트 15개 통과.
-- 남은 위험/후속: 종목 등록 실패의 직접 원인은 사용자 입력 종목/응답이 없어 미확정이다. 운영 진단 API는 배포됐지만 로컬 `.env.local`에 `CRON_SECRET`이 없어 큐 오류 분류를 조회하지 못했다. 등록 오류 분류 로그는 다음 코드 배포부터 확인할 수 있다. 운영에서 필요 시 인증된 read-only 진단을 수행하고 SENDING은 재전송하지 않는다.
+- 남은 위험/후속: 종목 등록 실패의 직접 원인은 사용자 입력 종목/응답이 없어 미확정이다. 운영 진단 API는 로컬 `.env.local`에 `CRON_SECRET`이 없어 큐 오류 분류를 조회하지 못했다. 오류 분류 로그는 이번 배포부터 관측 가능하다. 운영에서 필요 시 인증된 read-only 진단을 수행하고 SENDING은 재전송하지 않는다.
 - 근거: Deploy OCI run `49927205350`의 activation/진단 단계 성공. 운영 `/api/health` 200/status=ok, `/health-check`, `/price-detection`, 공개 규칙 API HTTP 200 확인. 단일 health 응답은 3,369ms였으며 성능 분포 근거로 사용하지 않는다.
-- 상태: 진단 API는 운영 배포 완료; 등록 오류 로그 보강은 검증 후 배포 대기. 원인 진단 PARTIAL.
-- 배포 SHA: `687b82a0d54548834ea2ef15f4bb2ac72f7864f3`.
+- 상태: 진단 API와 등록 오류 로그 보강 운영 배포 완료; 근본 원인 규명 PARTIAL.
+- 배포: Deploy OCI run `49940288095`, 운영 `/health-check` SHA `4cb7f23df0110ada30668de6a98ff6377cf9f30b`, `/api/health` 200/status=ok 확인.
 
 ## CI-2026-12-17-003 — 중복 bulk 요청의 candle 순서 안정화
 
