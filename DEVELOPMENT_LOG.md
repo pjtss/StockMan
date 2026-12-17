@@ -31,7 +31,7 @@
 - 정식 OCI 배포 후 적용 SHA/health/page를 확인하고 실제 batch 등록 지연을 관측한다.
 
 ### 커밋·푸시·배포
-- 상태: 미실행. 전체 검증은 통과했으며 Korean commit/push 및 OCI 배포 진행 예정.
+- 상태: 완료. 한국어 상세 커밋 `89b0f5803c1e726f808cd94c261b79ac4339968a`를 `oci`에 push했다. Deploy OCI #2016 (`49973275787`) 전체 성공; 운영 `/health-check` SHA 일치, `/api/health` HTTP 200/status=ok, `/price-detection` HTTP 200 확인.
 
 ## [2026-12-17] 미국 OBV 스냅샷 날짜 조회 경로 인덱스 최적화
 
