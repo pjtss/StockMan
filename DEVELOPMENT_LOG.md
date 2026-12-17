@@ -18,8 +18,11 @@
 - `npm run deploy:verify`가 archive, migration, API/auth 감사를 매 변경에서 재검사한다. CI PostgreSQL test가 parity 및 index plan을 검증하며 activation preflight는 장기 snapshot이 남으면 release를 거부한다.
 
 ### 검증
-- `npm run deploy:verify`: 통과. 전체 테스트 2,158 passed/27 skipped, build/runtime smoke/typecheck/audits 통과. 신규 PostgreSQL integration은 로컬 DB 부재로 skip.
-- 근거: 사전 운영 API 확인은 HTTP 200; 새 변경의 운영 적용은 아직 확인하지 않았다.
+- `npm run deploy:verify`: 통과. 전체 테스트 2,158 passed/27 skipped, Node test, build/runtime smoke/typecheck, dependency audit(취약점 0), 문서/API/auth/KIS/cron 감사를 통과했다.
+- Deploy OCI PostgreSQL 17 게이트의 신규 integration test도 통과해 compact/ISO 결과 parity와 EXPLAIN의 V210 인덱스 사용을 확인했다.
+- 보안 검토: 공개 route/auth/Discord secret 경계 변경 없음. migration은 고정 partial expression index이며 `executeInTransaction=false`, OCI preflight 및 archive packaging 확인을 통과했다.
+- `git diff --check` 통과. 운영 적용 확인: Deploy OCI run `49958579204` 성공, `/health-check` SHA `5ae13ba3923a62531e9ea12102ef1f8c2d01987a` 일치, `/api/health` 200/status=ok, `/price-detection` 200.
+- 근거: health-check SHA가 배포 commit과 일치하고 핵심 health/page HTTP 200이다. 자연 OBV 실행 성능 분포는 아직 관측 전이다.
 
 ### 검증 및 환경
 - 문서/API 구조 검사, dependency audit(취약점 0), 배포 activation recovery test, production build, standalone HTTP 및 Chrome desktop/mobile smoke, 전체 Vitest 372 files(2,158 passed/27 skipped), Node test 1, typecheck, API/auth/KIS/cron audit 모두 `npm run deploy:verify` 통과.
@@ -31,7 +34,7 @@
 
 ### 남은 위험·다음 개선
 - 날짜 변환이 허용하던 compact/ISO 이외의 비표준 문자열이 운영 DB에 있는지 확인하지 못했다. 운영 DB 접근 가능 시 read-only 분포 집계와 V210 plan을 대조한다.
-- 배포 뒤 Flyway V210 및 적용 SHA/health를 확인하고, 다음 자연 snapshot에서 duration·preflight holder 발생 여부를 확인한다. 성능 개선은 해당 운영 관측 전까지 PARTIAL이다.
+- V210은 Deploy OCI activation에 포함되어 배포 성공했으며, 다음 자연 snapshot에서 duration·preflight holder 발생 여부를 확인한다. 성능 개선은 해당 운영 관측 전까지 PARTIAL이다.
 - 실제 종목 등록 실패 원인은 사용자 종목/화면 응답이 없어 미확정이며 기존 safe server logging 배포에서 관측을 시작한다.
 
 ### 개선 과제
@@ -39,7 +42,7 @@
 - 성과 판정: PARTIAL (성능 개선 구현 및 로컬 전체 게이트 통과; PostgreSQL CI·운영 query plan/latency 확인 전)
 
 ### 커밋·푸시·배포
-- 상태: 미실행. 검증 통과 후 `codex/price-detection-deploy-confirmation-20261216`에서 commit/push하고 Deploy OCI run 및 운영 SHA/health를 확인한다. 기존 production SHA는 `4cb7f23df0110ada30668de6a98ff6377cf9f30b`.
+- 상태: 완료. commit `5ae13ba3923a62531e9ea12102ef1f8c2d01987a`를 `oci`에 push했다. Deploy OCI run `49958579204` 성공; Flyway activation 후 운영 `/health-check` SHA 일치, `/api/health`와 `/price-detection` HTTP 200을 확인했다.
 ## [2026-12-17] 공개 일봉 API 서버 처리시간 계측 추가
 
 ### 목표
