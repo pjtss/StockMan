@@ -316,7 +316,7 @@
 - 근거: 합성 30,000 run에서 두 query 계획의 relation visits가 모두 30,000이었다. PGlite 결과는 production PostgreSQL 성능의 증거가 아니며 이식 후 해당 환경의 query plan으로 재평가한다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (최신 원격 두 커밋 통합 및 전체 로컬 배포 검증 완료; 별도 branch의 commit/PR/운영 적용 전)
+- 배포 상태: 운영 미적용. 코드 커밋 `ddcbb025`를 `codex/quant-next-domain-20261217`에 push하고 `oci` 대상 초안 PR #84를 생성했다. 운영 SHA/health는 PR 병합과 OCI 배포 후 확인한다.
 
 ## [2026-12-17] Bollinger 운영 계측 분포 측정기 추가
 

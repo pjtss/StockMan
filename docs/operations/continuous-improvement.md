@@ -117,7 +117,7 @@
 - 보안/재발 감지: 실 운영 DB나 종목/사용자 데이터를 읽지 않았다. 합성 fixture만 사용했다. Native PostgreSQL에서 동일한 인덱스/분포로 계획을 재측정할 근거가 생기면 후보를 다시 평가한다.
 - 운영 상태: GitHub OCI run `49984671424`는 `Activate release`까지 성공했고 deploy SHA는 `a370172e…`이다. 해당 SHA의 GitHub 원본 KR/US Bollinger 파일에는 CI-018 날짜 fast path와 CI-019 scan metrics가 없어 운영 p50/p95는 여전히 미측정이다. CI-011..020을 통합한 작업 브랜치는 최신 `origin/oci` `5b5051da`까지 fast-forward됐다.
 - 검증: PGlite 최종 회귀 2 tests 통과; candidate probe는 기존 대비 30,000→30,000 relation rows로 확인되어 적용을 취소했다. 최신 upstream 두 커밋 통합 후 `npm run deploy:verify` 통과(Vitest 375 files, 2,179 passed/27 skipped; Node test 1; typecheck/build/standalone HTTP·API 및 Chrome desktop/mobile smoke; docs·security·API/KIS/auth/cron/scope audits; production dependency audit 취약점 0건), 별도 `docs:check`도 통과했다. 최신 OCI 상태는 workflow run/job summaries에서 read-only 확인했다.
-- 남은 위험/다음 개선: 코드·계측은 아직 운영 배포되지 않았고 실 DB 조회도 하지 않았다. 상세 PR/배포 후 운영 p50/p95 표본을 모아 변화량과 표본 수를 확인한다.
+- 남은 위험/다음 개선: 코드·계측은 아직 운영 배포되지 않았고 실 DB 조회도 하지 않았다. 커밋 `ddcbb025`를 push하고 `oci` 대상 초안 PR #84를 생성했다. PR 병합 및 배포 후 운영 p50/p95 표본을 모아 변화량과 표본 수를 확인한다.
 - 상태: UNCHANGED (측정 이득이 확인되지 않은 query 변경을 적용하지 않음; 신규 측정 기능은 최신 OCI SHA에 미포함).
 
 ## CI-2026-12-17-020 — Bollinger 운영 계측 p50/p95 읽기 전용 집계
