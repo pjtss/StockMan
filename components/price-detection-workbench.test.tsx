@@ -62,6 +62,20 @@ describe("PriceDetectionWorkbench", () => {
     expect(screen.getByLabelText("종목 코드")).toHaveValue("AAPL");
   });
 
+  it("does not clear symbols when the server omits per-symbol registration results", async () => {
+    const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => options?.method === "POST"
+      ? { ok: true, json: async () => ({ ok: true, results: [] }) }
+      : { ok: true, json: async () => ({ ok: true, rules: [] }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PriceDetectionWorkbench />);
+    fireEvent.change(screen.getByLabelText("종목 코드"), { target: { value: "AAPL, MSFT" } });
+    fireEvent.change(screen.getByLabelText(/기준값/), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "조건 추가" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("응답을 확인하지 못했습니다."));
+    expect(screen.getByLabelText("종목 코드")).toHaveValue("AAPL, MSFT");
+    expect(screen.getByRole("status")).not.toHaveTextContent("가격 조건을 추가했습니다.");
+  });
+
   it("reconciles a lost save response against the refreshed rule list", async () => {
     let committed = false;
     const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => {

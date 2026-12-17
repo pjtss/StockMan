@@ -96,6 +96,11 @@ export function PriceDetectionWorkbench() {
           return;
         }
         const results = body.results as RegistrationResult[];
+        const completeResults = results.length === codes.length && results.every((result, index) =>
+          result && result.code === codes[index] && typeof result.ok === "boolean"
+            && (result.ok || typeof result.error === "string"),
+        );
+        if (!completeResults) throw new Error("Incomplete registration results");
         for (const result of results) {
           if (result.ok) saved += 1;
           else {
