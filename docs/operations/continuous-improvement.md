@@ -8,8 +8,8 @@
 - 근본 원인: smoke가 고정 300ms 대기만 사용해 브라우저 렌더링 지연 뒤에도 animation completion을 보장하지 못했다.
 - 수정: 모바일 레이아웃 측정 전에 모달 요소의 Web Animations `finished` Promise들을 기다린다. 제품 CSS/UI는 변경하지 않았다.
 - 재발 자동 감지: 전체 배포 검증의 desktop/mobile Chrome modal interaction 및 viewport geometry assertions.
-- 남은 위험/다음 조치: 원격 CI, 운영 SHA 및 health를 확인한다.
-- 상태: IMPLEMENTED; 최신 `fb74f990` 기반 전체 배포 검증 통과.
+- 남은 위험/다음 조치: 최신 `89b0f580` 기반 전체 게이트, 원격 CI, 운영 SHA 및 health를 확인한다.
+- 상태: IMPLEMENTED; `fb74f990` 기반 전체 검증 통과, `89b0f580` 재검증 대기.
 
 ## CI-2026-12-17-147 — Vite 개발 의존성 critical advisory 수정
 
@@ -19,8 +19,8 @@
 - 근본 원인: 이전 lockfile에 advisory 영향 범위의 개발 의존성이 고정돼 있었다.
 - 수정: manifest 범위에서 `npm audit fix`를 적용해 lockfile Vite 8.4.4 및 일치하는 Rolldown dependency를 설치했다. `package.json`과 앱 코드는 변경하지 않았다.
 - 보안/재발 감지: 전체 `npm audit` 및 `npm audit --omit=dev --audit-level=moderate` 모두 0 vulnerabilities. `npm ci` 이후 전체 audit를 계속 실행한다.
-- 남은 위험/후속: 최신 `origin/oci` commit `5ae13ba3` 반영 후 전체 게이트, 원격 CI 및 운영 SHA 확인이 필요하다.
-- 상태: IMPLEMENTED; audit/보안 수정 검증 및 최신 upstream 전체 게이트 통과.
+- 남은 위험/후속: 원격 CI 및 운영 SHA 확인이 필요하다.
+- 상태: IMPLEMENTED; audit/보안 수정과 `fb74f990` 기준 전체 게이트 통과, `89b0f580` 재검증 대기.
 
 ## CI-2026-12-17-145 — 활동 종목 판정에서 거래량 0 봉 제외
 
@@ -33,7 +33,7 @@
 - 재발 자동 감지: 국내·미국 query fixture가 양수 거래량 조건, 적격 보통주 조인, 일봉 품질 필터를 검사한다.
 - 남은 위험/다음 조치: DB 상태 변경 규모와 downstream 스캔 영향은 미측정이다. 배포 후 자연 동기화 결과 및 health를 확인한다.
 - upstream 대조: price-detection, Discord log, gzip 및 DST 작업의 최신 구현은 origin에 이미 있어 재적용하지 않는다. 일봉 cache job 후처리 동기화 변경은 오류 격리 및 국내 job 회귀 테스트가 부족해 이식 보류.
-- 상태: IMPLEMENTED; 기능 테스트 및 최신 upstream 전체 게이트 통과.
+- 상태: IMPLEMENTED; 기능 테스트와 `fb74f990` 전체 게이트 통과, `89b0f580` 재검증 대기.
 
 ## CI-2026-12-17-144 — 시세감지 복수 종목 등록 DB 왕복 축소
 
