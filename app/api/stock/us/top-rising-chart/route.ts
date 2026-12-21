@@ -18,6 +18,14 @@ export async function GET() {
       const value = "changeRate" in item ? item.changeRate : "rate" in item ? item.rate : null;
       return typeof value === "number" && Number.isFinite(value) ? value : null;
     };
+    const kisRankedTop100ByExchange = Object.fromEntries(["NAS", "AMS", "NYS"].map((market) => [
+      market,
+      items
+        .filter((item) => item.market === market)
+        .sort((left, right) => (left.rank ?? Number.MAX_SAFE_INTEGER) - (right.rank ?? Number.MAX_SAFE_INTEGER) || String(left.code).localeCompare(String(right.code)))
+        .slice(0, 100)
+        .map((item) => ({ ...item, kisRank: item.rank ?? null, changeRate: rateFor(item) })),
+    ]));
     const combinedTop100 = [...items]
       .sort((left, right) => {
         const leftRate = rateFor(left) ?? Number.NEGATIVE_INFINITY;
@@ -70,6 +78,7 @@ export async function GET() {
       snapshotError,
       source: cached ? "KIS_TOP_RISING_PROCESS_CACHE" : "KIS_TOP_RISING_HYDRATION",
       items,
+      kisRankedTop100ByExchange,
       combinedTop100,
       combinedTop100CandidateCount: items.length,
       requestedTopN: 100,

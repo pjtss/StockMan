@@ -1,3 +1,33 @@
+## [2026-12-21] KIS 원순위 표현과 통합 등락률 순위 분리
+
+### 목표
+- 기존 KIS 거래소별 상승률 TOP100을 외부 API에서 원순위 그대로 읽는 방법과 통합 등락률순 결과를 구분해 제공한다.
+
+### 문제 및 근본 원인
+- 기존 공개 `items`는 순위행을 공식 보통주·기존 설정 필터에 통과시킨 뒤 worker priority로 정렬했다. 종목별 `rank`는 KIS 원순위였지만 배열 순서와 KIS 순위가 달라 소비자가 KIS 목록을 그대로 재현하기 어려웠다.
+
+### 영향 및 보안 검수
+- NAS·AMS·NYS별 `kisRankedTop100ByExchange`를 추가해 `kisRank` 순으로 제공하며, 기존 `items`와 `combinedTop100`을 유지한다.
+- 비보통주 및 공식 활성 COMMON_STOCK 적격성을 증명하지 못한 종목은 계속 제외한다. 원 KIS 전체 응답이나 내부 자격증명은 반환하지 않는다.
+
+### 반영
+- 응답에 거래소별 원순위 배열을 추가하고, API 매뉴얼에 필터 때문에 생기는 순위 간격·후보 한계·각 필드 용도를 기록했다.
+
+### 검증
+- `npx vitest run app/api/stock/us/top-rising-chart/route.test.ts`: 1개 파일 4/4 통과. `npm run deploy:verify` 통과: 전체 372개 파일, 2,164 passed/27 skipped, Node test 1 passed, typecheck, 문서·API surface 감사, build, standalone route smoke 및 Chrome 데스크톱·모바일 검증.
+- standalone 공개 API smoke에서 무인증 `GET /api/stock/us/top-rising-chart` HTTP 200을 확인했다.
+
+### 다음 개선
+- 실제 사용자가 KIS 원순위 배열과 통합 목록 중 어떤 형태를 기본 화면으로 선호하는지 사용 사례를 관찰한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-21-003
+- 성과 판정: UNMEASURED
+- 근거: API 계약이 구현·검증된 뒤 운영 배포 및 live 응답을 확인해야 한다.
+
+### 커밋·푸시·배포
+- 상태: 미실행. 테스트·전체 배포검증 후 OCI에 반영하고 운영 SHA·health·API를 확인한다.
+
 ## [2026-12-21] 미국 상승률 순위 무인증 공개 API 매뉴얼 추가
 
 ### 목표

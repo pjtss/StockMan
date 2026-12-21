@@ -1,5 +1,20 @@
 # 지속 개선 운영 기준
 
+### CI-2026-12-21-003 — KIS 원순위 배열과 통합 등락률순 분리
+
+- 발견일: 2026-12-21
+- 영역/API: `GET /api/stock/us/top-rising-chart`
+- 문제와 사용자 영향: 기존 API의 `items` 배열 순서는 worker priority이고 항목 `rank`만 KIS 원순위라 외부 소비자가 KIS 거래소별 순위를 그대로 표시하기 어려웠다.
+- 근본 원인: public route가 priority 정렬된 worker universe를 재사용하면서 source rank order를 별도 계약으로 제공하지 않았다.
+- 우선순위와 이유: 보통. 종목 데이터는 있지만 순위의 의미를 모르면 정렬·표시를 잘못 구현할 수 있다.
+- 측정 근거: `loadUsTopRisingScopes`가 filtered scopes를 priority 내림차순으로 반환하며 공개 route가 이를 `items`로 그대로 반환한다.
+- 목표 및 수용 기준: 거래소별 KIS 원순위순 `kisRankedTop100ByExchange`와 후보 합집합 등락률순 `combinedTop100`을 구분한다. 기존 필터와 비보통주 제외를 유지한다.
+- 수정 범위: 공개 response·route test·공개 API 매뉴얼.
+- 재발 자동 감지 방법: route test에서 거래소별 KIS 원순위 정렬, combined changeRate 정렬·중복 제거를 확인하고 API audit/build를 수행한다.
+- 배포 후 비교할 지표: 거래소별 배열 rank 순서, combined 순위 연속성 및 API 응답 무인증 200.
+- 상태: IMPLEMENTED
+- 남은 위험: 운영 배포 후 결과를 확인해야 한다.
+
 ### CI-2026-12-21-001 — 미국 상승률 공개 API 계약 발견성
 
 - 발견일: 2026-12-21

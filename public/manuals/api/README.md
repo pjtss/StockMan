@@ -24,7 +24,7 @@ Next.js `public/` 파일은 동일 경로에서 정적으로 제공한다. OpenA
 
 API path는 현재 `/api`이며 major version prefix는 없다. OpenAPI `info.version`은 문서 버전이며 API endpoint version으로 해석하지 않는다.
 
-미국 상승률 순위는 무인증 `GET /api/stock/us/top-rising-chart`로 제공한다. `items`는 NAS·AMS·NYS 각 거래소 최대 100개 후보를 보통주 필터 후 합친 목록이고, `combinedTop100`은 이 후보 집합에서 ticker 중복을 제거해 상승률순으로 자른 통합 상위 100개다. 호출 예시·응답 필드·신선도·부분/실패 응답은 [`public/api-reference.md`](/api-reference.md)의 “미국 상승률 TOP 종목” 항목을 따른다.
+미국 상승률 순위는 무인증 `GET /api/stock/us/top-rising-chart`로 제공한다. KIS 원순위로 보여줄 때는 `kisRankedTop100ByExchange`; 후보 합집합의 ticker 중복을 없애고 등락률로 정렬한 통합 목록은 `combinedTop100`을 사용한다. 기존 worker 순서의 `items`와 필터 적용 범위는 [`public/api-reference.md`](/api-reference.md)의 “미국 상승률 TOP 종목” 항목을 따른다.
 
 ## 공개 범위 결정
 

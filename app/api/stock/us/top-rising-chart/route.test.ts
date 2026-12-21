@@ -58,6 +58,8 @@ describe("GET /api/stock/us/top-rising-chart", () => {
     expect(body.combinedTop100.map((item: { code: string; combinedRank: number }) => [item.code, item.combinedRank])).toEqual([["BBB", 1], ["CCC", 2], ["AAA", 3]]);
     expect(body.combinedTop100CandidateCount).toBe(4);
     expect(body.items).toHaveLength(4);
+    expect(body.kisRankedTop100ByExchange.NYS.map((item: { code: string; kisRank: number }) => [item.code, item.kisRank])).toEqual([["BBB", 1], ["BBB", 2]]);
+    expect(body.kisRankedTop100ByExchange.NAS.map((item: { code: string; kisRank: number }) => [item.code, item.kisRank])).toEqual([["AAA", 1]]);
   });
 
   it("preserves ranking rates when the process cache falls back to intraday memory", async () => {
