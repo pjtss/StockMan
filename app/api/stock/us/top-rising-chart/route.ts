@@ -14,6 +14,19 @@ export async function GET() {
     const cached = getCachedUsTopRisingScopes();
     const result = cached ?? (memoryItems.length === 0 ? await loadUsTopRisingScopes() : null);
     const items = result ? result.scopes : memoryItems;
+    const rateFor = (item: (typeof items)[number]) => {
+      const value = "changeRate" in item ? item.changeRate : "rate" in item ? item.rate : null;
+      return typeof value === "number" && Number.isFinite(value) ? value : null;
+    };
+    const combinedTop100 = [...items]
+      .sort((left, right) => {
+        const leftRate = rateFor(left) ?? Number.NEGATIVE_INFINITY;
+        const rightRate = rateFor(right) ?? Number.NEGATIVE_INFINITY;
+        return rightRate - leftRate || String(left.market).localeCompare(String(right.market)) || (left.rank ?? Number.MAX_SAFE_INTEGER) - (right.rank ?? Number.MAX_SAFE_INTEGER);
+      })
+      .filter((item, index, all) => all.findIndex((candidate) => candidate.code === item.code) === index)
+      .slice(0, 100)
+      .map((item, index) => ({ ...item, changeRate: rateFor(item), combinedRank: index + 1 }));
     let snapshotId: string | null = null;
     let snapshotError: string | null = null;
     try {
@@ -57,6 +70,8 @@ export async function GET() {
       snapshotError,
       source: cached ? "KIS_TOP_RISING_PROCESS_CACHE" : "KIS_TOP_RISING_HYDRATION",
       items,
+      combinedTop100,
+      combinedTop100CandidateCount: items.length,
       requestedTopN: 100,
       topNPerExchange: 100,
       commonStockCount: items.length,

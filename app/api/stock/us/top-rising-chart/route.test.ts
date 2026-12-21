@@ -41,6 +41,38 @@ describe("GET /api/stock/us/top-rising-chart", () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
+  it("returns a unified change-rate ranked top 100 from the eligible exchange candidates", async () => {
+    mocks.getCached.mockReturnValue({
+      scopes: [
+        { market: "NAS", code: "AAA", name: "A Corp", rank: 1, changeRate: 5 },
+        { market: "NYS", code: "BBB", name: "B Corp", rank: 1, changeRate: 12 },
+        { market: "AMS", code: "CCC", name: "C Corp", rank: 1, changeRate: 8 },
+        { market: "NYS", code: "BBB", name: "B Corp", rank: 2, changeRate: 11 },
+      ],
+      universe: { ok: true, complete: true, collectedAt: new Date().toISOString(), availableMarketCount: 3, completeMarketCount: 3, markets: [], criteria: {} },
+    });
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(body.combinedTop100.map((item: { code: string; combinedRank: number }) => [item.code, item.combinedRank])).toEqual([["BBB", 1], ["CCC", 2], ["AAA", 3]]);
+    expect(body.combinedTop100CandidateCount).toBe(4);
+    expect(body.items).toHaveLength(4);
+  });
+
+  it("preserves ranking rates when the process cache falls back to intraday memory", async () => {
+    mocks.getCached.mockReturnValue(null);
+    mocks.snapshot.mockReturnValue({ current: [
+      { market: "NAS", code: "AAA", name: "A Corp", rank: 1, rate: 4 },
+      { market: "NYS", code: "BBB", name: "B Corp", rank: 1, rate: 9 },
+    ] });
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(body.combinedTop100.map((item: { code: string; changeRate: number }) => [item.code, item.changeRate])).toEqual([["BBB", 9], ["AAA", 4]]);
+  });
+
   it("returns a stable public error without exposing exception details", async () => {
     mocks.getCached.mockReturnValue(null);
     mocks.load.mockRejectedValue(new Error("postgres://dbuser:db-password@host/stockman token=secret-token"));

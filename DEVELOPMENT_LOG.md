@@ -1,3 +1,33 @@
+## [2026-12-21] 미국 상승률 순위 무인증 공개 API 매뉴얼 추가
+
+### 목표
+- 외부 소비자가 기존 StockMan 미국 상승률 API를 찾고 정확한 무인증 계약으로 조회하게 한다.
+
+### 문제 및 근본 원인
+- `GET /api/stock/us/top-rising-chart`는 이미 KIS 순위를 조회하는 무인증 공개 API였지만, API 매뉴얼에 명확한 사용 항목이 없었다. 거래소별 최대 100개를 미국 통합 100개로 오해할 수 있었다.
+
+### 영향 및 보안 검수
+- 무인증 API에 `combinedTop100`과 `combinedTop100CandidateCount`를 추가했다. 거래소별 원자료 후보(`items`)는 호환 유지하고, 통합 목록은 ticker 중복 제거 후 상승률 내림차순 최대 100개다. 매뉴얼에는 거래소별 최대 100개 원자료 범위 및 미국 전체 전수 랭킹이 아니라는 한계를 기록했다.
+- 이 GET은 사용자·관리자 데이터와 KIS 자격증명을 반환하지 않는다. 운영 API live GET은 무인증 HTTP 200을 반환했고 당시 스냅샷은 stale로 표시됐다.
+
+### 반영
+- `app/api/stock/us/top-rising-chart/route.ts` 및 회귀 테스트, `public/api-reference.md`, `docs/api/README.md`, `docs/operations/continuous-improvement.md`를 갱신했다.
+
+### 검증
+- `npx vitest run app/api/stock/us/top-rising-chart/route.test.ts`: 1개 파일 4/4 테스트 통과. 최신 `npm run deploy:verify` 통과: 전체 372개 파일 중 2,164개 테스트 passed/27 skipped, Node test 1 passed, typecheck, 문서/API surface audit, build, standalone 공개 API HTTP 200 및 Chrome 데스크톱·모바일 smoke.
+- standalone 환경에서 `/api/stock/us/top-rising-chart`에 인증 없이 GET해 HTTP 200을 확인했다. response에 `combinedTop100`이 포함되는지 전용 회귀 테스트에서 3/3 통과했다.
+
+### 다음 개선
+- 배포 후 운영 API 매뉴얼 경로와 live API 응답을 재확인하고, 60초 초과 데이터는 stale 상태가 유지되는지 살핀다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-21-001
+- 성과 판정: IMPROVED
+- 근거: 기존 무인증 API의 실제 범위와 호출 계약을 공개 매뉴얼 및 문서 색인에서 확인 가능하게 정리했다.
+
+### 커밋·푸시·배포
+- 상태: 미실행. OCI deployment branch에 문서 전용 commit을 push하고, GitHub Actions 배포 결과·운영 health·문서/API 경로를 확인한다.
+
 ## [2026-12-17] 가격 감지 등록 응답 누락 시 입력 보존
 
 ### 목표

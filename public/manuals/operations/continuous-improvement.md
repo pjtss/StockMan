@@ -1,5 +1,20 @@
 # 지속 개선 운영 기준
 
+### CI-2026-12-21-001 — 미국 상승률 공개 API 계약 발견성
+
+- 발견일: 2026-12-21
+- 영역/API: `GET /api/stock/us/top-rising-chart`, 공개 API 매뉴얼
+- 문제와 사용자 영향: 기존 무인증 route가 있었지만 계약이 공개 매뉴얼에 명시되지 않아 외부 소비자가 발견하기 어려웠고, 거래소별 최대 100개를 미국 통합 100개로 오해할 수 있었다.
+- 근본 원인: 공개 API 매뉴얼에 해당 endpoint의 상세 계약 항목이 누락돼 있었다.
+- 우선순위와 이유: 보통. API는 동작하지만 외부 연동에서 잘못된 결과량 가정이 생길 수 있다.
+- 측정 근거: route/OpenAPI/inventory에는 endpoint가 있었고, `public/api-reference.md`에는 상세 endpoint 설명이 없었다.
+- 목표 및 수용 기준: 외부 소비자가 무인증으로 호출해 거래소별 원자료 후보(`items`)와 ticker 중복 제거·상승률 정렬 통합 상위 100개(`combinedTop100`)를 함께 얻고, 원자료 범위 한계를 확인할 수 있다.
+- 수정 범위: 공개 GET response, 회귀 테스트, `public/api-reference.md`, docs API index 및 `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: `npm run docs:check`의 필수 문서 검증과 `npm run audit:api-surface` 공개 GET 감사.
+- 배포 후 비교할 지표: 운영 `/api-reference.md`의 계약 최신성, 공개 GET 감사 결과, endpoint 응답의 NAS·AMS·NYS 범위.
+- 상태: IMPLEMENTED
+- 남은 위험: 운영 배포 후 문서 URL과 live API 응답을 재확인해야 한다.
+
 ## CI-2026-12-17-148 — 가격 감지 등록 응답 항목 누락 시 입력 보존
 
 - 발견일: 2026-12-17

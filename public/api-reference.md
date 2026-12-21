@@ -244,6 +244,18 @@ IP당 분당 30회, 프로세스 전체 분당 600회 고정 창 제한이 적�
 
 주요 400 코드: INVALID_TICKER, INVALID_MARKET, INVALID_LIMIT, INVALID_MARKET_CAP_RANGE, INVALID_SHARES_RANGE, INVALID_SHARES_BASIS, INVALID_CURSOR, CURSOR_NOT_ALLOWED_WITH_TICKER, CURSOR_FILTER_MISMATCH. 저장소 장애는 503 US_SMALLCAP_SHARES_UNAVAILABLE.
 
+### 미국 상승률 TOP 종목 — GET /api/stock/us/top-rising-chart
+
+미국 NASDAQ(`NAS`), NYSE(`NYS`), NYSE American(`AMS`)의 KIS 상승률 순위에서 거래소별 최대 100개씩 읽는다. `items`는 보통주 필터를 적용한 거래소별 원자료 합집합(최대 300개)이다. `combinedTop100`은 이 후보 합집합에서 ticker 중복을 제거하고 상승률 내림차순으로 정렬한 통합 상위 100개(최대)다. `combinedTop100`은 각 거래소 KIS 상위 100개 원자료 후보의 합집합 기준이며, 미국 전체 종목을 전수 랭킹한 결과는 아니다. 공식 종목 마스터의 활성 `COMMON_STOCK` 적격성을 확인하지 못한 종목은 제외한다. 이 API는 인증 없이 호출할 수 있는 GET이다.
+
+```http
+GET /api/stock/us/top-rising-chart
+```
+
+query parameter는 없다. `items`와 `combinedTop100` 종목은 `market`, `code`, `name`, `rank`, `changeRate`, `rankingVolume`, `rankingTradeValue`, `marketCap` 등을 가지며, 통합 목록에는 합산 정렬 순위 `combinedRank`가 추가된다. `combinedTop100CandidateCount`는 필터 적용 후 거래소 후보 수이며 중복 제거 전이다. `markets`는 거래소별 KIS 응답 상태, 원천 행 수, 보통주 필터 후 행 수, 수집 시각 및 오류/경고 정보를 제공한다. `collectedAt`은 전체 수집 시각, `ageSeconds`는 응답 시점 기준 경과 초, `stale`은 수집 시각을 알 수 없거나 60초를 초과했는지 나타낸다. `complete`는 세 거래소 모두 KIS 원천 100개를 정상 수신했는지 나타내며, 보통주 필터 후 결과가 100개 미만이어도 원천 응답이 완전할 수 있다.
+
+정상 응답은 HTTP 200이며 `{ ok, complete, items, combinedTop100, combinedTop100CandidateCount, requestedTopN, topNPerExchange, commonStockCount, markets, collectedAt, ageSeconds, stale }` 구조다. 데이터가 없는 경우에도 HTTP 200으로 빈 목록과 `ok: false`를 반환할 수 있다. 수집/처리 예외는 HTTP 502, `US_TOP_RISING_UNAVAILABLE`을 반환한다. 이 엔드포인트는 신규 hydration 데이터를 저장할 수 있으므로 읽기 호출에서 snapshot persistence가 발생할 수 있다.
+
 ### 미국 보통주 OBV 다이버전스 — GET /api/scan/us-obv-divergence
 
 KIS 공식 활성 `COMMON_STOCK` 마스터와 저장된 완료 일봉으로 사전 계산한 스냅샷을 읽는다. 이 공개 GET은 외부 API를 호출하거나 데이터를 계산·저장하지 않는다. 인증 없이 호출하며 `tradeEligibility=WATCH_ONLY`를 유지한다.
