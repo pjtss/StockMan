@@ -15,7 +15,8 @@
 
 ### 검증
 - `npx vitest run app/api/stock/us/top-rising-chart/route.test.ts`: 1개 파일 4/4 테스트 통과. 최신 `npm run deploy:verify` 통과: 전체 372개 파일 중 2,164개 테스트 passed/27 skipped, Node test 1 passed, typecheck, 문서/API surface audit, build, standalone 공개 API HTTP 200 및 Chrome 데스크톱·모바일 smoke.
-- standalone 환경에서 `/api/stock/us/top-rising-chart`에 인증 없이 GET해 HTTP 200을 확인했다. response에 `combinedTop100`이 포함되는지 전용 회귀 테스트에서 3/3 통과했다.
+- GitHub Actions Deploy OCI #2024 (`50766840099`) 성공. `/health-check`에 배포 SHA `1325181a93211a3b9c9186d1b15fce8de8ccd37e`가 표시되고 7개 상태 정상/확인 필요 0개, `/api/health` HTTP 200/status=ok를 확인했다.
+- 운영 무인증 `GET /api/stock/us/top-rising-chart` HTTP 200, `complete=true`, `combinedTop100` 21개(eligible 후보 21개), `stale=false`를 확인했다. `/api-reference.md` HTTP 200이며 `combinedTop100` 설명이 포함된다.
 
 ### 다음 개선
 - 배포 후 운영 API 매뉴얼 경로와 live API 응답을 재확인하고, 60초 초과 데이터는 stale 상태가 유지되는지 살핀다.
@@ -26,7 +27,7 @@
 - 근거: 기존 무인증 API의 실제 범위와 호출 계약을 공개 매뉴얼 및 문서 색인에서 확인 가능하게 정리했다.
 
 ### 커밋·푸시·배포
-- 상태: 미실행. OCI deployment branch에 문서 전용 commit을 push하고, GitHub Actions 배포 결과·운영 health·문서/API 경로를 확인한다.
+- 기능 commit `1325181a93211a3b9c9186d1b15fce8de8ccd37e`를 `oci`에 push했고 Deploy OCI #2024 (`50766840099`)와 운영 API·health 확인을 완료했다. 이 최종 운영 결과를 기록하는 문서 전용 후속 commit 및 배포는 진행한다.
 
 ## [2026-12-17] 가격 감지 등록 응답 누락 시 입력 보존
 

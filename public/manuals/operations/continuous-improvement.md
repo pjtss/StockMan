@@ -13,7 +13,7 @@
 - 재발 자동 감지 방법: `npm run docs:check`의 필수 문서 검증과 `npm run audit:api-surface` 공개 GET 감사.
 - 배포 후 비교할 지표: 운영 `/api-reference.md`의 계약 최신성, 공개 GET 감사 결과, endpoint 응답의 NAS·AMS·NYS 범위.
 - 상태: IMPLEMENTED
-- 남은 위험: 운영 배포 후 문서 URL과 live API 응답을 재확인해야 한다.
+- 남은 위험: `combinedTop100`은 세 거래소별 KIS 상위 100개 후보 합집합만 비교한다. 전체 거래소 유니버스 전수 랭킹은 아니다. 배포 후 운영 API/매뉴얼 HTTP 200 및 SHA를 확인했다.
 
 ## CI-2026-12-17-148 — 가격 감지 등록 응답 항목 누락 시 입력 보존
 
