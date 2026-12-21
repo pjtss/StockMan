@@ -15,18 +15,20 @@
 
 ### 검증
 - `npx vitest run app/api/stock/us/top-rising-chart/route.test.ts`: 1개 파일 4/4 통과. `npm run deploy:verify` 통과: 전체 372개 파일, 2,164 passed/27 skipped, Node test 1 passed, typecheck, 문서·API surface 감사, build, standalone route smoke 및 Chrome 데스크톱·모바일 검증.
-- standalone 공개 API smoke에서 무인증 `GET /api/stock/us/top-rising-chart` HTTP 200을 확인했다.
+- Deploy OCI #2026 (`50782934117`) 성공, `/health-check`에 SHA `3669f6576501be4c2bbc7d82d32f0cb28fa110ba` 확인.
+- 운영 무인증 `GET /api/stock/us/top-rising-chart` HTTP 200/ok=true/complete=true. `kisRankedTop100ByExchange`는 NAS 9·AMS 3·NYS 4개이며 각 `kisRank` 오름차순, `combinedTop100`은 16개로 rank가 연속됐다. 필터 후 적격 종목 수가 KIS 원자료 100개보다 적을 수 있음을 확인했다.
+- 운영 `/api-reference.md` HTTP 200이며 `kisRankedTop100ByExchange` 설명을 포함한다.
 
 ### 다음 개선
 - 실제 사용자가 KIS 원순위 배열과 통합 목록 중 어떤 형태를 기본 화면으로 선호하는지 사용 사례를 관찰한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-21-003
-- 성과 판정: UNMEASURED
-- 근거: API 계약이 구현·검증된 뒤 운영 배포 및 live 응답을 확인해야 한다.
+- 성과 판정: IMPROVED
+- 근거: 운영 응답에서 세 거래소의 KIS 원순위가 오름차순으로 보존되고, 별도 통합 등락률순 필드도 유지됨을 확인했다.
 
 ### 커밋·푸시·배포
-- 상태: 미실행. 테스트·전체 배포검증 후 OCI에 반영하고 운영 SHA·health·API를 확인한다.
+- 기능 commit `3669f6576501be4c2bbc7d82d32f0cb28fa110ba`를 `oci`에 push했고, Deploy OCI #2026 및 운영 SHA·health·API 확인을 완료했다. 이 배포 결과를 기록한 후속 문서 commit은 별도 검증·배포한다.
 
 ## [2026-12-21] 미국 상승률 순위 무인증 공개 API 매뉴얼 추가
 

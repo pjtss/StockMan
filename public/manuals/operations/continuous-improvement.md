@@ -13,7 +13,7 @@
 - 재발 자동 감지 방법: route test에서 거래소별 KIS 원순위 정렬, combined changeRate 정렬·중복 제거를 확인하고 API audit/build를 수행한다.
 - 배포 후 비교할 지표: 거래소별 배열 rank 순서, combined 순위 연속성 및 API 응답 무인증 200.
 - 상태: IMPLEMENTED
-- 남은 위험: 운영 배포 후 결과를 확인해야 한다.
+- 남은 위험: KIS 원순위 arrays는 공식 활성 COMMON_STOCK 및 설정 필터 후의 후보만 보여준다. Deploy OCI #2026 후 NAS 9·AMS 3·NYS 4 eligible rows와 오름차순 `kisRank`, 무인증 HTTP 200을 확인했다.
 
 ### CI-2026-12-21-001 — 미국 상승률 공개 API 계약 발견성
 
