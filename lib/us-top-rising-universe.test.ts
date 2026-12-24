@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStoredUsEligibilityPredicate, chooseTopRisingRows, chooseTopRisingResponses, isCompleteUsTopRisingMarket, parseKisSourceRank, parseOptionalKisNumber, retainOfficialCommonStocks, selectIntradayFocusKeys } from "./us-top-rising-universe";
+import { buildStoredUsEligibilityPredicate, chooseTopRisingRows, chooseTopRisingResponses, excludedUsOfficialNameSql, EXCLUDED_US_OFFICIAL_NAME_SQL_SOURCE, isCompleteUsTopRisingMarket, parseKisSourceRank, parseOptionalKisNumber, retainOfficialCommonStocks, selectIntradayFocusKeys } from "./us-top-rising-universe";
 
 describe("US TOP rising response selection", () => {
   it("uses the full common-stock SQL predicate without filtering recent daily activity", () => {
@@ -14,6 +14,11 @@ describe("US TOP rising response selection", () => {
     expect(sql).toContain("enabled = true");
     expect(sql).toContain("instrument_type = 'COMMON_STOCK'");
     expect(sql).not.toMatch(/\bu\./);
+  });
+  it("uses PostgreSQL word-boundary escapes for the shared excluded-name predicate", () => {
+    expect(EXCLUDED_US_OFFICIAL_NAME_SQL_SOURCE).toContain(String.raw`\y`);
+    expect(EXCLUDED_US_OFFICIAL_NAME_SQL_SOURCE).not.toContain(String.raw`\b`);
+    expect(excludedUsOfficialNameSql("u")).toContain("u.english_name");
   });
   it("preserves missing numeric values as null and honors a provider rank when present", () => {
     expect(parseOptionalKisNumber(undefined)).toBeNull();

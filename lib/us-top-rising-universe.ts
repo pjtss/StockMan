@@ -21,6 +21,12 @@ const ETF_NAME_HINT = /\b(?:ISHARES|VISTASHARES|ROUNDHILL|KRANESHARES|KFA|SPDR|V
 // security type 2 (stock). The official master name remains the authoritative
 // product descriptor for these cases, so exclude them from common-stock scans.
 export const EXCLUDED_US_OFFICIAL_NAME = /(?:preferred|\b(?:pref|prf|pfd)\b|\b(?:senior|subordinated|subord|junior|jnr)\s+(?:notes?|nts|deb(?:entures?)?|oblig(?:ations?)?)\b|\b(?:notes?|nts|deb(?:entures?)?|oblig(?:ations?)?)\b|\bbonds?\b|\bunits?\b|\bwarrants?\b|\bright\b|우선주|채권|워런트)/i;
+// PostgreSQL ARE uses \y for word boundaries; \b has different semantics.
+export const EXCLUDED_US_OFFICIAL_NAME_SQL_SOURCE = EXCLUDED_US_OFFICIAL_NAME.source.replaceAll(String.raw`\b`, String.raw`\y`);
+
+export function excludedUsOfficialNameSql(alias = "u") {
+  return `NOT (COALESCE(${alias}.name, '') || ' ' || COALESCE(${alias}.english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME_SQL_SOURCE}')`;
+}
 function safeProviderCode(value: unknown) {
   const candidate = value == null ? "" : String(value);
   return /^[A-Za-z0-9_-]{1,40}$/.test(candidate) ? candidate : null;

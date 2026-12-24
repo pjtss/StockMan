@@ -7,6 +7,7 @@ import { isDailyCandleAutomationEnabled } from "@/lib/us-daily-global-gate";
 import { isWithinSchedule } from "@/lib/schedule-time";
 import { validCandleDatePredicate, validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
+import { excludedUsOfficialNameSql } from "@/lib/us-top-rising-universe";
 import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL, US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER } from "@/lib/us-depositary-receipt-classification";
 import { loadFeatureDiscordDebugWebhook } from "@/lib/discord-config";
 import { fetchKrDailyPrice } from "@/lib/kis-kr-daily-price";
@@ -30,7 +31,7 @@ const MARKET_CONFIG = {
     module: "us-daily-cache",
     universe: "us_common_stock_universe",
     cache: "us_latest_daily_candles",
-    predicate: `${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL}`,
+    predicate: `${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL} AND ${excludedUsOfficialNameSql("u")}`,
   },
 } as const;
 

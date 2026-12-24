@@ -84,6 +84,8 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(response.status).toBe(200);
     expect(body.coverage).toContainEqual(expect.objectContaining({ market: "NAS", eligibleCount: 5, dailyActiveCount: 3, dailyInactiveCount: 2 }));
     expect(coverageSql).not.toContain("u.daily_active = true");
+    expect(coverageSql).toContain(String.raw`\y`);
+    expect(coverageSql).not.toContain(String.raw`\b`);
   });
 
   it("requires cron authorization before returning daily activity parity", async () => {

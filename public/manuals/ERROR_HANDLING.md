@@ -1,3 +1,12 @@
+## US 일봉 전체 유니버스 진단 count가 worker 대상과 다를 때 (2026-12-24)
+
+- **증상**: 운영 full-scope run은 4,992개를 처리했지만 debug coverage는 5,011개 또는 4,993개로 나타났다.
+- **근본 원인**: worker는 JavaScript `EXCLUDED_US_OFFICIAL_NAME`을 사용하고, SQL 진단은 JavaScript `\\b` 경계를 PostgreSQL ARE에 그대로 전달했다. PostgreSQL의 `\\b`는 JavaScript와 같은 word boundary 의미가 아니다.
+- **영향**: 수집 대상과 진단 denominator가 일치하지 않아 누락 수/coverage를 과대 표시한다.
+- **조치**: 공통 SQL predicate helper에서 JavaScript `\\b`를 PostgreSQL ARE `\\y`로 변환해 worker coverage, freshness probe 및 두 보호 debug API에서 재사용한다.
+- **재발 자동 감지**: unit tests에서 생성 SQL이 `\\y`를 포함하고 `\\b`를 포함하지 않는지 검사한다. 운영 run `instrumentCount`와 보호된 debug `eligibleCount`를 대조한다.
+- **검증 한계**: 최초 run의 운영 집계는 실제 오류 원문을 노출하지 않고 `OTHER` 55개로 분류했다. 다음 정상 run에서 55개 retry 결과와 market 최신일 coverage를 재확인한다.
+
 ## 미국 일봉 수집 대상이 전체 보통주보다 급격히 줄어드는 경우 (2026-12-24)
 
 - **증상**: 운영 US daily-cache run의 `instrumentCount`가 약 5천 종목의 공식 보통주 마스터보다 작다. 2026-11-24 기록은 5,122종목, 2026-12-24 run은 536종목이었다.
