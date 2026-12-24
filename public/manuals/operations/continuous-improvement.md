@@ -1,5 +1,19 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
+
+- 발견일: 2026-12-25
+- 영역: `lib/discord-daily-cache.ts` Discord message chunking
+- 문제/영향: 행 단위 분할은 formatted row 하나가 1,900자보다 길면 두 번째 chunk에서도 초과 메시지를 만들 수 있었다. JavaScript UTF-16 surrogate pair를 임의 코드 단위에서 잘라서는 안 된다.
+- 근본 원인: chunker가 행 경계만 검사하고 단일 행의 길이를 제한하지 않았다.
+- 변경: 1,900 UTF-16 code-unit 안전 한도를 유지하며 단일 행을 Unicode code point 경계에서 분할한다. 각 continuation chunk의 헤더/정책 metadata를 유지한다.
+- 재발 자동 감지: 1,200개 supplementary emoji 이름 fixture에서 모든 chunk가 1,900 code unit 이하이고, unpaired surrogate 없이 emoji 1,200개가 보존되는지 테스트한다.
+- 정량 검증: formatter 12 tests, statements 48/48, branches 50/50, functions 6/6, lines 46/46 모두 100%; 1900/1901 ordinary-character 경계와 1,200 supplementary emoji 이름을 확인했다. 전체 `npm run deploy:verify`도 Vitest 377 files(2,206 passed/27 skipped), Node test 1 및 모든 build/runtime/audit gate가 통과했다.
+- 공식 계약: [Discord Webhook Resource](https://docs.discord.com/developers/resources/webhook)는 message `content`를 최대 2,000 characters로 제한한다. formatter는 code-unit 기준 1,900으로 보수적 여유를 둔다.
+- 남은 위험/다음 개선: Discord 공개 명세는 character counting의 Unicode normalization/grapheme 정책을 명시하지 않는다. chunker는 코드 포인트 경계를 보장하고 JavaScript UTF-16 길이 1,900 아래로 제한한다.
+- 배포/운영 확인: 전체 검증 완료 후 Deploy OCI 및 `/api/health`, `/health-check` applied SHA를 확인하고 이 항목을 갱신한다.
+- 상태: IN PROGRESS (focused and full verification passed; deployment pending).
+
 ## CI-2026-12-25-002 — US 전체 유니버스 운영 확인 결과 기록
 
 - 발견일: 2026-12-25

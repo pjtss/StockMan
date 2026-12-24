@@ -57,6 +57,21 @@ function displayName(item: CacheRecord) {
   return `${market} ${code}${name}`;
 }
 
+function splitLineByCodePoint(line: string, maxLength: number) {
+  const parts: string[] = [];
+  let part = "";
+  for (const codePoint of line) {
+    if (part.length + codePoint.length > maxLength && part) {
+      parts.push(part);
+      part = codePoint;
+    } else {
+      part += codePoint;
+    }
+  }
+  parts.push(part);
+  return parts;
+}
+
 export function splitDailyCacheCommand(result: Awaited<ReturnType<typeof loadDailyCacheCommand>>) {
   if (!result.payload) return [`📭 **${result.title} 캐시 없음**\n아직 갱신된 캐시가 없습니다. 일봉 캐시와 탐지 작업을 먼저 실행해 주세요.`];
   const payload = result.payload;
@@ -76,11 +91,21 @@ export function splitDailyCacheCommand(result: Awaited<ReturnType<typeof loadDai
   const policyLine = result.title.includes("골든크로스") ? `기준 EMA ${payload.policy?.ema ?? "9/20"} · 직전/당일/최근 ${payload.policy?.recentCrossLookback ?? 5}봉 · ${payload.policy?.requiredSignals?.join(" AND ") ?? "OBV > Signal AND ADL > Signal"}` : "";
   const limit = 1900;
   const chunks: string[] = [];
+  const continuationHeader = `${header} (계속)`;
+  const continuationPrefix = `${continuationHeader}\n${policyLine ? `${policyLine}\n` : ""}`;
   let content = `${header}\n${meta}${policyLine ? `\n${policyLine}` : ""}`;
   for (const line of items.map(displayName)) {
     if ((content + "\n" + line).length > limit) {
       chunks.push(content);
-      content = `${header} (계속)\n${policyLine ? `${policyLine}\n` : ""}${line}`;
+      content = continuationPrefix.slice(0, -1);
+      const fragments = splitLineByCodePoint(line, limit - continuationPrefix.length - 1);
+      for (const [index, fragment] of fragments.entries()) {
+        content += `\n${fragment}`;
+        if (index < fragments.length - 1) {
+          chunks.push(content);
+          content = continuationPrefix.slice(0, -1);
+        }
+      }
     } else {
       content += `\n${line}`;
     }

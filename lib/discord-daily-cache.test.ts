@@ -56,6 +56,25 @@ describe("Discord daily detection cache commands", () => {
     expect(overflowChunks[1]).toContain("KRX 000001 | 한");
   });
 
+  it("splits an oversized supplementary-character name without breaking code points", () => {
+    const definition = getDailyCacheCommand("kr-bollinger-cache")!;
+    const name = "🧪".repeat(1200);
+    const chunks = splitDailyCacheCommand({
+      ...definition,
+      cacheKey: definition.key,
+      payload: { scannedCount: 1, qualified: [{ market: "KRX", code: "000001", name }] },
+    });
+    const hasUnpairedSurrogate = (value: string) => Array.from(value).some((character) => {
+      const code = character.charCodeAt(0);
+      return character.length === 1 && code >= 0xd800 && code <= 0xdfff;
+    });
+
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((chunk) => chunk.length <= 1900)).toBe(true);
+    expect(chunks.every((chunk) => !hasUnpairedSurrogate(chunk))).toBe(true);
+    expect(chunks.join("").match(/🧪/gu)).toHaveLength(1200);
+  });
+
   it("does not reapply the removed OBV/ADL filter to Bollinger cache rows", () => {
     const definition = getDailyCacheCommand("us-bollinger-cache")!;
     const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { updatedAt: "2026-08-20T00:00:00Z", scannedCount: 2, qualifiedCount: 2, qualified: [

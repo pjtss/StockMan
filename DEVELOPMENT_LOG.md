@@ -4,38 +4,40 @@
 - `lib/discord-daily-cache.ts` focused branch coverage 및 upstream 진단 변경의 배포를 확인한다. 활성 운영 목표의 후속으로 US daily-cache run `521525`의 실패 원인도 확인하고 retry 필요 여부를 판별한다.
 
 ### 문제 및 근본 원인
-- 이전 formatter coverage에서 9개 branch가 실행되지 않았다. upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어 실패했다. 운영 run `521525`는 55건 실패했지만 당시 protected diagnostics는 모두 `OTHER`로 분류해 원인을 보여주지 않았다.
+- formatter는 긴 행 하나를 chunk limit으로 다시 나누지 않았다. 1,900자 초과 종목명이면 한 row가 단독으로 limit을 넘을 수 있었다. 이전 run의 failure diagnostics는 55건을 모두 `OTHER`로 분류했으나 후속 classifier로 원인을 구분했다.
 
 ### 영향 및 보안 검수
-- formatter 변경은 테스트 전용이다. 후속 debug API 변경은 기존 CRON 인증을 유지하는 read-only 집계이며 KIS HTTP status, 빈 응답, 토큰 부재, invalid candle 및 DB write cause를 안전한 분류명으로 추가한다. ticker code와 raw error는 반환하지 않는다. upstream US diagnostics는 기존 eligibility predicate를 사용한다. preflight 거부 시 release switch는 일어나지 않았다.
+- formatter 변경은 Discord 출력 chunking만 다루며 데이터·DB·인증·API 요청 경로를 바꾸지 않는다. 긴 텍스트는 Unicode code point 경계에서 잘라 surrogate pair를 보존한다. 후속 debug API는 기존 CRON 인증과 read-only aggregate를 유지하며 ticker code/raw error는 반환하지 않는다.
 
 ### 반영
-- formatter fixture를 6개에서 11개로 늘려 한글 종목명 1900/1901자 경계를 포함했다. failure-history diagnostics에 원인 분류 CASE를 보강하고 ticker/raw error 비노출 검증을 추가했다. development log의 lifecycle headings와 snapshot-preflight 기록도 보정했다.
+- formatter fixture를 6개에서 12개로 늘렸다. 한글 종목명 1900/1901자 경계와 1,200 supplementary emoji 이름의 oversized row 분할 및 surrogate 보존 테스트를 추가하고, 각 Discord chunk를 1,900 UTF-16 code unit 이하로 분할한다. failure-history diagnostics 분류와 ticker/raw error 비노출 검증을 유지한다.
 
 ### 정량 검증
-- focused v8 coverage: 11 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%). 1900자는 한 chunk, 1901자는 2 chunk로 나뉘고 모두 1900자 이하다.
+- focused v8 coverage: 12 tests, statements 48/48, branches 50/50, functions 6/6, lines 46/46 (각 100%). 기존 1900/1901 경계와 oversized supplementary-character row를 확인한다.
 
 ### 검증
 - upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
 - Deploy OCI #2044 (`51614542463`, SHA `883492fa033a126545a754a65deed350f794ba46`) 성공. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check`의 applied SHA 일치를 확인했다.
 - US run `521525`의 protected read-only diagnostics: 4,992 대상, 성공 4,937·실패 55. 실패 집계 AMS 5/NAS 36/NYS 14, 세 거래소 retry 상태 PENDING, refresh/worker locks 해제. 기존 failure classifier는 모두 OTHER였다. `.env.local`의 DATABASE_URL은 localhost였고 local DB 연결은 refused되어 운영 DB 직접 조회는 하지 않았다.
 - cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. full `npm run deploy:verify` 통과(Vitest 377 files, 2,204 passed/27 skipped; Node test 1; typecheck/build/runtime smoke와 docs/API/auth/KIS/cron/scope audits 포함).
+- formatter focused coverage `npx vitest run lib/discord-daily-cache.test.ts --coverage.enabled --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text --coverage.reportsDirectory=.next-coverage-quant-2026-12-25`: 1 file/12 tests, statements 48/48, branches 50/50, functions 6/6, lines 46/46 모두 100%.
+- 전체 `npm run deploy:verify` 통과: Vitest 377 files (2,206 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone 및 Chrome desktop/mobile smoke. Dependency audit 취약점 0건.
 - #2046 (`51618581018`, SHA `1262b07e2c35d242df949b0aa9b465dd21d65d34`) 성공 후 운영 health와 `/health-check` SHA 일치를 확인했다. #2047 (`51619655027`)도 SHA `3f848a85318af02d5f6ff55b08bb1988316fa40c`로 성공했다. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 동일 SHA, visible schema issue marker 0건을 확인했으며 `market-rss`는 SKIPPED였다. 보호된 failure diagnostics는 `521525` 구간 AMS 5/NAS 36/NYS 14건을 모두 `KIS_EMPTY_RESPONSE`로 분류했다. 해당 수와 exchange별 최신일 gap(5/36/14)이 일치하고 retry rows는 PENDING이다. US activity parity는 market date `20261224`에서 AMS 248 eligible/163 active, NAS 3,049/2,019, NYS 1,714/1,279이며 모든 mismatch 및 양방향 volume 상태 불일치가 0이다. KR/US refresh·worker lock은 모두 해제돼 있다.
 - 상태/원인 판정: 55건은 KIS 응답에 candle이 없어 저장되지 않은 일시적 빈 응답이며, 자동 재시도 대상 PENDING 상태다. 현재 설정 `enabled=true`, global gate=true, schedule 06:00–08:00 (activeDays 월–토)이고 조회시각은 2026-12-25 KST 00:59경으로 schedule 밖이다. 재시도는 다음 scheduled window를 기다린다. 별도 전수 수동 run은 중복 호출/요청량 증가를 피하려고 실행하지 않았다.
 - 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template로 고쳤고, 전체 게이트를 다시 실행한다.
 - Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 첫 activation은 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. holder를 종료하지 않고 snapshot이 사라진 뒤 실패 job을 재실행해 성공했다. `/api/health` 200/status=ok, `/health-check` 200 및 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`를 확인했다.
 
 ### 다음 개선
-- Discord의 보충 문자(surrogate pair) 입력과 transport-level length semantics를 공식 계약과 대조한다.
+- Discord grapheme cluster/combining mark 표시 분할을 검토한다. 공식 Webhook 계약은 content 최대 2,000 characters만 명시하고 세부 grapheme semantics는 규정하지 않는다.
 
 ### 개선 과제
-- 개선 과제 ID: CI-2026-12-25-001
+- 개선 과제 ID: CI-2026-12-25-003
 - 성과 판정: PARTIAL
-- 근거: formatter branch coverage 44/44 (100%), failure cause classification regression test 및 전체 통합 검증이 통과했다. Deploy OCI #2047과 운영 health/SHA 확인을 마쳤다. project-level 51% win-rate claim은 미입증이다.
+- 근거: formatter 12개 focused test와 100% coverage, 전체 2,206 passed gate로 oversized Unicode row의 chunk limit 및 surrogate 보존을 확인했다. Deploy OCI 및 운영 확인은 pending이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 완료. Deploy OCI #2047 (`51619655027`)에서 classifier/test SHA `3f848a85318af02d5f6ff55b08bb1988316fa40c` 적용, #2049에서 최종 문서 SHA `3b1f047b3454c287b81a43d6115f045e4653a40d` 적용. 최신 운영 `/api/health` 200/status=ok, `/health-check` 200 및 SHA 일치, visible schema issue marker 0건을 확인했다. #2047 당시 `market-rss`는 SKIPPED였고, #2049 재확인에서는 실행 상태로 표시됐다.
-- 다음 조치: 다음 개선에서 Discord 보충 문자 길이 의미를 공식 계약과 대조한다.
+- 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; push, Deploy OCI 및 운영 SHA/health 확인 대기).
+- 다음 조치: 전체 검증 통과 후 Deploy OCI와 운영 health/applied SHA를 확인한다.
 ## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
 - 배포 상태: SHA `1262b07e2c35d242df949b0aa9b465dd21d65d34`의 #2046 배포 성공, 운영 health 200/status=ok와 applied SHA 확인. failure diagnostics에서 55건 원인을 KIS_EMPTY_RESPONSE로 판별했고 activity parity와 lock 해제를 확인했다.
 - 다음 조치: `521525`의 55 PENDING retry가 다음 scheduled window에서 terminal 상태로 바뀌는지, coverage gap이 해소되는지 확인한다. current debug API는 원문 오류/ticker를 반환하지 않는다. 문서 로그 후속은 현재 SHA의 검증·배포 게이트를 따른다.
