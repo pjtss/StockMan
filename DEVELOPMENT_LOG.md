@@ -20,6 +20,7 @@
 - `npm exec vitest -- run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일 36개 테스트 통과.
 - `npm run deploy:verify`: production dependency audit 0건, OCI activation preflight, 문서/API/verify-scope/KIS/auth/cron 게이트, production build, standalone HTTP·Chrome desktop/mobile smoke 및 전체 테스트 372개 통과·7개 skip(2,167 passed·27 skipped), Node test 1개 통과, typecheck 통과.
 - 변경 파일 보안 검토 및 `git diff --check` 통과. 전체 변경은 route, route test, 이 로그에 한정한다.
+- 후속 인증 read-only 조회(2026-12-24 02:51 UTC)에서도 KR KOSDAQ 1,416/1,416·KOSPI 723/723, US AMS 18/18·NAS 326/326·NYS 192/192 적격 종목이 모두 20261224 최신 봉을 보유했다. KR run 519824는 D/W/M 2,139종목 성공·실패 0, US run 519864는 D 588종목 성공·실패 0이었다. 두 시장 lock은 해제 상태였다. 과거 pending retry 일부는 남아 있으나 현재 active universe 교집합은 아직 확인되지 않았다.
 
 ### 다음 개선
 - 운영 배포 후 인증 KR/US debug API에서 W/M failure aggregation과 최신 run status를 대조한다.
