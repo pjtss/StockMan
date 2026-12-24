@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { getDailyCacheCommand, splitDailyCacheCommand } from "./discord-daily-cache";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ readKisCache: vi.fn() }));
+vi.mock("@/lib/kis-cache", () => ({ readKisCache: mocks.readKisCache }));
+
+import { getDailyCacheCommand, loadDailyCacheCommand, splitDailyCacheCommand } from "./discord-daily-cache";
 
 describe("Discord daily detection cache commands", () => {
+  beforeEach(() => vi.clearAllMocks());
+
   it("maps the four requested commands to cache keys", () => {
     expect(getDailyCacheCommand("kr-bollinger-cache")?.key).toBe("daily-bollinger:KR:D:LOWER_OR_BELOW");
     expect(getDailyCacheCommand("us-bollinger-cache")?.key).toBe("daily-bollinger:US:D:LOWER_OR_BELOW");
@@ -29,5 +35,41 @@ describe("Discord daily detection cache commands", () => {
     expect(text).toContain("조건 충족 2개");
     expect(text).toContain("NAS AAA");
     expect(text).toContain("NYS BBB");
+  });
+
+  it("loads the selected cache key and preserves an empty-cache result", async () => {
+    mocks.readKisCache.mockResolvedValueOnce(null);
+
+    const result = await loadDailyCacheCommand("us-golden-cross-cache");
+
+    expect(mocks.readKisCache).toHaveBeenCalledWith("daily-golden-cross:US:D");
+    expect(result.cacheKey).toBe("daily-golden-cross:US:D");
+    expect(result.payload).toBeNull();
+    expect(splitDailyCacheCommand(result)[0]).toContain("캐시 없음");
+  });
+
+  it("excludes known non-common-stock rows from Bollinger output and count", () => {
+    const definition = getDailyCacheCommand("kr-bollinger-cache")!;
+    const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { scannedCount: 5, qualified: [
+      { market: "KRX", code: "000001" },
+      { market: "KRX", code: "000002", instrumentType: "ETF" },
+      { market: "KRX", code: "000003", instrumentType: "DERIVATIVE" },
+      { market: "KRX", code: "000004", isWarrant: true },
+      { market: "KRX", code: "000005", isDr: true },
+    ] } });
+    const text = chunks.join("\n");
+
+    expect(text).toContain("조건 충족 1개");
+    expect(text).toContain("KRX 000001");
+    for (const code of ["000002", "000003", "000004", "000005"]) expect(text).not.toContain(code);
+  });
+
+  it("formats golden-cross policy metadata and empty qualified lists", () => {
+    const definition = getDailyCacheCommand("us-golden-cross-cache")!;
+    const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { policy: { ema: "8/21", recentCrossLookback: 3, requiredSignals: ["OBV > Signal", "ADL > Signal"] }, qualified: [] } });
+
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toContain("기준 EMA 8/21 · 직전/당일/최근 3봉 · OBV > Signal AND ADL > Signal");
+    expect(chunks[0]).toContain("조건 충족 종목이 없습니다.");
   });
 });

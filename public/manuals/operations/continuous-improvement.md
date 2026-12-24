@@ -1,5 +1,17 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-24-005 — Discord 일봉 캐시 formatter 분기 커버리지
+
+- 발견일: 2026-12-24
+- 영역: `lib/discord-daily-cache.ts` command lookup, cache loading 및 Discord 응답 formatter
+- 문제/영향: 기존 직접 테스트 3개는 명령 key, 1,900자 chunking, Bollinger의 OBV/ADL 비필수 정책만 확인했다. cache 없음, 선택 cache key 로드, 보통주가 아닌 결과 제외 및 golden-cross policy 텍스트 분기는 검증되지 않았다.
+- 근본 원인: route 비동기 응답 테스트에 초점을 두면서 데이터 조회·표시 helper의 경계 사례가 직접 테스트 대상에서 빠져 있었다.
+- 변경: cache reader를 경계 mock 처리하고 cache 없음/선택 key 로드, ETF·파생·워런트·DR 제거 및 count parity, golden-cross 정책/빈 결과를 확인하는 테스트 3개를 추가했다. production 코드와 실제 DB·Discord 호출은 바꾸지 않았다.
+- 정량 검증: 같은 focused v8 coverage에서 3 tests→6 tests, statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→35/44(79.54%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). branch 9개는 아직 미실행이다.
+- 보안/재발 자동 감지: fake cache payload만 사용하고 `readKisCache`는 mock 처리한다. live DB·network·credential·webhook을 사용하지 않는다. 전체 Vitest와 focused formatter coverage로 출력 count·비보통주 제외·cache 없음 계약을 재검사한다.
+- 남은 위험/다음 개선: 선택적 필드 fallback 및 각 식별자 flag 조합의 branch 일부가 미실행이다. 이번 79.54%를 formatter의 전체 행위 완전 검증으로 해석하지 않는다. 후속으로 누락 branch를 fixture 비용 대비 정량 검토한다.
+- 상태: PARTIAL (formatter statements/lines/functions 100%, branches 79.54%; 전체 검증·배포 전).
+
 ## CI-2026-12-24-002 — 일봉 실패 진단 전체 timeframe 집계
 
 - 발견일: 2026-12-24

@@ -1,3 +1,38 @@
+## [2026-12-24] Discord 일봉 캐시 formatter 분기 회귀 테스트 확장
+
+### 목표
+- `lib/discord-daily-cache.ts`의 cache 로드·종목 필터·정책 출력 경계를 fake fixture로 직접 테스트하고 formatter coverage를 정량 개선한다.
+
+### 문제 및 근본 원인
+- 기존 direct test 3개는 cache key 매핑, 긴 응답 chunking, Bollinger의 OBV/ADL 필드 비필수 계약만 확인했다. cache reader 호출, cache 없음, 비보통주 제외 및 golden-cross policy 출력은 미검증이었다.
+- 이 분기들이 회귀하면 Discord cache 결과 수와 적격 종목, 사용자에게 표시되는 정책 기준이 실제 저장 결과와 달라질 수 있다.
+
+### 영향 및 보안 검수
+- `lib/discord-daily-cache.test.ts`에 cache key load/cache 없음, ETF·파생·워런트·DR 제외 및 결과 count, golden-cross 정책/빈 목록 테스트 3개를 추가했다. `readKisCache`만 mock하여 production formatter와 실제 DB 연결을 분리했다.
+- production 코드·schema·API/auth 경계는 바꾸지 않았다. 테스트 값은 가짜 종목이며 운영 DB, 외부 network, credential 및 webhook을 사용하지 않는다.
+
+### 반영
+- 선택 cache key load와 empty-cache 응답, Bollinger 출력 필터/count parity, golden-cross policy/빈 결과 fixture를 추가했다.
+
+### 정량 검증
+- 집중 coverage 1 file: 3→6 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→35/44(79.54%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). Branch 9개는 남아 있으며 formatter 전 분기를 검증했다고 주장하지 않는다.
+
+### 검증
+- `npx vitest run lib/discord-daily-cache.test.ts --coverage --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text`: 1 file/6 tests 통과, statements·lines·functions 100%, branches 79.54%.
+- `npm run docs:check`: latest log 형식 보완 후 통과(36 entry points, Flyway 210, catalog 479 documents). API audit 121 route files/69 public GET operations 통과.
+- `npm run deploy:verify` 통과: Vitest 377 files(2,197 passed/27 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone HTTP+11 chunks와 Chrome desktop/390px mobile smoke. Production dependency audit 취약점 0건.
+
+### 다음 개선
+- focused coverage와 전체 Vitest에서 cache 없음, 선택 key, 비보통주 필터/count, 정책 formatter fixture를 계속 실행한다. 남은 선택 필드 fallback/flag 조합 branch를 다음 커버리지 개선에서 검토한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-005
+- 성과 판정: PARTIAL
+- 근거: focused test가 3개 늘고 statements·lines·functions는 100%, branches는 79.54%로 개선됐지만 전체 검증과 운영 배포는 남아 있다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; 커밋·push 및 OCI 운영 적용/health/SHA 확인 전).
+
 ## [2026-12-24] 최신 OCI 기준 통합 및 일봉 실패 진단 timeframe 수정 반영
 
 ### 목표
