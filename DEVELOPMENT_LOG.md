@@ -16,12 +16,12 @@
 - 통합 최신본 `npm run deploy:verify` 통과: Vitest 377 files(2,192 passed/27 skipped), Node test 1 passed, typecheck/build/standalone HTTP와 Chrome desktop·mobile smoke, OCI activation recovery, docs/API/auth/KIS/cron/scope 감사, production dependency audit 취약점 0건.
 
 ### 다음 개선
-- PR #85 병합 및 Deploy OCI #2030 성공 뒤 2026-12-24 12:12 UTC `/api/health` HTTP 200/status=ok, 인증 KR/US daily-cache status에서 latest-date coverage 100%·gap 0을 확인했다. US 최신 manual run 521246은 536/536 성공·실패 0, 자동 run 519864는 588/588 성공·실패 0이었다. KR 직전 완료 run 521107은 2,139/2,139 성공·실패 0이었으나 신규 run 521285는 12:19 UTC 최종 관측에서 RUNNING이고 두 lock을 보유했다. KR `KOSDAQ/W OTHER` 과거 실패 1건과 양 시장 legacy pending retry가 남아 현재 universe 교집합은 미확정이다. 따라서 timeframe 수정은 배포됐지만, KR terminal run과 오래된 retry 대상 확인은 후속 점검으로 남는다.
+- PR #85 병합 및 Deploy OCI #2030 성공 뒤 2026-12-24 12:45 UTC `/api/health` HTTP 200/status=ok, 인증 KR/US daily-cache status에서 latest-date coverage 100%·gap 0을 확인했다. US 최신 run 521246은 536/536 성공·실패 0이었다. KR run 521285는 12:25 UTC SUCCESS, 1,617 처리·성공·실패 0으로 종료했고 refresh/worker lock은 모두 해제됐다(대상 2,139; 미처리 522의 제외 사유는 요약에서 분리되지 않음). KR 최신일 `20261224` coverage는 KOSDAQ 1,416/1,416, KOSPI 723/723이다. KR `KOSDAQ/W OTHER` 과거 실패 1건과 양 시장 legacy pending retry 집계는 남아 현재 universe 교집합은 미확정이다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-002
 - 성과 판정: PARTIAL
-- 근거: timeframe 집계 수정·회귀 테스트가 배포됐고 양 시장 최신일 coverage 100%를 운영에서 확인했다. KR 521285의 terminal 결과 및 lock release, 오래된 retry 대상과 active universe의 교집합은 미확정이다.
+- 근거: timeframe 집계 수정·회귀 테스트가 배포됐고 양 시장 latest-date coverage 100%, KR 521285 SUCCESS/failure 0 및 두 시장 lock 해제를 운영에서 확인했다. 과거 `KOSDAQ/W OTHER` 1건의 종목 원인과 오래된 retry 대상의 active universe 교집합은 미확정이다.
 
 ### 커밋·푸시·배포
 - 완료: PR #85 squash merge, 운영 SHA `dcc0fc32792539f48906c9e98014d746915d9033`; Deploy OCI #2030 (`51581014069`) 성공. `/api/health` 200/ok 및 인증 KR/US status API 응답 확인.
