@@ -31,7 +31,7 @@
 - 근거: timeframe 진단 누락을 고치고 최신 운영 branch 기준 전체 검증을 통과했다. 운영 적용 및 사후 응답 확인은 미완료다.
 
 ### 커밋·푸시·배포
-- 미완료: 최신 `origin/oci` 기반 격리 branch `codex/debug-daily-failure-timeframes-20261224`에서 변경과 검증을 완료했다. 아직 commit/push/deploy하지 않았다. 작업 트리에서 변경 파일 3개만 확인한 뒤 commit하고, 배포 절차 및 운영 health/debug 확인을 진행한다.
+- 미완료: 최신 `origin/oci` 기반 branch `codex/debug-daily-failure-timeframes-20261224`에 commit `55432dc3`을 생성하고 push했으며 draft PR #85를 열었다. PR은 mergeable/open 상태이나 아직 draft이며 merge, Deploy OCI 및 운영 health/debug 확인은 미완료다.
 ## [2026-12-24] 일봉 활동 재조정 결과 진단 노출
 
 ### 목표
