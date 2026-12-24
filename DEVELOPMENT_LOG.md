@@ -31,7 +31,9 @@
 - 근거: 운영 history summary projection 누락을 코드에서 확인했으며, 실제 운영 결과 조회는 배포 및 인증 환경이 필요하다.
 
 ### 커밋·푸시·배포
-- 미완료: 최신 운영 branch 기준 전체 검증과 선택 파일 보안 검토를 통과했다. 커밋·push와 OCI 배포 후 운영 SHA·health 및 인증 진단 API의 live 조회를 확인한다.
+- 배포 상태: 완료 (코드 commit `e6aec57d938e02c1e4b939fffcc3932b0c8a40ff`, Deploy OCI #2028 `51486524311`의 전체 검증·업로드·Activate 성공. 운영 `https://stockman.r-e.kr/api/health` 2026-12-24 02:06 UTC HTTP 200/status=ok, `/health-check` HTTP 200.)
+- GitHub Actions가 OCI host를 secret masking하므로 live build SHA를 별도 HTTP header/body에서 확인하지 못했다.
+- 인증된 `/api/debug/daily-cache-status?market=KR|US`의 운영 결과 조회는 CRON secret이 이 격리 작업공간에 제공되지 않아 미수행이다. 다음 운영 일봉 run의 `dailyActivityStatus` 확인과 DB state parity 대조는 남은 검증이다. 공개 health 및 배포 성공만으로 자동 재조정의 실제 행 수/정확도를 단정하지 않는다.
 
 ## [2026-12-21] KIS 원순위 표현과 통합 등락률 순위 분리
 
