@@ -69,6 +69,7 @@
 - 성능 개선: `lib/us-obv-divergence-scan.ts`의 per-symbol candle 날짜 CASE 변환 및 정렬을 compact/ISO 공통 `replace(candle_date,'-','')` key로 변경하고 V210 concurrent partial expression index를 추가했다. 운영 쿼리 자체가 유일한 holder 원인이라는 증거는 없으므로 원인 판정은 계속 제한한다.
 - 자동 회귀 감지: CI PostgreSQL 17 integration test가 이전 날짜 정규화 조회와 결과 parity 및 EXPLAIN index 사용을 검사한다. Deploy OCI activation은 holder가 30초 넘게 유지될 때 기존처럼 release를 안전하게 거부한다.
 - 검증·배포 상태: 구현 후 전체 게이트 및 운영 관측 결과는 `DEVELOPMENT_LOG.md`의 2026-12-17 V210 항목에 기록한다.
+- 2026-12-25 추가 관측: Deploy OCI #2042 (`51607234744`)는 activation 전 read-only Flyway preflight에서 `stockman-sec-event-materializer` active transaction (age 110s)을 감지해 release switch 전에 중단했다. 운영은 기존 SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459`와 `/api/health` 200/status=ok를 유지했다. Holder를 종료하지 않았고 동일 보호 preflight를 통과하기 전에는 activation을 완료로 보지 않는다. 세부 검증은 `DEVELOPMENT_LOG.md` 2026-12-25 항목.
 
 - 증상과 영향: 코드 배포 run `49809357777`은 성공해 `/health-check` SHA `28ae468cbacada3f2170ed497a27cc706f9cf581` 및 `/api/health` 200/status=ok를 확인했다. 배포 결과 로그만 갱신한 후속 문서 배포 run `49811170766`은 Activate 단계에서 `read-only-flyway-preflight`가 old database snapshots를 감지해 중단했다. 실제 scan 지연 성능은 동일한 릴리스에서 이미 적용됐으며, 후속 로그 커밋의 활성화만 미완료다.
 - 추가 근거: 해당 run의 sanitized preflight는 holder 3개를 출력했다. 가장 오래된 client backend는 active/DataFileRead로 약 1,375초, 다른 active client transaction은 약 47초였다. SQL/연결문자열은 기록하지 않았다. 후속 재조회 `/api/health`는 200/status=ok/399ms, `/health-check`는 200이지만 SHA는 계속 코드 배포 SHA를 가리켰다.
