@@ -1,5 +1,26 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-25-001 — Discord 일봉 cache formatter branch coverage
+
+- 발견일: 2026-12-25
+- 영역: `lib/discord-daily-cache.ts` formatter boundary tests and production delivery record
+- 문제/영향: focused coverage had 9 unexecuted branches; unsupported project-level win-rate statement also lacked reproducible evidence.
+- 변경: fake fixtures cover flags, metadata and identity fallbacks, malformed payloads, unknown commands and golden-cross continuation. The unsupported win-rate claim remains a separately tracked unverified item.
+- 검증: 10 focused tests; statements 31/31, branches 44/44, functions 5/5 and lines 29/29. Deploy OCI run `51607234744` failed job rerun succeeded for SHA `0462adfa73be77be30fa28e5fd592583a3c35976`; `/health-check` and `/api/health` passed.
+- 남은 위험/다음 개선: Discord message exact 1,900-character and Korean-name boundary cases remain for a later focused measurement. CI-2026-12-24-005's project-level win-rate claim remains unverified.
+- 상태: IMPROVED (formatter branch coverage complete and app SHA deployed; broader claim remains separate).
+
+## CI-2026-12-25-002 — US 전체 유니버스 운영 확인 결과 기록
+
+- 발견일: 2026-12-25
+- 영역: 미국 일봉 full-universe 배포·운영 검증 기록
+- 문제/영향: CI-2026-12-24-007의 코드 배포와 운영 대조가 끝난 뒤에도 DEVELOPMENT_LOG 및 연계 문서에 deploy/count 확인이 pending으로 남았다. 작업 상태와 운영 사실이 일치하지 않았다.
+- 근본 원인: PR merge/deploy 및 운영 API 확인이 이전 문서 반영 뒤 완료됐다.
+- 변경: 적용 SHA, Deploy OCI run과 재시도 경과, `/health-check`, `/api/health`, 거래소별 eligible count parity를 DEVELOPMENT_LOG 및 오류 문서에 기록한다.
+- 재발 자동 감지: `npm run docs:check`가 최신 날짜 항목의 개선 ID·성과 판정·검증·delivery 필수 계약을 검사한다. release 완료 시 API health와 적용 SHA, protected eligible count를 확인한다.
+- 남은 위험/다음 개선: full run `521525`는 latest-date candle 4,937/4,992개로 PARTIAL이며 55 gaps의 원문 분류는 제공되지 않는다. CI-2026-12-24-006에서 다음 retry 결과를 확인한다.
+- 상태: IMPROVED (운영 검증과 문서 상태를 일치시킴; 이번 기록 변경은 별도 delivery 진행 중).
+
 ## CI-2026-12-24-007 — US 일봉 이름 제외 SQL word boundary 정합성
 
 - 발견일: 2026-12-24
@@ -8,8 +29,9 @@
 - 근본 원인: JavaScript `\\b`를 PostgreSQL ARE에서 동일한 word boundary로 가정했다. PostgreSQL ARE 공식 표기는 `\\y`다.
 - 변경: shared `excludedUsOfficialNameSql`에서 JavaScript source의 `\\b`를 PostgreSQL `\\y`로 변환하고 worker coverage 및 관련 debug/freshness SQL에서 공통 사용한다.
 - 재발 자동 감지: unit tests가 generated SQL의 `\\y` 포함 및 `\\b` 부재를 확인한다. post-deploy debug `eligibleCount`를 run `instrumentCount`와 대조한다.
-- 남은 위험/다음 개선: 최초 full-scope run은 4,992개 중 4,937 성공·55 실패로 PARTIAL이다. failure detail은 보안상 `OTHER` aggregate로만 확인됐다. 다음 run에서 pending retry와 market별 latest-date gap을 확인한다.
-- 상태: IN PROGRESS (local verification, deploy and operational count parity pending).
+- 운영 검증: PR #88 merge SHA `0462adfa73be77be30fa28e5fd592583a3c35976`, Deploy OCI run `51607234744` failed job rerun 성공. 운영 `/health-check` HTTP 200 및 동일 SHA, `/api/health` status `ok`를 확인했다. 두 authenticated debug API는 AMS 248/NAS 3,042/NYS 1,702, 합계 4,992를 반환해 worker run `521525.instrumentCount=4,992`와 일치한다.
+- 남은 위험/다음 개선: run `521525`는 최신일 4,937/4,992개(55 gap)로 PARTIAL이다. 실패 상세는 보안 aggregate `OTHER`만 제공한다. candle coverage 및 retry 원인 확인은 CI-2026-12-24-006에 남긴다.
+- 상태: COMPLETE (SQL/worker scope parity regression, deploy, health, SHA and production count verification passed).
 
 ## CI-2026-12-24-005 — Discord 일봉 캐시 formatter 분기 커버리지
 
@@ -22,9 +44,9 @@
 - 보안/재발 자동 감지: fake cache payload만 사용하고 `readKisCache`는 mock 처리한다. live DB·network·credential·webhook을 사용하지 않는다. 전체 Vitest와 focused formatter coverage로 출력 count·비보통주 제외·cache 없음 계약을 재검사한다.
 - 남은 위험/다음 개선: formatter branch는 44/44 실행했다. Discord payload의 1900자 exact/off-by-one 경계와 한글 종목명 조합은 다음 개선에서 측정한다.
 - 배포/운영 확인: feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8` Deploy OCI #2036 (`51592031294`) 성공 및 같은 SHA/health 확인. upstream US full-universe commit `8e46e0f4` Deploy OCI #2037 (`51593185621`)도 성공했다. 통합/documentation merge `6c868e2966a025c844ed2d4c69b5c8df8f302775` Deploy OCI #2039 (`51595168859`)은 activation `quiesce-services`에서 실패했다. 인증 read-only 진단에서 US run `521525`의 refresh/worker lock이 모두 held였고, 30분 보호 대기 중 diagnostic GET이 15초 timeout을 반환해 release 전환을 중단했다. 서비스 복구 후 `/api/health` HTTP 200/status=ok와 기존 SHA `8e46e0f4`를 확인했다. 인증 재조회 시 run은 계속 RUNNING이고 두 lock 세션은 idle `ClientRead`, transaction age 없음이었다. lock 소유 run을 종료하지 않는다.
-- 후속 검증/배포: #2040에 앞선 14:18 UTC 진단에서 KR·US refresh/worker lock 모두 해제 및 US RUNNING run 없음 확인. #2040은 배포 중 KR run `521604`가 시작됐지만 activation quiesce 성공, Deploy OCI #2040 (`51604009707`) 성공. 운영 `/api/health` 200/status=ok, `/health-check` 200/정상, schema issue marker 0건 및 applied SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459` 일치를 확인했다. formatter 확장 후 전체 검증 2,202 passed/27 skipped, upstream US diagnostic-scope merge `0462adfa` 포함 최종 검증 2,203 passed/27 skipped (377 files)이며 Node test, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone 및 Chrome desktop/mobile smoke도 통과했다. #2042 (`51607234744`)는 US SEC materializer transaction age 110초인 active snapshot을 read-only Flyway preflight가 감지해 activation 전에 중단했다. 기존 SHA health 정상이며 holder를 종료하지 않았다.
-- 상태: PARTIAL (이전 79.54%를 100% branch coverage로 보완; CI-005 전역의 51% 승률은 미입증; 이번 SHA 배포·운영 확인 대기).
-- 다음 조치: 검증된 이번 변경을 Deploy OCI에 적용하고 운영 health/SHA를 확인한다. CRON 인증정보는 Desktop project `.env.local`에서 process memory로만 사용했으며 값을 출력하거나 기록하지 않았다.
+- 후속 검증/배포: #2040에 앞선 14:18 UTC 진단에서 KR·US refresh/worker lock 모두 해제 및 US RUNNING run 없음 확인. #2040은 배포 중 KR run `521604`가 시작됐지만 activation quiesce 성공, Deploy OCI #2040 (`51604009707`) 성공. 운영 `/api/health` 200/status=ok, `/health-check` 200/정상, schema issue marker 0건 및 applied SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459` 일치를 확인했다. formatter 확장 후 전체 검증 2,202 passed/27 skipped, upstream US diagnostic-scope merge `0462adfa` 포함 최종 검증 2,203 passed/27 skipped (377 files)이며 Node test, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone 및 Chrome desktop/mobile smoke도 통과했다. #2042 (`51607234744`) 첫 activation은 US SEC materializer transaction age 110초인 active snapshot을 read-only Flyway preflight가 감지해 중단했다. holder를 종료하지 않고 failed job을 재실행해 성공했으며 운영 `/health-check`는 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`, `/api/health` status `ok`를 반환했다.
+- 상태: PARTIAL (formatter branch coverage 44/44; 이번 SHA 배포·운영 확인 완료; CI-005 전역의 51% 승률은 미입증).
+- 다음 조치: CI-2026-12-24-005의 project-level 51% win-rate claim을 공식 기준과 재현 가능한 측정으로 확인한다. CRON 인증정보는 Desktop project `.env.local`에서 process memory로만 사용했으며 값을 출력하거나 기록하지 않았다.
 
 ## CI-2026-12-24-006 — 미국 일봉 수집에서 daily_active 필터 제거
 

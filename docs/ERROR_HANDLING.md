@@ -5,7 +5,7 @@
 - **영향**: 수집 대상과 진단 denominator가 일치하지 않아 누락 수/coverage를 과대 표시한다.
 - **조치**: 공통 SQL predicate helper에서 JavaScript `\\b`를 PostgreSQL ARE `\\y`로 변환해 worker coverage, freshness probe 및 두 보호 debug API에서 재사용한다.
 - **재발 자동 감지**: unit tests에서 생성 SQL이 `\\y`를 포함하고 `\\b`를 포함하지 않는지 검사한다. 운영 run `instrumentCount`와 보호된 debug `eligibleCount`를 대조한다.
-- **검증 한계**: 최초 run의 운영 집계는 실제 오류 원문을 노출하지 않고 `OTHER` 55개로 분류했다. 다음 정상 run에서 55개 retry 결과와 market 최신일 coverage를 재확인한다.
+- **검증 결과와 한계**: PR #88 배포 후 generic 및 US 전용 authenticated debug eligibleCount는 AMS 248/NAS 3,042/NYS 1,702, 총 4,992로 worker `instrumentCount=4,992`와 일치했다. 최신 거래일 candle은 4,937개로 55개 gap이 남았다. 최초 run failure 원문은 노출되지 않고 `OTHER`로 분류되어, 누락이 무거래/봉 미제공인지 일시 수집 오류인지는 다음 retry 결과로 확인한다.
 
 ## 미국 일봉 수집 대상이 전체 보통주보다 급격히 줄어드는 경우 (2026-12-24)
 
