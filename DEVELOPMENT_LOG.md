@@ -32,12 +32,12 @@
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-25-003
-- 성과 판정: PARTIAL
-- 근거: formatter 12개 focused test와 100% coverage, 전체 2,206 passed gate로 oversized Unicode row의 chunk limit 및 surrogate 보존을 확인했다. Deploy OCI 및 운영 확인은 pending이다.
+- 성과 판정: IMPROVED
+- 근거: formatter 12개 focused test와 100% coverage, 전체 2,206 passed gate로 oversized Unicode row의 chunk limit 및 surrogate 보존을 확인했다. Deploy OCI #2051 성공, `/api/health` 200/status=ok, `/health-check`의 적용 SHA 일치를 확인했다. health-check에 기존 US daily-cache 갱신 지연 표시가 있어 서비스 전체 운영 상태 개선으로 확대 해석하지 않는다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; push, Deploy OCI 및 운영 SHA/health 확인 대기).
-- 다음 조치: 전체 검증 통과 후 Deploy OCI와 운영 health/applied SHA를 확인한다.
+- 배포 상태: 완료 — SHA `78d9066c041e92405e3e358d3da9fc7aa46765b7`, Deploy OCI #2051 (`51628987145`) 성공, 운영 health 및 applied SHA 확인.
+- 다음 조치: Discord grapheme cluster/combining mark 표시 분할을 별도 개선 과제로 검토한다. 운영 health-check의 US daily-cache 지연은 기존 일봉 수집 후속 과제에서 추적한다.
 ## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
 - 배포 상태: SHA `1262b07e2c35d242df949b0aa9b465dd21d65d34`의 #2046 배포 성공, 운영 health 200/status=ok와 applied SHA 확인. failure diagnostics에서 55건 원인을 KIS_EMPTY_RESPONSE로 판별했고 activity parity와 lock 해제를 확인했다.
 - 다음 조치: `521525`의 55 PENDING retry가 다음 scheduled window에서 terminal 상태로 바뀌는지, coverage gap이 해소되는지 확인한다. current debug API는 원문 오류/ticker를 반환하지 않는다. 문서 로그 후속은 현재 SHA의 검증·배포 게이트를 따른다.

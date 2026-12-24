@@ -11,8 +11,8 @@
 - 정량 검증: formatter 12 tests, statements 48/48, branches 50/50, functions 6/6, lines 46/46 모두 100%; 1900/1901 ordinary-character 경계와 1,200 supplementary emoji 이름을 확인했다. 전체 `npm run deploy:verify`도 Vitest 377 files(2,206 passed/27 skipped), Node test 1 및 모든 build/runtime/audit gate가 통과했다.
 - 공식 계약: [Discord Webhook Resource](https://docs.discord.com/developers/resources/webhook)는 message `content`를 최대 2,000 characters로 제한한다. formatter는 code-unit 기준 1,900으로 보수적 여유를 둔다.
 - 남은 위험/다음 개선: Discord 공개 명세는 character counting의 Unicode normalization/grapheme 정책을 명시하지 않는다. chunker는 코드 포인트 경계를 보장하고 JavaScript UTF-16 길이 1,900 아래로 제한한다.
-- 배포/운영 확인: 전체 검증 완료 후 Deploy OCI 및 `/api/health`, `/health-check` applied SHA를 확인하고 이 항목을 갱신한다.
-- 상태: IN PROGRESS (focused and full verification passed; deployment pending).
+- 배포/운영 확인: Deploy OCI #2051 (`51628987145`) 성공. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check` HTTP 200, applied SHA `78d9066c041e92405e3e358d3da9fc7aa46765b7` 일치를 확인했다. health-check에는 기존 US daily-cache 갱신 지연 표시가 있어 이번 formatter 개선의 범위와 분리해 추적한다.
+- 상태: IMPROVED (Unicode chunk limit, surrogate 보존, 전체 검증과 운영 배포 확인 완료; grapheme 표시 경계는 다음 개선).
 
 ## CI-2026-12-25-002 — US 전체 유니버스 운영 확인 결과 기록
 
