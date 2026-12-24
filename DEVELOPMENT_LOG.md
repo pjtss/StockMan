@@ -19,7 +19,7 @@
 - upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
 - Deploy OCI #2044 (`51614542463`, SHA `883492fa033a126545a754a65deed350f794ba46`) 성공. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check`의 applied SHA 일치를 확인했다.
 - US run `521525`의 protected read-only diagnostics: 4,992 대상, 성공 4,937·실패 55. 실패 집계 AMS 5/NAS 36/NYS 14, 세 거래소 retry 상태 PENDING, refresh/worker locks 해제. 기존 failure classifier는 모두 OTHER였다. `.env.local`의 DATABASE_URL은 localhost였고 local DB 연결은 refused되어 운영 DB 직접 조회는 하지 않았다.
-- cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. 새 분류 및 1900/1901 boundary test 포함 통합 `npm run deploy:verify` 통과: Vitest 377 files (2,204 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities. 새 classifier 포함 SHA 배포와 운영 재조회는 대기 중이다.
+- cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. 새 분류 및 1900/1901 boundary test 포함 통합 `npm run deploy:verify` 통과: Vitest 377 files (2,204 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities. 새 classifier 포함 Deploy OCI #2047 성공, 운영 `/api/health` 200/status=ok, `/health-check` HTTP 200 및 SHA 일치, visible schema issue marker 0건을 확인했다. `market-rss` status는 SKIPPED다.
 - 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template로 고쳤고, 전체 게이트를 다시 실행한다.
 - Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 첫 activation은 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. holder를 종료하지 않고 snapshot이 사라진 뒤 실패 job을 재실행해 성공했다. `/api/health` 200/status=ok, `/health-check` 200 및 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`를 확인했다.
 
@@ -32,8 +32,8 @@
 - 근거: formatter branch coverage가 44/44 (100%)이며 focused coverage 100%, failure cause classification regression test 및 전체 통합 검증이 통과했다. project-level 51% win-rate claim은 미입증이며 새 SHA의 배포/운영 확인은 대기 중이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (최종 통합 SHA는 `npm run deploy:verify`를 통과했다. Deploy OCI 및 운영 적용 SHA/health 확인 대기; upstream #2044 적용 결과는 아래 CI-2026-12-25-002 기록에 유지한다.)
-- 다음 조치: 최신 `origin/oci`를 fetch한 뒤 fast-forward push하고 Deploy OCI, 운영 health 및 applied SHA를 확인한다.
+- 배포 상태: 완료. Deploy OCI #2047 (`51619655027`) 성공, SHA `3f848a85318af02d5f6ff55b08bb1988316fa40c` 적용. `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 동일 SHA, visible schema issue marker 0건을 확인했다. `market-rss`는 SKIPPED로 표시됐다.
+- 다음 조치: 다음 개선으로 Discord 보충 문자 길이 의미를 공식 계약과 대조한다.
 ## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
 - 배포 상태: SHA `883492fa033a126545a754a65deed350f794ba46` #2044 배포 및 운영 health/SHA 확인 완료. 이후 추가한 failure-cause classifier는 focused test만 통과했고 전체 `npm run deploy:verify`, push, 새 OCI 배포, 운영 재조회가 남았다.
 - 다음 조치: 전체 검증 후 새 classifier를 운영에서 조회한다. 분류할 수 없는 실패는 raw error를 공개하지 않고 OTHER로 남기며, pending retries를 임의로 강제 실행하지 않는다.
