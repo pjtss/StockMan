@@ -1,3 +1,33 @@
+## [2026-12-24] Discord interaction 입력 경계 회귀 커버리지 추가
+
+### 목표
+- Discord interaction route의 payload size, 서명 실패, JSON 형식, PING/PONG 및 비활성 명령 응답 계약을 테스트로 고정한다.
+
+### 근본 원인 및 영향
+- 전체 coverage에서 `app/api/discord/interactions/route.ts`는 실행문 103개 중 0개가 실행됐다. 서명 helper 단위 검증은 존재했지만, route의 입력 검증 및 Discord 상호작용 응답 계약을 검증하는 직접 테스트가 없었다.
+- 잘못된 서명·대형 payload 거부나 Discord PING 응답이 회귀해도 helper 테스트만으로는 route 연결 오류를 감지할 수 없었다.
+
+### 반영 및 보안 검토
+- `app/api/discord/interactions/route.test.ts`에 5개 케이스를 추가했다. 검증 helper는 mock 처리하고 route 자체가 payload 512 KiB 상한, 401, JSON 400, PING type 1, 비활성/미지원 명령 응답을 올바르게 연결하는지 확인한다.
+- production route, 공개 API 경계, 비밀정보, 서명 helper 구현은 변경하지 않았다. payload/signature fixture는 가짜 값이며 외부 요청은 발생하지 않는다.
+
+### 검증
+- Discord 공식 interaction 문서의 PING에 대한 PONG 응답 및 서명 검증 요구를 기준으로 테스트했다.
+- focused Vitest 1 file/5 tests 통과. route coverage는 lines 0/103→13/103(12.62%), branches 0/123→18/123(14.63%), functions 0/57→1/57(1.75%). 이 수치는 입력 경계 경로만 다루므로 전체 route 실행률로 해석하지 않는다.
+- `npm run docs:check`: 36 entry points, 210 migrations(latest V210), 479 document catalog 통과.
+- `npm run deploy:verify`: production dependency audit 0 vulnerabilities, OCI recovery smoke, docs/API/auth/KIS/cron/scope audits, production build, standalone HTTP 및 Chrome desktop/mobile smoke 통과. Vitest 377 files passed·7 skipped(2,191 passed·27 skipped), Node test 1 passed, typecheck 통과.
+
+### 다음 개선
+- 정식 재개 전 route의 인증된 명령 분기를 기능별로 나눠 mock 경계와 함께 테스트한다. 특히 refresh/cache command와 비동기 응답 경로를 따로 측정한다.
+
+### 개선 과제 및 상태
+- 개선 과제 ID: CI-2026-12-24-003
+- 성과 판정: PARTIAL
+- 근거: 입력 경계 5개 테스트가 route line coverage를 0%에서 12.62%로, branch coverage를 0%에서 14.63%로 올렸으나 명령별 실행 경로는 남아 있다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (검증 완료; 커밋·푸시 및 PR #84 반영 전. PR 병합 및 OCI 운영 SHA/health 확인 전).
+
 ## [2026-12-24] RSS ingestion pipeline 회귀 커버리지 추가
 
 ### 목표

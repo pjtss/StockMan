@@ -1,5 +1,18 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-24-003 — Discord interaction route 입력 경계 회귀 커버리지
+
+- 발견일: 2026-12-24
+- 영역: `app/api/discord/interactions/route.ts` 입력 검증 및 protocol acknowledgement
+- 문제/영향: 전체 coverage에서 route lines 103개가 모두 미실행이었다. 검증 helper의 crypto 테스트만으로 route payload 상한, invalid signature 응답, JSON parsing과 PING/PONG 계약을 확인할 수 없었다.
+- 근본 원인: helper 테스트는 있었지만 `POST` route의 입력 경계와 Discord protocol 응답을 고정하는 직접 테스트가 없었다.
+- 변경: route 테스트 5개로 >512 KiB 거부, invalid signature의 401, malformed/non-object JSON의 400, PING의 type 1, 비활성·미지원 command 응답을 확인한다. 서명 helper만 mock해 route wiring을 검증한다.
+- 정량 검증: focused coverage에서 lines 0/103→13/103(12.62%), branches 0/123→18/123(14.63%), functions 0/57→1/57(1.75%); 1 file/5 tests 통과. 입력 경계 경로 커버리지로 제한되며 전체 route 달성률이 아니다. 프로토콜 근거: [Discord Interactions Overview](https://docs.discord.com/developers/interactions/overview).
+- 보안/재발 감지: production code, crypto helper, DB, network와 credentials는 변경하지 않는다. fixture 서명은 가짜 값이며 실제 검증은 helper의 별도 crypto 테스트에서 수행한다. 전체 Vitest에 route tests를 포함한다.
+- 남은 위험/다음 개선: 명령별 비동기 실행 및 follow-up response 분기는 미검증이다. cache refresh, scan, news, export 명령을 각기 나눠 다음 단계에서 보완한다.
+- 전체 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 377 files, 2,191 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; production dependency audit 취약점 0건; docs/API/auth/KIS/cron/scope audits 통과.
+- 상태: PARTIAL (route 입력·protocol 경계만 테스트; 초안 PR #84에 push 완료, route 명령별 비동기 경로와 PR 병합·운영 배포 전).
+
 ## CI-2026-12-24-002 — RSS source ingestion 경로 회귀 커버리지
 
 - 발견일: 2026-12-24
