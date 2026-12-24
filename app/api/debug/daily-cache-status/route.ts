@@ -6,6 +6,7 @@ import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isDailyCandleAutomationEnabled } from "@/lib/us-daily-global-gate";
 import { isWithinSchedule } from "@/lib/schedule-time";
 import { validCandleDatePredicate, validDailyCandleSql } from "@/lib/candle-sql-quality";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 import { US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL, US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER } from "@/lib/us-depositary-receipt-classification";
 import { loadFeatureDiscordDebugWebhook } from "@/lib/discord-config";
 import { fetchKrDailyPrice } from "@/lib/kis-kr-daily-price";
@@ -168,6 +169,62 @@ export async function GET(request: Request) {
       checkedAt: new Date().toISOString(),
       exportTimings: getRecentPublicDailyExportTimings(market),
     }, { headers: { "cache-control": "no-store" } });
+  }
+  if (searchParams.get("activityParityOnly") === "true") {
+    const universe = config.universe;
+    const cache = config.cache;
+    const eligible = commonStockEligibilitySql(market, "u", { requireDailyActive: false });
+    try {
+      const result = await getPool().query<{
+        market: string;
+        latest_market_date: string;
+        eligible_count: number | string;
+        current_active_count: number | string;
+        mismatch_count: number | string;
+        active_without_recent_positive_volume: number | string;
+        inactive_with_recent_positive_volume: number | string;
+      }>(`WITH eligible_universe AS (
+          SELECT u.market, u.code, u.daily_active FROM ${universe} u
+           WHERE ${eligible} AND u.market = ANY($1)
+        ), valid_candles AS (
+          SELECT c.market, c.code, c.candle_date, c.volume
+            FROM ${cache} c JOIN eligible_universe e ON e.market = c.market AND e.code = c.code
+           WHERE ${validDailyCandleSql("c")} AND c.market = ANY($1)
+        ), market_latest AS (
+          SELECT market, MAX(candle_date) AS latest_date FROM valid_candles GROUP BY market
+        ), desired_status AS (
+          SELECT u.market, u.code, u.daily_active,
+                 EXISTS (SELECT 1 FROM valid_candles c
+                          WHERE c.market = u.market AND c.code = u.code AND c.volume > 0
+                            AND c.candle_date >= to_char(to_date(ml.latest_date, 'YYYYMMDD') - INTERVAL '7 days', 'YYYYMMDD')) AS should_be_active,
+                 ml.latest_date
+            FROM eligible_universe u JOIN market_latest ml ON ml.market = u.market
+        )
+        SELECT market, MAX(latest_date) AS latest_market_date, COUNT(*)::int AS eligible_count,
+               COUNT(*) FILTER (WHERE daily_active)::int AS current_active_count,
+               COUNT(*) FILTER (WHERE daily_active IS DISTINCT FROM should_be_active)::int AS mismatch_count,
+               COUNT(*) FILTER (WHERE daily_active AND NOT should_be_active)::int AS active_without_recent_positive_volume,
+               COUNT(*) FILTER (WHERE NOT daily_active AND should_be_active)::int AS inactive_with_recent_positive_volume
+          FROM desired_status GROUP BY market ORDER BY market`, [market === "KR" ? ["KOSPI", "KOSDAQ"] : ["NAS", "AMS", "NYS"]]);
+      return NextResponse.json({
+        ok: true,
+        market,
+        checkedAt: new Date().toISOString(),
+        auditOnly: true,
+        rule: "latest market date minus 7 days; valid daily candle with volume > 0",
+        markets: result.rows.map((row) => ({
+          market: String(row.market),
+          latestMarketDate: String(row.latest_market_date),
+          eligibleCount: Number(row.eligible_count),
+          currentActiveCount: Number(row.current_active_count),
+          mismatchCount: Number(row.mismatch_count),
+          activeWithoutRecentPositiveVolume: Number(row.active_without_recent_positive_volume),
+          inactiveWithRecentPositiveVolume: Number(row.inactive_with_recent_positive_volume),
+        })),
+      }, { headers: { "cache-control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, market, error: "DAILY_ACTIVITY_PARITY_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
   }
   if (searchParams.get("underfilledPredicatePlanOnly") === "true") {
     if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });

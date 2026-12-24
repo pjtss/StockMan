@@ -89,37 +89,41 @@
 ## [2026-12-24] 일봉 활동 재조정 결과 진단 노출
 
 ### 목표
-- 기존 인증된 일봉 진단 API의 최근 실행 이력에서 국내·미국 활동 상태 재조정의 성공/실패와 변경 행 수를 안전하게 확인한다.
+- 기존 인증된 일봉 진단 API로 재조정 실행 결과·변경 행 수와 현재 `daily_active` 상태 parity를 ticker 비노출로 실제 확인한다.
 
 ### 근본 원인 및 영향
 - 캐시 worker는 `dailyActivityStatus`를 반환하고 `withAutomationRun`이 실행 요약에 저장하지만, `/api/debug/daily-cache-status`의 요약 projection allowlist가 이 필드를 제거했다. 이에 따라 배포와 최근 실행만으로는 재조정 실행 결과·변경 건수를 확인할 수 없었다.
 
 ### 반영 및 보안 검토
 - 인증된 진단 API가 `COMPLETED`의 고정된 universe table별 비음수 정수 변경 건수, `FAILED`의 형식 검증된 오류 코드, `SKIPPED` 상태만 출력하도록 allowlist를 확장한다.
+- CRON 인증 read-only `activityParityOnly=true`를 추가해 거래소별 최신 시장일, 공식 적격 종목 및 현재 활성 집계, 기대 상태와의 불일치 수만 반환한다.
 - ticker, 오류 원문, 임의 테이블명, 자격증명 및 원본 summary는 반환하지 않는다. 공개 route/API surface, DB schema, 재조정 SQL은 변경하지 않는다.
 
 ### 검증
-- `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일 35개 테스트 통과.
-- 최신 `origin/oci`의 2026-12-21 기능·문서 4개 commit을 먼저 재기반하고 전체 검증을 다시 실행했다.
-- `npm run deploy:verify`: 최신 기준 통과. production dependency audit 0건, OCI activation preflight, docs/API/auth/KIS/cron 및 verify-scope 게이트, production build, standalone HTTP와 Chrome desktop/390px mobile smoke, Vitest 372 files passed·7 skipped(2,166 passed·27 skipped), Node test 1 passed, typecheck.
+- `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일 37개 테스트 통과. parity 쿼리가 7일 내 valid daily candle의 양수 거래량 기준을 쓰고, ticker를 반환하지 않으며, 기존 CRON 인증을 통과해야 함을 확인한다.
+- 최신 `origin/oci`의 2026-12-21 기능·문서 4개 commit을 먼저 재기반했다.
+- parity API 변경 후 `npm run deploy:verify`: 통과. production dependency audit 0건, OCI activation preflight, docs/API/auth/KIS/cron 및 verify-scope 게이트, production build, standalone HTTP와 Chrome desktop/390px mobile smoke, Vitest 372 files passed·7 skipped(2,168 passed·27 skipped), Node test 1 passed, typecheck.
 - 최종 `npm run docs:check`: 36개 문서 진입점, migration 210개(V210 최신), 문서 catalog 479건 통과.
 - `git diff --check`: 통과. 변경 파일 보안 검토 결과 인증 경계는 기존 CRON auth 그대로이며, 결과 projection은 두 고정 universe table 행 수 또는 제한된 status/error code만 반영한다.
 - API의 기존 CRON 인증과 no-store 정책을 유지하고, 정상·오류 요약 및 민감정보 미노출 회귀 테스트를 추가한다.
 
 ### 재발 감지 및 남은 위험
 - 회귀 테스트는 허용된 시장 table count만 반환하고 오류 코드 이외 오류 정보와 민감 문자열은 노출되지 않는지 검증한다.
-- 과거 실행 summary에 상태가 저장되어 있으면 배포 직후 조회할 수 있다. 이후 실행에서만 summary가 생성되는 경우 다음 정상 KR·US 일봉 작업까지 기다려야 한다.
+- 과거 실행 summary에 상태가 저장되어 있으면 배포 직후 조회할 수 있다. latest valid market date가 없는 거래소는 parity aggregate에서 빠질 수 있으므로 실행 summary와 함께 확인한다.
 
 ### 다음 개선
-- 배포 후 인증된 KR·US 진단을 읽어 최근 `dailyActivityStatus` 결과를 대조하고, DB 재분류 건수와 양수 거래량 없는 활성 보통주 잔존 여부를 read-only 기준으로 검증한다.
+- 새 parity 진단 API 배포 후 KR·US 전 거래소의 active/inactive 양방향 불일치가 0인지 운영에서 검증한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-001
 - 성과 판정: UNMEASURED
-- 근거: 운영 history summary projection 누락을 코드에서 확인했으며, 실제 운영 결과 조회는 배포 및 인증 환경이 필요하다.
+- 근거: 운영 API에서 KR completed reconciliation 0행, US completed reconciliation 52행을 확인했다. 현재 DB parity는 새 endpoint의 배포 뒤 측정한다.
 
 ### 커밋·푸시·배포
-- 미완료: 최신 운영 branch 기준 전체 검증과 선택 파일 보안 검토를 통과했다. 커밋·push와 OCI 배포 후 운영 SHA·health 및 인증 진단 API의 live 조회를 확인한다.
+- 배포 상태: 미실행 (parity API targeted·전체 검증 완료. 커밋·push 및 parity API 신규 운영 배포·실제 aggregate 조회 대기.)
+- 인증된 진단 GET에서 KR 11:00Z run은 `COMPLETED`, 변경 0행이고 US 02:19Z run은 `COMPLETED`, `us_common_stock_universe` 52행 변경을 확인했다. 11:59Z US run은 조회 시점에 계속 RUNNING이었다.
+- 2026-12-24 12:06 UTC 운영 `/health-check`에서 build SHA `7cef173eb3e03212363aaca5011eb2e5d657d698` 일치, `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200을 확인했다.
+- 인증된 parity 집계는 신규 구현 배포 후 확인한다.
 
 ## [2026-12-21] KIS 원순위 표현과 통합 등락률 순위 분리
 

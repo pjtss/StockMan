@@ -47,6 +47,37 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     });
   });
 
+  it("returns aggregate daily activity parity without ticker details", async () => {
+    mocks.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("WITH eligible_universe AS")) return { rows: [{
+        market: "NAS", latest_market_date: "20261223", eligible_count: 100, current_active_count: 98,
+        mismatch_count: 0, active_without_recent_positive_volume: 0, inactive_with_recent_positive_volume: 0,
+      }] };
+      return { rows: [] };
+    });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&activityParityOnly=true"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toMatchObject({
+      ok: true, market: "US", auditOnly: true,
+      markets: [{ market: "NAS", latestMarketDate: "20261223", eligibleCount: 100, currentActiveCount: 98, mismatchCount: 0,
+        activeWithoutRecentPositiveVolume: 0, inactiveWithRecentPositiveVolume: 0 }],
+    });
+    expect(JSON.stringify(body)).not.toMatch(/SECRET_TICKER|code|name|raw_payload/i);
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("c.volume > 0");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("INTERVAL '7 days'");
+  });
+
+  it("requires cron authorization before returning daily activity parity", async () => {
+    mocks.cronAuthorized.mockReturnValue(false);
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&activityParityOnly=true"));
+    expect(response.status).toBe(401);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("returns a compact non-executing plan for the exact US underfilled worker query", async () => {
     mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: {
       "Node Type": "Seq Scan", "Relation Name": "us_common_stock_universe", "Startup Cost": 0.1,
