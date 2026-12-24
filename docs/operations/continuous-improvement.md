@@ -1,5 +1,16 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-24-007 — US 일봉 이름 제외 SQL word boundary 정합성
+
+- 발견일: 2026-12-24
+- 영역: US warm worker coverage, post-close freshness, 인증된 US 일봉 debug API
+- 문제/영향: worker JS scope는 4,992였으나 generic SQL debug는 5,011, US-specific SQL debug는 4,993을 계산했다. 누락/최신일 coverage denominator가 worker scope와 정확히 일치하지 않았다.
+- 근본 원인: JavaScript `\\b`를 PostgreSQL ARE에서 동일한 word boundary로 가정했다. PostgreSQL ARE 공식 표기는 `\\y`다.
+- 변경: shared `excludedUsOfficialNameSql`에서 JavaScript source의 `\\b`를 PostgreSQL `\\y`로 변환하고 worker coverage 및 관련 debug/freshness SQL에서 공통 사용한다.
+- 재발 자동 감지: unit tests가 generated SQL의 `\\y` 포함 및 `\\b` 부재를 확인한다. post-deploy debug `eligibleCount`를 run `instrumentCount`와 대조한다.
+- 남은 위험/다음 개선: 최초 full-scope run은 4,992개 중 4,937 성공·55 실패로 PARTIAL이다. failure detail은 보안상 `OTHER` aggregate로만 확인됐다. 다음 run에서 pending retry와 market별 latest-date gap을 확인한다.
+- 상태: IN PROGRESS (local verification, deploy and operational count parity pending).
+
 ## CI-2026-12-24-005 — Discord 일봉 캐시 formatter 분기 커버리지
 
 - 발견일: 2026-12-24

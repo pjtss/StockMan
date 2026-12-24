@@ -53,6 +53,8 @@ describe("GET /api/debug/us-daily-cache-status", () => {
     expect(String(mocks.query.mock.calls[0][0])).toContain("is_dr");
     expect(String(mocks.query.mock.calls[0][0])).toContain("is_inverse");
     expect(String(mocks.query.mock.calls[0][0])).not.toContain("daily_active = true");
+    expect(String(mocks.query.mock.calls[0][0])).toContain(String.raw`\y`);
+    expect(String(mocks.query.mock.calls[0][0])).not.toContain(String.raw`\b`);
   });
 
   it("returns a non-sensitive unavailable response when diagnostics cannot be loaded", async () => {

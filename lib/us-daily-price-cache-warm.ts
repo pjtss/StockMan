@@ -1,4 +1,4 @@
-import { EXCLUDED_US_OFFICIAL_NAME, loadStoredUsInstrumentScopes } from "@/lib/us-top-rising-universe";
+import { excludedUsOfficialNameSql, loadStoredUsInstrumentScopes } from "@/lib/us-top-rising-universe";
 import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
 import { saveUsDailyCandles } from "@/lib/us-daily-price-cache";
 import { sql } from "drizzle-orm";
@@ -421,13 +421,10 @@ async function executeWarm(options: WarmOptions = {}) {
   const followupDurationMs = performance.now() - followupStartedAt;
   reportStage("coverage", processedCount, instruments.length);
   const coverageResult = await getDb().execute(sql.raw(`WITH eligible AS (
-    SELECT market, code, daily_active FROM us_common_stock_universe
-     WHERE enabled = true AND instrument_type = 'COMMON_STOCK'
-       AND COALESCE(is_etf, false) = false AND COALESCE(is_warrant, false) = false
-       AND COALESCE(is_derivative, false) = false AND COALESCE(is_dr, false) = false
-       AND COALESCE(is_leveraged, false) = false AND COALESCE(is_inverse, false) = false
-       AND NOT (COALESCE(name, '') || ' ' || COALESCE(english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME.source}')
-       AND market IN ('NAS', 'NYS', 'AMS')
+    SELECT u.market, u.code, u.daily_active FROM us_common_stock_universe u
+     WHERE ${buildUsWarmEligibilitySql("u", false)}
+       AND ${excludedUsOfficialNameSql("u")}
+       AND u.market IN ('NAS', 'NYS', 'AMS')
   ), market_latest AS (
     SELECT market, MAX(candle_date) AS latest_date FROM us_latest_daily_candles
      WHERE ${validDailyCandleSql("us_latest_daily_candles")} GROUP BY market

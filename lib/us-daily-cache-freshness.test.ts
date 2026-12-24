@@ -39,6 +39,8 @@ describe("US daily cache freshness probes", () => {
     const coverageSql = poolQuery.mock.calls.map((call) => String(call[0])).find((query) => query.includes("FROM us_common_stock_universe u")) ?? "";
     expect(coverageSql).toContain("is_dr");
     expect(coverageSql).toContain("is_inverse");
+    expect(coverageSql).toContain(String.raw`\y`);
+    expect(coverageSql).not.toContain(String.raw`\b`);
   });
 
   it("detects missing per-instrument candles even when market MAX is current", () => {

@@ -1,6 +1,6 @@
 import { getPool } from "@/lib/db";
 import { fetchUsDailyPrice } from "@/lib/kis-us-daily-price";
-import { EXCLUDED_US_OFFICIAL_NAME } from "@/lib/us-top-rising-universe";
+import { excludedUsOfficialNameSql } from "@/lib/us-top-rising-universe";
 import { validDailyCandleSql } from "@/lib/candle-sql-quality";
 import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
@@ -70,7 +70,7 @@ export async function detectUsDailyCacheLag(): Promise<UsDailyMarketFreshness[]>
              FROM us_common_stock_universe u
              JOIN us_latest_daily_candles c ON c.market = u.market AND c.code = u.code
             WHERE ${commonStockEligibilitySql("US", "u")}
-              AND NOT (COALESCE(u.name, '') || ' ' || COALESCE(u.english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME.source}')
+              AND ${excludedUsOfficialNameSql("u")}
          ) candidates
         WHERE rn <= 3
         ORDER BY market, code`,
@@ -125,7 +125,7 @@ export async function detectUsDailyCacheLag(): Promise<UsDailyMarketFreshness[]>
        FROM us_common_stock_universe u
        LEFT JOIN us_latest_daily_candles c ON c.market = u.market AND c.code = u.code
       WHERE ${commonStockEligibilitySql("US", "u")}
-        AND NOT (COALESCE(u.name, '') || ' ' || COALESCE(u.english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME.source}')
+        AND ${excludedUsOfficialNameSql("u")}
         AND u.market IN ('NAS', 'NYS', 'AMS')
       GROUP BY u.market`,
     [sourceByMarket.get("NAS"), sourceByMarket.get("NYS"), sourceByMarket.get("AMS")],
