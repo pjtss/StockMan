@@ -16,7 +16,7 @@
 - 통합 최신본 `npm run deploy:verify` 통과: Vitest 377 files(2,192 passed/27 skipped), Node test 1 passed, typecheck/build/standalone HTTP와 Chrome desktop·mobile smoke, OCI activation recovery, docs/API/auth/KIS/cron/scope 감사, production dependency audit 취약점 0건.
 
 ### 다음 개선
-- PR #85 병합 및 Deploy OCI #2030 성공 뒤 2026-12-24 12:12 UTC `/api/health` HTTP 200/status=ok, 인증 KR/US daily-cache status에서 latest-date coverage 100%·gap 0을 확인했다. US 최신 manual run 521246은 536/536 성공·실패 0, 자동 run 519864는 588/588 성공·실패 0이었다. KR 직전 완료 run 521107은 2,139/2,139 성공·실패 0이었으나 신규 run 521285는 12:19 UTC 최종 관측에서 RUNNING이고 두 lock을 보유했다. KR `KOSDAQ/W OTHER` 과거 실패 1건과 양 시장 legacy pending retry가 남아 현재 universe 교집합은 미확정이다. 따라서 timeframe 수정은 배포됐지만, KR terminal run과 오래된 retry 대상 확인은 후속 점검으로 남는다.
+- 보호된 KR/US daily-cache diagnostics의 실패 timeframe 및 activity parity를 더 확인한다. 이번 작업공간에는 `.env.local` 및 `CRON_SECRET`이 없어 live authenticated diagnostics는 401이며, 다음 운영 점검은 CRON 인증정보가 연결된 환경에서 read-only로 수행해야 한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-002
@@ -25,6 +25,9 @@
 
 ### 커밋·푸시·배포
 - 완료: PR #85 squash merge, 운영 SHA `dcc0fc32792539f48906c9e98014d746915d9033`; Deploy OCI #2030 (`51581014069`) 성공. `/api/health` 200/ok 및 인증 KR/US status API 응답 확인.
+- 후속 정량 개선 배포: PR #84 merge SHA `0f27efd2b28ac91a820b6d2fb39db505c40b8251`, Deploy OCI #2031 (`51583638003`) 성공. 후속 upstream PR #86 포함 OCI SHA `0ae50f275e2a7bd3c7085635323d6209d8bb828f`의 Deploy OCI #2033 (`51585158289`)도 성공했다. 최신 `/health-check`에서 SHA 일치 및 HTTP 200, `/api/health` HTTP 200/status=ok, `/charts` HTTP 200, Flyway schema V210 up-to-date를 확인했다. 무인증 Discord interaction과 daily-cache debug 요청은 각 401로 보호 상태를 확인했다.
+- Deploy OCI #2033 원격 품질 게이트: Vitest 377 files, 2,193 passed/28 skipped, Node test 1 passed; deployment verify·패키징·업로드·activate 및 공시/누적 query 진단 성공, journal read latency 진단은 skipped.
+- live 인증 daily-cache failure/activity 진단 응답은 `CRON_SECRET`이 없는 상태라 조회하지 못했다. 공개 health/배포 성공은 해당 보호 응답의 실제 timeframe 집계를 증명하지 않으므로 이 후속 관찰을 미완료로 둔다.
 
 ## [2026-12-24] Discord interaction 입력 경계 회귀 커버리지 추가
 

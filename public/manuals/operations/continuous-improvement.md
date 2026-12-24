@@ -9,9 +9,10 @@
 - 변경: timeframe filter를 제거하고 D/W/M failure를 모두 집계한다. 기존 시장 범위와 오류 분류, CRON 인증 및 no-store를 유지한다.
 - 재발 자동 감지: route 회귀 테스트에서 W failure 포함과 D 전용 SQL filter 부재를 확인한다.
 - 보안/재발 위험: 오류 원문, ticker, credential 및 webhook 값은 반환하지 않는다. schema 변경은 없다.
-- upstream 검증 기록: route 36 tests 통과, 전체 upstream deploy:verify 및 read-only 운영 표본 대조 결과는 최신 upstream DEVELOPMENT_LOG에 기록돼 있다. 이번 통합본은 전체 검증을 다시 실행한다.
-- 남은 위험/다음 개선: 운영 배포 뒤 인증 KR/US 진단 응답에서 D/W/M failures와 최신 run을 대조한다. 과거 pending retry 대상은 별도 read-only 확인이 필요하다.
-- 상태: PARTIAL (코드·회귀 테스트 반영; 이번 통합본 전체 검증과 사후 운영 대조 전).
+- 전체 통합 검증: `npm run deploy:verify` 통과. Vitest 377 files, 2,192 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome smoke, OCI activation recovery, docs/API/auth/KIS/cron/scope audits; production dependency 취약점 0건.
+- 배포/운영 확인: PR #84 merge SHA `0f27efd2b28ac91a820b6d2fb39db505c40b8251` Deploy OCI #2031 (`51583638003`) 성공. 최신 upstream PR #86 포함 SHA `0ae50f275e2a7bd3c7085635323d6209d8bb828f` Deploy OCI #2033 (`51585158289`) 성공. 운영 `/health-check` SHA 일치·200, `/api/health` 200/status=ok, `/charts` 200, Flyway V210 up-to-date 확인.
+- 남은 위험/다음 개선: 이번 작업공간에 `.env.local` 및 `CRON_SECRET`이 없어 protected daily-cache debug GET은 401이며, 운영 D/W/M failures와 latest run의 authenticated response 비교는 미완료다. 인증정보 연결된 환경에서 read-only로 확인한다.
+- 상태: PARTIAL (코드·36개 timeframe route tests 배포 및 health 확인 완료; 보호된 운영 응답 상세 대조 전).
 
 ## CI-2026-12-24-004 — Discord interaction route 입력 경계 회귀 커버리지
 
@@ -23,8 +24,9 @@
 - 정량 검증: focused coverage에서 lines 0/103→13/103(12.62%), branches 0/123→18/123(14.63%), functions 0/57→1/57(1.75%); 1 file/5 tests 통과. 입력 경계 경로 커버리지로 제한되며 전체 route 달성률이 아니다. 프로토콜 근거: [Discord Interactions Overview](https://docs.discord.com/developers/interactions/overview).
 - 보안/재발 감지: production code, crypto helper, DB, network와 credentials는 변경하지 않는다. fixture 서명은 가짜 값이며 실제 검증은 helper의 별도 crypto 테스트에서 수행한다. 전체 Vitest에 route tests를 포함한다.
 - 남은 위험/다음 개선: 명령별 비동기 실행 및 follow-up response 분기는 미검증이다. cache refresh, scan, news, export 명령을 각기 나눠 다음 단계에서 보완한다.
-- 전체 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 377 files, 2,191 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; production dependency audit 취약점 0건; docs/API/auth/KIS/cron/scope audits 통과.
-- 상태: PARTIAL (route 입력·protocol 경계만 테스트; 초안 PR #84에 push 완료, route 명령별 비동기 경로와 PR 병합·운영 배포 전).
+- 전체 검증: 최신 `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 377 files, 2,192 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; production dependency 취약점 0건; docs/API/auth/KIS/cron/scope audits 통과.
+- 배포 확인: Deploy OCI #2031 및 #2033 성공. 운영 `/api/health` 200/status=ok, `/health-check` SHA 일치, `/charts` 200 확인. Discord unsigned POST 401은 서명 검증 경계 유지 확인이다.
+- 상태: PARTIAL (route 입력·protocol 경계만 테스트하고 배포·health 확인 완료; 명령별 비동기 분기는 다음 단계).
 
 ## CI-2026-12-24-003 — RSS source ingestion 경로 회귀 커버리지
 
@@ -36,8 +38,9 @@
 - 정량 검증: focused coverage에서 대상 파일 lines 0/191→42/191(21.98%), branches 0/164→56/164(34.14%), functions 0/43→6/43(13.95%). 1 file/3 tests 통과.
 - 보안/재발 감지: production code, DB, network, credentials를 변경하지 않는다. fixture는 fake RSS item, example.com URL과 fake snapshot ID만 사용한다. 전체 Vitest에 pipeline test를 포함해 ingest source 결과 parity를 계속 검사한다.
 - 남은 위험/다음 개선: translation provider/fallback과 Discord notification claim/send/queue 경로는 여전히 uncovered다. 영역별 coverage 수치는 동일한 include/exclude 설정으로 다시 측정하고 실제 거래 운영 효과와 혼동하지 않는다.
-- 전체 검증: 최신 `origin/oci` 5개 commit 통합 후 `npm run deploy:verify` 통과(Vitest 376 files, 2,186 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; docs/API/auth/KIS/cron/scope audits; production dependency audit 취약점 0건).
-- 상태: PARTIAL (ingest 경로 일부만 직접 검증; 초안 PR #84에 push 완료, PR 병합 및 운영 배포 전).
+- 전체 검증: 최신 통합본 `npm run deploy:verify` 통과(Vitest 377 files, 2,192 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; docs/API/auth/KIS/cron/scope audits; production dependency audit 취약점 0건).
+- 배포 확인: Deploy OCI #2031 및 최신 후속 #2033 성공. `/api/health` 200/status=ok, `/health-check` SHA 일치, Flyway V210 확인.
+- 상태: PARTIAL (ingest orchestration coverage는 일부만 직접 실행; translation/notification 경로는 다음 개선).
 
 ## CI-2026-12-24-001 — 일봉 활동 재조정 결과 진단 노출
 
