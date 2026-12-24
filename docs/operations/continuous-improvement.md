@@ -1,6 +1,19 @@
 # 지속 개선 운영 기준
 
-## CI-2026-12-24-003 — Discord interaction route 입력 경계 회귀 커버리지
+## CI-2026-12-24-002 — 일봉 실패 진단 전체 timeframe 집계
+
+- 발견일: 2026-12-24
+- 영역: 인증된 `GET /api/debug/daily-cache-status?market=KR|US` 최근 24시간 failure aggregate
+- 문제/영향: failure aggregate의 `timeframe = D` 조건으로 W/M 실패가 진단 응답에 빠져 partial run 원인 분석이 불완전해질 수 있었다.
+- 근본 원인: 진단 SQL이 일봉 갱신 실행을 대상으로 작성됐으나, 같은 요약은 D/W/M run의 최근 오류를 함께 나타내야 한다는 운영 계약과 filter가 일치하지 않았다.
+- 변경: timeframe filter를 제거하고 D/W/M failure를 모두 집계한다. 기존 시장 범위와 오류 분류, CRON 인증 및 no-store를 유지한다.
+- 재발 자동 감지: route 회귀 테스트에서 W failure 포함과 D 전용 SQL filter 부재를 확인한다.
+- 보안/재발 위험: 오류 원문, ticker, credential 및 webhook 값은 반환하지 않는다. schema 변경은 없다.
+- upstream 검증 기록: route 36 tests 통과, 전체 upstream deploy:verify 및 read-only 운영 표본 대조 결과는 최신 upstream DEVELOPMENT_LOG에 기록돼 있다. 이번 통합본은 전체 검증을 다시 실행한다.
+- 남은 위험/다음 개선: 운영 배포 뒤 인증 KR/US 진단 응답에서 D/W/M failures와 최신 run을 대조한다. 과거 pending retry 대상은 별도 read-only 확인이 필요하다.
+- 상태: PARTIAL (코드·회귀 테스트 반영; 이번 통합본 전체 검증과 사후 운영 대조 전).
+
+## CI-2026-12-24-004 — Discord interaction route 입력 경계 회귀 커버리지
 
 - 발견일: 2026-12-24
 - 영역: `app/api/discord/interactions/route.ts` 입력 검증 및 protocol acknowledgement
@@ -13,7 +26,7 @@
 - 전체 검증: `npm run docs:check`와 `npm run deploy:verify` 통과. Vitest 377 files, 2,191 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; production dependency audit 취약점 0건; docs/API/auth/KIS/cron/scope audits 통과.
 - 상태: PARTIAL (route 입력·protocol 경계만 테스트; 초안 PR #84에 push 완료, route 명령별 비동기 경로와 PR 병합·운영 배포 전).
 
-## CI-2026-12-24-002 — RSS source ingestion 경로 회귀 커버리지
+## CI-2026-12-24-003 — RSS source ingestion 경로 회귀 커버리지
 
 - 발견일: 2026-12-24
 - 영역: `lib/market-rss-pipeline.ts`의 source feed ingest 결과와 오류 격리

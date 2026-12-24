@@ -1,3 +1,31 @@
+## [2026-12-24] 최신 OCI 기준 통합 및 일봉 실패 진단 timeframe 수정 반영
+
+### 목표
+- 최신 `origin/oci` 기준 변경을 작업 브랜치에 통합하고 일봉 실패 진단이 D/W/M timeframe을 모두 집계하는지 검증한다.
+
+### 근본 원인 및 영향
+- 인증된 일봉 진단 API의 최근 24시간 failure aggregate가 D timeframe만 조회해 W/M partial failure를 누락할 수 있었다. 이로 인해 운영 PARTIAL run의 원인 분류가 불완전해질 수 있었다.
+- 최신 원격 `oci`에는 이 조건 제거와 회귀 테스트가 포함된 2개 신규 commit이 있어, 기존 작업 브랜치 기준으로는 배포 전 통합이 필요했다.
+
+### 반영 및 보안 검토
+- 최신 원격 `oci`의 daily-cache 진단 수정과 테스트를 통합했다. 실패 원문·ticker·credential/webhook 값 응답, CRON 인증·no-store 정책, DB schema는 바뀌지 않았다.
+- merge 시 로그에서 날짜 항목이 겹쳐 발생한 문서 충돌을 정리하고 개선 과제 ID를 고유하게 재배정했다: upstream timeframe 진단 002, RSS ingest coverage 003, Discord interaction coverage 004.
+
+### 검증
+- upstream timeframe route 테스트는 1개 파일 36개 테스트 통과 기록을 확인했다. 통합 최신본 `npm run docs:check` 통과(36 entry points, migration 210/V210, catalog 479개).
+- 통합 최신본 `npm run deploy:verify` 통과: Vitest 377 files(2,192 passed/27 skipped), Node test 1 passed, typecheck/build/standalone HTTP와 Chrome desktop·mobile smoke, OCI activation recovery, docs/API/auth/KIS/cron/scope 감사, production dependency audit 취약점 0건.
+
+### 다음 개선
+- 최신 통합본 전체 검증 뒤 PR을 ready/merge하고 Deploy OCI 성공 및 운영 health/apply SHA를 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-002
+- 성과 판정: PARTIAL
+- 근거: timeframe 집계 누락 수정과 route 회귀 테스트가 포함됐지만 최신 통합본 검증 및 운영 배포 후 진단 응답 대조가 남아 있다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미완료 (최신 `origin/oci` 통합 중; 전체 검증·PR merge·OCI health 확인 전).
+
 ## [2026-12-24] Discord interaction 입력 경계 회귀 커버리지 추가
 
 ### 목표
@@ -21,7 +49,7 @@
 - 정식 재개 전 route의 인증된 명령 분기를 기능별로 나눠 mock 경계와 함께 테스트한다. 특히 refresh/cache command와 비동기 응답 경로를 따로 측정한다.
 
 ### 개선 과제 및 상태
-- 개선 과제 ID: CI-2026-12-24-003
+- 개선 과제 ID: CI-2026-12-24-004
 - 성과 판정: PARTIAL
 - 근거: 입력 경계 5개 테스트가 route line coverage를 0%에서 12.62%로, branch coverage를 0%에서 14.63%로 올렸으나 명령별 실행 경로는 남아 있다.
 
@@ -49,7 +77,7 @@
 - translation provider 미설정/fallback 및 notification claim/send/queue 경로를 각각 분리해 테스트하고 같은 파일 커버리지 변화와 알림 재전송 안전성을 측정한다.
 
 ### 개선 과제
-- 개선 과제 ID: CI-2026-12-24-002
+- 개선 과제 ID: CI-2026-12-24-003
 - 성과 판정: PARTIAL
 - 근거: ingest 경로의 줄 커버리지가 0%에서 21.98%, 분기 커버리지가 0%에서 34.14%로 증가했으나 translation/notification 분기는 아직 미검증이다.
 
