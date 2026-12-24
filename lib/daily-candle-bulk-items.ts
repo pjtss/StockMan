@@ -12,16 +12,18 @@ export function buildDailyCandleBulkItems(codes: string[], grouped: Map<string, 
   }>>();
   for (const item of grouped.values()) {
     const matches = byCode.get(item.code);
-    const candles = [...item.candles].reverse();
+    const sourceCandles = item.candles;
+    const candles = new Array<DailyBulkCandle>(sourceCandles.length);
     let dataUpdatedAt: string | null = null;
-    for (let i = 0; i < candles.length; i++) {
-      const fetchedAt = candles[i].fetchedAt;
-      if (dataUpdatedAt === null || fetchedAt > dataUpdatedAt) dataUpdatedAt = fetchedAt;
+    for (let outputIndex = 0, sourceIndex = sourceCandles.length - 1; sourceIndex >= 0; outputIndex++, sourceIndex--) {
+      const candle = sourceCandles[sourceIndex];
+      candles[outputIndex] = candle;
+      if (dataUpdatedAt === null || candle.fetchedAt > dataUpdatedAt) dataUpdatedAt = candle.fetchedAt;
     }
     const normalized = { market: item.market, code: item.code, name: item.name, candles, metadata: {
-      latestCandleDate: candles[candles.length - 1]?.date ?? null,
+      latestCandleDate: sourceCandles[0]?.date ?? null,
       dataUpdatedAt,
-      returnedCount: candles.length,
+      returnedCount: sourceCandles.length,
     } };
     if (matches) matches.push(normalized);
     else byCode.set(item.code, [normalized]);

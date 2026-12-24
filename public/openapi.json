@@ -3442,9 +3442,9 @@
               "Server-Timing": {
                 "schema": {
                   "type": "string",
-                  "example": "db;dur=12.34, app;dur=18.56"
+                  "example": "pool;dur=1.23, db;dur=12.34, app;dur=18.56"
                 },
-                "description": "DB 누적 쿼리 시간과 전체 서버 처리 시간(밀리초)."
+                "description": "pool 연결 대기, client query 왕복, 전체 서버 처리 시간(밀리초). db는 PostgreSQL 내부 실행시간 단독값이 아니다."
               }
             },
             "content": {

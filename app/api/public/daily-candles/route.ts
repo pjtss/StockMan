@@ -11,7 +11,7 @@ import { buildDailyCandleBulkItems } from "@/lib/daily-candle-bulk-items";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-async function dailyResponse(body: unknown, format: string, startedAt: number, dbDurationMs: number) {
+async function dailyResponse(body: unknown, format: string, startedAt: number, poolWaitDurationMs: number, dbDurationMs: number) {
   let response: Response;
   if (format !== "gzip") response = NextResponse.json(body, { headers: { "cache-control": "no-store" } });
   else {
@@ -25,7 +25,7 @@ async function dailyResponse(body: unknown, format: string, startedAt: number, d
     "x-content-type-options": "nosniff",
   } });
   }
-  response.headers.set("server-timing", `db;dur=${dbDurationMs.toFixed(2)}, app;dur=${(performance.now() - startedAt).toFixed(2)}`);
+  response.headers.set("server-timing", `pool;dur=${poolWaitDurationMs.toFixed(2)}, db;dur=${dbDurationMs.toFixed(2)}, app;dur=${(performance.now() - startedAt).toFixed(2)}`);
   return response;
 }
 
@@ -47,6 +47,7 @@ const marketPredicate = "(($1 = 'KR' AND u.market IN ('KOSPI', 'KOSDAQ')) OR ($1
 
 export async function GET(request: Request) {
   const startedAt = performance.now();
+  let poolWaitDurationMs = 0;
   let dbDurationMs = 0;
   const params = new URL(request.url).searchParams;
   const market = (params.get("market") ?? "").trim().toUpperCase();
@@ -77,18 +78,26 @@ export async function GET(request: Request) {
 
   try {
     const timedQuery = async <T extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]) => {
+      const poolStartedAt = performance.now();
+      let client: import("pg").PoolClient;
+      try { client = await getPool().connect(); }
+      finally { poolWaitDurationMs += performance.now() - poolStartedAt; }
       const queryStartedAt = performance.now();
-      try { return await getPool().query<T>(text, values); }
-      finally { dbDurationMs += performance.now() - queryStartedAt; }
+      try { return await client.query<T>(text, values); }
+      finally {
+        dbDurationMs += performance.now() - queryStartedAt;
+        client.release();
+      }
     };
     if (universe) {
       const result = await timedQuery(`SELECT u.market, u.code, u.name FROM ${universeTable} u WHERE ${marketPredicate} AND ${stockEligibility} ORDER BY u.market, u.code LIMIT $2 OFFSET $3`, [market, pageSize, offset]);
       const totalResult = await timedQuery(`SELECT COUNT(*)::int AS total FROM ${universeTable} u WHERE ${marketPredicate} AND ${stockEligibility}`, [market]);
       const total = Number(totalResult.rows[0]?.total ?? 0);
       const nextOffset = offset + result.rows.length < total ? offset + result.rows.length : null;
-      return await dailyResponse({ ok: true, source: "OPERATING_OFFICIAL_UNIVERSE", market, items: result.rows.map((row) => ({ market: row.market, code: row.code, name: row.name })), page: { offset, pageSize, total, nextOffset } }, format, startedAt, dbDurationMs);
+      return await dailyResponse({ ok: true, source: "OPERATING_OFFICIAL_UNIVERSE", market, items: result.rows.map((row) => ({ market: row.market, code: row.code, name: row.name })), page: { offset, pageSize, total, nextOffset } }, format, startedAt, poolWaitDurationMs, dbDurationMs);
     }
     if (codes.length > 0) {
+      const queryCodes = [...new Set(codes)];
       const result = await timedQuery(`
         SELECT u.market, requested.code, u.name, cached.candle_date, cached.open, cached.high,
                cached.low, cached.close, cached.volume, cached.trading_value, cached.fetched_at
@@ -96,19 +105,22 @@ export async function GET(request: Request) {
           JOIN ${universeTable} u ON u.code=requested.code AND ${marketPredicate} AND ${stockEligibility}
           CROSS JOIN LATERAL (${latestDailyCandlesSql(table, "requested.code")}) cached
          ORDER BY requested.code, cached.candle_date DESC`,
-        [market, codes, timeframe, limit],
+        [market, queryCodes, timeframe, limit],
       );
       const grouped = new Map<string, { market: string; code: string; name: string; candles: Array<{ date: string; open: number; high: number; low: number; close: number; volume: number; tradingValue: number; fetchedAt: string }> }>();
       for (const row of result.rows as Array<Record<string, unknown>>) {
         const itemCode = String(row.code);
         const itemMarket = String(row.market);
         const key = `${itemMarket}:${itemCode}`;
-        const item = grouped.get(key) ?? { market: itemMarket, code: itemCode, name: String(row.name ?? ""), candles: [] };
+        let item = grouped.get(key);
+        if (!item) {
+          item = { market: itemMarket, code: itemCode, name: String(row.name ?? ""), candles: [] };
+          grouped.set(key, item);
+        }
         const candle = { date: String(row.candle_date), open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close), volume: Number(row.volume), tradingValue: Number(row.trading_value ?? Number(row.close) * Number(row.volume)) };
         if (validDailyCandle(candle) && row.fetched_at) item.candles.push({ ...candle, fetchedAt: new Date(row.fetched_at as string | Date).toISOString() });
-        grouped.set(key, item);
       }
-      return await dailyResponse({ ok: true, source: "OPERATING_DB_CACHE", market, timeframe, items: buildDailyCandleBulkItems(codes, grouped) }, format, startedAt, dbDurationMs);
+      return await dailyResponse({ ok: true, source: "OPERATING_DB_CACHE", market, timeframe, items: buildDailyCandleBulkItems(codes, grouped) }, format, startedAt, poolWaitDurationMs, dbDurationMs);
     }
     const result = await timedQuery<{
       market: string;
@@ -135,21 +147,24 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, error: "AMBIGUOUS_INSTRUMENT", market, code, timeframe, exchanges }, { status: 409, headers: { "cache-control": "no-store" } });
     }
 
-    const candles = result.rows.map((row) => ({
-      date: String(row.candle_date),
-      open: Number(row.open),
-      high: Number(row.high),
-      low: Number(row.low),
-      close: Number(row.close),
-      volume: Number(row.volume),
-      tradingValue: Number(row.trading_value ?? Number(row.close) * Number(row.volume)),
-      fetchedAt: row.fetched_at ? new Date(row.fetched_at).toISOString() : null,
-    })).filter(validDailyCandle).reverse();
-    const fetchedAt = result.rows.reduce<string | null>((latest, row) => {
-      if (!row.fetched_at) return latest;
-      const value = new Date(row.fetched_at).toISOString();
-      return !latest || value > latest ? value : latest;
-    }, null);
+    const candles: Array<DailyCandle & { fetchedAt: string | null }> = [];
+    let fetchedAt: string | null = null;
+    for (let index = result.rows.length - 1; index >= 0; index--) {
+      const row = result.rows[index];
+      const rowFetchedAt = row.fetched_at ? new Date(row.fetched_at).toISOString() : null;
+      if (rowFetchedAt !== null && (fetchedAt === null || rowFetchedAt > fetchedAt)) fetchedAt = rowFetchedAt;
+      const candle = {
+        date: String(row.candle_date),
+        open: Number(row.open),
+        high: Number(row.high),
+        low: Number(row.low),
+        close: Number(row.close),
+        volume: Number(row.volume),
+        tradingValue: Number(row.trading_value ?? Number(row.close) * Number(row.volume)),
+        fetchedAt: rowFetchedAt,
+      };
+      if (validDailyCandle(candle)) candles.push(candle);
+    }
 
     return await dailyResponse({
       ok: true,
@@ -164,7 +179,7 @@ export async function GET(request: Request) {
         dataUpdatedAt: fetchedAt,
         returnedCount: candles.length,
       },
-    }, format, startedAt, dbDurationMs);
+    }, format, startedAt, poolWaitDurationMs, dbDurationMs);
   } catch (error) {
     console.error("[API /public/daily-candles] Error:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ ok: false, error: "DAILY_CACHE_UNAVAILABLE" }, { status: 503 });

@@ -50,14 +50,21 @@ function aggregateDomesticMinuteRows(rows: Record<string, unknown>[], interval: 
     const minute = Number(time.slice(2, 4));
     const bucketTime = time.length >= 4 && Number.isFinite(minute) ? `${time.slice(0, 2)}${String(Math.floor(minute / interval) * interval).padStart(2, "0")}` : time;
     const bucket = `${dateKey(row)}:${bucketTime}`;
-    grouped.set(bucket, [...(grouped.get(bucket) ?? []), row]);
+    const bucketRows = grouped.get(bucket);
+    if (bucketRows) bucketRows.push(row);
+    else grouped.set(bucket, [row]);
   }
   return [...grouped.entries()].map(([key, group]) => {
     const bucket = key.slice(key.indexOf(":") + 1);
     const first = group[0];
-    const highs = group.map(high).filter((value) => value > 0);
-    const lows = group.map(low).filter((value) => value > 0);
-    const result = { ...first, stck_cntg_hour: bucket, stck_oprc: open(first) || null, stck_hgpr: highs.length ? Math.max(...highs) : null, stck_lwpr: lows.length ? Math.min(...lows) : null, stck_prpr: close(group.at(-1)!) || null, cntg_vol: group.reduce((sum, row) => sum + volume(row), 0), interval };
+    let highest = 0, lowest = Number.POSITIVE_INFINITY, highCount = 0, lowCount = 0, totalVolume = 0;
+    for (const row of group) {
+      const rowHigh = high(row), rowLow = low(row);
+      if (rowHigh > 0) { highest = highCount++ === 0 ? rowHigh : Math.max(highest, rowHigh); }
+      if (rowLow > 0) { lowest = lowCount++ === 0 ? rowLow : Math.min(lowest, rowLow); }
+      totalVolume += volume(row);
+    }
+    const result = { ...first, stck_cntg_hour: bucket, stck_oprc: open(first) || null, stck_hgpr: highCount ? highest : null, stck_lwpr: lowCount ? lowest : null, stck_prpr: close(group.at(-1)!) || null, cntg_vol: totalVolume, interval };
     return result;
   }).reverse();
 }
@@ -68,8 +75,10 @@ function isValidDomesticMinuteRow(row: Record<string, unknown>) {
   const hour = Number(time.slice(0, 2));
   const minute = Number(time.slice(2, 4));
   const second = Number(time.slice(4, 6));
-  const value = (...keys: string[]): number | null => {
-    const raw = keys.map((key) => row[key]).find((item) => item !== null && item !== undefined);
+  const value = (first: string, second?: string, third?: string): number | null => {
+    let raw = row[first];
+    if ((raw === null || raw === undefined) && second !== undefined) raw = row[second];
+    if ((raw === null || raw === undefined) && third !== undefined) raw = row[third];
     if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
     if (typeof raw !== "string" || raw.trim() === "") return null;
     const parsed = Number(raw.trim());

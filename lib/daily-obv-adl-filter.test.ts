@@ -79,3 +79,13 @@ it("matches the original calculation for varied and unsorted candles", () => {
     expect(candles).toEqual(original);
   }
 });
+
+it("preserves stable ordering for duplicate dates in descending and mixed input", () => {
+  const duplicate = { date: "20261110", close: 110, high: 112, low: 108, volume: 50 };
+  for (const candles of [
+    [{ date: "20261112", close: 112 }, duplicate, { ...duplicate, close: 109 }, { date: "20261109", close: 109 }],
+    [{ date: "20261112", close: 112 }, { ...duplicate }, { ...duplicate, close: 109 }, { date: "20261109", close: 109 }],
+  ]) {
+    expect(calculateObvAdlSignal(candles)).toEqual(referenceObvAdlSignal(candles));
+  }
+});
