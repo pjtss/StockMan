@@ -19,7 +19,9 @@
 - upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
 - Deploy OCI #2044 (`51614542463`, SHA `883492fa033a126545a754a65deed350f794ba46`) 성공. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check`의 applied SHA 일치를 확인했다.
 - US run `521525`의 protected read-only diagnostics: 4,992 대상, 성공 4,937·실패 55. 실패 집계 AMS 5/NAS 36/NYS 14, 세 거래소 retry 상태 PENDING, refresh/worker locks 해제. 기존 failure classifier는 모두 OTHER였다. `.env.local`의 DATABASE_URL은 localhost였고 local DB 연결은 refused되어 운영 DB 직접 조회는 하지 않았다.
-- cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. 새 분류 및 1900/1901 boundary test 포함 통합 `npm run deploy:verify` 통과: Vitest 377 files (2,204 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities. 새 classifier 포함 SHA 배포와 운영 재조회는 대기 중이다.
+- cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. full `npm run deploy:verify` 통과(Vitest 377 files, 2,204 passed/27 skipped; Node test 1; typecheck/build/runtime smoke와 docs/API/auth/KIS/cron/scope audits 포함).
+- #2046 (`51618581018`, SHA `1262b07e2c35d242df949b0aa9b465dd21d65d34`) 성공 후 운영 health와 `/health-check` SHA 일치를 확인했다. 보호된 failure diagnostics는 `521525` 구간 AMS 5/NAS 36/NYS 14건을 모두 `KIS_EMPTY_RESPONSE`로 분류했다. 해당 수와 exchange별 최신일 gap(5/36/14)이 일치하고 retry rows는 PENDING이다. US activity parity는 market date `20261224`에서 AMS 248 eligible/163 active, NAS 3,049/2,019, NYS 1,714/1,279이며 모든 mismatch 및 양방향 volume 상태 불일치가 0이다. KR/US refresh·worker lock은 모두 해제돼 있다.
+- 상태/원인 판정: 55건은 KIS 응답에 candle이 없어 저장되지 않은 일시적 빈 응답이며, 자동 재시도 대상 PENDING 상태다. 현재 설정 `enabled=true`, global gate=true, schedule 06:00–08:00 (activeDays 월–토)이고 조회시각은 2026-12-25 KST 00:59경으로 schedule 밖이다. 재시도는 다음 scheduled window를 기다린다. 별도 전수 수동 run은 중복 호출/요청량 증가를 피하려고 실행하지 않았다.
 - 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template로 고쳤고, 전체 게이트를 다시 실행한다.
 - Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 첫 activation은 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. holder를 종료하지 않고 snapshot이 사라진 뒤 실패 job을 재실행해 성공했다. `/api/health` 200/status=ok, `/health-check` 200 및 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`를 확인했다.
 
@@ -35,8 +37,8 @@
 - 배포 상태: 미실행 (최종 통합 SHA는 `npm run deploy:verify`를 통과했다. Deploy OCI 및 운영 적용 SHA/health 확인 대기; upstream #2044 적용 결과는 아래 CI-2026-12-25-002 기록에 유지한다.)
 - 다음 조치: 최신 `origin/oci`를 fetch한 뒤 fast-forward push하고 Deploy OCI, 운영 health 및 applied SHA를 확인한다.
 ## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
-- 배포 상태: SHA `883492fa033a126545a754a65deed350f794ba46` #2044 배포 및 운영 health/SHA 확인 완료. 이후 추가한 failure-cause classifier는 focused test만 통과했고 전체 `npm run deploy:verify`, push, 새 OCI 배포, 운영 재조회가 남았다.
-- 다음 조치: 전체 검증 후 새 classifier를 운영에서 조회한다. 분류할 수 없는 실패는 raw error를 공개하지 않고 OTHER로 남기며, pending retries를 임의로 강제 실행하지 않는다.
+- 배포 상태: SHA `1262b07e2c35d242df949b0aa9b465dd21d65d34`의 #2046 배포 성공, 운영 health 200/status=ok와 applied SHA 확인. failure diagnostics에서 55건 원인을 KIS_EMPTY_RESPONSE로 판별했고 activity parity와 lock 해제를 확인했다.
+- 다음 조치: `521525`의 55 PENDING retry가 다음 scheduled window에서 terminal 상태로 바뀌는지, coverage gap이 해소되는지 확인한다. current debug API는 원문 오류/ticker를 반환하지 않는다. 문서 로그 후속은 현재 SHA의 검증·배포 게이트를 따른다.
 
 ### 목표
 - CI-2026-12-24-007 운영 배포와 count parity 확인을 DEVELOPMENT_LOG 및 오류 대응 문서에 완료 상태로 반영한다.
