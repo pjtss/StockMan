@@ -1,5 +1,32 @@
+## [2026-12-24] RSS ingestion pipeline 회귀 커버리지 추가
 
+### 목표
+- source feed ingest의 dedupe, snapshot, persistence 실패 격리 계약을 직접 테스트하고 미실행 코드량을 정량 낮춘다.
 
+### 근본 원인 및 영향
+- 전체 Vitest coverage에서 `lib/market-rss-pipeline.ts`는 실행문 191개 중 0개, 분기 164개 중 0개가 실행됐다. cron route 테스트가 pipeline module을 mock하기 때문에 source fetch 이후 실제 ingest 경로의 성공·부분 실패 결과를 직접 검증하지 못했다.
+- archive 누락, duplicate 처리, fetch 실패 및 source 건너뛰기 결과가 잘못 바뀌어도 route mock 테스트만으로는 감지되지 않을 위험이 있었다.
+
+### 반영
+- `lib/market-rss-pipeline.test.ts`에 성공 feed dedupe/archive/upsert 결과, fetch 실패 및 skip, archive 실패 후 다음 source 지속의 세 회귀 사례를 추가했다. DB/query builder와 RSS fetch/archive 경계만 mock하고 ingestion 결과 계약을 확인한다.
+
+### 검증
+- focused `npx vitest run lib/market-rss-pipeline.test.ts --coverage ...`: 1 file/3 tests 통과. 대상 파일 실행문 0/191→42/191(21.98%), 분기 0/164→56/164(34.14%), 함수 0/43→6/43(13.95%). notification/translation 경로는 이번 테스트 범위 밖이다.
+- 최신 테스트를 포함해 `npm run deploy:verify` 통과: Vitest 376 files(2,182 passed/27 skipped), Node test 1 passed, typecheck, production build, standalone/API 및 Chrome desktop/mobile smoke, docs/API/auth/KIS/cron/scope audits. production dependency audit 취약점 0건. 동일 coverage 명령의 전체 영역 기준은 lib lines/branches 68.73%/53.47%, app 61.12%/45.09%, components 58.10%/49.79%다.
+- 보안 영향: production code, DB, RSS endpoint, credentials 및 runtime 환경변수는 변경하지 않았다. test fixtures는 example.com URL과 가짜 snapshot ID만 사용한다.
+
+### 다음 개선
+- translation provider 미설정/fallback 및 notification claim/send/queue 경로를 각각 분리해 테스트하고 같은 파일 커버리지 변화와 알림 재전송 안전성을 측정한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-001
+- 성과 판정: PARTIAL
+- 근거: ingest 경로의 줄 커버리지가 0%에서 21.98%, 분기 커버리지가 0%에서 34.14%로 증가했으나 translation/notification 분기는 아직 미검증이다.
+
+### 커밋·푸시·배포
+- 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; 초안 PR #84에 보강 커밋 전).
+
+## [2026-12-17] 가격 감지 등록 응답 누락 시 입력 보존
 ## [2026-12-17] 가격 감지 등록 응답 누락 시 입력 보존
 
 ### 목표

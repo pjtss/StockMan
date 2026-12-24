@@ -1,5 +1,18 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-24-001 — RSS source ingestion 경로 회귀 커버리지
+
+- 발견일: 2026-12-24
+- 영역: `lib/market-rss-pipeline.ts`의 source feed ingest 결과와 오류 격리
+- 문제/영향: 전체 suite coverage에서 실행문 191개와 분기 164개가 모두 미실행이었다. cron route 테스트는 pipeline module 전체를 mock해 feed dedupe/archive/upsert와 한 source의 persistence 실패 후 sibling source 진행을 확인하지 못했다.
+- 근본 원인: transport route 검증은 있었지만 production ingest orchestration을 직접 호출하는 단위 테스트가 없었다.
+- 변경: pipeline module을 import해 DB, feed fetch, archive 경계를 mock하는 3개 케이스를 추가했다. 성공·중복·저장 건수 계약, fetch 실패/skip 결과, archive 누락 뒤 다음 source 지속을 검증한다.
+- 정량 검증: focused coverage에서 대상 파일 lines 0/191→42/191(21.98%), branches 0/164→56/164(34.14%), functions 0/43→6/43(13.95%). 1 file/3 tests 통과.
+- 보안/재발 감지: production code, DB, network, credentials를 변경하지 않는다. fixture는 fake RSS item, example.com URL과 fake snapshot ID만 사용한다. 전체 Vitest에 pipeline test를 포함해 ingest source 결과 parity를 계속 검사한다.
+- 남은 위험/다음 개선: translation provider/fallback과 Discord notification claim/send/queue 경로는 여전히 uncovered다. 영역별 coverage 수치는 동일한 include/exclude 설정으로 다시 측정하고 실제 거래 운영 효과와 혼동하지 않는다.
+- 전체 검증: `npm run deploy:verify` 통과(Vitest 376 files, 2,182 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; docs/API/auth/KIS/cron/scope audits; production dependency audit 취약점 0건).
+- 상태: PARTIAL (ingest 경로 일부만 직접 검증; 테스트 변경의 PR 반영 및 운영 배포 전).
+
 ## CI-2026-12-17-148 — 가격 감지 등록 응답 항목 누락 시 입력 보존
 
 - 발견일: 2026-12-17
