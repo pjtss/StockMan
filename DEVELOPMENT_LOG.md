@@ -8,33 +8,34 @@
 - 이 분기들이 회귀하면 Discord cache 결과 수와 적격 종목, 사용자에게 표시되는 정책 기준이 실제 저장 결과와 달라질 수 있다.
 
 ### 영향 및 보안 검수
-- `lib/discord-daily-cache.test.ts`에 cache key load/cache 없음, ETF·파생·워런트·DR 제외 및 결과 count, golden-cross 정책/빈 목록 테스트 3개를 추가했다. `readKisCache`만 mock하여 production formatter와 실제 DB 연결을 분리했다.
+- `lib/discord-daily-cache.test.ts`에는 처음 3개 테스트를 추가했고, 이번 후속으로 product-type boolean flags, metadata/identity fallback, invalid qualified payload, unknown command, golden-cross continuation 경계를 다루는 4개를 더했다. 총 7개 추가로 `readKisCache` 경계를 mock하며 production formatter와 실제 DB 연결을 분리했다.
 - production 코드·schema·API/auth 경계는 바꾸지 않았다. 테스트 값은 가짜 종목이며 운영 DB, 외부 network, credential 및 webhook을 사용하지 않는다.
 
 ### 반영
 - 선택 cache key load와 empty-cache 응답, Bollinger 출력 필터/count parity, golden-cross policy/빈 결과 fixture를 추가했다.
 
 ### 정량 검증
-- 집중 coverage 1 file: 3→6 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→35/44(79.54%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). Branch 9개는 남아 있으며 formatter 전 분기를 검증했다고 주장하지 않는다.
+- 집중 coverage 1 file: 3→10 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→44/44(100%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). 제품유형·식별자 flag, optional metadata/identity fallback, 잘못된 qualified 값, 미지원 명령 및 golden-cross continuation 경계를 fixture로 실행했다.
 
 ### 검증
-- `npx vitest run lib/discord-daily-cache.test.ts --coverage --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text`: 1 file/6 tests 통과, statements·lines·functions 100%, branches 79.54%.
+- `npx vitest run lib/discord-daily-cache.test.ts --coverage.enabled --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text`: 1 file/10 tests 통과, statements·branches·functions·lines 100%.
 - `npm run docs:check`: latest log 형식 보완 후 통과(36 entry points, Flyway 210, catalog 479 documents). API audit 121 route files/69 public GET operations 통과.
-- `npm run deploy:verify` 통과: Vitest 377 files(2,197 passed/27 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone HTTP+11 chunks와 Chrome desktop/390px mobile smoke. Production dependency audit 취약점 0건.
+- 변경 전 `npm run deploy:verify` 통과: Vitest 377 files(2,198 passed/27 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone HTTP+11 chunks와 Chrome desktop/390px mobile smoke. formatter 4 tests 추가 후 `npm run deploy:verify`도 통과: 377 files(2,202 passed/27 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone 및 Chrome desktop/mobile smoke. Production dependency audit 취약점 0건.
 
 ### 다음 개선
-- focused coverage와 전체 Vitest에서 cache 없음, 선택 key, 비보통주 필터/count, 정책 formatter fixture를 계속 실행한다. 남은 선택 필드 fallback/flag 조합 branch를 다음 커버리지 개선에서 검토한다.
+- formatter 44개 branch는 모두 실행했다. 다음 개선은 message 길이 1900자 exact/off-by-one 경계와 한글 종목명 입력을 측정해 Discord payload 길이 제약을 검사한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-005
 - 성과 판정: PARTIAL
-- 근거: focused test가 3개 늘고 statements·lines·functions는 100%, branches는 79.54%로 개선됐다. 전체 검증·운영 배포·health/SHA 확인은 완료했지만 branch 9개는 미실행이다.
+- 근거: focused test가 총 7개 늘어 10개가 됐고 statements·branches·functions·lines 모두 100%다. Deploy OCI #2040과 운영 health/SHA 확인을 마쳤다.
 
 ### 커밋·푸시·배포
 - 배포 상태: PARTIAL. feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8`의 Deploy OCI #2036 (`51592031294`) 성공과 운영 health/SHA를 확인했다. upstream US full-universe commit `8e46e0f4`의 #2037 (`51593185621`)도 성공했다. 후속 documentation commit `92eef429`와 upstream을 통합한 SHA `6c868e2966a025c844ed2d4c69b5c8df8f302775`의 #2039 (`51595168859`)는 activation `quiesce-services` 실패로 적용되지 않았다. workflow log는 US daily-cache run `521525`의 held lock과 authenticated diagnostic GET의 15초 timeout을 기록했다. lock 확인 후 release switch 전에 중단됐고 기존 service/SHA `8e46e0f4`로 복구됐다. 운영 `/api/health` 200/status=ok 및 `/health-check` 200/기존 SHA를 확인했다.
 - 보호된 운영 진단은 Desktop project `.env.local`의 `CRON_SECRET`으로 read-only GET했다. US run `521525`는 13:34:03 UTC 시작 후 조회 시각까지 `RUNNING`; refresh/worker lock 모두 held, 각 DB session은 idle `ClientRead`, transaction age 없음이었다. lock holder는 종료하지 않았다. KR lock은 해제 상태다.
 - 후속 점검: 2026-12-24 14:18 UTC authenticated read-only GET에서 KR·US refresh/worker lock 모두 해제, US `RUNNING` run 없음으로 확인했다. 해당 lock 상태에서 `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/cron audits, production build, standalone/API/Chrome desktop·mobile smoke, Vitest 377 files (2,198 passed/27 skipped), Node test 1, typecheck 통과.
-- 다음 조치: 검증된 문서 변경만 별도 커밋하여 Deploy OCI를 재실행하고 run 결과, 운영 health 및 적용 SHA를 확인한다. 운영 확인 전까지 task는 PARTIAL이다.
+- 후속 배포: 문서 commit `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459` Deploy OCI #2040 (`51604009707`) 성공을 확인했다. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200/정상, schema missing·shape·primary key·index issue marker 0건, applied SHA 일치를 확인했다. activation 동안 KR run `521604`가 시작됐지만 quiesce가 완료됐고 disclosure/accumulation diagnostics도 통과했다. journal latency 진단은 skip.
+- 다음 조치: 이번 focused branch coverage 개선과 정확한 검증 수를 포함해 Deploy OCI를 실행하고 운영 health/SHA를 확인한다.
 
 ## [2026-12-24] 미국 일봉 수집 유니버스 전체 보통주 범위 복구
 

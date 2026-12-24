@@ -6,14 +6,14 @@
 - 영역: `lib/discord-daily-cache.ts` command lookup, cache loading 및 Discord 응답 formatter
 - 문제/영향: 기존 직접 테스트 3개는 명령 key, 1,900자 chunking, Bollinger의 OBV/ADL 비필수 정책만 확인했다. cache 없음, 선택 cache key 로드, 보통주가 아닌 결과 제외 및 golden-cross policy 텍스트 분기는 검증되지 않았다.
 - 근본 원인: route 비동기 응답 테스트에 초점을 두면서 데이터 조회·표시 helper의 경계 사례가 직접 테스트 대상에서 빠져 있었다.
-- 변경: cache reader를 경계 mock 처리하고 cache 없음/선택 key 로드, ETF·파생·워런트·DR 제거 및 count parity, golden-cross 정책/빈 결과를 확인하는 테스트 3개를 추가했다. production 코드와 실제 DB·Discord 호출은 바꾸지 않았다.
-- 정량 검증: 같은 focused v8 coverage에서 3 tests→6 tests, statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→35/44(79.54%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). branch 9개는 아직 미실행이다.
+- 변경: cache reader를 경계 mock 처리하고 테스트를 총 7개 추가했다. cache 없음/선택 key 로드, ETF·파생·워런트·DR 제거 및 count parity, boolean flags, metadata/identity fallback, invalid qualified payload, unknown command, golden-cross 정책/빈 결과/continuation을 확인한다. production 코드와 실제 DB·Discord 호출은 바꾸지 않았다.
+- 정량 검증: focused v8 coverage에서 3 tests→10 tests, statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→44/44(100%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). 제품유형·flag, metadata/identity fallback, malformed qualified 값, unknown command, golden-cross continuation 경계를 실행했다.
 - 보안/재발 자동 감지: fake cache payload만 사용하고 `readKisCache`는 mock 처리한다. live DB·network·credential·webhook을 사용하지 않는다. 전체 Vitest와 focused formatter coverage로 출력 count·비보통주 제외·cache 없음 계약을 재검사한다.
-- 남은 위험/다음 개선: 선택적 필드 fallback 및 각 식별자 flag 조합의 branch 일부가 미실행이다. 이번 79.54%를 formatter의 전체 행위 완전 검증으로 해석하지 않는다. 후속으로 누락 branch를 fixture 비용 대비 정량 검토한다.
+- 남은 위험/다음 개선: formatter branch는 44/44 실행했다. Discord payload의 1900자 exact/off-by-one 경계와 한글 종목명 조합은 다음 개선에서 측정한다.
 - 배포/운영 확인: feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8` Deploy OCI #2036 (`51592031294`) 성공 및 같은 SHA/health 확인. upstream US full-universe commit `8e46e0f4` Deploy OCI #2037 (`51593185621`)도 성공했다. 통합/documentation merge `6c868e2966a025c844ed2d4c69b5c8df8f302775` Deploy OCI #2039 (`51595168859`)은 activation `quiesce-services`에서 실패했다. 인증 read-only 진단에서 US run `521525`의 refresh/worker lock이 모두 held였고, 30분 보호 대기 중 diagnostic GET이 15초 timeout을 반환해 release 전환을 중단했다. 서비스 복구 후 `/api/health` HTTP 200/status=ok와 기존 SHA `8e46e0f4`를 확인했다. 인증 재조회 시 run은 계속 RUNNING이고 두 lock 세션은 idle `ClientRead`, transaction age 없음이었다. lock 소유 run을 종료하지 않는다.
-- 후속 검증: 2026-12-24 14:18 UTC 인증 read-only 진단에서 KR·US refresh/worker lock 모두 해제되고 US `RUNNING` run이 없음을 확인했다. `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, 전체 377 test files (2,198 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron audits, production build, standalone 및 Chrome desktop/mobile smoke.
-- 상태: PARTIAL (feature/test SHA #2036 배포 완료; 통합 SHA #2039 activation 실패 후 lock 해제 확인 및 전체 검증 완료, 새 배포·운영 health/SHA 확인 대기; formatter branch 9개 미실행).
-- 다음 조치: 현재 기록 변경을 포함해 Deploy OCI를 재실행하고 workflow 성공, 운영 health 및 적용 SHA를 확인한다. CRON 인증정보는 Desktop project `.env.local`에서 process memory로만 사용했으며 값을 출력하거나 기록하지 않았다.
+- 후속 검증/배포: #2040에 앞선 14:18 UTC 진단에서 KR·US refresh/worker lock 모두 해제 및 US RUNNING run 없음 확인. #2040은 배포 중 KR run `521604`가 시작됐지만 activation quiesce 성공, Deploy OCI #2040 (`51604009707`) 성공. 운영 `/api/health` 200/status=ok, `/health-check` 200/정상, schema issue marker 0건 및 applied SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459` 일치를 확인했다. formatter 4 tests 추가 후 전체 `npm run deploy:verify` 통과: 377 files, 2,202 passed/27 skipped, Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone+Chrome desktop/mobile smoke.
+- 상태: PARTIAL (이전 79.54%를 100% branch coverage로 보완; CI-005 전역의 51% 승률은 미입증; 이번 SHA 배포·운영 확인 대기).
+- 다음 조치: 검증된 이번 변경을 Deploy OCI에 적용하고 운영 health/SHA를 확인한다. CRON 인증정보는 Desktop project `.env.local`에서 process memory로만 사용했으며 값을 출력하거나 기록하지 않았다.
 
 ## CI-2026-12-24-006 — 미국 일봉 수집에서 daily_active 필터 제거
 

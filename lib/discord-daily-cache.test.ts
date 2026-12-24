@@ -15,6 +15,7 @@ describe("Discord daily detection cache commands", () => {
     expect(getDailyCacheCommand("us-bollinger-middle-lower-cache")?.key).toBe("daily-bollinger:US:D:MIDDLE_TO_LOWER");
     expect(getDailyCacheCommand("kr-golden-cross-cache")?.key).toBe("daily-golden-cross:KR:D");
     expect(getDailyCacheCommand("us-golden-cross-cache")?.key).toBe("daily-golden-cross:US:D");
+    expect(getDailyCacheCommand("unknown-command")).toBeNull();
   });
 
   it("keeps the response compact and reports omitted records", () => {
@@ -23,6 +24,16 @@ describe("Discord daily detection cache commands", () => {
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.every((chunk) => chunk.length <= 1900)).toBe(true);
     expect(chunks.join("\n")).toContain("KRX 000299");
+  });
+
+  it("retains golden-cross policy metadata when the response spans chunks", () => {
+    const definition = getDailyCacheCommand("us-golden-cross-cache")!;
+    const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { policy: { ema: "9/20" }, qualified: Array.from({ length: 300 }, (_, i) => ({ market: "NAS", code: String(i).padStart(4, "0") })) } });
+
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((chunk) => chunk.length <= 1900)).toBe(true);
+    expect(chunks[1]).toContain("📊 **해외 일봉 골든크로스 캐시** (계속)");
+    expect(chunks[1]).toContain("기준 EMA 9/20 · 직전/당일/최근 5봉 · OBV > Signal AND ADL > Signal");
   });
 
   it("does not reapply the removed OBV/ADL filter to Bollinger cache rows", () => {
@@ -70,6 +81,50 @@ describe("Discord daily detection cache commands", () => {
 
     expect(chunks).toHaveLength(1);
     expect(chunks[0]).toContain("기준 EMA 8/21 · 직전/당일/최근 3봉 · OBV > Signal AND ADL > Signal");
+    expect(chunks[0]).toContain("조건 충족 종목이 없습니다.");
+  });
+
+  it("covers each defensive product-type identifier in Bollinger rows", () => {
+    const definition = getDailyCacheCommand("kr-bollinger-cache")!;
+    const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { scannedCount: 9, qualified: [
+      { market: "KRX", code: "000001" },
+      { market: "KRX", code: "000002", instrumentType: "ETF" },
+      { market: "KRX", code: "000003", instrumentType: "DERIVATIVE" },
+      { market: "KRX", code: "000004", instrumentType: "DR" },
+      { market: "KRX", code: "000005", isEtf: true },
+      { market: "KRX", code: "000006", isWarrant: true },
+      { market: "KRX", code: "000007", isDerivative: true },
+      { market: "KRX", code: "000008", isDr: true },
+      { market: "KRX", code: "000009", instrumentType: "COMMON_STOCK" },
+    ] } });
+    const text = chunks.join("\n");
+
+    expect(text).toContain("조건 충족 2개");
+    expect(text).toContain("KRX 000001");
+    expect(text).toContain("KRX 000009");
+    for (const code of ["000002", "000003", "000004", "000005", "000006", "000007", "000008"]) expect(text).not.toContain(code);
+  });
+
+  it("uses metadata, identity, and golden-cross policy fallbacks", () => {
+    const definition = getDailyCacheCommand("kr-golden-cross-cache")!;
+    const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { qualified: [
+      { ticker: "FALLBACK", name: "" },
+      {},
+    ] } });
+    const text = chunks.join("\n");
+
+    expect(text).toContain("캐시 갱신 - · scan 시작 - · 대상 0개 · 조건 충족 2개");
+    expect(text).toContain("기준 EMA 9/20 · 직전/당일/최근 5봉 · OBV > Signal AND ADL > Signal");
+    expect(text).toContain("- FALLBACK");
+    expect(text).toContain("- -");
+  });
+
+  it("treats a malformed qualified value as an empty list", () => {
+    const definition = getDailyCacheCommand("us-bollinger-cache")!;
+    const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { qualified: "not-an-array" as unknown as [] } });
+
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toContain("조건 충족 0개");
     expect(chunks[0]).toContain("조건 충족 종목이 없습니다.");
   });
 });
