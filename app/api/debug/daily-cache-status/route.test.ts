@@ -69,6 +69,8 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(JSON.stringify(body)).not.toMatch(/SECRET_TICKER|code|name|raw_payload/i);
     expect(mocks.query.mock.calls[0]?.[0]).toContain("c.volume > 0");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("INTERVAL '7 days'");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("positive_volume_recent AS");
+    expect(mocks.query.mock.calls[0]?.[0]).not.toContain("EXISTS (SELECT 1 FROM valid_candles");
   });
 
   it("requires cron authorization before returning daily activity parity", async () => {

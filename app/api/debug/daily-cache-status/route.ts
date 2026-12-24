@@ -192,13 +192,16 @@ export async function GET(request: Request) {
            WHERE ${validDailyCandleSql("c")} AND c.market = ANY($1)
         ), market_latest AS (
           SELECT market, MAX(candle_date) AS latest_date FROM valid_candles GROUP BY market
+        ), positive_volume_recent AS (
+          SELECT c.market, c.code FROM valid_candles c JOIN market_latest ml ON ml.market = c.market
+           WHERE c.volume > 0
+             AND c.candle_date >= to_char(to_date(ml.latest_date, 'YYYYMMDD') - INTERVAL '7 days', 'YYYYMMDD')
+           GROUP BY c.market, c.code
         ), desired_status AS (
-          SELECT u.market, u.code, u.daily_active,
-                 EXISTS (SELECT 1 FROM valid_candles c
-                          WHERE c.market = u.market AND c.code = u.code AND c.volume > 0
-                            AND c.candle_date >= to_char(to_date(ml.latest_date, 'YYYYMMDD') - INTERVAL '7 days', 'YYYYMMDD')) AS should_be_active,
+          SELECT u.market, u.code, u.daily_active, (p.code IS NOT NULL) AS should_be_active,
                  ml.latest_date
             FROM eligible_universe u JOIN market_latest ml ON ml.market = u.market
+            LEFT JOIN positive_volume_recent p ON p.market = u.market AND p.code = u.code
         )
         SELECT market, MAX(latest_date) AS latest_market_date, COUNT(*)::int AS eligible_count,
                COUNT(*) FILTER (WHERE daily_active)::int AS current_active_count,
