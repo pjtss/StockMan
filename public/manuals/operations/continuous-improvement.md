@@ -10,8 +10,10 @@
 - 정량 검증: 같은 focused v8 coverage에서 3 tests→6 tests, statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→35/44(79.54%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). branch 9개는 아직 미실행이다.
 - 보안/재발 자동 감지: fake cache payload만 사용하고 `readKisCache`는 mock 처리한다. live DB·network·credential·webhook을 사용하지 않는다. 전체 Vitest와 focused formatter coverage로 출력 count·비보통주 제외·cache 없음 계약을 재검사한다.
 - 남은 위험/다음 개선: 선택적 필드 fallback 및 각 식별자 flag 조합의 branch 일부가 미실행이다. 이번 79.54%를 formatter의 전체 행위 완전 검증으로 해석하지 않는다. 후속으로 누락 branch를 fixture 비용 대비 정량 검토한다.
-- 배포/운영 확인: commit `b02093d7f654cb3083be3b9814fede1e800805e8` Deploy OCI #2036 (`51592031294`) 성공. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 같은 SHA 적용 확인. disclosure/accumulation query diagnostics 통과; journal read latency는 skip.
-- 상태: PARTIAL (전체 검증·배포·health 완료; formatter branch 9개는 미실행).
+- 배포/운영 확인: feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8` Deploy OCI #2036 (`51592031294`) 성공 및 같은 SHA/health 확인. upstream US full-universe commit `8e46e0f4` Deploy OCI #2037 (`51593185621`)도 성공했다. 통합/documentation merge `6c868e2966a025c844ed2d4c69b5c8df8f302775` Deploy OCI #2039 (`51595168859`)은 activation `quiesce-services`에서 실패했다. 인증 read-only 진단에서 US run `521525`의 refresh/worker lock이 모두 held였고, 30분 보호 대기 중 diagnostic GET이 15초 timeout을 반환해 release 전환을 중단했다. 서비스 복구 후 `/api/health` HTTP 200/status=ok와 기존 SHA `8e46e0f4`를 확인했다. 인증 재조회 시 run은 계속 RUNNING이고 두 lock 세션은 idle `ClientRead`, transaction age 없음이었다. lock 소유 run을 종료하지 않는다.
+- 후속 검증: 2026-12-24 14:18 UTC 인증 read-only 진단에서 KR·US refresh/worker lock 모두 해제되고 US `RUNNING` run이 없음을 확인했다. `npm run deploy:verify` 통과: dependency audit 0 vulnerabilities, 전체 377 test files (2,198 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron audits, production build, standalone 및 Chrome desktop/mobile smoke.
+- 상태: PARTIAL (feature/test SHA #2036 배포 완료; 통합 SHA #2039 activation 실패 후 lock 해제 확인 및 전체 검증 완료, 새 배포·운영 health/SHA 확인 대기; formatter branch 9개 미실행).
+- 다음 조치: 현재 기록 변경을 포함해 Deploy OCI를 재실행하고 workflow 성공, 운영 health 및 적용 SHA를 확인한다. CRON 인증정보는 Desktop project `.env.local`에서 process memory로만 사용했으며 값을 출력하거나 기록하지 않았다.
 
 ## CI-2026-12-24-006 — 미국 일봉 수집에서 daily_active 필터 제거
 
