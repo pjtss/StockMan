@@ -6104,7 +6104,7 @@
       "title": "국내·미국 일봉 캐시 갱신 지연 진단 및 개선",
       "category": "operations",
       "format": "md",
-      "description": "KR·US daily cache worker는 성공적인 일봉 저장 뒤 dailyActivityStatus를 결과 요약에 포함한다. 재조정은 latest valid market date 기준 최근 7일 내 양수 거래량 일봉이 있는 활성 보통주만 유지하며, 양수 거래량이 다시 관측되면 재활성화한다.",
+      "description": "US cache warm은 dailyactive 상태와 무관하게 enabled 공식 COMMONSTOCK 전체를 대상으로 한다. dailyactive는 scanner가 최근 거래량을 기준으로 사용하는 상태이며, worker가 새 봉을 저장한 뒤 재계산한다. 보호된 US debug coverage에서 eligibleCount는 전체 수집 대상, dailyActiveCount와 dailyInactiveCount는 scanner 상태별 수다.",
       "url": "/manuals/operations/daily-candle-cache-refresh-diagnosis.md",
       "indexUrl": "/manuals/operations/README.md",
       "relatedPaths": [],

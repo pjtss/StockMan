@@ -109,7 +109,10 @@ export function retainOfficialCommonStocks<T extends UsTopRisingScope>(scopes: T
 }
 
 export function buildStoredUsEligibilityPredicate(alias = "u") {
-  return commonStockEligibilitySql("US", alias);
+  // Daily cache collection must include every enabled official common stock.
+  // `daily_active` is a recent-volume scanner flag; filtering on it here would
+  // prevent quiet stocks from receiving new candles and ever becoming active.
+  return commonStockEligibilitySql("US", alias, { requireDailyActive: false });
 }
 
 export async function applyCommonMarketCapFilter<T extends UsTopRisingScope>(scopes: T[], settings: UsTurnoverFilterSettings = DEFAULT_SETTINGS): Promise<T[]> {
@@ -247,7 +250,7 @@ export async function loadStoredUsInstrumentScopes(): Promise<StoredUsInstrument
     // provide a marketCap value; the stored master is filtered by product type.
     const scopes = eligibleRows.map((row, index) => ({ market: row.market, code: row.code, name: row.name, rank: index + 1, changeRate: null, rankingVolume: null, rankingTradeValue: null }));
     const commonFilterEnabled = settings.globalMinMarketCap > 0 || settings.globalMaxMarketCap > 0;
-    return { scopes, universe: { ok: scopes.length > 0, source: "DB_INTEGRATED_US_INSTRUMENT_UNIVERSE", markets: US_EXCHANGES.map((market) => ({ market, sourceCount: scopes.filter((item) => item.market === market).length })), availableMarketCount: new Set(scopes.map((item) => item.market)).size, criteria: { exchanges: [...US_EXCHANGES], source: "us_instrument_universe", instrumentType: "COMMON_STOCK", numericFilters: "NONE", ignoredTurnoverSettings: commonFilterEnabled ? { minMarketCap: settings.globalMinMarketCap, maxMarketCap: settings.globalMaxMarketCap } : null }, error: scopes.length > 0 ? undefined : "NO_ACTIVE_COMMON_STOCKS" } };
+    return { scopes, universe: { ok: scopes.length > 0, source: "DB_INTEGRATED_US_INSTRUMENT_UNIVERSE", markets: US_EXCHANGES.map((market) => ({ market, sourceCount: scopes.filter((item) => item.market === market).length })), availableMarketCount: new Set(scopes.map((item) => item.market)).size, criteria: { exchanges: [...US_EXCHANGES], source: "us_instrument_universe", instrumentType: "COMMON_STOCK", dailyActivityFilter: "NONE", numericFilters: "NONE", ignoredTurnoverSettings: commonFilterEnabled ? { minMarketCap: settings.globalMinMarketCap, maxMarketCap: settings.globalMaxMarketCap } : null }, error: scopes.length > 0 ? undefined : "NO_ENABLED_COMMON_STOCKS" } };
   })();
   try {
     const value = await storedScopeInflight;

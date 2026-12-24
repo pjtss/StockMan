@@ -12,6 +12,19 @@
 - 남은 위험/다음 개선: 선택적 필드 fallback 및 각 식별자 flag 조합의 branch 일부가 미실행이다. 이번 79.54%를 formatter의 전체 행위 완전 검증으로 해석하지 않는다. 후속으로 누락 branch를 fixture 비용 대비 정량 검토한다.
 - 상태: PARTIAL (formatter statements/lines/functions 100%, branches 79.54%; 전체 검증·배포 전).
 
+## CI-2026-12-24-006 — 미국 일봉 수집에서 daily_active 필터 제거
+
+- 발견일: 2026-12-24
+- 영역: `lib/us-top-rising-universe.ts`, `lib/us-daily-price-cache-warm.ts`, 인증된 US 일봉 진단 API
+- 문제/영향: 운영 일봉 run 대상이 5,122개(2026-11-24 기록)에서 536개(2026-12-24)로 줄었다. 현재 536은 전체 미국 보통주 수가 아니라 `daily_active=true` 대상 수였다.
+- 근본 원인: `daily_active`는 최근 7일 양수 거래량 기준인데, 저장 유니버스도 이 필드를 필수로 요구했다. 비활성 종목은 새 봉을 수집하지 못해 재활성화될 수 없는 순환이 생긴다.
+- 목표 및 수용 기준: NAS/NYS/AMS의 enabled 공식 `COMMON_STOCK` 전체를 daily worker가 수집하고, 진단 응답은 전체 대상 수와 daily-active/inactive 수를 구분한다. post-deploy D run에서 전체 대상 처리, 실패 0, lock 해제를 확인한다.
+- 수정 범위: 저장 유니버스 predicate, worker coverage, 인증 진단 두 경로, 회귀 테스트, 운영 runbook 및 `ㄷㅊㅇ3` 전체 동기화 호출.
+- 재발 자동 감지: 저장 predicate에 `daily_active`가 없는 테스트를 유지한다. 운영 `eligibleCount`, `dailyActiveCount`, `dailyInactiveCount`와 run `instrumentCount`를 대조한다.
+- 배포 후 지표: 거래소별 전체 eligible/active/inactive 수, run 대상·성공·실패, latest-date coverage, duration, refresh/worker lock.
+- 남은 위험: 거래가 없거나 KIS가 최신 시장일 봉을 제공하지 않는 종목은 latest-date coverage 100%가 아닐 수 있다. 대상 완결성과 거래일 봉 존재율은 별도로 해석한다.
+- 상태: OBSERVING (전체 master 규모와 첫 full-scope run을 배포 후 확인한다).
+
 ## CI-2026-12-24-002 — 일봉 실패 진단 전체 timeframe 집계
 
 - 발견일: 2026-12-24

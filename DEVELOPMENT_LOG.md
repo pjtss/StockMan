@@ -33,6 +33,43 @@
 ### 커밋·푸시·배포
 - 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; 커밋·push 및 OCI 운영 적용/health/SHA 확인 전).
 
+## [2026-12-24] 미국 일봉 수집 유니버스 전체 보통주 범위 복구
+
+### 목표
+- 운영 미국 일봉 수집 대상이 약 5천 공식 보통주인지, 536 active 종목으로 잘못 좁아졌는지 확인하고 전체 유니버스를 갱신하게 한다.
+
+### 문제 및 근본 원인
+- 인증 운영 진단에서 2026-12-24 일봉 대상 536개(NAS 326, NYS 192, AMS 18)를 확인했다. 2026-11-24 운영 기록의 5,122개와 비교해 큰 감소였다.
+- `loadStoredUsInstrumentScopes()`가 `commonStockEligibilitySql()` 기본값의 `daily_active=true`를 사용했다. 이 상태는 최근 7일 양수 거래량으로 계산되므로 inactive 종목은 warm 대상에서 빠져 새 봉으로 재활성화될 수 없는 순환이 있었다.
+
+### 영향 및 보안 검토
+- 기존 warm worker가 전체 enabled 공식 COMMON_STOCK 대신 최근 활동 종목 일부만 처리했다. 스캐너의 `daily_active` 필터 자체는 유지하고 일봉 수집 범위에만 분리한다.
+- 변경은 기존 인증 내부 cache worker와 보호된 집계 debug API에 한정한다. 공개 auth 경계나 사용자 데이터, credentials, KIS request payload 공개는 추가하지 않는다.
+
+### 반영
+- 저장 유니버스는 enabled 공식 COMMON_STOCK 전체를 읽고 `daily_active` 필터를 사용하지 않는다. worker 완료 후 활동 상태 재계산은 유지해 scanner 상태는 최신 일봉 기반으로 회복시킨다.
+- worker coverage와 인증 진단 두 route는 전체 대상 수 및 `dailyActiveCount`/`dailyInactiveCount`를 분리한다.
+- `ㄷㅊㅇ3`은 로컬 전체 미국 동기화에 `--include-inactive-daily=true`를 명시한다.
+- 상세 계약은 [일봉 캐시 진단](docs/operations/daily-candle-cache-refresh-diagnosis.md), [미국 freshness runbook](docs/operations/us-daily-cache-freshness-runbook.md), [오류 대응](docs/ERROR_HANDLING.md)에 연결한다.
+
+### 검증
+- `npm exec vitest run lib/us-top-rising-universe.test.ts lib/us-daily-price-cache-warm.test.ts lib/us-daily-cache-freshness.test.ts app/api/debug/daily-cache-status/route.test.ts app/api/debug/us-daily-cache-status/route.test.ts`: 5 files/70 tests 통과. 저장 predicate의 `daily_active` 부재와 두 debug API의 total/active/inactive count projection을 검사했다.
+- `npm run docs:check` 통과(36 entry points, 479 searchable docs, migrations 210/latest V210).
+- `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, 전체 Vitest 377 passed/7 skipped(2,198 passed/27 skipped), Node test 1 pass, typecheck, production build, standalone HTTP/Chrome desktop·mobile smoke, OCI recovery, docs/API/auth/KIS/cron/scope 감사.
+- 보안 검토: 기존 enabled COMMON_STOCK·상품 제외 predicate, CRON 인증, no-store를 유지한다. 추가된 수는 집계 값뿐이며 ticker·오류 원문·비밀정보는 허용 응답에 추가하지 않는다.
+- 현재 로컬 `.env.local`의 DATABASE_URL read-only connect는 `ECONNREFUSED`로 실패해 로컬 DB count는 근거로 사용하지 않았다. 운영 API의 536과 2026-11-24 로그의 5,122를 비교 근거로 쓴다.
+
+### 다음 개선
+- 첫 전체 대상 run의 eligible count와 `instrumentCount`를 대조하고, KIS 무거래 응답 때문에 최신 거래일 coverage가 낮은 경우 원인을 별도 분류한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-006
+- 성과 판정: UNMEASURED
+- 근거: 원인과 수정 범위는 코드·운영 이력에서 확인했으며 전체 검증, 운영 수집 및 배포 후 데이터 확인은 진행 중이다.
+
+### 커밋·푸시·배포
+- 진행 중: 재기반 후 전체 deploy:verify와 docs:check를 다시 통과했다. PR #87 반영 후 OCI Deploy 성공을 확인하고 운영 full-universe run 및 health/debug response를 검증한다.
+
 ## [2026-12-24] 최신 OCI 기준 통합 및 일봉 실패 진단 timeframe 수정 반영
 
 ### 목표

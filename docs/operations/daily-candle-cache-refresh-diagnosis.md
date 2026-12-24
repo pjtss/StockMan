@@ -2,6 +2,7 @@
 
 ## 활동 상태 재조정 결과 확인
 
+- US cache warm은 `daily_active` 상태와 무관하게 enabled 공식 `COMMON_STOCK` 전체를 대상으로 한다. `daily_active`는 scanner가 최근 거래량을 기준으로 사용하는 상태이며, worker가 새 봉을 저장한 뒤 재계산한다. 보호된 US debug coverage에서 `eligibleCount`는 전체 수집 대상, `dailyActiveCount`와 `dailyInactiveCount`는 scanner 상태별 수다.
 - KR·US daily cache worker는 성공적인 일봉 저장 뒤 `dailyActivityStatus`를 결과 요약에 포함한다. 재조정은 latest valid market date 기준 최근 7일 내 양수 거래량 일봉이 있는 활성 보통주만 유지하며, 양수 거래량이 다시 관측되면 재활성화한다.
 - 배포 SHA와 `/api/health`는 서비스 상태를 보여주지만 `daily_active` 변경 여부를 증명하지 않는다. 인증된 `GET /api/debug/daily-cache-status?market=KR|US`의 `recentRuns[].summary.dailyActivityStatus`를 확인한다. `COMPLETED.updatedRows`에는 바뀐 고정 universe table과 행 수가, `FAILED.errorCode`에는 실패 분류가 나온다. 실패한 후처리는 candle refresh 성공을 실패로 뒤집지 않는다.
 - 진단은 기존 CRON secret 인증을 사용하고 원문 오류·ticker·secret을 반환하지 않는다. 결과가 없거나 필드가 빠진 구버전 run이면 다음 정상 해당 시장 일봉 실행 뒤 다시 조회한다. 0 updated rows는 이미 목표 상태일 수 있으므로 단독으로 failure를 뜻하지 않는다.
