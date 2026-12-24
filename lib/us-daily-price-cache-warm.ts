@@ -421,8 +421,8 @@ async function executeWarm(options: WarmOptions = {}) {
   const followupDurationMs = performance.now() - followupStartedAt;
   reportStage("coverage", processedCount, instruments.length);
   const coverageResult = await getDb().execute(sql.raw(`WITH eligible AS (
-    SELECT market, code FROM us_common_stock_universe
-     WHERE enabled = true AND daily_active = true AND instrument_type = 'COMMON_STOCK'
+    SELECT market, code, daily_active FROM us_common_stock_universe
+     WHERE enabled = true AND instrument_type = 'COMMON_STOCK'
        AND COALESCE(is_etf, false) = false AND COALESCE(is_warrant, false) = false
        AND COALESCE(is_derivative, false) = false AND COALESCE(is_dr, false) = false
        AND COALESCE(is_leveraged, false) = false AND COALESCE(is_inverse, false) = false
@@ -433,6 +433,7 @@ async function executeWarm(options: WarmOptions = {}) {
      WHERE ${validDailyCandleSql("us_latest_daily_candles")} GROUP BY market
   )
   SELECT e.market, COUNT(*)::int AS eligible_count,
+         COUNT(*) FILTER (WHERE e.daily_active)::int AS daily_active_count,
          COUNT(c.code)::int AS cached_count,
          COUNT(*) FILTER (WHERE c.candle_date = ml.latest_date)::int AS latest_date_count,
          COUNT(*) FILTER (WHERE c.code IS NULL OR c.candle_date < ml.latest_date)::int AS gap_count,
@@ -446,6 +447,7 @@ async function executeWarm(options: WarmOptions = {}) {
   });
   const dailyCoverage = (coverageResult.rows as Array<Record<string, unknown>>).map((row) => ({
     market: String(row.market), eligibleCount: Number(row.eligible_count), cachedCount: Number(row.cached_count),
+    dailyActiveCount: Number(row.daily_active_count), dailyInactiveCount: Math.max(0, Number(row.eligible_count) - Number(row.daily_active_count)),
     latestDateCount: Number(row.latest_date_count), gapCount: Number(row.gap_count),
     latestMarketDate: row.latest_market_date == null ? null : String(row.latest_market_date),
     latestFetchedAt: row.latest_fetched_at == null ? null : new Date(row.latest_fetched_at as string | Date).toISOString(),

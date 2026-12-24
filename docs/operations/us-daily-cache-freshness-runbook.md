@@ -20,6 +20,7 @@ cron 타이머의 매시 호출과 DB가 설정한 좁은 KST 실행창이 서�
 - 모듈이 비활성화된 경우 `reason=disabled`, 실행창 밖이면 `reason=outside_schedule`을 응답하고 KST 시간창·활성 요일을 함께 반환한다.
 - 설정된 KST 실행창 밖이라도 미국 동부 평일 18:00 이후에는 운영 공식 마스터의 NAS/NYS/AMS 활성 COMMON_STOCK에서 거래소별 최대 3개를 골라 기존 KIS 일봉 조회 경로로 기준 최신일을 확인한다. DB 캐시의 거래소별 최신 일자와 비교한다.
 - KIS 기준일이 시장 MAX보다 최신이거나 활성 보통주 중 해당 기준일 봉 누락이 있으면 기존 전체 유니버스 warm 경로를 catch-up 실행한다. 기준일 봉이 모든 활성 보통주에 있는지 coverage를 확인해 MAX 날짜만으로 조기 skip하지 않는다. 정상 모듈 활성 상태와 1시간 실행 간격 제한은 유지하고, 기준 조회·coverage 조회 실패는 fail-closed HTTP 503으로 드러낸다.
+- warm worker scope는 enabled 공식 `COMMON_STOCK` 전체이며 `daily_active`와 독립적이다. Post-close probe는 거래가 최근 확인된 active scope의 freshness로 catch-up 여부를 결정하고, 시작한 worker는 전체 공식 보통주 scope를 처리한다.
 - OCI cron 정적 검사는 health probe 다음 세 작업이 health probe → 국내 일봉 → 미국 일봉 순서인지 확인한다. 다른 hourly 작업이 이보다 앞서 오면 검증을 실패시킨다.
 
 - 장후 원천일 또는 종목별 coverage 불일치 시 전체 warm은 Next.js `after()` 백그라운드 작업으로 넘기고 빠르게 HTTP 202 접수 응답을 반환한다. 분산 잠금은 작업 완료 시 해제한다. 실행 이력이 고아 `RUNNING`으로 남아 있어도 새 잠금을 획득했다면 freshness 검사를 진행한다. Route 최대 실행 시간은 5,400초로 선언한다.
@@ -36,7 +37,7 @@ cron 타이머의 매시 호출과 DB가 설정한 좁은 KST 실행창이 서�
 
 - 장후 기준은 미국 동부 시간대로 계산하며 KIS가 기준 종목의 일봉을 제공하지 않으면 보정은 fail-closed로 503 처리된다. 거래소별 세 기준 종목이 모두 일시 장애·정지 상태인 경우가 드물게 가능하다.
 - 전체 유니버스 warm 실행 중 일부 KIS 요청이 실패하면 기존 재시도 큐가 처리한다. 운영 최신일과 automation run 응답을 함께 확인해야 한다.
-- 비동기 catch-up 배포 후 운영에서는 시장 MAX가 11/23인 동안 1,879개 원시 universe 종목 누락이 확인됐다. 이는 실제 cache warm 대상과 맞지 않을 수 있어 coverage 감지기와 상태 API를 `daily_active` 및 보통주 상품명/유형 제외 기준까지 동일하게 조정했다. 적격 coverage 기준으로 0 누락인지 확인한다.
+- 비동기 catch-up 배포 후 운영에서는 시장 MAX가 11/23인 동안 1,879개 원시 universe 종목 누락이 확인됐다. 당시 감지기는 active scope에 맞췄으나, 2026-12-24에는 `daily_active` filter가 전체 수집 대상을 축소하는 별도 결함을 확인했다. 정기 warm은 전체 enabled 공식 common-stock universe를 대상으로 하고 post-close probe의 active coverage는 조기 catch-up 기준으로만 해석한다.
 - 2026-11-24T04:35Z 적격 coverage status는 총 5,122개 중 5개 누락(NAS 1, NYS 4, AMS 0), 시장 MAX 날짜 11/23으로 확인됐다. 대표 종목 AAPL/MSFT/JPM도 11/23이다. deployment run `45325840944`의 검증 및 activation 성공과 health 응답을 확인했다. 자동화 run `455259`는 여전히 RUNNING이며 마지막 캐시 갱신은 03:50Z다. 남은 다섯 종목이 휴장·거래정지인지 공급원 응답 누락인지 식별 전까지 전체 적격 universe 완료로 판정하지 않는다.
 
 - 2026-11-24T05:09Z의 최신 운영 상태에서도 시장별 최신일은 11/23이지만 적격 5,122개 중 NAS `PRFX` 1개, NYS `AKO/B`, `GGB`, `ITUB`, `PYT` 4개가 해당 날짜에 없다. 개별 공개 cache GET에서 `PRFX`, `PYT` 최신 봉은 11/17이었다.

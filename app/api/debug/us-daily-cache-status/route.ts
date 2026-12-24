@@ -57,10 +57,10 @@ export async function GET(request: Request) {
       isDailyCandleAutomationEnabled(),
       getPool().query<Row>(
         `WITH eligible AS (
-           SELECT market, code FROM us_common_stock_universe
-            WHERE ${commonStockEligibilitySql("US")}
-              AND NOT (COALESCE(name, '') || ' ' || COALESCE(english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME.source}')
-              AND market IN ('NAS', 'NYS', 'AMS')
+           SELECT u.market, u.code, u.daily_active FROM us_common_stock_universe u
+            WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+              AND NOT (COALESCE(u.name, '') || ' ' || COALESCE(u.english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME.source}')
+              AND u.market IN ('NAS', 'NYS', 'AMS')
          ), market_dates AS (
            SELECT market, MAX(candle_date) AS latest_candle_date
              FROM us_latest_daily_candles
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
          )
          SELECT e.market,
                 COUNT(*)::int AS eligible_count,
+                COUNT(*) FILTER (WHERE e.daily_active)::int AS daily_active_count,
                 COUNT(l.code)::int AS cached_count,
                 MAX(md.latest_candle_date) AS latest_candle_date,
                 COUNT(*) FILTER (WHERE l.candle_date = md.latest_candle_date)::int AS at_latest_date_count,
@@ -110,6 +111,8 @@ export async function GET(request: Request) {
       markets: marketResult.rows.map((row) => ({
         market: String(row.market),
         eligibleCount: Number(row.eligible_count ?? 0),
+        dailyActiveCount: Number(row.daily_active_count ?? 0),
+        dailyInactiveCount: Math.max(0, Number(row.eligible_count ?? 0) - Number(row.daily_active_count ?? 0)),
         cachedCount: Number(row.cached_count ?? 0),
         latestCandleDate: row.latest_candle_date == null ? null : String(row.latest_candle_date),
         atLatestDateCount: Number(row.at_latest_date_count ?? 0),
