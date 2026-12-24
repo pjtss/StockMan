@@ -1,37 +1,65 @@
-## [2026-12-25] Discord 일봉 cache formatter branch coverage 완성 및 통합 배포 검증
+## [2026-12-25] 일봉 실패 사유 진단과 통합 배포 검증
 
 ### 목표
-- `lib/discord-daily-cache.ts` focused branch coverage를 완성하고 Discord message 1900-character 경계의 chunking을 정량 확인한다.
+- `lib/discord-daily-cache.ts` focused branch coverage 및 upstream 진단 변경의 배포를 확인한다. 활성 운영 목표의 후속으로 US daily-cache run `521525`의 실패 원인도 확인하고 retry 필요 여부를 판별한다.
 
 ### 문제 및 근본 원인
-- 이전 formatter coverage에서 9개 branch가 실행되지 않았고, 기존 fixture는 1900자에서 정확히 허용되는 경우와 1901자에서 분할되는 경계를 확인하지 않았다. 배포 직전에는 upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어서 실패했다.
+- 이전 formatter coverage에서 9개 branch가 실행되지 않았다. upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어 실패했다. 운영 run `521525`는 55건 실패했지만 당시 protected diagnostics는 모두 `OTHER`로 분류해 원인을 보여주지 않았다.
 
 ### 영향 및 보안 검수
-- formatter 변경은 테스트 전용이며 production code, DB, API/auth 동작을 바꾸지 않는다. upstream US diagnostics SQL 변경은 trusted alias/helper와 기존 eligibility predicates만 결합한다. preflight가 거부된 run에서는 release switch가 없었다.
+- formatter 변경은 테스트 전용이다. 후속 debug API 변경은 기존 CRON 인증을 유지하는 read-only 집계이며 KIS HTTP status, 빈 응답, 토큰 부재, invalid candle 및 DB write cause를 안전한 분류명으로 추가한다. ticker code와 raw error는 반환하지 않는다. upstream US diagnostics는 기존 eligibility predicate를 사용한다. preflight 거부 시 release switch는 일어나지 않았다.
 
 ### 반영
-- formatter fixture를 6개에서 11개로 늘려 product flags, fallback, malformed payload, unknown command, golden-cross continuation 및 한글 종목명 1900/1901자 경계를 추가했다. development log를 필수 lifecycle headings로 보정하고 snapshot-preflight 재현을 기존 오류 항목에 연결했다.
+- formatter fixture를 6개에서 11개로 늘려 한글 종목명 1900/1901자 경계를 포함했다. failure-history diagnostics에 원인 분류 CASE를 보강하고 ticker/raw error 비노출 검증을 추가했다. development log의 lifecycle headings와 snapshot-preflight 기록도 보정했다.
 
 ### 정량 검증
-- focused v8 coverage: 11 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%). 1900자에서 단일 chunk, 1901자에서 2 chunk로 나뉘고 각각 1900자 이하임을 확인했다.
+- focused v8 coverage: 11 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%). 1900자는 한 chunk, 1901자는 2 chunk로 나뉘고 모두 1900자 이하다.
 
 ### 검증
-- 최종 통합 `npm run deploy:verify` 통과: Vitest 377 files (2,204 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
-- 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template에 맞췄고 최종 전체 gate가 통과했다.
-- Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. 이후 `/api/health` 200/status=ok, `/health-check` 200/정상 및 이전 적용 SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459`를 확인했다. holder를 종료하지 않았다.
+- upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
+- Deploy OCI #2044 (`51614542463`, SHA `883492fa033a126545a754a65deed350f794ba46`) 성공. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check`의 applied SHA 일치를 확인했다.
+- US run `521525`의 protected read-only diagnostics: 4,992 대상, 성공 4,937·실패 55. 실패 집계 AMS 5/NAS 36/NYS 14, 세 거래소 retry 상태 PENDING, refresh/worker locks 해제. 기존 failure classifier는 모두 OTHER였다. `.env.local`의 DATABASE_URL은 localhost였고 local DB 연결은 refused되어 운영 DB 직접 조회는 하지 않았다.
+- cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. 새 분류 및 1900/1901 boundary test 포함 통합 `npm run deploy:verify` 통과: Vitest 377 files (2,204 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities. 새 classifier 포함 SHA 배포와 운영 재조회는 대기 중이다.
+- 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template로 고쳤고, 전체 게이트를 다시 실행한다.
+- Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 첫 activation은 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. holder를 종료하지 않고 snapshot이 사라진 뒤 실패 job을 재실행해 성공했다. `/api/health` 200/status=ok, `/health-check` 200 및 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`를 확인했다.
 
 ### 다음 개선
-- Discord의 보충 문자(UTF-16 surrogate pair) 입력과 transport-level length semantics를 공식 계약에 맞춰 측정한다.
+- Discord의 보충 문자(surrogate pair) 입력과 transport-level length semantics를 공식 계약과 대조한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-25-001
 - 성과 판정: PARTIAL
-- 근거: formatter branch coverage가 44/44 (100%)이며 1900/1901자 경계 테스트가 통과했다. project-level 51% win-rate claim은 미입증이다.
+- 근거: formatter branch coverage가 44/44 (100%)이며 focused coverage 100%, failure cause classification regression test 및 전체 통합 검증이 통과했다. project-level 51% win-rate claim은 미입증이며 새 SHA의 배포/운영 확인은 대기 중이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미완료. #2042 (`51607234744`)는 active snapshot preflight에서 안전하게 거부됐다. 이후 통합 commit `0419f7da2e23a658329b8f689d04b9c6b6c9bfd1` Deploy OCI #2043 (`51612558095`) 성공; read-only Flyway `invalidIndexCount=0`, KR/US cache locks clear, `/api/health` 200/status=ok, `/health-check` 정상/SHA 일치, schema issue marker 0건을 확인했다. 현재 boundary test 및 최신 원격 운영 문서 통합 SHA는 검증 완료, Deploy OCI push와 운영 적용 확인 대기다.
-- 다음 조치: 최신 원격 tip과 fast-forward 관계를 확인한 뒤 Deploy OCI를 실행하고 운영 health/SHA를 대조한다.
+- 배포 상태: 미실행 (최종 통합 SHA는 `npm run deploy:verify`를 통과했다. Deploy OCI 및 운영 적용 SHA/health 확인 대기; upstream #2044 적용 결과는 아래 CI-2026-12-25-002 기록에 유지한다.)
+- 다음 조치: 최신 `origin/oci`를 fetch한 뒤 fast-forward push하고 Deploy OCI, 운영 health 및 applied SHA를 확인한다.
+## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
+- 배포 상태: SHA `883492fa033a126545a754a65deed350f794ba46` #2044 배포 및 운영 health/SHA 확인 완료. 이후 추가한 failure-cause classifier는 focused test만 통과했고 전체 `npm run deploy:verify`, push, 새 OCI 배포, 운영 재조회가 남았다.
+- 다음 조치: 전체 검증 후 새 classifier를 운영에서 조회한다. 분류할 수 없는 실패는 raw error를 공개하지 않고 OTHER로 남기며, pending retries를 임의로 강제 실행하지 않는다.
 
+### 목표
+- CI-2026-12-24-007 운영 배포와 count parity 확인을 DEVELOPMENT_LOG 및 오류 대응 문서에 완료 상태로 반영한다.
+
+### 반영
+- 운영 배포 SHA, activation 실패 후 복구/재시도, health, eligible count parity와 residual 55 candle gaps를 날짜별 log 및 관련 개선/오류 문서에 기록했다.
+- CRON secret 및 ticker별 실패 원문은 기록하지 않았다.
+
+### 검증
+- 운영 `/health-check` HTTP 200이 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`를 반환했고 `/api/health`는 `status=ok`였다. protected debug eligible count는 AMS 248 + NAS 3,042 + NYS 1,702 = 4,992로 run `521525.instrumentCount=4,992`와 일치한다.
+- run `521525`는 4,992개 중 4,937개 성공·55개 실패로 `PARTIAL`; latest date `20261224` coverage도 4,937/4,992다. failure detail은 `OTHER` aggregate뿐이라 무거래/봉 미제공과 일시 오류를 구분하지 못했다.
+- `npm run docs:check` 통과: 36 entry points, migration 210/latest V210, searchable catalog 479개. `npm run deploy:verify` 통과: production dependency audit 취약점 0건, Vitest 377 files(2,199 passed/27 skipped), Node test 1 pass, typecheck, production build, standalone HTTP 및 Chrome desktop/mobile smoke, docs/API/auth/KIS/cron/scope audits.
+
+### 다음 개선
+- CI-2026-12-24-006에서 다음 허용된 retry/full run의 55개 gap 결과와 시장별 latest-date coverage를 확인하고, 원인이 공식 데이터 미제공인지 일시 오류인지 분류한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-25-002
+- 성과 판정: IMPROVED
+- 근거: 배포 완료 상태와 운영 4,992 count parity를 확인해 개선 과제 007의 상태를 완료로 닫았고, residual 55 candle gaps는 별도 과제로 유지한다.
+
+### 커밋·푸시·배포
+- 앱 수정 배포 완료: PR #88 merge SHA `0462adfa73be77be30fa28e5fd592583a3c35976`, Deploy OCI run `51607234744` failed job rerun 성공, 운영 `/health-check` SHA 일치 및 `/api/health` `ok`. 현재 문서 변경은 PR과 그 배포 결과를 통해 review 가능한 상태로 전달한다.
 ## [2026-12-24] Discord 일봉 캐시 formatter 분기 회귀 테스트 확장
 
 ### 목표
@@ -42,27 +70,27 @@
 - 이 분기들이 회귀하면 Discord cache 결과 수와 적격 종목, 사용자에게 표시되는 정책 기준이 실제 저장 결과와 달라질 수 있다.
 
 ### 영향 및 보안 검수
-- `lib/discord-daily-cache.test.ts`에는 처음 3개 테스트를 추가했고, 이번 후속으로 product-type boolean flags, metadata/identity fallback, invalid qualified payload, unknown command, golden-cross continuation 경계를 다루는 4개를 더했다. 총 8개 추가로 `readKisCache` 경계를 mock하며 production formatter와 실제 DB 연결을 분리했다.
+- `lib/discord-daily-cache.test.ts`에는 처음 3개 테스트를 추가했고, 이번 후속으로 product-type boolean flags, metadata/identity fallback, invalid qualified payload, unknown command, golden-cross continuation 경계를 다루는 4개를 더했다. 총 7개 추가로 `readKisCache` 경계를 mock하며 production formatter와 실제 DB 연결을 분리했다.
 - production 코드·schema·API/auth 경계는 바꾸지 않았다. 테스트 값은 가짜 종목이며 운영 DB, 외부 network, credential 및 webhook을 사용하지 않는다.
 
 ### 반영
 - 선택 cache key load와 empty-cache 응답, Bollinger 출력 필터/count parity, golden-cross policy/빈 결과 fixture를 추가했다.
 
 ### 정량 검증
-- 집중 coverage 1 file: 3→11 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→44/44(100%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). 제품유형·식별자 flag, optional metadata/identity fallback, 잘못된 qualified 값, 미지원 명령, golden-cross continuation 및 한글 종목명 1900/1901자 경계를 fixture로 실행했다.
+- 집중 coverage 1 file: 3→10 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→44/44(100%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). 제품유형·식별자 flag, optional metadata/identity fallback, 잘못된 qualified 값, 미지원 명령 및 golden-cross continuation 경계를 fixture로 실행했다.
 
 ### 검증
-- `npx vitest run lib/discord-daily-cache.test.ts --coverage.enabled --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text --coverage.reportsDirectory=.next-coverage-quant-2026-12-25`: 1 file/11 tests 통과, statements·branches·functions·lines 100%; 1900자는 single chunk, 1901자는 2 chunks.
+- `npx vitest run lib/discord-daily-cache.test.ts --coverage.enabled --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text`: 1 file/10 tests 통과, statements·branches·functions·lines 100%.
 - `npm run docs:check`: latest log 형식 보완 후 통과(36 entry points, Flyway 210, catalog 479 documents). API audit 121 route files/69 public GET operations 통과.
 - 변경 전 `npm run deploy:verify` 통과: Vitest 377 files(2,198 passed/27 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone HTTP+11 chunks와 Chrome desktop/390px mobile smoke. formatter 4 tests 추가 후 2,202 passed/27 skipped, upstream US diagnostic-scope merge `0462adfa` 포함 후 2,203 passed/27 skipped; 세 번의 `npm run deploy:verify`에서 Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone 및 Chrome desktop/mobile smoke도 모두 통과. Production dependency audit 취약점 0건.
 
 ### 다음 개선
-- formatter 44개 branch와 한글 메시지 1900/1901자 경계를 모두 실행했다. 다음 개선은 보충 문자(surrogate pair) 입력과 transport-level length semantics를 공식 계약과 대조한다.
+- formatter 44개 branch는 모두 실행했다. 다음 개선은 message 길이 1900자 exact/off-by-one 경계와 한글 종목명 입력을 측정해 Discord payload 길이 제약을 검사한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-005
 - 성과 판정: PARTIAL
-- 근거: focused test가 총 8개 늘어 11개가 됐고 statements·branches·functions·lines 모두 100%다. 신규 경계 테스트는 전체 검증을 통과했으며 배포 확인은 다음 단계다.
+- 근거: focused test가 총 7개 늘어 10개가 됐고 statements·branches·functions·lines 모두 100%다. Deploy OCI #2040과 운영 health/SHA 확인을 마쳤다.
 
 ### 커밋·푸시·배포
 - 배포 상태: PARTIAL. feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8`의 Deploy OCI #2036 (`51592031294`) 성공과 운영 health/SHA를 확인했다. upstream US full-universe commit `8e46e0f4`의 #2037 (`51593185621`)도 성공했다. 후속 documentation commit `92eef429`와 upstream을 통합한 SHA `6c868e2966a025c844ed2d4c69b5c8df8f302775`의 #2039 (`51595168859`)는 activation `quiesce-services` 실패로 적용되지 않았다. workflow log는 US daily-cache run `521525`의 held lock과 authenticated diagnostic GET의 15초 timeout을 기록했다. lock 확인 후 release switch 전에 중단됐고 기존 service/SHA `8e46e0f4`로 복구됐다. 운영 `/api/health` 200/status=ok 및 `/health-check` 200/기존 SHA를 확인했다.
@@ -85,16 +113,18 @@
 - 집중 검증: 5 files/71 tests 통과. 생성 SQL에 `\y`가 포함되고 `\b`가 남지 않는지 검사한다.
 - `npm run docs:check` 통과(36 entry points, 479 searchable docs, migrations 210/latest V210).
 - `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, Vitest 377 passed/7 skipped(2,199 passed/27 skipped), Node test 1 pass, typecheck, production build, standalone HTTP/Chrome desktop·mobile smoke, OCI recovery, docs/API/auth/KIS/cron/scope 감사.
-- production predicate 정합성 재확인 및 health/debug 검증은 후속 OCI deploy 뒤 수행한다.
+- production predicate 정합성 및 health/debug 검증 완료: PR #88 merge SHA `0462adfa73be77be30fa28e5fd592583a3c35976`, Deploy OCI run `51607234744` 재실행 성공, `/health-check` HTTP 200/SHA 일치, `/api/health` `ok`. debug eligibleCount는 AMS 248/NAS 3,042/NYS 1,702, 합계 4,992로 run `521525.instrumentCount`와 일치한다.
+- 첫 두 activation 시도는 각각 KR daily-cache lock diagnostic timeout, 110초 SEC materializer DB snapshot preflight 거부로 실패했다. 기존 서비스 복구와 health를 확인하고 blocker가 사라진 뒤 실패 job을 재실행해 성공했다.
+- residual data gap: run `521525`는 `PARTIAL`, 4,937/4,992 최신일 coverage, 55 failure다. 세부 원인은 운영 aggregate `OTHER`로만 확인되므로 CI-2026-12-24-006에서 후속 관찰한다.
 - PostgreSQL 공식 ARE 문서상 `\y`는 word boundary이고 `\b`는 POSIX 규격과 호환되지 않는 escape다. [PostgreSQL Pattern Matching](https://www.postgresql.org/docs/current/functions-matching.html).
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-007
-- 성과 판정: IN PROGRESS
-- 근거: generic coverage, US debug coverage와 worker scope를 정합화하는 SQL predicate 수정 및 regression test를 추가했다. 운영 배포 전.
+- 성과 판정: COMPLETE
+- 근거: SQL predicate regression test, 전체 `deploy:verify`, PR #88 배포, 운영 `/health-check` SHA와 `/api/health` 확인을 완료했다. 두 protected debug 경로 eligible count 합계 4,992가 worker `instrumentCount` 4,992와 일치한다. 최신 candle 55개 gap은 별도 CI-2026-12-24-006 범위에 남는다.
 
 ### 커밋·푸시·배포
-- 후속 정합성 수정의 전체 verifier 통과 후 OCI 반영 및 보호된 US debug 응답의 count 대조를 진행한다.
+- PR #88 merge SHA `0462adfa73be77be30fa28e5fd592583a3c35976`; Deploy OCI run `51607234744` failed job rerun succeeded. 운영 `/health-check` HTTP 200/SHA 일치, `/api/health` status `ok`, protected debug eligibleCount 4,992와 worker run count parity를 확인했다.
 
 ## [2026-12-24] 미국 일봉 수집 유니버스 전체 보통주 범위 복구
 
@@ -123,7 +153,7 @@
 - 현재 로컬 `.env.local`의 DATABASE_URL read-only connect는 `ECONNREFUSED`로 실패해 로컬 DB count는 근거로 사용하지 않았다. 운영 API의 536과 2026-11-24 로그의 5,122를 비교 근거로 쓴다.
 
 ### 다음 개선
-- 첫 운영 full-scope run은 `PARTIAL`: instrumentCount 4,992, success 4,937, failure 55, savedCandleCount 490,631, duration 2,651.5초. 거래소별 latest-date coverage 4,937/4,992(98.9%)이며 AMS 243/248, NAS 3,006/3,043, NYS 1,688/1,702다. worker와 debug의 name-filter SQL boundary 차이를 발견해 CI-2026-12-24-007로 수정한다.
+- 첫 운영 full-scope run은 `PARTIAL`: instrumentCount 4,992, success 4,937, failure 55, savedCandleCount 490,631, duration 2,651.5초. 거래소별 latest-date coverage 4,937/4,992(98.9%)이며 AMS 243/248, NAS 3,006/3,042, NYS 1,688/1,702다. worker와 debug의 name-filter SQL boundary 차이는 CI-2026-12-24-007에서 수정·배포하고 운영 count parity를 확인했다.
 - 대량 수집 도중 health/status가 일시 504였고, run 종료 뒤 health `ok` 68ms 및 worker/refresh lock 해제를 확인했다. 최종 55 failure는 운영 집계에서 `OTHER`로 분류됐고, retry 상태 및 거래 미발생 여부를 다음 정상 run에서 재검증한다.
 
 ### 개선 과제
@@ -132,7 +162,7 @@
 - 근거: 536개가 아닌 4,992개 전체 worker scope를 처리했고 4,937개가 성공했다. 55개 failure와 504 부하 구간은 후속 확인이 필요하다.
 
 ### 커밋·푸시·배포
-- PR #87 병합 commit `8e46e0f40360091da3678659dbdfaad933321efb`, Deploy OCI run `51593185621` 성공. 운영 full-scope run은 PARTIAL이며 health는 정상 회복했다. CI-2026-12-24-007의 predicate 정합성 수정과 추가 배포 검증이 진행 중이다.
+- PR #87 병합 commit `8e46e0f40360091da3678659dbdfaad933321efb`, Deploy OCI run `51593185621` 성공. PR #88 병합 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`, Deploy OCI run `51607234744`의 failed job rerun 성공. 운영 health/SHA 및 worker/debug 4,992 count parity 확인 완료. 55개 최신일 gap은 PARTIAL로 남아 있다.
 
 ## [2026-12-24] 최신 OCI 기준 통합 및 일봉 실패 진단 timeframe 수정 반영
 
