@@ -36,6 +36,26 @@ describe("Discord daily detection cache commands", () => {
     expect(chunks[1]).toContain("기준 EMA 9/20 · 직전/당일/최근 5봉 · OBV > Signal AND ADL > Signal");
   });
 
+  it("keeps exactly 1900 characters in one chunk and splits at 1901 with Korean names", () => {
+    const definition = getDailyCacheCommand("kr-bollinger-cache")!;
+    const payload = (targetLength: number) => {
+      const header = `📊 **${definition.title} 캐시**`;
+      const meta = "캐시 갱신 x · scan 시작 y · 대상 1개 · 조건 충족 1개";
+      const linePrefix = "KRX 000001 | ";
+      const nameLength = targetLength - header.length - 1 - meta.length - 1 - linePrefix.length;
+      return { updatedAt: "x", sourceCheckedAt: "y", scannedCount: 1, qualified: [{ market: "KRX", code: "000001", name: "한".repeat(nameLength) }] };
+    };
+
+    const exactChunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: payload(1900) });
+    const overflowChunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: payload(1901) });
+
+    expect(exactChunks).toHaveLength(1);
+    expect(exactChunks[0]).toHaveLength(1900);
+    expect(overflowChunks).toHaveLength(2);
+    expect(overflowChunks.every((chunk) => chunk.length <= 1900)).toBe(true);
+    expect(overflowChunks[1]).toContain("KRX 000001 | 한");
+  });
+
   it("does not reapply the removed OBV/ADL filter to Bollinger cache rows", () => {
     const definition = getDailyCacheCommand("us-bollinger-cache")!;
     const chunks = splitDailyCacheCommand({ ...definition, cacheKey: definition.key, payload: { updatedAt: "2026-08-20T00:00:00Z", scannedCount: 2, qualifiedCount: 2, qualified: [

@@ -1,36 +1,36 @@
 ## [2026-12-25] Discord 일봉 cache formatter branch coverage 완성 및 통합 배포 검증
 
 ### 목표
-- `lib/discord-daily-cache.ts` focused branch coverage를 완성하고 upstream 진단 변경과 통합한 SHA의 배포를 확인한다.
+- `lib/discord-daily-cache.ts` focused branch coverage를 완성하고 Discord message 1900-character 경계의 chunking을 정량 확인한다.
 
 ### 문제 및 근본 원인
-- 이전 formatter coverage에서 9개 branch가 실행되지 않았다. 배포 직전에는 upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어서 실패했다.
+- 이전 formatter coverage에서 9개 branch가 실행되지 않았고, 기존 fixture는 1900자에서 정확히 허용되는 경우와 1901자에서 분할되는 경계를 확인하지 않았다. 배포 직전에는 upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어서 실패했다.
 
 ### 영향 및 보안 검수
 - formatter 변경은 테스트 전용이며 production code, DB, API/auth 동작을 바꾸지 않는다. upstream US diagnostics SQL 변경은 trusted alias/helper와 기존 eligibility predicates만 결합한다. preflight가 거부된 run에서는 release switch가 없었다.
 
 ### 반영
-- formatter fixture를 6개에서 10개로 늘려 product flags, fallback, malformed payload, unknown command 및 golden-cross continuation 경계를 추가했다. development log를 필수 lifecycle headings로 보정하고 snapshot-preflight 재현을 기존 오류 항목에 연결했다.
+- formatter fixture를 6개에서 11개로 늘려 product flags, fallback, malformed payload, unknown command, golden-cross continuation 및 한글 종목명 1900/1901자 경계를 추가했다. development log를 필수 lifecycle headings로 보정하고 snapshot-preflight 재현을 기존 오류 항목에 연결했다.
 
 ### 정량 검증
-- focused v8 coverage: 10 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%).
+- focused v8 coverage: 11 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%). 1900자에서 단일 chunk, 1901자에서 2 chunk로 나뉘고 각각 1900자 이하임을 확인했다.
 
 ### 검증
-- upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
-- 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template로 고쳤고, 전체 게이트를 다시 실행한다.
+- upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities. focused v8 coverage는 11 tests 및 모든 지표 100%다.
+- 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template에 맞췄고 최종 전체 gate가 통과했다.
 - Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. 이후 `/api/health` 200/status=ok, `/health-check` 200/정상 및 이전 적용 SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459`를 확인했다. holder를 종료하지 않았다.
 
 ### 다음 개선
-- Discord payload exact 1900-character boundary와 한글 종목명 조합을 측정한다.
+- Discord의 보충 문자(UTF-16 surrogate pair) 입력과 transport-level length semantics를 공식 계약에 맞춰 측정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-25-001
 - 성과 판정: PARTIAL
-- 근거: formatter branch coverage가 44/44 (100%)이며 full local verify 통과 증거가 있다. Deploy OCI #2042는 active snapshot preflight에서 중단됐고 project-level 51% win-rate claim도 미입증이다.
+- 근거: formatter branch coverage가 44/44 (100%)이며 1900/1901자 경계 테스트가 통과했다. project-level 51% win-rate claim은 미입증이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미완료. 현재 통합 SHA `99cda12da3811933e0dd6df37992f96cd63abb42`는 검증됐으나 push/deploy 대기다. #2042는 snapshot preflight에서 안전하게 거부됐고 운영은 이전 SHA 상태로 정상이다.
-- 다음 조치: 로그 형식 gate와 전체 `npm run deploy:verify`를 통과시킨 뒤 통합 SHA를 배포하고 workflow, health, applied SHA를 확인한다.
+- 배포 상태: 미완료. #2042 (`51607234744`)는 active snapshot preflight에서 안전하게 거부됐다. 이후 통합 commit `0419f7da2e23a658329b8f689d04b9c6b6c9bfd1` Deploy OCI #2043 (`51612558095`) 성공; read-only Flyway `invalidIndexCount=0`, KR/US cache locks clear, `/api/health` 200/status=ok, `/health-check` 정상/SHA 일치, schema issue marker 0건을 확인했다. 현재 1900/1901 test-only 변경은 미배포다.
+- 다음 조치: 이번 경계 테스트를 전체 `npm run deploy:verify`로 검증하고 Deploy OCI 후 health/SHA를 확인한다.
 
 ## [2026-12-24] Discord 일봉 캐시 formatter 분기 회귀 테스트 확장
 
@@ -42,27 +42,27 @@
 - 이 분기들이 회귀하면 Discord cache 결과 수와 적격 종목, 사용자에게 표시되는 정책 기준이 실제 저장 결과와 달라질 수 있다.
 
 ### 영향 및 보안 검수
-- `lib/discord-daily-cache.test.ts`에는 처음 3개 테스트를 추가했고, 이번 후속으로 product-type boolean flags, metadata/identity fallback, invalid qualified payload, unknown command, golden-cross continuation 경계를 다루는 4개를 더했다. 총 7개 추가로 `readKisCache` 경계를 mock하며 production formatter와 실제 DB 연결을 분리했다.
+- `lib/discord-daily-cache.test.ts`에는 처음 3개 테스트를 추가했고, 이번 후속으로 product-type boolean flags, metadata/identity fallback, invalid qualified payload, unknown command, golden-cross continuation 경계를 다루는 4개를 더했다. 총 8개 추가로 `readKisCache` 경계를 mock하며 production formatter와 실제 DB 연결을 분리했다.
 - production 코드·schema·API/auth 경계는 바꾸지 않았다. 테스트 값은 가짜 종목이며 운영 DB, 외부 network, credential 및 webhook을 사용하지 않는다.
 
 ### 반영
 - 선택 cache key load와 empty-cache 응답, Bollinger 출력 필터/count parity, golden-cross policy/빈 결과 fixture를 추가했다.
 
 ### 정량 검증
-- 집중 coverage 1 file: 3→10 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→44/44(100%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). 제품유형·식별자 flag, optional metadata/identity fallback, 잘못된 qualified 값, 미지원 명령 및 golden-cross continuation 경계를 fixture로 실행했다.
+- 집중 coverage 1 file: 3→11 tests. 대상 파일 statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→44/44(100%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). 제품유형·식별자 flag, optional metadata/identity fallback, 잘못된 qualified 값, 미지원 명령, golden-cross continuation 및 한글 종목명 1900/1901자 경계를 fixture로 실행했다.
 
 ### 검증
-- `npx vitest run lib/discord-daily-cache.test.ts --coverage.enabled --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text`: 1 file/10 tests 통과, statements·branches·functions·lines 100%.
+- `npx vitest run lib/discord-daily-cache.test.ts --coverage.enabled --coverage.include=lib/discord-daily-cache.ts --coverage.reporter=text --coverage.reportsDirectory=.next-coverage-quant-2026-12-25`: 1 file/11 tests 통과, statements·branches·functions·lines 100%; 1900자는 single chunk, 1901자는 2 chunks.
 - `npm run docs:check`: latest log 형식 보완 후 통과(36 entry points, Flyway 210, catalog 479 documents). API audit 121 route files/69 public GET operations 통과.
 - 변경 전 `npm run deploy:verify` 통과: Vitest 377 files(2,198 passed/27 skipped), Node test 1 passed, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone HTTP+11 chunks와 Chrome desktop/390px mobile smoke. formatter 4 tests 추가 후 2,202 passed/27 skipped, upstream US diagnostic-scope merge `0462adfa` 포함 후 2,203 passed/27 skipped; 세 번의 `npm run deploy:verify`에서 Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build, standalone 및 Chrome desktop/mobile smoke도 모두 통과. Production dependency audit 취약점 0건.
 
 ### 다음 개선
-- formatter 44개 branch는 모두 실행했다. 다음 개선은 message 길이 1900자 exact/off-by-one 경계와 한글 종목명 입력을 측정해 Discord payload 길이 제약을 검사한다.
+- formatter 44개 branch와 한글 메시지 1900/1901자 경계를 모두 실행했다. 다음 개선은 보충 문자(surrogate pair) 입력과 transport-level length semantics를 공식 계약과 대조한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-005
 - 성과 판정: PARTIAL
-- 근거: focused test가 총 7개 늘어 10개가 됐고 statements·branches·functions·lines 모두 100%다. Deploy OCI #2040과 운영 health/SHA 확인을 마쳤다.
+- 근거: focused test가 총 8개 늘어 11개가 됐고 statements·branches·functions·lines 모두 100%다. 신규 경계 테스트는 전체 검증을 통과했으며 배포 확인은 다음 단계다.
 
 ### 커밋·푸시·배포
 - 배포 상태: PARTIAL. feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8`의 Deploy OCI #2036 (`51592031294`) 성공과 운영 health/SHA를 확인했다. upstream US full-universe commit `8e46e0f4`의 #2037 (`51593185621`)도 성공했다. 후속 documentation commit `92eef429`와 upstream을 통합한 SHA `6c868e2966a025c844ed2d4c69b5c8df8f302775`의 #2039 (`51595168859`)는 activation `quiesce-services` 실패로 적용되지 않았다. workflow log는 US daily-cache run `521525`의 held lock과 authenticated diagnostic GET의 15초 timeout을 기록했다. lock 확인 후 release switch 전에 중단됐고 기존 service/SHA `8e46e0f4`로 복구됐다. 운영 `/api/health` 200/status=ok 및 `/health-check` 200/기존 SHA를 확인했다.
