@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { buildStoredUsEligibilityPredicate, chooseTopRisingRows, chooseTopRisingResponses, isCompleteUsTopRisingMarket, parseKisSourceRank, parseOptionalKisNumber, retainOfficialCommonStocks, selectIntradayFocusKeys } from "./us-top-rising-universe";
 
 describe("US TOP rising response selection", () => {
-  it("uses the full active common-stock SQL predicate for stored daily cache scopes", () => {
+  it("uses the full common-stock SQL predicate without filtering recent daily activity", () => {
     const sql = buildStoredUsEligibilityPredicate();
-    for (const flag of ["enabled", "daily_active", "instrument_type", "is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) {
+    for (const flag of ["enabled", "instrument_type", "is_etf", "is_warrant", "is_derivative", "is_dr", "is_leveraged", "is_inverse"]) {
       expect(sql).toContain(flag);
     }
+    expect(sql).not.toContain("daily_active");
   });
   it("builds an unqualified eligibility predicate for an unaliased Drizzle table", () => {
     const sql = buildStoredUsEligibilityPredicate("");

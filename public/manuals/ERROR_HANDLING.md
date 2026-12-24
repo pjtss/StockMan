@@ -1,3 +1,13 @@
+## 미국 일봉 수집 대상이 전체 보통주보다 급격히 줄어드는 경우 (2026-12-24)
+
+- **증상**: 운영 US daily-cache run의 `instrumentCount`가 약 5천 종목의 공식 보통주 마스터보다 작다. 2026-11-24 기록은 5,122종목, 2026-12-24 run은 536종목이었다.
+- **근본 원인**: stored universe 조회가 최근 거래량 기반 `daily_active=true`를 필수로 적용했다. 비활성 종목은 warm 대상에서 빠져 새 거래가 생겨도 새 봉을 받아 재활성화될 수 없다.
+- **영향**: 일부 공식 보통주 일봉 이력이 갱신되지 않고 처리 대상이 전체 유니버스보다 크게 작아진다. scanner의 활동 상태 판정은 유지한다.
+- **조치**: US warm scope는 enabled 공식 `COMMON_STOCK` 전체를 사용하고 `daily_active`는 필터하지 않는다. worker와 인증 진단은 전체 eligible 수와 active/inactive 수를 구분한다.
+- **재발 자동 감지**: `us-top-rising-universe.test.ts`에서 stored predicate의 `daily_active` 부재, debug route 테스트에서 전체 수와 active/inactive 분리를 확인한다. 운영 run `instrumentCount`와 debug `eligibleCount`를 대조한다.
+- **운영 확인**: 전체 deployment 뒤 authenticated US debug API에서 거래소별 대상 수를 확인하고, D run terminal status·대상/성공/실패·coverage·lock release를 확인한다.
+- **남은 위험**: 거래가 없거나 KIS가 봉을 제공하지 않는 종목은 시장 최신일 봉을 갖지 않을 수 있으므로 개별 실패와 거래 미발생을 구분한다.
+
 ## 일봉 활동 상태 재조정 결과를 확인할 수 없는 경우 (2026-12-24)
 
 - **증상**: KR·US 일봉 cache run은 완료됐지만 비활성화/재활성화 행 수나 상태 동기화 실패 여부를 운영 진단에서 확인할 수 없다.

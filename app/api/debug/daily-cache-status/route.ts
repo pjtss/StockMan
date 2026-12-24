@@ -30,7 +30,7 @@ const MARKET_CONFIG = {
     module: "us-daily-cache",
     universe: "us_common_stock_universe",
     cache: "us_latest_daily_candles",
-    predicate: `u.enabled = true AND u.daily_active = true AND u.instrument_type = 'COMMON_STOCK' AND COALESCE(u.is_etf, false) = false AND COALESCE(u.is_warrant, false) = false AND COALESCE(u.is_derivative, false) = false AND COALESCE(u.is_dr, false) = false AND COALESCE(u.is_leveraged, false) = false AND COALESCE(u.is_inverse, false) = false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL}`,
+    predicate: `${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL}`,
   },
 } as const;
 
@@ -184,7 +184,7 @@ export async function GET(request: Request) {
         active_without_recent_positive_volume: number | string;
         inactive_with_recent_positive_volume: number | string;
       }>(`WITH eligible_universe AS (
-          SELECT u.market, u.code, u.daily_active FROM ${universe} u
+          SELECT u.market, u.code, COALESCE(u.daily_active, false) AS daily_active FROM ${universe} u
            WHERE ${eligible} AND u.market = ANY($1)
         ), valid_candles AS (
           SELECT c.market, c.code, c.candle_date, c.volume
@@ -968,12 +968,13 @@ export async function GET(request: Request) {
       isDailyCandleAutomationEnabled(),
       loadFeatureDiscordDebugWebhook(config.module).then(Boolean),
       getPool().query(`WITH eligible AS (
-        SELECT u.market, u.code FROM ${config.universe} u WHERE ${config.predicate}
+          SELECT u.market, u.code, COALESCE(u.daily_active, false) AS daily_active FROM ${config.universe} u WHERE ${config.predicate}
       ), market_latest AS (
         SELECT c.market, MAX(c.candle_date) AS latest_date FROM ${config.cache} c
          WHERE ${validDailyCandleSql("c")} GROUP BY c.market
       )
       SELECT e.market, COUNT(*)::int AS eligible_count, COUNT(c.code)::int AS cached_count,
+             COUNT(*) FILTER (WHERE e.daily_active)::int AS daily_active_count,
              COUNT(*) FILTER (WHERE c.candle_date = ml.latest_date)::int AS latest_date_count,
              COUNT(*) FILTER (WHERE c.code IS NULL OR c.candle_date < ml.latest_date)::int AS behind_latest_count,
              ml.latest_date AS latest_market_date, MAX(c.fetched_at) AS latest_fetched_at,
@@ -1058,7 +1059,7 @@ export async function GET(request: Request) {
       },
       locks: { refresh: refreshLock, worker: workerLock },
       coverage: coverage.rows.map((row) => ({
-        market: String(row.market), eligibleCount: Number(row.eligible_count), cachedCount: Number(row.cached_count),
+        market: String(row.market), eligibleCount: Number(row.eligible_count), dailyActiveCount: Number(row.daily_active_count), dailyInactiveCount: Math.max(0, Number(row.eligible_count) - Number(row.daily_active_count)), cachedCount: Number(row.cached_count),
         latestDateCount: Number(row.latest_date_count), behindLatestCount: Number(row.behind_latest_count),
         latestMarketDate: row.latest_market_date == null ? null : String(row.latest_market_date),
         latestFetchedAt: row.latest_fetched_at == null ? null : new Date(row.latest_fetched_at).toISOString(),

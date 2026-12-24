@@ -73,6 +73,19 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[0]?.[0]).not.toContain("EXISTS (SELECT 1 FROM valid_candles");
   });
 
+  it("measures US daily cache coverage against all eligible official common stocks", async () => {
+    mocks.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("WITH eligible AS")) return { rows: [{ market: "NAS", eligible_count: 5, daily_active_count: 3, cached_count: 3, latest_date_count: 2, behind_latest_count: 3, latest_market_date: "20261224" }] };
+      return { rows: [] };
+    });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+    const coverageSql = String(mocks.query.mock.calls.find(([query]) => String(query).includes("WITH eligible AS"))?.[0] ?? "");
+    expect(response.status).toBe(200);
+    expect(body.coverage).toContainEqual(expect.objectContaining({ market: "NAS", eligibleCount: 5, dailyActiveCount: 3, dailyInactiveCount: 2 }));
+    expect(coverageSql).not.toContain("u.daily_active = true");
+  });
+
   it("requires cron authorization before returning daily activity parity", async () => {
     mocks.cronAuthorized.mockReturnValue(false);
     const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&activityParityOnly=true"));
