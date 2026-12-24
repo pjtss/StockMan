@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
-import { EXCLUDED_US_OFFICIAL_NAME } from "@/lib/us-top-rising-universe";
+import { excludedUsOfficialNameSql } from "@/lib/us-top-rising-universe";
 
 import { loadFeatureModuleSettings } from "@/lib/feature-module-settings";
 import { isWithinSchedule } from "@/lib/schedule-time";
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
         `WITH eligible AS (
            SELECT u.market, u.code, u.daily_active FROM us_common_stock_universe u
             WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
-              AND NOT (COALESCE(u.name, '') || ' ' || COALESCE(u.english_name, '') ~* '${EXCLUDED_US_OFFICIAL_NAME.source}')
+              AND ${excludedUsOfficialNameSql("u")}
               AND u.market IN ('NAS', 'NYS', 'AMS')
          ), market_dates AS (
            SELECT market, MAX(candle_date) AS latest_candle_date

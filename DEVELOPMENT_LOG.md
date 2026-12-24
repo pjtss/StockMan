@@ -36,6 +36,31 @@
 - 후속 점검: 2026-12-24 14:18 UTC authenticated read-only GET에서 KR·US refresh/worker lock 모두 해제, US `RUNNING` run 없음으로 확인했다. 해당 lock 상태에서 `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, OCI activation preflight, docs/API/cron audits, production build, standalone/API/Chrome desktop·mobile smoke, Vitest 377 files (2,198 passed/27 skipped), Node test 1, typecheck 통과.
 - 다음 조치: 검증된 문서 변경만 별도 커밋하여 Deploy OCI를 재실행하고 run 결과, 운영 health 및 적용 SHA를 확인한다. 운영 확인 전까지 task는 PARTIAL이다.
 
+## [2026-12-24] 미국 일봉 유니버스 진단 이름 제외 정합성 수정
+
+### 목표 및 근본 원인
+- 첫 운영 full-scope run 뒤 보호된 US 일봉 진단의 eligibleCount와 worker `instrumentCount`가 19개 달랐다. generic 진단은 이름 필터 없이 5,011개, US 전용 진단은 4,993개, worker JavaScript filter는 4,992개를 계산했다.
+- shared JavaScript 이름 정규식의 `\b` 경계를 PostgreSQL regex에 그대로 넣으면 같은 경계 의미가 보장되지 않아 SQL 집계와 worker scope가 달랐다.
+
+### 반영 및 보안 검수
+- 이름 제외 SQL을 공통 helper로 모으고 JavaScript word boundary `\b`를 PostgreSQL ARE word boundary `\y`로 변환한다. worker coverage, freshness probe, 두 보호 debug route가 같은 제외 규칙을 사용한다.
+- ticker·원문 오류·credential 응답을 추가하지 않는다. 기존 공식 COMMON_STOCK 조건, CRON 인증과 no-store를 유지한다.
+
+### 검증 및 배포
+- 집중 검증: 5 files/71 tests 통과. 생성 SQL에 `\y`가 포함되고 `\b`가 남지 않는지 검사한다.
+- `npm run docs:check` 통과(36 entry points, 479 searchable docs, migrations 210/latest V210).
+- `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, Vitest 377 passed/7 skipped(2,199 passed/27 skipped), Node test 1 pass, typecheck, production build, standalone HTTP/Chrome desktop·mobile smoke, OCI recovery, docs/API/auth/KIS/cron/scope 감사.
+- production predicate 정합성 재확인 및 health/debug 검증은 후속 OCI deploy 뒤 수행한다.
+- PostgreSQL 공식 ARE 문서상 `\y`는 word boundary이고 `\b`는 POSIX 규격과 호환되지 않는 escape다. [PostgreSQL Pattern Matching](https://www.postgresql.org/docs/current/functions-matching.html).
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-007
+- 성과 판정: IN PROGRESS
+- 근거: generic coverage, US debug coverage와 worker scope를 정합화하는 SQL predicate 수정 및 regression test를 추가했다. 운영 배포 전.
+
+### 커밋·푸시·배포
+- 후속 정합성 수정의 전체 verifier 통과 후 OCI 반영 및 보호된 US debug 응답의 count 대조를 진행한다.
+
 ## [2026-12-24] 미국 일봉 수집 유니버스 전체 보통주 범위 복구
 
 ### 목표
@@ -63,15 +88,16 @@
 - 현재 로컬 `.env.local`의 DATABASE_URL read-only connect는 `ECONNREFUSED`로 실패해 로컬 DB count는 근거로 사용하지 않았다. 운영 API의 536과 2026-11-24 로그의 5,122를 비교 근거로 쓴다.
 
 ### 다음 개선
-- 첫 전체 대상 run의 eligible count와 `instrumentCount`를 대조하고, KIS 무거래 응답 때문에 최신 거래일 coverage가 낮은 경우 원인을 별도 분류한다.
+- 첫 운영 full-scope run은 `PARTIAL`: instrumentCount 4,992, success 4,937, failure 55, savedCandleCount 490,631, duration 2,651.5초. 거래소별 latest-date coverage 4,937/4,992(98.9%)이며 AMS 243/248, NAS 3,006/3,043, NYS 1,688/1,702다. worker와 debug의 name-filter SQL boundary 차이를 발견해 CI-2026-12-24-007로 수정한다.
+- 대량 수집 도중 health/status가 일시 504였고, run 종료 뒤 health `ok` 68ms 및 worker/refresh lock 해제를 확인했다. 최종 55 failure는 운영 집계에서 `OTHER`로 분류됐고, retry 상태 및 거래 미발생 여부를 다음 정상 run에서 재검증한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-006
-- 성과 판정: UNMEASURED
-- 근거: 원인과 수정 범위는 코드·운영 이력에서 확인했으며 전체 검증, 운영 수집 및 배포 후 데이터 확인은 진행 중이다.
+- 성과 판정: PARTIAL
+- 근거: 536개가 아닌 4,992개 전체 worker scope를 처리했고 4,937개가 성공했다. 55개 failure와 504 부하 구간은 후속 확인이 필요하다.
 
 ### 커밋·푸시·배포
-- 진행 중: 재기반 후 전체 deploy:verify와 docs:check를 다시 통과했다. PR #87 반영 후 OCI Deploy 성공을 확인하고 운영 full-universe run 및 health/debug response를 검증한다.
+- PR #87 병합 commit `8e46e0f40360091da3678659dbdfaad933321efb`, Deploy OCI run `51593185621` 성공. 운영 full-scope run은 PARTIAL이며 health는 정상 회복했다. CI-2026-12-24-007의 predicate 정합성 수정과 추가 배포 검증이 진행 중이다.
 
 ## [2026-12-24] 최신 OCI 기준 통합 및 일봉 실패 진단 timeframe 수정 반영
 
