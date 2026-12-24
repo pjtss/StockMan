@@ -193,6 +193,7 @@
 
 ### 다음 개선
 - 다음 정상 일봉 수집 뒤 재조정 재활성화/비활성화 결과를 추세로 관찰한다. parity 검사는 on-demand라 상시 scheduler에 추가하지 않는다.
+- US manual-candle-cache run `521525`가 종료되고 refresh/worker lock이 해제됐다. 최종 문서 기록을 검증·커밋·푸시하고 최신 `oci` release의 active SHA·health를 다시 확인한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-001
@@ -200,12 +201,15 @@
 - 근거: US daily run에서 52행 비활성화를 확인했고 다음 실행은 0 변경으로 완료했다. 최적화 배포 뒤 KR 2,139개와 US 5,011개 eligible common stocks 모두 방향별 parity mismatch 0을 재확인했다. parallel live query latency는 KR 7,329ms, US 7,422ms였다(최적화 전 US 단독 요청 42,239ms).
 
 ### 커밋·푸시·배포
-- 배포 상태: 완료 (최적화 commit `269fe1c196e91723e815dc2423851bb29957ef52`; Deploy OCI #2035 `51589876809` Activate 성공.)
+- 배포 상태: 부분 완료 (최적화 commit `269fe1c196e91723e815dc2423851bb29957ef52`; Deploy OCI #2035 `51589876809` Activate 성공. 후속 문서 포함 `6c868e2966a025c844ed2d4c69b5c8df8f302775` Deploy OCI #2039 `51595168859`는 운영 US lock 진단 timeout으로 activation 실패; lock 해제 뒤 재검증·배포를 재시도한다.)
 - 인증된 진단 GET에서 KR 11:00Z run은 `COMPLETED`, 변경 0행이고 US 02:19Z run은 `COMPLETED`, `us_common_stock_universe` 52행 변경을 확인했다. 11:59Z US run은 조회 시점에 계속 RUNNING이었다.
 - 2026-12-24 12:06 UTC 운영 `/health-check`에서 build SHA `7cef173eb3e03212363aaca5011eb2e5d657d698` 일치, `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200을 확인했다.
 - Deploy OCI #2032 (`51585084473`) 성공. 운영 `/health-check`에서 SHA `9a26a5ef2089605aaf9ceffb18a9d79ae4fc2bdb`, `/api/health` HTTP 200/status=ok 확인. 최적화 전 KR parity(2026-12-24, KOSDAQ 1,416/1,416 active, KOSPI 723/723 active)는 양방향 mismatch 0. US parity(eligible 5,011, active 536; AMS 248/18, NAS 3,049/326, NYS 1,714/192)는 모든 거래소 mismatch 0. 첫 US parity 응답은 클라이언트 경과 42,239ms였다.
 - 최적화 commit `269fe1c196e91723e815dc2423851bb29957ef52`의 Deploy OCI #2035 (`51589876809`) activate 성공. 2026-12-24 13:07 UTC 운영 `/health-check` HTTP 200/SHA 일치, `/api/health` HTTP 200/status=ok. CRON-authenticated parity GET은 KR 7,329ms·US 7,422ms에 HTTP 200/ok. 최신 market date `20261224`: KOSDAQ 1,416 eligible/1,416 active, KOSPI 723/723 active; US AMS 248/18, NAS 3,049/326, NYS 1,714/192. 모든 거래소에서 `mismatchCount`, `activeWithoutRecentPositiveVolume`, `inactiveWithRecentPositiveVolume` 모두 0.
 - 실제 reconciliation run 이력: KR 11:00Z와 12:11Z `COMPLETED`/0 rows, US 02:19Z `COMPLETED`/52 rows, US 11:59Z `COMPLETED`/0 rows. 비활성화 적용 후 다음 정상 US 실행도 완료됐고, 현재 상태 parity도 통과했다.
+- 배포 실패 원인·영향: US `manual-candle-cache` run `521525`가 13:34:03Z부터 `RUNNING`인 동안 refresh/worker advisory lock을 계속 점유했다. #2039 activation은 기존 캐시 작업을 보존하려고 대기했지만 localhost 진단 GET이 15초 안에 응답하지 않아 `stage=quiesce-services`에서 fail-closed로 종료됐다. 복구 경로의 첫 health probe도 실패했고, 이후 운영 `/api/health`는 `ok`로 복구됐으나 live SHA는 `8e46e0f40360091da3678659dbdfaad933321efb`로 남았다. 관련 검증 지점은 OCI activation cache-lock preflight와 protected daily-cache diagnostics다.
+- 운영 run 후속: `521525`는 14:18:15Z `PARTIAL`로 종료됐다(4,992 대상, 성공 4,937·실패 55). 그 안의 `dailyActivityStatus`는 `COMPLETED`였고 `us_common_stock_universe` 2,925행을 갱신했다. 양쪽 refresh/worker lock은 해제됐다. 후속 인증 parity GET은 KR 2,139개와 US 5,011개 모두 mismatch 0: KR KOSDAQ 1,416 active/1,416, KOSPI 723/723; US AMS 163/248, NAS 2,019/3,049, NYS 1,279/1,714. 양방향 상태 mismatch와 방향별 recent-volume 불일치는 모두 0이었다. 요청시간은 KR 2,624ms, US 6,780ms다.
+- 남은 위험·후속: 수동 갱신의 55개 실패 종목은 별도 실패 사유를 조회해 재시도 대상 여부를 확인해야 한다. 우선 origin `oci` 최신 SHA를 검증·배포하고 적용 SHA와 health를 확인한다. 실행 중 작업은 종료하지 않았다.
 
 ## [2026-12-21] KIS 원순위 표현과 통합 등락률 순위 분리
 
