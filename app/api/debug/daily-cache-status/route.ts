@@ -103,6 +103,25 @@ function compactRunSummary(value: unknown, errorMessage?: unknown) {
     }
     if (source[key] !== undefined) result[key] = source[key];
   }
+  const activity = source.dailyActivityStatus;
+  if (activity && typeof activity === "object" && !Array.isArray(activity)) {
+    const value = activity as Record<string, unknown>;
+    if (value.status === "COMPLETED") {
+      const rows = value.updatedRows;
+      const updatedRows: Record<string, number> = {};
+      if (rows && typeof rows === "object" && !Array.isArray(rows)) {
+        for (const [table, count] of Object.entries(rows as Record<string, unknown>)) {
+          if ((table === "kr_common_stock_universe" || table === "us_common_stock_universe") && typeof count === "number" && Number.isSafeInteger(count) && count >= 0) updatedRows[table] = count;
+        }
+      }
+      result.dailyActivityStatus = { status: "COMPLETED", updatedRows };
+    } else if (value.status === "FAILED") {
+      const errorCode = typeof value.errorCode === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(value.errorCode) ? value.errorCode : "UNKNOWN";
+      result.dailyActivityStatus = { status: "FAILED", errorCode };
+    } else if (value.status === "SKIPPED") {
+      result.dailyActivityStatus = { status: "SKIPPED" };
+    }
+  }
   const diagnostics = source.diagnostics as Record<string, unknown> | undefined;
   if (diagnostics && typeof diagnostics === "object") {
     if (typeof diagnostics.errorCode === "string" && /^[A-Z0-9_]{1,64}$/.test(diagnostics.errorCode)) result.errorCode = diagnostics.errorCode;

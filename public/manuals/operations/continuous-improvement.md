@@ -1,6 +1,6 @@
 # 지속 개선 운영 기준
 
-## CI-2026-12-24-001 — RSS source ingestion 경로 회귀 커버리지
+## CI-2026-12-24-002 — RSS source ingestion 경로 회귀 커버리지
 
 - 발견일: 2026-12-24
 - 영역: `lib/market-rss-pipeline.ts`의 source feed ingest 결과와 오류 격리
@@ -10,8 +10,50 @@
 - 정량 검증: focused coverage에서 대상 파일 lines 0/191→42/191(21.98%), branches 0/164→56/164(34.14%), functions 0/43→6/43(13.95%). 1 file/3 tests 통과.
 - 보안/재발 감지: production code, DB, network, credentials를 변경하지 않는다. fixture는 fake RSS item, example.com URL과 fake snapshot ID만 사용한다. 전체 Vitest에 pipeline test를 포함해 ingest source 결과 parity를 계속 검사한다.
 - 남은 위험/다음 개선: translation provider/fallback과 Discord notification claim/send/queue 경로는 여전히 uncovered다. 영역별 coverage 수치는 동일한 include/exclude 설정으로 다시 측정하고 실제 거래 운영 효과와 혼동하지 않는다.
-- 전체 검증: `npm run deploy:verify` 통과(Vitest 376 files, 2,182 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; docs/API/auth/KIS/cron/scope audits; production dependency audit 취약점 0건).
-- 상태: PARTIAL (ingest 경로 일부만 직접 검증; 테스트 변경의 PR 반영 및 운영 배포 전).
+- 전체 검증: 최신 `origin/oci` 5개 commit 통합 후 `npm run deploy:verify` 통과(Vitest 376 files, 2,186 passed/27 skipped; Node test 1; typecheck/build/standalone·Chrome desktop/mobile smoke; docs/API/auth/KIS/cron/scope audits; production dependency audit 취약점 0건).
+- 상태: PARTIAL (ingest 경로 일부만 직접 검증; 초안 PR #84에 push 완료, PR 병합 및 운영 배포 전).
+
+## CI-2026-12-24-001 — 일봉 활동 재조정 결과 진단 노출
+
+- 발견일: 2026-12-24
+- 영역/API: 인증된 `GET /api/debug/daily-cache-status?market=KR|US`, `automation_runs.summary.dailyActivityStatus`
+- 문제/영향: 캐시 worker는 재조정 결과를 반환하고 자동화 실행 기록이 저장하지만 진단 API summary projection이 해당 필드를 제거해 운영 변경 건수와 오류를 확인할 수 없었다.
+- 근본 원인: 진단 응답의 보안 allowlist에 `dailyActivityStatus` projection이 없었다.
+- 수정: 성공 시 고정된 KR/US universe 테이블별 업데이트 행 수, 실패 시 형식 검증한 오류 코드, skip 상태만 출력한다. 원본 summary와 ticker·오류 원문·임의 키·비밀값은 출력하지 않는다.
+- 재발 자동 감지: debug route 회귀 테스트에서 허용 필드 출력 및 민감 값 제외를 확인하고 전체 배포 검증을 수행한다.
+- 배포 후 비교 지표: 양 시장 최근 run의 재조정 상태 및 변경 행 수, DB 재분류 parity와 health/apply SHA.
+- 상태: IMPLEMENTED; 운영 적용 및 다음 KR/US run의 결과 대조 전.
+- 남은 위험/다음: 현 작업 환경에 운영 CRON 인증이 없어 live 진단은 배포 후 수행해야 한다. 다음 자연 일봉 실행 뒤 read-only 진단에서 상태와 건수를 대조한다.
+
+### CI-2026-12-21-003 — KIS 원순위 배열과 통합 등락률순 분리
+
+- 발견일: 2026-12-21
+- 영역/API: `GET /api/stock/us/top-rising-chart`
+- 문제와 사용자 영향: 기존 API의 `items` 배열 순서는 worker priority이고 항목 `rank`만 KIS 원순위라 외부 소비자가 KIS 거래소별 순위를 그대로 표시하기 어려웠다.
+- 근본 원인: public route가 priority 정렬된 worker universe를 재사용하면서 source rank order를 별도 계약으로 제공하지 않았다.
+- 우선순위와 이유: 보통. 종목 데이터는 있지만 순위의 의미를 모르면 정렬·표시를 잘못 구현할 수 있다.
+- 측정 근거: `loadUsTopRisingScopes`가 filtered scopes를 priority 내림차순으로 반환하며 공개 route가 이를 `items`로 그대로 반환한다.
+- 목표 및 수용 기준: 거래소별 KIS 원순위순 `kisRankedTop100ByExchange`와 후보 합집합 등락률순 `combinedTop100`을 구분한다. 기존 필터와 비보통주 제외를 유지한다.
+- 수정 범위: 공개 response·route test·공개 API 매뉴얼.
+- 재발 자동 감지 방법: route test에서 거래소별 KIS 원순위 정렬, combined changeRate 정렬·중복 제거를 확인하고 API audit/build를 수행한다.
+- 배포 후 비교할 지표: 거래소별 배열 rank 순서, combined 순위 연속성 및 API 응답 무인증 200.
+- 상태: IMPLEMENTED
+- 남은 위험: KIS 원순위 arrays는 공식 활성 COMMON_STOCK 및 설정 필터 후의 후보만 보여준다. Deploy OCI #2026 후 NAS 9·AMS 3·NYS 4 eligible rows와 오름차순 `kisRank`, 무인증 HTTP 200을 확인했다.
+
+### CI-2026-12-21-001 — 미국 상승률 공개 API 계약 발견성
+
+- 발견일: 2026-12-21
+- 영역/API: `GET /api/stock/us/top-rising-chart`, 공개 API 매뉴얼
+- 문제와 사용자 영향: 기존 무인증 route가 있었지만 계약이 공개 매뉴얼에 명시되지 않아 외부 소비자가 발견하기 어려웠고, 거래소별 최대 100개를 미국 통합 100개로 오해할 수 있었다.
+- 근본 원인: 공개 API 매뉴얼에 해당 endpoint의 상세 계약 항목이 누락돼 있었다.
+- 우선순위와 이유: 보통. API는 동작하지만 외부 연동에서 잘못된 결과량 가정이 생길 수 있다.
+- 측정 근거: route/OpenAPI/inventory에는 endpoint가 있었고, `public/api-reference.md`에는 상세 endpoint 설명이 없었다.
+- 목표 및 수용 기준: 외부 소비자가 무인증으로 호출해 거래소별 원자료 후보(`items`)와 ticker 중복 제거·상승률 정렬 통합 상위 100개(`combinedTop100`)를 함께 얻고, 원자료 범위 한계를 확인할 수 있다.
+- 수정 범위: 공개 GET response, 회귀 테스트, `public/api-reference.md`, docs API index 및 `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: `npm run docs:check`의 필수 문서 검증과 `npm run audit:api-surface` 공개 GET 감사.
+- 배포 후 비교할 지표: 운영 `/api-reference.md`의 계약 최신성, 공개 GET 감사 결과, endpoint 응답의 NAS·AMS·NYS 범위.
+- 상태: IMPLEMENTED
+- 남은 위험: `combinedTop100`은 세 거래소별 KIS 상위 100개 후보 합집합만 비교한다. 전체 거래소 유니버스 전수 랭킹은 아니다. 배포 후 운영 API/매뉴얼 HTTP 200 및 SHA를 확인했다.
 
 ## CI-2026-12-17-148 — 가격 감지 등록 응답 항목 누락 시 입력 보존
 

@@ -6104,7 +6104,7 @@
       "title": "국내·미국 일봉 캐시 갱신 지연 진단 및 개선",
       "category": "operations",
       "format": "md",
-      "description": "03:39:30 UTC US run 492808은 PARTIAL로 종료(4,820 적격 중 4,817 성공, 3 실패)했고 2,933.09초 걸렸다. planning 236.9초 중 underfilled lookup은 225.6초였다. D/W/M 중 D만 due였고 NAS 최신일 coverage는 2,923/2,926, AMS와 NYS는 각각 223/223, 1,671/1,671이었다. Discord 요약은 sent=true, 두 시장의 refresh/worker lock은 모두 false다.",
+      "description": "KR·US daily cache worker는 성공적인 일봉 저장 뒤 dailyActivityStatus를 결과 요약에 포함한다. 재조정은 latest valid market date 기준 최근 7일 내 양수 거래량 일봉이 있는 활성 보통주만 유지하며, 양수 거래량이 다시 관측되면 재활성화한다.",
       "url": "/manuals/operations/daily-candle-cache-refresh-diagnosis.md",
       "indexUrl": "/manuals/operations/README.md",
       "relatedPaths": [],

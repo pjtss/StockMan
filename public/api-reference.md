@@ -244,6 +244,20 @@ IP당 분당 30회, 프로세스 전체 분당 600회 고정 창 제한이 적�
 
 주요 400 코드: INVALID_TICKER, INVALID_MARKET, INVALID_LIMIT, INVALID_MARKET_CAP_RANGE, INVALID_SHARES_RANGE, INVALID_SHARES_BASIS, INVALID_CURSOR, CURSOR_NOT_ALLOWED_WITH_TICKER, CURSOR_FILTER_MISMATCH. 저장소 장애는 503 US_SMALLCAP_SHARES_UNAVAILABLE.
 
+### 미국 상승률 TOP 종목 — GET /api/stock/us/top-rising-chart
+
+미국 NASDAQ(`NAS`), NYSE(`NYS`), NYSE American(`AMS`)의 KIS 상승률 순위에서 거래소별 최대 100개씩 읽는다. 인증 없이 호출할 수 있는 GET이다. KIS 응답 전체를 그대로 내보내지 않고, 공식 마스터의 활성 `COMMON_STOCK` 적격성 및 기존 상품/설정 필터를 적용한 종목만 공개한다.
+
+`kisRankedTop100ByExchange`는 필터를 통과한 종목을 거래소별 KIS 원순위(`kisRank`)로 정렬한다. KIS 순위의 중간 종목이 필터로 제외되면 순위 번호에 간격이 생길 수 있고, 한 거래소 배열은 100개보다 적을 수 있다. `combinedTop100`은 같은 적격 후보를 ticker 중복 제거 후 등락률 내림차순으로 합친다. 이 통합 목록은 각 거래소 KIS 상위 100개 후보의 합집합 기준이지 미국 전체 종목 전수 랭킹은 아니다. `items`는 기존 호환 필드이며 worker 우선순위 순서일 수 있으므로 KIS 원순위 순서가 필요하면 거래소별 필드를 사용한다.
+
+```http
+GET /api/stock/us/top-rising-chart
+```
+
+query parameter는 없다. 각 종목에는 `market`, `code`, `name`, `rank`, `changeRate`, `rankingVolume`, `rankingTradeValue`, `marketCap` 등이 있다. 거래소별 항목은 원 KIS 순위를 `kisRank`로 명시하고, 통합 항목에는 `combinedRank`가 추가된다. `combinedTop100CandidateCount`는 기존 필터 적용 후 거래소 후보 수이며 중복 제거 전이다. `markets`는 거래소별 KIS 응답 상태, 원천 행 수, 필터 후 행 수, 수집 시각 및 오류/경고 정보를 제공한다. `collectedAt`은 전체 수집 시각, `ageSeconds`는 응답 시점 기준 경과 초, `stale`은 수집 시각을 알 수 없거나 60초를 초과했는지 나타낸다. `complete`는 세 거래소 모두 KIS 원천 100개를 정상 수신했는지 나타내며, 필터 후 결과가 100개 미만이어도 원천 응답이 완전할 수 있다.
+
+정상 응답은 HTTP 200이며 `{ ok, complete, items, kisRankedTop100ByExchange, combinedTop100, combinedTop100CandidateCount, requestedTopN, topNPerExchange, commonStockCount, markets, collectedAt, ageSeconds, stale }` 구조다. `kisRankedTop100ByExchange`는 `NAS`, `AMS`, `NYS` key 아래 각각 배열을 제공한다. 데이터가 없는 경우에도 HTTP 200으로 빈 배열과 `ok: false`를 반환할 수 있다. 수집/처리 예외는 HTTP 502, `US_TOP_RISING_UNAVAILABLE`을 반환한다. 이 엔드포인트는 신규 hydration 데이터를 저장할 수 있으므로 읽기 호출에서 snapshot persistence가 발생할 수 있다.
+
 ### 미국 보통주 OBV 다이버전스 — GET /api/scan/us-obv-divergence
 
 KIS 공식 활성 `COMMON_STOCK` 마스터와 저장된 완료 일봉으로 사전 계산한 스냅샷을 읽는다. 이 공개 GET은 외부 API를 호출하거나 데이터를 계산·저장하지 않는다. 인증 없이 호출하며 `tradeEligibility=WATCH_ONLY`를 유지한다.

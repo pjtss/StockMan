@@ -12,21 +12,120 @@
 
 ### 검증
 - focused `npx vitest run lib/market-rss-pipeline.test.ts --coverage ...`: 1 file/3 tests 통과. 대상 파일 실행문 0/191→42/191(21.98%), 분기 0/164→56/164(34.14%), 함수 0/43→6/43(13.95%). notification/translation 경로는 이번 테스트 범위 밖이다.
-- 최신 테스트를 포함해 `npm run deploy:verify` 통과: Vitest 376 files(2,182 passed/27 skipped), Node test 1 passed, typecheck, production build, standalone/API 및 Chrome desktop/mobile smoke, docs/API/auth/KIS/cron/scope audits. production dependency audit 취약점 0건. 동일 coverage 명령의 전체 영역 기준은 lib lines/branches 68.73%/53.47%, app 61.12%/45.09%, components 58.10%/49.79%다.
+- 최신 테스트와 `origin/oci` 5개 신규 commit(`e6aec57d` 포함)을 통합해 `npm run deploy:verify` 통과: Vitest 376 files(2,186 passed/27 skipped), Node test 1 passed, typecheck, production build, standalone/API 및 Chrome desktop/mobile smoke, docs/API/auth/KIS/cron/scope audits. production dependency audit 취약점 0건. 동일 coverage 명령의 전체 영역 기준은 lib lines/branches 68.73%/53.47%, app 61.12%/45.09%, components 58.10%/49.79%다.
 - 보안 영향: production code, DB, RSS endpoint, credentials 및 runtime 환경변수는 변경하지 않았다. test fixtures는 example.com URL과 가짜 snapshot ID만 사용한다.
 
 ### 다음 개선
 - translation provider 미설정/fallback 및 notification claim/send/queue 경로를 각각 분리해 테스트하고 같은 파일 커버리지 변화와 알림 재전송 안전성을 측정한다.
 
 ### 개선 과제
-- 개선 과제 ID: CI-2026-12-24-001
+- 개선 과제 ID: CI-2026-12-24-002
 - 성과 판정: PARTIAL
 - 근거: ingest 경로의 줄 커버리지가 0%에서 21.98%, 분기 커버리지가 0%에서 34.14%로 증가했으나 translation/notification 분기는 아직 미검증이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; 초안 PR #84에 보강 커밋 전).
+- 배포 상태: 미실행 (초안 PR #84에 코드·테스트 변경 push 완료; 최신 `origin/oci` 통합 및 전체 `npm run deploy:verify` 통과. PR 병합과 운영 SHA/health 확인 전).
 
 ## [2026-12-17] 가격 감지 등록 응답 누락 시 입력 보존
+
+## [2026-12-24] 일봉 활동 재조정 결과 진단 노출
+
+### 목표
+- 기존 인증된 일봉 진단 API의 최근 실행 이력에서 국내·미국 활동 상태 재조정의 성공/실패와 변경 행 수를 안전하게 확인한다.
+
+### 근본 원인 및 영향
+- 캐시 worker는 `dailyActivityStatus`를 반환하고 `withAutomationRun`이 실행 요약에 저장하지만, `/api/debug/daily-cache-status`의 요약 projection allowlist가 이 필드를 제거했다. 이에 따라 배포와 최근 실행만으로는 재조정 실행 결과·변경 건수를 확인할 수 없었다.
+
+### 반영 및 보안 검토
+- 인증된 진단 API가 `COMPLETED`의 고정된 universe table별 비음수 정수 변경 건수, `FAILED`의 형식 검증된 오류 코드, `SKIPPED` 상태만 출력하도록 allowlist를 확장한다.
+- ticker, 오류 원문, 임의 테이블명, 자격증명 및 원본 summary는 반환하지 않는다. 공개 route/API surface, DB schema, 재조정 SQL은 변경하지 않는다.
+
+### 검증
+- `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일 35개 테스트 통과.
+- 최신 `origin/oci`의 2026-12-21 기능·문서 4개 commit을 먼저 재기반하고 전체 검증을 다시 실행했다.
+- `npm run deploy:verify`: 최신 기준 통과. production dependency audit 0건, OCI activation preflight, docs/API/auth/KIS/cron 및 verify-scope 게이트, production build, standalone HTTP와 Chrome desktop/390px mobile smoke, Vitest 372 files passed·7 skipped(2,166 passed·27 skipped), Node test 1 passed, typecheck.
+- 최종 `npm run docs:check`: 36개 문서 진입점, migration 210개(V210 최신), 문서 catalog 479건 통과.
+- `git diff --check`: 통과. 변경 파일 보안 검토 결과 인증 경계는 기존 CRON auth 그대로이며, 결과 projection은 두 고정 universe table 행 수 또는 제한된 status/error code만 반영한다.
+- API의 기존 CRON 인증과 no-store 정책을 유지하고, 정상·오류 요약 및 민감정보 미노출 회귀 테스트를 추가한다.
+
+### 재발 감지 및 남은 위험
+- 회귀 테스트는 허용된 시장 table count만 반환하고 오류 코드 이외 오류 정보와 민감 문자열은 노출되지 않는지 검증한다.
+- 과거 실행 summary에 상태가 저장되어 있으면 배포 직후 조회할 수 있다. 이후 실행에서만 summary가 생성되는 경우 다음 정상 KR·US 일봉 작업까지 기다려야 한다.
+
+### 다음 개선
+- 배포 후 인증된 KR·US 진단을 읽어 최근 `dailyActivityStatus` 결과를 대조하고, DB 재분류 건수와 양수 거래량 없는 활성 보통주 잔존 여부를 read-only 기준으로 검증한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-001
+- 성과 판정: UNMEASURED
+- 근거: 운영 history summary projection 누락을 코드에서 확인했으며, 실제 운영 결과 조회는 배포 및 인증 환경이 필요하다.
+
+### 커밋·푸시·배포
+- 미완료: 최신 운영 branch 기준 전체 검증과 선택 파일 보안 검토를 통과했다. 커밋·push와 OCI 배포 후 운영 SHA·health 및 인증 진단 API의 live 조회를 확인한다.
+
+## [2026-12-21] KIS 원순위 표현과 통합 등락률 순위 분리
+
+### 목표
+- 기존 KIS 거래소별 상승률 TOP100을 외부 API에서 원순위 그대로 읽는 방법과 통합 등락률순 결과를 구분해 제공한다.
+
+### 문제 및 근본 원인
+- 기존 공개 `items`는 순위행을 공식 보통주·기존 설정 필터에 통과시킨 뒤 worker priority로 정렬했다. 종목별 `rank`는 KIS 원순위였지만 배열 순서와 KIS 순위가 달라 소비자가 KIS 목록을 그대로 재현하기 어려웠다.
+
+### 영향 및 보안 검수
+- NAS·AMS·NYS별 `kisRankedTop100ByExchange`를 추가해 `kisRank` 순으로 제공하며, 기존 `items`와 `combinedTop100`을 유지한다.
+- 비보통주 및 공식 활성 COMMON_STOCK 적격성을 증명하지 못한 종목은 계속 제외한다. 원 KIS 전체 응답이나 내부 자격증명은 반환하지 않는다.
+
+### 반영
+- 응답에 거래소별 원순위 배열을 추가하고, API 매뉴얼에 필터 때문에 생기는 순위 간격·후보 한계·각 필드 용도를 기록했다.
+
+### 검증
+- `npx vitest run app/api/stock/us/top-rising-chart/route.test.ts`: 1개 파일 4/4 통과. `npm run deploy:verify` 통과: 전체 372개 파일, 2,164 passed/27 skipped, Node test 1 passed, typecheck, 문서·API surface 감사, build, standalone route smoke 및 Chrome 데스크톱·모바일 검증.
+- Deploy OCI #2026 (`50782934117`) 성공, `/health-check`에 SHA `3669f6576501be4c2bbc7d82d32f0cb28fa110ba` 확인.
+- 운영 무인증 `GET /api/stock/us/top-rising-chart` HTTP 200/ok=true/complete=true. `kisRankedTop100ByExchange`는 NAS 9·AMS 3·NYS 4개이며 각 `kisRank` 오름차순, `combinedTop100`은 16개로 rank가 연속됐다. 필터 후 적격 종목 수가 KIS 원자료 100개보다 적을 수 있음을 확인했다.
+- 운영 `/api-reference.md` HTTP 200이며 `kisRankedTop100ByExchange` 설명을 포함한다.
+
+### 다음 개선
+- 실제 사용자가 KIS 원순위 배열과 통합 목록 중 어떤 형태를 기본 화면으로 선호하는지 사용 사례를 관찰한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-21-003
+- 성과 판정: IMPROVED
+- 근거: 운영 응답에서 세 거래소의 KIS 원순위가 오름차순으로 보존되고, 별도 통합 등락률순 필드도 유지됨을 확인했다.
+
+### 커밋·푸시·배포
+- 기능 commit `3669f6576501be4c2bbc7d82d32f0cb28fa110ba`를 `oci`에 push했고, Deploy OCI #2026 및 운영 SHA·health·API 확인을 완료했다. 이 배포 결과를 기록한 후속 문서 commit은 별도 검증·배포한다.
+
+## [2026-12-21] 미국 상승률 순위 무인증 공개 API 매뉴얼 추가
+
+### 목표
+- 외부 소비자가 기존 StockMan 미국 상승률 API를 찾고 정확한 무인증 계약으로 조회하게 한다.
+
+### 문제 및 근본 원인
+- `GET /api/stock/us/top-rising-chart`는 이미 KIS 순위를 조회하는 무인증 공개 API였지만, API 매뉴얼에 명확한 사용 항목이 없었다. 거래소별 최대 100개를 미국 통합 100개로 오해할 수 있었다.
+
+### 영향 및 보안 검수
+- 무인증 API에 `combinedTop100`과 `combinedTop100CandidateCount`를 추가했다. 거래소별 원자료 후보(`items`)는 호환 유지하고, 통합 목록은 ticker 중복 제거 후 상승률 내림차순 최대 100개다. 매뉴얼에는 거래소별 최대 100개 원자료 범위 및 미국 전체 전수 랭킹이 아니라는 한계를 기록했다.
+- 이 GET은 사용자·관리자 데이터와 KIS 자격증명을 반환하지 않는다. 운영 API live GET은 무인증 HTTP 200을 반환했고 당시 스냅샷은 stale로 표시됐다.
+
+### 반영
+- `app/api/stock/us/top-rising-chart/route.ts` 및 회귀 테스트, `public/api-reference.md`, `docs/api/README.md`, `docs/operations/continuous-improvement.md`를 갱신했다.
+
+### 검증
+- `npx vitest run app/api/stock/us/top-rising-chart/route.test.ts`: 1개 파일 4/4 테스트 통과. 최신 `npm run deploy:verify` 통과: 전체 372개 파일 중 2,164개 테스트 passed/27 skipped, Node test 1 passed, typecheck, 문서/API surface audit, build, standalone 공개 API HTTP 200 및 Chrome 데스크톱·모바일 smoke.
+- GitHub Actions Deploy OCI #2024 (`50766840099`) 성공. `/health-check`에 배포 SHA `1325181a93211a3b9c9186d1b15fce8de8ccd37e`가 표시되고 7개 상태 정상/확인 필요 0개, `/api/health` HTTP 200/status=ok를 확인했다.
+- 운영 무인증 `GET /api/stock/us/top-rising-chart` HTTP 200, `complete=true`, `combinedTop100` 21개(eligible 후보 21개), `stale=false`를 확인했다. `/api-reference.md` HTTP 200이며 `combinedTop100` 설명이 포함된다.
+
+### 다음 개선
+- 배포 후 운영 API 매뉴얼 경로와 live API 응답을 재확인하고, 60초 초과 데이터는 stale 상태가 유지되는지 살핀다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-21-001
+- 성과 판정: IMPROVED
+- 근거: 기존 무인증 API의 실제 범위와 호출 계약을 공개 매뉴얼 및 문서 색인에서 확인 가능하게 정리했다.
+
+### 커밋·푸시·배포
+- 기능 commit `1325181a93211a3b9c9186d1b15fce8de8ccd37e`를 `oci`에 push했고 Deploy OCI #2024 (`50766840099`)와 운영 API·health 확인을 완료했다. 이 최종 운영 결과를 기록하는 문서 전용 후속 commit 및 배포는 진행한다.
+
 ## [2026-12-17] 가격 감지 등록 응답 누락 시 입력 보존
 
 ### 목표

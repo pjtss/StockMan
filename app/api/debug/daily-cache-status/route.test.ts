@@ -635,5 +635,31 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(JSON.stringify(body)).not.toContain("secret");
   });
 
+  it("exposes only reconciliation status and updated row counts", async () => {
+    mocks.automationRuns = [{
+      id: 470770, status: "SUCCESS", started_at: "2026-12-17T00:00:00.000Z", finished_at: "2026-12-17T00:01:00.000Z",
+      duration_ms: 60_000, trigger_type: "AUTOMATION", market: "KR", timeframe: "D", job_type: "daily-cache", retry_count: 0,
+      summary: { dailyActivityStatus: { status: "COMPLETED", updatedRows: { kr_common_stock_universe: 7, unrelated_table: 99 } }, credentials: "must-not-leak" },
+    }];
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR"));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.recentRuns[0].summary.dailyActivityStatus).toEqual({ status: "COMPLETED", updatedRows: { kr_common_stock_universe: 7 } });
+    expect(JSON.stringify(body)).not.toContain("must-not-leak");
+  });
+
+  it("exposes a sanitized reconciliation failure code only", async () => {
+    mocks.automationRuns = [{
+      id: 470771, status: "PARTIAL", started_at: "2026-12-17T00:00:00.000Z", finished_at: "2026-12-17T00:01:00.000Z",
+      duration_ms: 60_000, trigger_type: "AUTOMATION", market: "US", timeframe: "D", job_type: "daily-cache", retry_count: 0,
+      summary: { dailyActivityStatus: { status: "FAILED", errorCode: "42P01", errorMessage: "private database details" } },
+    }];
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.recentRuns[0].summary.dailyActivityStatus).toEqual({ status: "FAILED", errorCode: "42P01" });
+    expect(JSON.stringify(body)).not.toContain("private database details");
+  });
+
 
 });
