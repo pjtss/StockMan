@@ -626,6 +626,33 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(body.failuresLast24Hours).toEqual([{ market: "KOSDAQ", timeframe: "W", errorClass: "NO_VALID_CANDLES", count: 1, latestObservedAt: "2026-12-24T00:02:00.000Z" }]);
   });
 
+  it("classifies common KIS and database failure causes without exposing raw errors", async () => {
+    mocks.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("instrument_candle_cache_failures")) {
+        return { rows: [
+          { market: "NAS", timeframe: "D", error_class: "KIS_HTTP_4XX", count: 31, latest_observed_at: "2026-12-24T14:17:35Z" },
+          { market: "NYS", timeframe: "D", error_class: "KIS_EMPTY_RESPONSE", count: 2, latest_observed_at: "2026-12-24T14:10:49Z" },
+          { market: "AMS", timeframe: "D", error_class: "DATABASE_WRITE", count: 1, latest_observed_at: "2026-12-24T14:15:26Z" },
+        ] };
+      }
+      return { rows: [] };
+    });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US"));
+    const body = await response.json();
+    const failureSql = String(mocks.query.mock.calls.find(([query]) => String(query).includes("instrument_candle_cache_failures"))?.[0] ?? "");
+    expect(response.status).toBe(200);
+    expect(failureSql).toContain("KIS_HTTP_4XX");
+    expect(failureSql).toContain("KIS_EMPTY_RESPONSE");
+    expect(failureSql).toContain("DATABASE_WRITE");
+    expect(body.failuresLast24Hours).toEqual([
+      { market: "NAS", timeframe: "D", errorClass: "KIS_HTTP_4XX", count: 31, latestObservedAt: "2026-12-24T14:17:35.000Z" },
+      { market: "NYS", timeframe: "D", errorClass: "KIS_EMPTY_RESPONSE", count: 2, latestObservedAt: "2026-12-24T14:10:49.000Z" },
+      { market: "AMS", timeframe: "D", errorClass: "DATABASE_WRITE", count: 1, latestObservedAt: "2026-12-24T14:15:26.000Z" },
+    ]);
+    expect(JSON.stringify(body)).not.toMatch(/SECRET_TICKER|raw failure|KIS API failed \(/i);
+  });
+
   it("returns only a safe relation identifier for schema failures", async () => {
     mocks.automationRuns = [{
       id: 470765, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",

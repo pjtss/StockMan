@@ -1,22 +1,25 @@
-## [2026-12-25] Discord 일봉 cache formatter branch coverage 완성 및 통합 배포 검증
+## [2026-12-25] 일봉 실패 사유 진단과 통합 배포 검증
 
 ### 목표
-- `lib/discord-daily-cache.ts` focused branch coverage를 완성하고 upstream 진단 변경과 통합한 SHA의 배포를 확인한다.
+- `lib/discord-daily-cache.ts` focused branch coverage 및 upstream 진단 변경의 배포를 확인한다. 활성 운영 목표의 후속으로 US daily-cache run `521525`의 실패 원인도 확인하고 retry 필요 여부를 판별한다.
 
 ### 문제 및 근본 원인
-- 이전 formatter coverage에서 9개 branch가 실행되지 않았다. 배포 직전에는 upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어서 실패했다.
+- 이전 formatter coverage에서 9개 branch가 실행되지 않았다. upstream SHA의 Flyway preflight가 장기 active snapshot을 감지했고, 문서 게이트는 이 날짜 항목에 필수 lifecycle section이 없어 실패했다. 운영 run `521525`는 55건 실패했지만 당시 protected diagnostics는 모두 `OTHER`로 분류해 원인을 보여주지 않았다.
 
 ### 영향 및 보안 검수
-- formatter 변경은 테스트 전용이며 production code, DB, API/auth 동작을 바꾸지 않는다. upstream US diagnostics SQL 변경은 trusted alias/helper와 기존 eligibility predicates만 결합한다. preflight가 거부된 run에서는 release switch가 없었다.
+- formatter 변경은 테스트 전용이다. 후속 debug API 변경은 기존 CRON 인증을 유지하는 read-only 집계이며 KIS HTTP status, 빈 응답, 토큰 부재, invalid candle 및 DB write cause를 안전한 분류명으로 추가한다. ticker code와 raw error는 반환하지 않는다. upstream US diagnostics는 기존 eligibility predicate를 사용한다. preflight 거부 시 release switch는 일어나지 않았다.
 
 ### 반영
-- formatter fixture를 6개에서 10개로 늘려 product flags, fallback, malformed payload, unknown command 및 golden-cross continuation 경계를 추가했다. development log를 필수 lifecycle headings로 보정하고 snapshot-preflight 재현을 기존 오류 항목에 연결했다.
+- formatter fixture를 6개에서 10개로 늘렸다. failure-history diagnostics에 원인 분류 CASE를 보강하고 ticker/raw error 비노출 검증을 추가했다. development log의 lifecycle headings와 snapshot-preflight 기록도 보정했다.
 
 ### 정량 검증
 - focused v8 coverage: 10 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%).
 
 ### 검증
 - upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
+- Deploy OCI #2044 (`51614542463`, SHA `883492fa033a126545a754a65deed350f794ba46`) 성공. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check`의 applied SHA 일치를 확인했다.
+- US run `521525`의 protected read-only diagnostics: 4,992 대상, 성공 4,937·실패 55. 실패 집계 AMS 5/NAS 36/NYS 14, 세 거래소 retry 상태 PENDING, refresh/worker locks 해제. 기존 failure classifier는 모두 OTHER였다. `.env.local`의 DATABASE_URL은 localhost였고 local DB 연결은 refused되어 운영 DB 직접 조회는 하지 않았다.
+- cause classification 변경 집중 검증 `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 1 file/40 tests 통과. raw error/ticker 비노출과 allowlisted cause class 응답을 확인했다. 새 분류가 포함된 전체 배포 검증과 운영 재조회는 아래 배포 항목에서 갱신한다.
 - 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template로 고쳤고, 전체 게이트를 다시 실행한다.
 - Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 첫 activation은 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. holder를 종료하지 않고 snapshot이 사라진 뒤 실패 job을 재실행해 성공했다. `/api/health` 200/status=ok, `/health-check` 200 및 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`를 확인했다.
 
@@ -32,6 +35,8 @@
 - 배포 상태: 앱 수정 SHA `0462adfa73be77be30fa28e5fd592583a3c35976`의 #2042 실패 job rerun이 성공했다. 운영 `/health-check` SHA와 `/api/health` `ok`를 확인했다. 이 항목의 remaining product-level claim은 검증되지 않아 개선 과제는 PARTIAL이다.
 - 다음 조치: `CI-2026-12-24-005`에서 명시한 project-level 51% win-rate claim의 공식 기준과 재현 가능한 측정 근거를 별도로 확인한다.
 ## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
+- 배포 상태: SHA `883492fa033a126545a754a65deed350f794ba46` #2044 배포 및 운영 health/SHA 확인 완료. 이후 추가한 failure-cause classifier는 focused test만 통과했고 전체 `npm run deploy:verify`, push, 새 OCI 배포, 운영 재조회가 남았다.
+- 다음 조치: 전체 검증 후 새 classifier를 운영에서 조회한다. 분류할 수 없는 실패는 raw error를 공개하지 않고 OTHER로 남기며, pending retries를 임의로 강제 실행하지 않는다.
 
 ### 목표
 - CI-2026-12-24-007 운영 배포와 count parity 확인을 DEVELOPMENT_LOG 및 오류 대응 문서에 완료 상태로 반영한다.

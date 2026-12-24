@@ -994,7 +994,13 @@ export async function GET(request: Request) {
         FROM instrument_candle_cache_retries WHERE market IN (${market === "KR" ? "'KOSPI','KOSDAQ'" : "'NAS','NYS','AMS'"})
         GROUP BY market, timeframe, status ORDER BY market, timeframe, status`),
       getPool().query(`SELECT market, timeframe,
-          CASE WHEN error ~* '(timeout|timed out|ETIMEDOUT)' THEN 'TIMEOUT'
+          CASE WHEN error ~* 'KIS API failed \\(4[0-9]{2}\\)' THEN 'KIS_HTTP_4XX'
+               WHEN error ~* 'KIS API failed \\(5[0-9]{2}\\)' THEN 'KIS_HTTP_5XX'
+               WHEN error ~* 'KIS returned no candles' THEN 'KIS_EMPTY_RESPONSE'
+               WHEN error ~* 'KIS access token unavailable' THEN 'KIS_TOKEN_UNAVAILABLE'
+               WHEN error ~* 'KIS returned candles but no valid rows were saved' THEN 'INVALID_CANDLE_DATA'
+               WHEN error ~* '(duplicate key|violates .* constraint|connection terminated|connection refused|database is unavailable)' THEN 'DATABASE_WRITE'
+               WHEN error ~* '(timeout|timed out|ETIMEDOUT)' THEN 'TIMEOUT'
                WHEN error ~* '(401|403|AUTH|token)' THEN 'AUTH_OR_PERMISSION'
                WHEN error ~* '(429|rate limit|EGW00201)' THEN 'RATE_LIMIT'
                WHEN error ~* '(5[0-9][0-9]|ECONN|network|fetch failed)' THEN 'TRANSPORT_OR_UPSTREAM'
