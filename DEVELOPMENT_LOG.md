@@ -1,3 +1,37 @@
+## [2026-12-24] 일봉 실패 진단 timeframe 누락 수정
+
+### 목표
+- 운영 일봉 진단 API가 국내·미국 partial run의 timeframe별 실패 원인을 집계에서 누락하지 않는지 확인하고 수정한다.
+
+### 문제 및 근본 원인
+- 2026-12-24 운영 인증 진단에서 KR run 519543은 일봉 성공 2,162건인데 전체 상태가 PARTIAL이었다. 해당 run은 D/W timeframe을 처리했다.
+- `GET /api/debug/daily-cache-status?market=KR|US`의 최근 24시간 failure 집계 SQL이 `timeframe = D`로 제한되어 W/M 실패는 이 진단 응답에서 조회되지 않았다. 이 필터는 partial run 원인 관찰을 불완전하게 만들 수 있었다.
+- 수집 coverage는 KR KOSDAQ 1,416/1,416·KOSPI 723/723, US AMS 21/21·NAS 357/357·NYS 210/210으로 최신 거래일 기준 완결이었다. KIS 거래소별 표본 응답도 정상이며 캐시 최신일과 일치했다.
+
+### 영향 및 보안 검토
+- 인증된 debug API의 24시간 실패 aggregate가 D/W/M 모두 포함한다. 시장 필터와 오류 분류 집계는 유지한다.
+- 실패 원문, ticker, credential 및 webhook 값을 새로 반환하지 않는다. cron 인증, no-store 정책, DB schema는 변경하지 않았다.
+
+### 반영
+- `app/api/debug/daily-cache-status/route.ts`의 D 전용 실패 timeframe 조건을 제거했다.
+- W failure 결과가 응답되고 SQL에 D 전용 조건이 없는지 확인하는 route 회귀 테스트를 추가했다.
+
+### 검증
+- `npm exec vitest -- run app/api/debug/daily-cache-status/route.test.ts`: 1개 파일 36개 테스트 통과.
+- `npm run deploy:verify`: production dependency audit 0건, OCI activation preflight, 문서/API/verify-scope/KIS/auth/cron 게이트, production build, standalone HTTP·Chrome desktop/mobile smoke 및 전체 테스트 372개 통과·7개 skip(2,167 passed·27 skipped), Node test 1개 통과, typecheck 통과.
+- 변경 파일 보안 검토 및 `git diff --check` 통과. 전체 변경은 route, route test, 이 로그에 한정한다.
+
+### 다음 개선
+- 운영 배포 후 인증 KR/US debug API에서 W/M failure aggregation과 최신 run status를 대조한다.
+- KR의 오래된 pending retry 대상 및 run 519543 실패 원인은 운영 API에서 종목별 정보가 제공되지 않아 미확정이다. 보안 제한을 유지한 read-only 운영 확인을 별도 진행한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-24-002
+- 성과 판정: PARTIAL
+- 근거: timeframe 진단 누락을 고치고 최신 운영 branch 기준 전체 검증을 통과했다. 운영 적용 및 사후 응답 확인은 미완료다.
+
+### 커밋·푸시·배포
+- 미완료: 최신 `origin/oci` 기반 격리 branch `codex/debug-daily-failure-timeframes-20261224`에서 변경과 검증을 완료했다. 아직 commit/push/deploy하지 않았다. 작업 트리에서 변경 파일 3개만 확인한 뒤 commit하고, 배포 절차 및 운영 health/debug 확인을 진행한다.
 ## [2026-12-24] 일봉 활동 재조정 결과 진단 노출
 
 ### 목표

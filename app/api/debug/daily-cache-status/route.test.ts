@@ -562,6 +562,22 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.readServerJournal).not.toHaveBeenCalled();
   });
 
+  it("includes non-daily failures so partial runs expose weekly and monthly causes", async () => {
+    mocks.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("instrument_candle_cache_failures")) {
+        return { rows: [{ market: "KOSDAQ", timeframe: "W", error_class: "NO_VALID_CANDLES", count: 1, latest_observed_at: "2026-12-24T00:02:00Z" }] };
+      }
+      return { rows: [] };
+    });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR"));
+    const body = await response.json();
+    const failureSql = String(mocks.query.mock.calls.find(([query]) => String(query).includes("instrument_candle_cache_failures"))?.[0] ?? "");
+    expect(response.status).toBe(200);
+    expect(failureSql).not.toContain("timeframe = 'D'");
+    expect(body.failuresLast24Hours).toEqual([{ market: "KOSDAQ", timeframe: "W", errorClass: "NO_VALID_CANDLES", count: 1, latestObservedAt: "2026-12-24T00:02:00.000Z" }]);
+  });
+
   it("returns only a safe relation identifier for schema failures", async () => {
     mocks.automationRuns = [{
       id: 470765, status: "FAILED", started_at: "2026-12-03T22:18:50.821Z", finished_at: "2026-12-03T22:19:07.813Z",

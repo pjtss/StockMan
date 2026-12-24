@@ -942,7 +942,6 @@ export async function GET(request: Request) {
         FROM instrument_candle_cache_failures
         WHERE observed_at >= NOW() - INTERVAL '24 hours'
           AND market IN (${market === "KR" ? "'KOSPI','KOSDAQ'" : "'NAS','NYS','AMS'"})
-          AND timeframe = 'D'
         GROUP BY market, timeframe, error_class ORDER BY market, count DESC`),
       getPool().query(`SELECT id, status, started_at, finished_at, duration_ms, trigger_type, market, timeframe, job_type, retry_count, summary, error_message
         FROM automation_runs WHERE module_key = $1 ORDER BY started_at DESC LIMIT 20`, [config.module]),
