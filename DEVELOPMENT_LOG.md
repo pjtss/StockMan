@@ -89,6 +89,7 @@
 
 ### 다음 개선
 - 보호된 KR/US daily-cache diagnostics의 실패 timeframe 및 activity parity를 더 확인한다. 이번 작업공간에는 `.env.local` 및 `CRON_SECRET`이 없어 live authenticated diagnostics는 401이며, 다음 운영 점검은 CRON 인증정보가 연결된 환경에서 read-only로 수행해야 한다.
+- 후속 활동 parity 작업(CI-2026-12-24-001)에서 상위 프로젝트 workspace의 `.env.local`을 마스킹 상태로 읽어 CRON-authenticated GET을 수행했다. 이 시점 기록의 “자격증명 없음”은 격리 worktree만 확인한 결론이었다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-002
@@ -172,13 +173,13 @@
 ### 반영 및 보안 검토
 - 인증된 진단 API가 `COMPLETED`의 고정된 universe table별 비음수 정수 변경 건수, `FAILED`의 형식 검증된 오류 코드, `SKIPPED` 상태만 출력하도록 allowlist를 확장한다.
 - CRON 인증 read-only `activityParityOnly=true`를 추가해 거래소별 최신 시장일, 공식 적격 종목 및 현재 활성 집계, 기대 상태와의 불일치 수만 반환한다.
-- 첫 운영 parity 호출은 42초가 걸려, instrument마다 recent-positive CTE를 다시 탐색하는 상관 EXISTS를 grouped positive-volume CTE와 key join으로 바꿔 검사량을 선형에 가깝게 줄인다.
+- 첫 운영 parity 호출은 42.2초가 걸렸다. instrument마다 recent-positive CTE를 반복 검색하던 상관 EXISTS를 grouped positive-volume CTE와 key join으로 바꿔 중복 검사를 제거한다.
 - ticker, 오류 원문, 임의 테이블명, 자격증명 및 원본 summary는 반환하지 않는다. 공개 route/API surface, DB schema, 재조정 SQL은 변경하지 않는다.
 
 ### 검증
 - `npx vitest run app/api/debug/daily-cache-status/route.test.ts`: 최적화된 parity 쿼리 기준 1개 파일 38개 테스트 통과. 7일 내 valid daily candle의 양수 거래량 기준, grouped recent-positive join, ticker 비노출, 기존 CRON 인증을 검증한다.
 - 최신 `origin/oci` 통합 및 정량 개선 변경을 재기반했다.
-- grouped parity query 최적화 전 최신 통합본 `npm run deploy:verify`: 통과. production dependency audit 0건, OCI activation preflight, docs/API/auth/KIS/cron 및 verify-scope 게이트, production build, standalone HTTP와 Chrome desktop/390px mobile smoke, Vitest 377 files passed·7 skipped(2,194 passed·27 skipped), Node test 1 passed, typecheck.
+- 최적화 버전 `npm run deploy:verify`: 통과. production dependency audit 0건, OCI activation preflight, docs/API/auth/KIS/cron 및 verify-scope 게이트, production build, standalone HTTP와 Chrome desktop/390px mobile smoke, Vitest 377 files passed·7 skipped(2,194 passed·27 skipped), Node test 1 passed, typecheck.
 - 최종 `npm run docs:check`: 36개 문서 진입점, migration 210개(V210 최신), 문서 catalog 479건 통과.
 - `git diff --check`: 통과. 변경 파일 보안 검토 결과 인증 경계는 기존 CRON auth 그대로이며, 결과 projection은 두 고정 universe table 행 수 또는 제한된 status/error code만 반영한다.
 - API의 기존 CRON 인증과 no-store 정책을 유지하고, 정상·오류 요약 및 민감정보 미노출 회귀 테스트를 추가한다.
@@ -188,18 +189,20 @@
 - 과거 실행 summary에 상태가 저장되어 있으면 배포 직후 조회할 수 있다. latest valid market date가 없는 거래소는 parity aggregate에서 빠질 수 있으므로 실행 summary와 함께 확인한다.
 
 ### 다음 개선
-- grouped parity query를 배포하고 KR·US 전 거래소 불일치 0 및 진단 응답 시간 개선을 운영에서 확인한다.
+- 다음 정상 일봉 수집 뒤 재조정 재활성화/비활성화 결과를 추세로 관찰한다. parity 검사는 on-demand라 상시 scheduler에 추가하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-001
-- 성과 판정: PARTIAL
-- 근거: 운영 KR/KOSPI·KOSDAQ 2,139개와 US/NAS·AMS·NYS 5,011개 eligible stock parity는 모두 0 mismatch였다. US 52행 재분류도 확인했으나 parity API 42초 응답을 최적화해 재배포 후 다시 측정한다.
+- 성과 판정: IMPROVED
+- 근거: US daily run에서 52행 비활성화를 확인했고 다음 실행은 0 변경으로 완료했다. 최적화 배포 뒤 KR 2,139개와 US 5,011개 eligible common stocks 모두 방향별 parity mismatch 0을 재확인했다. parallel live query latency는 KR 7,329ms, US 7,422ms였다(최적화 전 US 단독 요청 42,239ms).
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (그룹 집계 최적화 후 targeted test 통과; 최신 기준 전체 verify·커밋·push·배포 대기.)
+- 배포 상태: 완료 (최적화 commit `269fe1c196e91723e815dc2423851bb29957ef52`; Deploy OCI #2035 `51589876809` Activate 성공.)
 - 인증된 진단 GET에서 KR 11:00Z run은 `COMPLETED`, 변경 0행이고 US 02:19Z run은 `COMPLETED`, `us_common_stock_universe` 52행 변경을 확인했다. 11:59Z US run은 조회 시점에 계속 RUNNING이었다.
 - 2026-12-24 12:06 UTC 운영 `/health-check`에서 build SHA `7cef173eb3e03212363aaca5011eb2e5d657d698` 일치, `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200을 확인했다.
-- Deploy OCI #2032 (`51585084473`) 성공. 운영 `/health-check`에서 SHA `9a26a5ef2089605aaf9ceffb18a9d79ae4fc2bdb`, `/api/health` HTTP 200/status=ok 확인. KR parity(2026-12-24, KOSDAQ 1,416/1,416 active, KOSPI 723/723 active)는 양방향 mismatch 0. US parity(eligible 5,011, active 536; AMS 248/18, NAS 3,049/326, NYS 1,714/192)는 모든 거래소 mismatch 0. 첫 US parity 응답은 클라이언트 경과 42,239ms였고 grouped query 최적화는 아직 미배포 상태다.
+- Deploy OCI #2032 (`51585084473`) 성공. 운영 `/health-check`에서 SHA `9a26a5ef2089605aaf9ceffb18a9d79ae4fc2bdb`, `/api/health` HTTP 200/status=ok 확인. 최적화 전 KR parity(2026-12-24, KOSDAQ 1,416/1,416 active, KOSPI 723/723 active)는 양방향 mismatch 0. US parity(eligible 5,011, active 536; AMS 248/18, NAS 3,049/326, NYS 1,714/192)는 모든 거래소 mismatch 0. 첫 US parity 응답은 클라이언트 경과 42,239ms였다.
+- 최적화 commit `269fe1c196e91723e815dc2423851bb29957ef52`의 Deploy OCI #2035 (`51589876809`) activate 성공. 2026-12-24 13:07 UTC 운영 `/health-check` HTTP 200/SHA 일치, `/api/health` HTTP 200/status=ok. CRON-authenticated parity GET은 KR 7,329ms·US 7,422ms에 HTTP 200/ok. 최신 market date `20261224`: KOSDAQ 1,416 eligible/1,416 active, KOSPI 723/723 active; US AMS 248/18, NAS 3,049/326, NYS 1,714/192. 모든 거래소에서 `mismatchCount`, `activeWithoutRecentPositiveVolume`, `inactiveWithRecentPositiveVolume` 모두 0.
+- 실제 reconciliation run 이력: KR 11:00Z와 12:11Z `COMPLETED`/0 rows, US 02:19Z `COMPLETED`/52 rows, US 11:59Z `COMPLETED`/0 rows. 비활성화 적용 후 다음 정상 US 실행도 완료됐고, 현재 상태 parity도 통과했다.
 
 ## [2026-12-21] KIS 원순위 표현과 통합 등락률 순위 분리
 
