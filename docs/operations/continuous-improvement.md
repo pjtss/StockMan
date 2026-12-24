@@ -1,5 +1,17 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-25-002 — US 전체 유니버스 운영 확인 결과 기록
+
+- 발견일: 2026-12-25
+- 영역: 미국 일봉 full-universe 배포·운영 검증 기록
+- 문제/영향: CI-2026-12-24-007의 코드 배포와 운영 대조가 끝난 뒤에도 DEVELOPMENT_LOG 및 연계 문서에 deploy/count 확인이 pending으로 남았다. 작업 상태와 운영 사실이 일치하지 않았다.
+- 근본 원인: PR merge/deploy 및 운영 API 확인이 이전 문서 반영 뒤 완료됐다.
+- 변경: 적용 SHA, Deploy OCI run과 재시도 경과, `/health-check`, `/api/health`, 거래소별 eligible count parity를 DEVELOPMENT_LOG 및 오류 문서에 기록한다.
+- 재발 자동 감지: `npm run docs:check`가 최신 날짜 항목의 개선 ID·성과 판정·검증·delivery 필수 계약을 검사한다. release 완료 시 API health와 적용 SHA, protected eligible count를 확인한다.
+- 남은 위험/다음 개선: full run `521525`는 latest-date candle 4,937/4,992개로 PARTIAL이며 55 gaps의 원문 분류는 제공되지 않는다. CI-2026-12-24-006에서 다음 retry 결과를 확인한다.
+- 상태: IMPROVED (운영 검증과 문서 상태를 일치시킴; 이번 기록 변경은 별도 delivery 진행 중).
+
+
 ## CI-2026-12-24-007 — US 일봉 이름 제외 SQL word boundary 정합성
 
 - 발견일: 2026-12-24

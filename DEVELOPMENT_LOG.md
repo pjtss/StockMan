@@ -16,7 +16,7 @@
 - focused v8 coverage: 11 tests, statements 31/31, branches 44/44, functions 5/5, lines 29/29 (각 100%). 1900자에서 단일 chunk, 1901자에서 2 chunk로 나뉘고 각각 1900자 이하임을 확인했다.
 
 ### 검증
-- upstream merge 후 `npm run deploy:verify` 통과: Vitest 377 files (2,203 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities. focused v8 coverage는 11 tests 및 모든 지표 100%다.
+- 최종 통합 `npm run deploy:verify` 통과: Vitest 377 files (2,204 passed/27 skipped), Node test 1, typecheck, docs/API/auth/KIS/cron/scope audits, production build 및 standalone/Chrome desktop·mobile smoke; dependency audit 0 vulnerabilities.
 - 후속 문서 추가 뒤 `npm run deploy:verify`가 `docs:check`에서 필수 section 누락으로 실패했다. 이번 항목을 lifecycle template에 맞췄고 최종 전체 gate가 통과했다.
 - Deploy OCI #2042 (`51607234744`, SHA `0462adfa73be77be30fa28e5fd592583a3c35976`)의 sanitized preflight가 `stockman-sec-event-materializer` active snapshot transaction age 110초를 보고해 release switch 전에 중단됐다. 이후 `/api/health` 200/status=ok, `/health-check` 200/정상 및 이전 적용 SHA `8fac3a9f90a16b1a18a9a5c7b27790069d7eb459`를 확인했다. holder를 종료하지 않았다.
 
@@ -29,8 +29,8 @@
 - 근거: formatter branch coverage가 44/44 (100%)이며 1900/1901자 경계 테스트가 통과했다. project-level 51% win-rate claim은 미입증이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미완료. #2042 (`51607234744`)는 active snapshot preflight에서 안전하게 거부됐다. 이후 통합 commit `0419f7da2e23a658329b8f689d04b9c6b6c9bfd1` Deploy OCI #2043 (`51612558095`) 성공; read-only Flyway `invalidIndexCount=0`, KR/US cache locks clear, `/api/health` 200/status=ok, `/health-check` 정상/SHA 일치, schema issue marker 0건을 확인했다. 현재 1900/1901 test-only 변경은 미배포다.
-- 다음 조치: 이번 경계 테스트를 전체 `npm run deploy:verify`로 검증하고 Deploy OCI 후 health/SHA를 확인한다.
+- 배포 상태: 미완료. #2042 (`51607234744`)는 active snapshot preflight에서 안전하게 거부됐다. 이후 통합 commit `0419f7da2e23a658329b8f689d04b9c6b6c9bfd1` Deploy OCI #2043 (`51612558095`) 성공; read-only Flyway `invalidIndexCount=0`, KR/US cache locks clear, `/api/health` 200/status=ok, `/health-check` 정상/SHA 일치, schema issue marker 0건을 확인했다. 현재 boundary test 및 최신 원격 운영 문서 통합 SHA는 검증 완료, Deploy OCI push와 운영 적용 확인 대기다.
+- 다음 조치: 최신 원격 tip과 fast-forward 관계를 확인한 뒤 Deploy OCI를 실행하고 운영 health/SHA를 대조한다.
 
 ## [2026-12-24] Discord 일봉 캐시 formatter 분기 회귀 테스트 확장
 
