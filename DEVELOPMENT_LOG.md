@@ -34,7 +34,7 @@
 - 근거: formatter branch coverage 44/44 (100%), failure cause classification regression test 및 전체 통합 검증이 통과했다. Deploy OCI #2047과 운영 health/SHA 확인을 마쳤다. project-level 51% win-rate claim은 미입증이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 완료. Deploy OCI #2047 (`51619655027`) 성공, SHA `3f848a85318af02d5f6ff55b08bb1988316fa40c` 적용. `/api/health` 200/status=ok, `/health-check` 200 및 SHA 일치, visible schema issue marker 0건을 확인했다. `market-rss`는 SKIPPED다.
+- 배포 상태: 완료. Deploy OCI #2047 (`51619655027`)에서 classifier/test SHA `3f848a85318af02d5f6ff55b08bb1988316fa40c` 적용, #2049에서 최종 문서 SHA `3b1f047b3454c287b81a43d6115f045e4653a40d` 적용. 최신 운영 `/api/health` 200/status=ok, `/health-check` 200 및 SHA 일치, visible schema issue marker 0건을 확인했다. #2047 당시 `market-rss`는 SKIPPED였고, #2049 재확인에서는 실행 상태로 표시됐다.
 - 다음 조치: 다음 개선에서 Discord 보충 문자 길이 의미를 공식 계약과 대조한다.
 ## [2026-12-25] 미국 일봉 전체 유니버스 진단 수정 배포 및 운영 대조
 - 배포 상태: SHA `1262b07e2c35d242df949b0aa9b465dd21d65d34`의 #2046 배포 성공, 운영 health 200/status=ok와 applied SHA 확인. failure diagnostics에서 55건 원인을 KIS_EMPTY_RESPONSE로 판별했고 activity parity와 lock 해제를 확인했다.
