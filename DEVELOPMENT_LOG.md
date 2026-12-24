@@ -28,10 +28,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-24-005
 - 성과 판정: PARTIAL
-- 근거: focused test가 3개 늘고 statements·lines·functions는 100%, branches는 79.54%로 개선됐지만 전체 검증과 운영 배포는 남아 있다.
+- 근거: focused test가 3개 늘고 statements·lines·functions는 100%, branches는 79.54%로 개선됐다. 전체 검증·운영 배포·health/SHA 확인은 완료했지만 branch 9개는 미실행이다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 미실행 (전체 `npm run deploy:verify` 통과; 커밋·push 및 OCI 운영 적용/health/SHA 확인 전).
+- 배포 상태: 완료. feature/test commit `b02093d7f654cb3083be3b9814fede1e800805e8`를 `oci`에 push하고 Deploy OCI #2036 (`51592031294`) 성공을 확인했다. 운영 `/api/health` HTTP 200/status=ok 및 `/health-check` HTTP 200/SHA 일치를 확인했다. disclosure/accumulation query diagnostics 통과, journal read latency 진단은 skip. 이 배포 결과를 문서에 반영한 후속 문서 commit은 별도 검증·배포한다.
 
 ## [2026-12-24] 최신 OCI 기준 통합 및 일봉 실패 진단 timeframe 수정 반영
 

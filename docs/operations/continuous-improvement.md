@@ -10,7 +10,8 @@
 - 정량 검증: 같은 focused v8 coverage에서 3 tests→6 tests, statements 26/31(83.87%)→31/31(100%), branches 24/44(54.54%)→35/44(79.54%), functions 4/5(80%)→5/5(100%), lines 26/29(89.65%)→29/29(100%). branch 9개는 아직 미실행이다.
 - 보안/재발 자동 감지: fake cache payload만 사용하고 `readKisCache`는 mock 처리한다. live DB·network·credential·webhook을 사용하지 않는다. 전체 Vitest와 focused formatter coverage로 출력 count·비보통주 제외·cache 없음 계약을 재검사한다.
 - 남은 위험/다음 개선: 선택적 필드 fallback 및 각 식별자 flag 조합의 branch 일부가 미실행이다. 이번 79.54%를 formatter의 전체 행위 완전 검증으로 해석하지 않는다. 후속으로 누락 branch를 fixture 비용 대비 정량 검토한다.
-- 상태: PARTIAL (formatter statements/lines/functions 100%, branches 79.54%; 전체 검증·배포 전).
+- 배포/운영 확인: commit `b02093d7f654cb3083be3b9814fede1e800805e8` Deploy OCI #2036 (`51592031294`) 성공. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 같은 SHA 적용 확인. disclosure/accumulation query diagnostics 통과; journal read latency는 skip.
+- 상태: PARTIAL (전체 검증·배포·health 완료; formatter branch 9개는 미실행).
 
 ## CI-2026-12-24-002 — 일봉 실패 진단 전체 timeframe 집계
 
