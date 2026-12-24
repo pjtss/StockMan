@@ -1,5 +1,17 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-24-001 — 일봉 활동 재조정 결과 진단 노출
+
+- 발견일: 2026-12-24
+- 영역/API: 인증된 `GET /api/debug/daily-cache-status?market=KR|US`, `automation_runs.summary.dailyActivityStatus`
+- 문제/영향: 캐시 worker는 재조정 결과를 반환하고 자동화 실행 기록이 저장하지만 진단 API summary projection이 해당 필드를 제거해 운영 변경 건수와 오류를 확인할 수 없었다.
+- 근본 원인: 진단 응답의 보안 allowlist에 `dailyActivityStatus` projection이 없었다.
+- 수정: 성공 시 고정된 KR/US universe 테이블별 업데이트 행 수, 실패 시 형식 검증한 오류 코드, skip 상태만 출력한다. 원본 summary와 ticker·오류 원문·임의 키·비밀값은 출력하지 않는다.
+- 재발 자동 감지: debug route 회귀 테스트에서 허용 필드 출력 및 민감 값 제외를 확인하고 전체 배포 검증을 수행한다.
+- 배포 후 비교 지표: 양 시장 최근 run의 재조정 상태 및 변경 행 수, DB 재분류 parity와 health/apply SHA.
+- 상태: IMPLEMENTED; 운영 적용 및 다음 KR/US run의 결과 대조 전.
+- 남은 위험/다음: 현 작업 환경에 운영 CRON 인증이 없어 live 진단은 배포 후 수행해야 한다. 다음 자연 일봉 실행 뒤 read-only 진단에서 상태와 건수를 대조한다.
+
 ### CI-2026-12-21-003 — KIS 원순위 배열과 통합 등락률순 분리
 
 - 발견일: 2026-12-21

@@ -1,3 +1,13 @@
+## 일봉 활동 상태 재조정 결과를 확인할 수 없는 경우 (2026-12-24)
+
+- **증상**: KR·US 일봉 cache run은 완료됐지만 비활성화/재활성화 행 수나 상태 동기화 실패 여부를 운영 진단에서 확인할 수 없다.
+- **근본 원인**: worker 결과는 `automation_runs.summary.dailyActivityStatus`에 저장되지만 인증된 `/api/debug/daily-cache-status`가 보안 요약 projection에서 해당 값을 버렸다.
+- **영향**: 배포 health가 정상이더라도 활동 상태 후처리가 실제로 끝났는지, 몇 행이 바뀌었는지 판단할 수 없다.
+- **조치**: 진단 API는 성공 상태와 고정 universe table별 행 수, 또는 실패 상태와 형식 검증된 오류 코드만 허용목록으로 반환한다. 원문 오류, ticker 및 비밀값은 노출하지 않는다.
+- **재발 자동 감지**: `app/api/debug/daily-cache-status/route.test.ts`에서 KR count, US 오류 코드 및 원본 민감 값 제외를 검사한다. API는 기존 CRON 인증 및 `no-store` 정책을 계속 사용한다.
+- **운영 확인**: 인증된 `GET /api/debug/daily-cache-status?market=KR` 및 `?market=US`에서 `recentRuns[].summary.dailyActivityStatus`를 읽는다. `COMPLETED.updatedRows`는 변경한 종목 수이고 `FAILED.errorCode`는 안전한 실패 분류다. 재조정은 0행 변경도 정상 완료일 수 있으므로 그 자체로 오류라고 판단하지 않는다.
+- **남은 위험**: 새 계측이 적용되기 전 실행 기록이나 해당 필드가 없는 구버전 run은 결과를 소급 확인할 수 없다. 이후 정상 일봉 갱신 뒤 양 시장 상태와 DB 결과를 read-only 대조한다.
+
 ## 가격 감지 등록 응답에서 종목별 결과가 누락되는 경우 (2026-12-17)
 
 - **증상**: 등록 API가 HTTP 200과 `ok: true`를 반환했지만 입력 종목별 결과 배열이 비었거나 일부만 있으면 화면은 성공으로 간주하고 입력 코드를 지울 수 있다.
