@@ -1295,6 +1295,7 @@ npm test -- --run
 - **후속 변경 검증**: focused 17개 및 전체 deploy verify(2,208 passed/27 skipped, build/typecheck/standalone/Chrome smoke 포함)는 통과했다. 새로운 운영 관측은 후속 SHA 배포 전이므로 원인·복구 상태는 미확정이다.
 - **세 번째 배포 결과**: SHA `2b2d73aa`가 적용됐고 11:14 UTC summary는 outcome 저장 단계 `TypeError` 10건, PENDING 20/PROCESSING 69였다. 모듈 범주는 식별되지 않아 첫 stack frame 함수명만 추가한다. 파일 경로·line·message·stack 원문은 노출하지 않는다.
 - **네 번째 배포 결과와 수정**: SHA `52c0c032` 적용 뒤 11:39 UTC 새 run은 outcome 저장 `TypeError` 10건을 `i.mapToDriverValue` 함수 범주로 분류했다. PRICE_DETECTION delivery는 RSS article 연계가 없는 queue row인데 outcome 갱신에서 Drizzle timestamp mapping 경로가 실패했다. outcome 갱신을 node-postgres parameterized SQL transaction으로 옮겨 timestamp ORM mapper를 통과하지 않도록 하고, lease 조건 및 queue/article 원자성을 유지한다. 운영 queue 회복은 수정 배포 후 확인한다.
+- **수정 배포 결과**: SHA `544905ca`가 운영에 적용됐다. 12:10·12:11 UTC 두 scan 모두 `delivery.persistenceFailed=0`으로 DB 상태 기록 실패는 해소됐지만, Discord send 10건씩은 retryable failure로 돌아왔다. 큐가 PENDING 29/PROCESSING 60으로 이동 중이고 last error의 safe class가 `other`라 protected diagnostic에 Discord send log status/http code/sanitized category를 추가해 전송 원인을 확인한다.
 
 ## 미국 일봉 underfilled planning이 legacy 원문 payload를 매번 재검사함 (2026-12-14)
 

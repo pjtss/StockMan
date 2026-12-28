@@ -15,6 +15,7 @@
 - 다음 조치: 후속 진단 변경을 배포한 뒤 인증 진단으로 첫 stack function name을 확인하고 TypeError를 던지는 코드의 원인과 queue 회복을 검증한다.
 - 커밋·푸시·배포: 첫 진단 SHA `67063c8e` Deploy OCI #2053, 예외 이름 분류 SHA `e62eae2b` Deploy OCI #2054, 단계/모듈 분류 SHA `2b2d73aa` Deploy OCI #2055가 모두 성공하고 applied SHA/health가 일치했다. #2055 직후 11:14 UTC 운영 요약은 `outcome_error_type_typeerror` 10건과 PENDING 20/PROCESSING 69였다. 첫 stack function name 분류 변경은 focused test 17개 및 전체 deploy verify(2,208 passed/27 skipped) 통과, commit/push/deploy 대기.
 - 후속 원인 관측 및 수정: SHA `52c0c032` 배포 뒤 11:39 UTC 신규 summary는 `outcome_error_type_typeerror_fn_i.maptodrivervalue` 10건, PENDING 10/PROCESSING 79였다. PRICE_DETECTION은 RSS article 테이블을 갱신하지 않고 queue outcome만 저장한다. outcome 갱신을 node-postgres parameterized SQL transaction으로 바꾸어 Drizzle timestamp mapper 경로를 제거하고, lease 조건·retry timestamp·선택적 RSS article 원자 갱신을 유지한다. focused queue/retry tests 18/18 통과. 전체 gate와 수정 배포 후 `persistenceFailed=0`, queue 진전을 확인할 때까지 IN_PROGRESS.
+- 배포 후 확인: SHA `544905ca` 적용과 health/API/page 정상 응답을 검증했다. 12:10·12:11 UTC scan 2회 연속 `persistenceFailed=0`으로 outcome DB 오류 수정이 반영됐다. Discord send는 각각 10건 실패 후 재시도됐고 12:12 UTC PENDING 29/PROCESSING 60, errorClass `other`여서 알림 전달은 미완료다. 최근 `discord_message_logs`의 payload/URL/raw error를 반환하지 않고 status/http code/sanitized class만 보는 보호 진단 변경을 추가한다.
 - 전체 변경 게이트: `npm run deploy:verify` 통과. Vitest 377 files(2,210 passed/27 skipped), Node test 1 passed, build/typecheck/runtime smoke, Chrome desktop/mobile smoke, dependency audit(0), docs/API/KIS/auth/cron/scope 검증 성공.
 
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할

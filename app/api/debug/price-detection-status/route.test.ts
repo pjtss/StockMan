@@ -32,7 +32,11 @@ describe("GET /api/debug/price-detection-status", () => {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
         delivery: { claimed: 2, sent: 0, failed: 2, persistenceFailed: 2, persistenceErrorClasses: { outcome_postgres_40001: 2, snapshot_node_econnreset: 1, outcome_error_type_drizzle_query_error_at_pg: 3, private_detail: 99 }, webhookUrl: "https://secret.test" },
         privatePayload: "must not be returned",
-      } }] });
+      } }] })
+      .mockResolvedValueOnce({ rows: [
+        { status: "FAILED", http_status: 429, error_message: "Discord HTTP 429 secret webhook", updated_at: new Date("2026-12-17T01:00:00Z") },
+        { status: "FAILED", http_status: null, error_message: "Invalid URL https://discord.com/api/webhooks/secret", updated_at: new Date("2026-12-17T00:59:00Z") },
+      ] });
 
     const response = await GET(new Request("https://example.test/api/debug/price-detection-status"));
     const body = await response.json();
@@ -45,6 +49,10 @@ describe("GET /api/debug/price-detection-status", () => {
       recentDeliveries: [
         { status: "SENDING", attempts: 3, errorClass: "discord_http_401" },
         { status: "PROCESSING", attempts: 1, errorClass: "claim_lost_before_send" },
+      ],
+      recentMessageLogs: [
+        { status: "FAILED", httpStatus: 429, errorClass: "discord_http_429" },
+        { status: "FAILED", httpStatus: null, errorClass: "other" },
       ],
       recentScans: [{ status: "PARTIAL", durationMs: 60_000, summary: {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
@@ -60,6 +68,8 @@ describe("GET /api/debug/price-detection-status", () => {
     expect(output).not.toContain("must not be returned");
     expect(output).not.toContain("private_detail");
     expect(output).not.toContain("externalId");
+    expect(output).not.toContain("secret webhook");
+    expect(output).not.toContain("/api/webhooks/secret");
   });
 
   it("fails closed when the database diagnostic is unavailable", async () => {
