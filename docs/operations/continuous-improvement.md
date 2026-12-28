@@ -17,6 +17,10 @@
 - 후속 원인 관측 및 수정: SHA `52c0c032` 배포 뒤 11:39 UTC 신규 summary는 `outcome_error_type_typeerror_fn_i.maptodrivervalue` 10건, PENDING 10/PROCESSING 79였다. PRICE_DETECTION은 RSS article 테이블을 갱신하지 않고 queue outcome만 저장한다. outcome 갱신을 node-postgres parameterized SQL transaction으로 바꾸어 Drizzle timestamp mapper 경로를 제거하고, lease 조건·retry timestamp·선택적 RSS article 원자 갱신을 유지한다. focused queue/retry tests 18/18 통과. 전체 gate와 수정 배포 후 `persistenceFailed=0`, queue 진전을 확인할 때까지 IN_PROGRESS.
 - 배포 후 확인: SHA `544905ca` 적용과 health/API/page 정상 응답을 검증했다. 12:10·12:11 UTC scan 2회 연속 `persistenceFailed=0`으로 outcome DB 오류 수정이 반영됐다. Discord send는 각각 10건 실패 후 재시도됐고 12:12 UTC PENDING 29/PROCESSING 60, errorClass `other`여서 알림 전달은 미완료다. 최근 `discord_message_logs`의 payload/URL/raw error를 반환하지 않고 status/http code/sanitized class만 보는 보호 진단 변경을 추가한다.
 - 전체 변경 게이트: `npm run deploy:verify` 통과. Vitest 377 files(2,210 passed/27 skipped), Node test 1 passed, build/typecheck/runtime smoke, Chrome desktop/mobile smoke, dependency audit(0), docs/API/KIS/auth/cron/scope 검증 성공.
+- 후속 운영 근거: PR #92 merge commit `27d9ca27`의 Deploy OCI #2060 성공 및 `/health-check` SHA, `/api/health`, `/price-detection` 확인을 완료했다. 보호 진단에서 13:16·13:20 UTC 반복 전송 실패 10건/run, `persistenceFailed=0`, queue PENDING 89, message log 0건을 확인했다. DB 설정 endpoint는 공식 Discord webhook 구성이 유효하다고 응답했다. 오류 원문을 볼 수 없는 상태에서 send 경로의 Drizzle timestamp mapper 실패를 유력 가설로 분류했다.
+- 후속 수정: `markDiscordDeliverySending()`의 timestamp update를 lease 조건 포함 parameterized node-postgres SQL로 바꾸고, protected diagnostics에서 mapper 오류만 안전 분류한다. send-start와 outcome persistence 회귀 테스트 6/6 통과. 원문 오류는 반환하지 않는다.
+- 재발 자동 감지 보강: queue test는 `PROCESSING`→`SENDING` millisecond lease 조건 및 claim-loss를, protected route test는 `drizzle_timestamp_mapper`만 노출하고 비밀/원문은 숨기는 것을 검사한다. 전체 검증·PR merge·운영 적용 후 delivery.sent 증가, failure 감소와 queue 회복까지 확인한다.
+- 현재 상태는 IN_PROGRESS다. 운영 실패가 `markDiscordDeliverySending()`의 실제 mapper error였는지는 이 수정 배포 뒤 첫 새 scan의 분류/결과로 확인한다. localhost DATABASE_URL 연결 실패로 운영 DB에 직접 질의하지 않았다.
 
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
 

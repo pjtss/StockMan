@@ -5,7 +5,36 @@ const mocks = vi.hoisted(() => ({ getDb: vi.fn(), getPool: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: mocks.getDb, getPool: mocks.getPool }));
 
 import { discordDeliveryQueue, marketRssArticles } from "@/lib/schema";
-import { markDiscordDeliverySuperseded, persistDiscordDeliveryOutcome } from "./discord-delivery-queue";
+import { markDiscordDeliverySending, markDiscordDeliverySuperseded, persistDiscordDeliveryOutcome } from "./discord-delivery-queue";
+
+describe("markDiscordDeliverySending", () => {
+  beforeEach(() => {
+    mocks.getDb.mockReset();
+    mocks.getPool.mockReset();
+  });
+
+  it("moves a claimed row to SENDING with a millisecond-precision lease using parameterized SQL", async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rowCount: 1, rows: [{ id: 7 }] }) };
+    mocks.getPool.mockReturnValue(client);
+    const claimedAt = new Date("2026-12-28T13:16:25.909Z");
+
+    const sendingAt = await markDiscordDeliverySending(7, claimedAt);
+
+    expect(client.query).toHaveBeenCalledOnce();
+    const [query, values] = client.query.mock.calls[0] as [string, unknown[]];
+    expect(query).toContain("SET status = 'SENDING', updated_at = date_trunc('milliseconds', $1::timestamptz)");
+    expect(query).toContain("WHERE id = $2 AND status = 'PROCESSING' AND updated_at = $3");
+    expect(values).toEqual([sendingAt, 7, claimedAt]);
+    expect(sendingAt).toBeInstanceOf(Date);
+  });
+
+  it("fails closed when the PROCESSING lease no longer matches", async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rowCount: 0, rows: [] }) };
+    mocks.getPool.mockReturnValue(client);
+
+    await expect(markDiscordDeliverySending(7, new Date())).rejects.toThrow("discord_delivery_claim_lost_before_send");
+  });
+});
 
 describe("persistDiscordDeliveryOutcome", () => {
   beforeEach(() => {

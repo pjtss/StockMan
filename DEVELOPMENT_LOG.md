@@ -64,14 +64,18 @@
 - SHA `52c0c032c584410ab276b8da654c3b60d0c2d82e` 적용 후 11:39 UTC 신규 summary는 outcome 저장 TypeError 10건, 함수 범주 `i.mapToDriverValue`, queue PENDING 10/PROCESSING 79였다. PRICE_DETECTION은 RSS article 연계 없이 queue outcome만 갱신한다. outcome 저장을 lease 조건을 유지하는 node-postgres parameterized SQL transaction으로 전환하고, PENDING/SENT/FAILED와 선택적 RSS article 갱신을 단일 transaction에 보존했다. queue/retry focused Vitest 18/18 통과. 전체 gate·배포·운영 회복 검증 진행 중이다.
 - 변경 검증: `npm run deploy:verify` 통과. Vitest 377 files(2,210 passed/27 skipped), Node test 1 passed, TypeScript, production build, standalone HTTP + Chrome desktop/mobile smoke, dependency audit(0 vulnerabilities), docs/API catalog, KIS/auth/cron/scope gates 통과.
 - 운영 적용 SHA `544905ca2929bd328f034ff871ee72a8e17eb51c`와 `/health-check`가 일치했고 `/api/health`는 `ok`, `/price-detection`은 200이다. 12:10·12:11 UTC 두 scan의 `delivery.persistenceFailed`가 0으로 바뀌어 DB outcome 오류는 수정됐다. Discord send는 두 run에서 각각 10건 실패 후 재시도됐고 최근 원인 범주는 `other`; queue는 12:12 UTC PENDING 29/PROCESSING 60으로 이동 중이었다. 보호 진단에 최근 `discord_message_logs`의 상태, HTTP code, sanitized error class만 추가해 전송 실패 원인을 분리한다.
+- PR #92 merge commit `27d9ca27ff682ad9709e4f555916b272456fdefb`의 Deploy OCI #2060 (`52300327762`)은 성공 종료했다. 운영 `/health-check` SHA 일치, `/api/health` 200/status=ok, `/price-detection` 200을 확인했다. 보호 read-only 진단은 webhook 설정이 DB에 유효하다고 확인했지만 13:16·13:20 UTC 새 run도 매번 10건 전송 실패, persistence failure 0, `PRICE_DETECTION` queue PENDING 89건, 최근 Discord message log 없음이었다. 따라서 Discord HTTP 요청 전 send 단계에서 실패하고 있을 가능성이 크다. 최근 delivery error는 아직 `other`라 정확한 원인은 확정하지 않았다.
+- 구현 대조에서 `markDiscordDeliverySending()`이 millisecond lease timestamp를 Drizzle update로 기록하는 것을 확인했다. 직전 운영 장애가 같은 Drizzle timestamp mapper `i.mapToDriverValue` TypeError였으므로 유력 원인이지만, `.env.local`의 DATABASE_URL은 localhost를 가리켜 직접 DB 연결은 ECONNREFUSED였고 운영 원문 오류로 확인하지 못했다. 이 send 시작 단계도 lease 조건을 유지하는 parameterized node-postgres SQL로 전환하고, 보호 진단에 `drizzle_timestamp_mapper` 허용 분류와 회귀 테스트를 추가했다.
+- `npm run deploy:verify` 통과: Vitest 377 files(2,212 passed/27 skipped), Node test 3/3, typecheck, production build, standalone HTTP + Chrome desktop/mobile smoke, `npm audit --omit=dev --audit-level=moderate` 0 vulnerabilities, docs/API/delivery-harness/KIS/auth/cron/scope gates 통과. focused queue tests 6/6도 통과했다. 변경 코드는 queue timestamp persistence와 기존 보호 진단의 분류 추가에 한정되며 webhook/secret 값이나 응답 원문을 추가하지 않는다.
+- 남은 전달 게이트: PR 필수 `verify`, 운영 Deploy OCI, applied SHA·health 및 실제 delivery/queue recovery 확인. root cause는 운영에서 아직 `other`로만 분류되므로 새 진단 분류 및 send-start SQL이 원인에 맞는지 production scan 후 확정한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001
 - 성과 판정: IN_PROGRESS
-- 근거: 운영 실패 집계 확인과 cause-wrapped SQLSTATE 진단 테스트는 완료했으나, 운영 원인 확인·복구 및 배포 검증은 남아 있다.
+- 근거: outcome persistence failure 0으로 수정했고, 남은 send-start 실패와 queue 복구는 후속 SQL/진단 변경을 PR #verify 및 운영에서 확인해야 한다.
 
 ### 커밋·푸시·배포
-- 미완료: latest origin/oci 기반 clean worktree에서 전체 검증 전이다.
+- PR/commit/push/배포: 이번 후속 수정의 전체 deploy:verify는 통과했다. 새 PR 필수 검증, merge, OCI 적용, send outcome과 queue 상태 최종 확인 대기.
 
 ## [2026-12-25] 일봉 실패 사유 진단과 통합 배포 검증
 
