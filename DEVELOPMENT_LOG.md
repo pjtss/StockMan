@@ -100,15 +100,17 @@
 - PR #92 merge commit `27d9ca27ff682ad9709e4f555916b272456fdefb`의 Deploy OCI #2060 (`52300327762`)은 성공 종료했다. 운영 `/health-check` SHA 일치, `/api/health` 200/status=ok, `/price-detection` 200을 확인했다. 보호 read-only 진단은 webhook 설정이 DB에 유효하다고 확인했지만 13:16·13:20 UTC 새 run도 매번 10건 전송 실패, persistence failure 0, `PRICE_DETECTION` queue PENDING 89건, 최근 Discord message log 없음이었다. 따라서 Discord HTTP 요청 전 send 단계에서 실패하고 있을 가능성이 크다. 최근 delivery error는 아직 `other`라 정확한 원인은 확정하지 않았다.
 - 구현 대조에서 `markDiscordDeliverySending()`이 millisecond lease timestamp를 Drizzle update로 기록하는 것을 확인했다. 직전 운영 장애가 같은 Drizzle timestamp mapper `i.mapToDriverValue` TypeError였으므로 유력 원인이지만, `.env.local`의 DATABASE_URL은 localhost를 가리켜 직접 DB 연결은 ECONNREFUSED였고 운영 원문 오류로 확인하지 못했다. 이 send 시작 단계도 lease 조건을 유지하는 parameterized node-postgres SQL로 전환하고, 보호 진단에 `drizzle_timestamp_mapper` 허용 분류와 회귀 테스트를 추가했다.
 - `npm run deploy:verify` 통과: Vitest 377 files(2,212 passed/27 skipped), Node test 3/3, typecheck, production build, standalone HTTP + Chrome desktop/mobile smoke, `npm audit --omit=dev --audit-level=moderate` 0 vulnerabilities, docs/API/delivery-harness/KIS/auth/cron/scope gates 통과. focused queue tests 6/6도 통과했다. 변경 코드는 queue timestamp persistence와 기존 보호 진단의 분류 추가에 한정되며 webhook/secret 값이나 응답 원문을 추가하지 않는다.
-- 남은 전달 게이트: PR 필수 `verify`, 운영 Deploy OCI, applied SHA·health 및 실제 delivery/queue recovery 확인. root cause는 운영에서 아직 `other`로만 분류되므로 새 진단 분류 및 send-start SQL이 원인에 맞는지 production scan 후 확정한다.
+- PR #94의 Deploy OCI #2062 (`52307292275`) 성공. 운영 `/health-check` SHA `98caea8c76c4c11bba3ed17bc72146c872656613`, `/api/health` 200/status=ok, `/price-detection` 200을 확인했다. 13:49~14:00 UTC 보호 진단에서 89건 PENDING backlog 중 71건이 SENT로 복구됐고 각 최신 run은 `delivery.persistenceFailed=0`; 13:48 첫 run에서 timeout 1건은 다음 retry에서 성공했다. 18건은 아직 PENDING이며 현재 due가 아니어서 retry backoff를 기다리는 중이다. Discord recentMessageLogs는 200/SENT이며 webhook 설정 GET은 DB `configured=true`였다.
+- 운영 관측은 일요일 정규장 외 시간이라 `outside_regular_session`, quote `checked=0`으로 정상 skip됐다. 따라서 실제 장중 현재가/조건 crossing은 production에서 이번 턴에 관측할 수 없었다. evaluator/scan unit tests, 전체 배포 게이트와 운영 delivery 경로는 통과했다. 다음 시장 세션에서는 신규 quote scan과 threshold match를 확인한다.
+- 남은 확인: PENDING 18건의 scheduled retry 회복 및 다음 정규장 quote/crossing 관측. 원문 오류는 이전 진단에서 `other`였고 운영 DB 직접 조회는 불가했지만, send-start 변경 배포 뒤 Discord 200과 SENT 상태가 연속 확인되어 delivery 경로는 회복했다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001
-- 성과 판정: IN_PROGRESS
-- 근거: outcome persistence failure 0으로 수정했고, 남은 send-start 실패와 queue 복구는 후속 SQL/진단 변경을 PR #verify 및 운영에서 확인해야 한다.
+- 성과 판정: PARTIAL
+- 근거: send-start timestamp 경로 변경 뒤 연속 운영 scan에서 Discord HTTP 200/SENT가 확인됐고 outcome persistence failure는 0이다. 18 pending retry와 market-open quote evaluation은 후속 운영 확인 대상이다.
 
 ### 커밋·푸시·배포
-- PR/commit/push/배포: 이번 후속 수정의 전체 deploy:verify는 통과했다. 새 PR 필수 검증, merge, OCI 적용, send outcome과 queue 상태 최종 확인 대기.
+- commit `2a7d39fa` 및 base 동기화 merge 포함 PR #94 (`20b88904`) 필수 `verify` 성공·병합 SHA `98caea8c`; Deploy OCI #2062 성공, applied SHA 및 health 일치. 새 문서 결과 기록 후속 PR/배포는 이 기록 변경의 전달 상태로 남아 있다.
 
 ## [2026-12-25] 일봉 실패 사유 진단과 통합 배포 검증
 
