@@ -1386,5 +1386,5 @@ npm test -- --run
 - **근본 원인 판정**: 공식 Discord 설정 확인과 message log 부재는 webhook HTTP 전송 전에 실패했음을 보여 준다. 코드 대조에서 `markDiscordDeliverySending()`이 `updatedAt`을 Drizzle timestamp mapper로 기록한다. 직전 장애가 `i.mapToDriverValue` TypeError였으므로 같은 mapper가 원인일 가능성이 높으나, 운영 원문 오류는 아직 안전 진단에 노출되지 않아 확정하지 않는다.
 - **영향**: 실제 Discord 호출 전에 queue row가 PENDING으로 돌아가고 attempts와 retry schedule이 진행돼 알림이 전달되지 않는다. 정규장 밖에도 이전에 적재된 delivery queue 재시도는 계속 실행된다.
 - **수정 및 재발 방지**: send-start 상태 전환을 millisecond precision, `id + PROCESSING + claimed updated_at` 조건을 유지하는 parameterized node-postgres SQL로 수행한다. 회귀 테스트에서 lease 일치 전이와 lease 손실 fail-closed를 검사한다. 보호 진단은 mapper 오류에 `drizzle_timestamp_mapper`만 반환하고 raw exception/payload/webhook은 노출하지 않는다.
-- **검증**: focused `lib/discord-delivery-queue.test.ts` 6/6 통과. 전체 배포 검증과 새 운영 배포 후 delivery SENT 증가 및 queue 회복을 확인해야 최종 해결로 판정한다.
-- **남은 위험**: `DATABASE_URL`의 localhost 연결이 거부돼 운영 DB 원문 오류를 직접 대조할 수 없었다. 수정이 원인에 맞는지와 queue가 회복됐는지는 다음 production run 이후 확인한다.
+- **검증**: focused `lib/discord-delivery-queue.test.ts` 6/6 및 전체 `npm run deploy:verify` 통과(377 files, 2,212 passed/27 skipped; Node 3/3; typecheck/build/standalone desktop-mobile smoke; dependency audit 0). PR #94 required `verify` 성공, Deploy OCI #2062 적용 SHA 및 health 일치 확인. 운영에서 13:49~14:06 UTC SENT 89건, queue PENDING 89→0, 반복 scan persistence failure 0 및 Discord HTTP 200을 확인했다.
+- **남은 위험**: `DATABASE_URL`의 localhost 연결이 거부돼 운영 DB 원문 오류를 직접 대조할 수 없었다. 일요일 market session 밖이라 production quote crossing을 실행하지 않았으며 다음 KR/US 정규장 검증이 남았다.
