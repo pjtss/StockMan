@@ -1,3 +1,36 @@
+# [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
+
+### 목표
+- 현재 Codex 사용자 설정을 사용하는 모든 프로젝트 작업에서 저장소 지시 확인, 범위·보안 검토, 검증, 정식 배포 및 운영 확인을 작업 종료 기준에 연결한다.
+
+### 문제 및 근본 원인
+- 기존 사용자 전역 `C:\Users\dldbs\.codex\AGENTS.md`에는 일반 응답 원칙만 있었고, 프로젝트별 검증·배포 생명주기를 Codex의 모든 프로젝트 작업에 적용하는 규칙이 없었다.
+- 저장소별 `AGENTS.md`와 workflow는 StockMan 내부 작업에는 적용되지만 다른 프로젝트로 전달되지 않았다.
+
+### 반영
+- 사용자 전역 `C:\Users\dldbs\.codex\AGENTS.md`에 프로젝트 지시 우선 확인, 변경 범위·보안 검토, 변경 유형별 검증, 프로젝트가 요구하는 배포와 운영 SHA/health 확인, 로그 기록, PR/CI 및 branch protection 확인 규칙을 추가했다.
+- 규칙 적용 범위를 현재 Codex 사용자 설정을 사용하는 프로젝트 세션으로 명시하고 다른 사용자·세션·도구·플랫폼까지 강제한다고 확대하지 않도록 경계를 기록했다.
+
+### 보안 검수 및 영향
+- 사용자 전역 지시 문서만 수정했으며 프로젝트 코드, 운영 데이터, 자격증명, branch protection 원격 설정은 변경하지 않았다.
+- 토큰·환경변수·비밀정보를 읽거나 출력하지 않았다. 사용자 전역 설정이므로 현재 저장소 밖의 향후 프로젝트 지시 확인 및 작업 수행에도 영향을 준다.
+
+### 검증
+- 원본 파일은 UTF-8, BOM 없음, 마지막 줄바꿈 없음이었다. 추가 뒤 UTF-8로 다시 읽어 전체 문자열 일치, 한글 규칙과 배포/health 항목의 존재를 확인했고 BOM이 없는 상태를 확인했다.
+- 최초 `npm run deploy:verify` 통과: dependency audit 취약점 0건, OCI preflight, docs/API/catalog 및 scope/KIS/auth/cron 감사, production build, standalone HTTP 및 Chrome desktop/mobile smoke, Vitest 377개 파일(2,210 passed/27 skipped), Node test 3/3, typecheck. 로그 결과를 확정한 뒤 최종 tree에서 같은 전체 검증을 다시 실행한다.
+
+### 재발 자동 감지 및 남은 한계
+- 다음 Codex 프로젝트 작업은 사용자 전역 `AGENTS.md`와 저장소별 `AGENTS.md`/delivery 문서를 함께 읽어 적용한다. 저장소마다 자동 게이트가 존재하는지는 해당 저장소의 workflow 및 원격 branch protection으로 확인한다.
+- 전역 규칙 파일은 이 Windows 사용자 프로필을 사용하는 Codex 세션에만 적용된다. 다른 계정·세션·실행 도구에 대한 자동 적용은 보장되지 않으며, 저장소 외부의 사용자 설정 변경을 현재 프로젝트 CI가 직접 검사하지 않는다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-28-003
+- 성과 판정: PARTIAL
+- 근거: Codex 사용자 전역 규칙에 공통 생명주기를 추가하고 UTF-8 read-back 및 전체 `npm run deploy:verify`를 통과했다. 최종 tree 검증, PR 및 운영 배포 확인은 미완료다.
+
+### 커밋·푸시·배포
+- 최초 `npm run deploy:verify`는 통과했다. 최종 tree 전체 검증 후 commit/push, PR `verify`, OCI 배포와 운영 SHA/health를 확인한다.
+
 # [2026-12-28] 전달 하네스 규칙 연결 자동 감사 추가
 
 ### 목표
