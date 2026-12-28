@@ -31,6 +31,7 @@
 
 ### 커밋·푸시·배포
 - commit `6c18ce02` 및 `803fda4f` push 완료. PR #97은 open/mergeable이며 `Verify Pull Request` run #13 success다. `oci` merge, Deploy OCI, 운영 적용 SHA 및 health 확인은 미완료다.
+- GitHub branch protection GET은 integration 권한 403으로 거부되어 필수 status context 설정은 직접 확인하지 못했다. 최신 PR 검증 run #14는 success다.
 
 # [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
 
