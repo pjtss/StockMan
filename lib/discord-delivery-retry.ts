@@ -24,10 +24,16 @@ async function webhookFor(channelKey: string) {
 }
 
 function persistenceErrorClass(error: unknown): string {
-  if (error instanceof Error && /claim_lost_before_(?:send|outcome_persist|supersede)/.test(error.message)) return "claim_lost";
-  if (error && typeof error === "object" && "code" in error) {
-    const code = (error as { code?: unknown }).code;
-    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return `postgres_${code}`;
+  const seen = new Set<object>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 6 && current && typeof current === "object" && !seen.has(current); depth++) {
+    seen.add(current);
+    if (current instanceof Error && /claim_lost_before_(?:send|outcome_persist|supersede)/.test(current.message)) return "claim_lost";
+    if ("code" in current) {
+      const code = (current as { code?: unknown }).code;
+      if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return `postgres_${code}`;
+    }
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
   }
   return "database_error";
 }

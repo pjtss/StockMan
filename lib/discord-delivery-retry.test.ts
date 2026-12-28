@@ -277,6 +277,18 @@ describe("Discord delivery retry worker", () => {
     expect(mocks.persistOutcome).toHaveBeenCalledOnce();
   });
 
+  it("classifies a PostgreSQL SQLSTATE wrapped by the ORM without exposing the cause message", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const cause = Object.assign(new Error("private postgres detail"), { code: "23503" });
+    mocks.persistOutcome.mockRejectedValueOnce(Object.assign(new Error("Failed query"), { cause }));
+
+    const result = await retryDiscordDeliveries();
+
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { postgres_23503: 1 } });
+    expect(JSON.stringify(result)).not.toContain("private postgres detail");
+    expect(JSON.stringify(result)).not.toContain("Failed query");
+  });
+
   it("classifies a lost queue claim without exposing its error message", async () => {
     mocks.claim.mockResolvedValueOnce({ deliveries: [{
       id: 9, externalId: "PRICE_DETECTION:9", channelKey: "PRICE_DETECTION", payload: { content: "test" }, attempts: 0, updatedAt: claimedAt,

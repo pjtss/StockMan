@@ -1,3 +1,33 @@
+# [2026-12-28] 가격 감지 Discord 큐 DB 실패 진단
+
+### 목표
+- 운영 가격 감지 감지·Discord 재시도 경로가 정상인지 보호 read-only 진단과 구현 경로로 확인한다.
+
+### 문제 및 근거
+- 기존 checkout이 `origin/oci`보다 723개 커밋 뒤이고 worktree에 1,668개 항목이 섞여 있어 최신 운영 SHA와 다른 checkout을 기준으로 판단할 위험이 있었다. clean worktree를 최신 `origin/oci` SHA `73a1919f`에 맞춰 조사했다.
+- 보호 GET `/api/debug/price-detection-status`에서 2026-12-28 09:55 UTC 기준 `PRICE_DETECTION` queue `PROCESSING` 89건과 최근 scan들의 `delivery.persistence.database_error`를 확인했다. 최근 run은 분당 갱신되고, 규칙 3개는 미국 정규장 외 시간이라 quote scan은 정상적으로 skip됐다.
+- 10:15 UTC 재확인에서도 queue 89건이 유지됐고 직전 4회 run 모두 delivery 10건을 claim한 뒤 10건 전부 persistence 실패로 기록했다. 따라서 일시적인 단일 run 오류가 아니다.
+- 예외 분류기는 최상위 오류 객체만 확인해 ORM wrapper의 `cause.code` SQLSTATE를 누락할 수 있었다. 이것은 관측 결함이며 persistence 오류 자체의 근본 원인은 아직 미확정이다.
+
+### 반영 및 보안 검수
+- `lib/discord-delivery-retry.ts`에서 cycle-safe 최대 6단계 cause traversal을 추가하고 claim-loss marker 또는 5자리 PostgreSQL SQLSTATE만 분류한다.
+- ORM wrapper 안의 SQLSTATE 회귀 테스트를 추가했다. 예외 메시지와 private cause 메시지가 결과에 포함되지 않는 것을 검사한다.
+- 보호 진단 GET만 사용했다. 공개 API mutation, 수동 cron 실행, Discord 전송, 운영 DB 직접 쓰기는 하지 않았다. 비밀정보와 webhook 값은 출력하지 않았다.
+
+### 검증 및 후속
+- `npm exec vitest -- run lib/discord-delivery-retry.test.ts`: 1개 파일 13개 테스트 통과.
+- `npm run deploy:verify`: 통과. production dependency audit 0건, Vitest 377 files(2,207 passed/27 skipped), Node test 1 passed, typecheck, production build, standalone HTTP와 Chrome desktop/mobile smoke, 문서/API/KIS/auth/cron/scope 감사 통과.
+- 배포 전 인증 read-only daily-cache 진단: KR/US refresh·worker lock 모두 해제. KR 최근 run은 2,124/2,124 성공·failure 0, US 최신 상태 SKIPPED이며 활성 worker lock 없음.
+- commit/push, OCI 배포 및 배포 후 SQLSTATE/queue 회복 확인은 진행 중이다. 운영 원인 분류를 확인한 뒤 DB 저장 실패를 수정하고 queue가 SENT 또는 안전한 terminal 상태로 정리되는지 검증한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-28-001
+- 성과 판정: IN_PROGRESS
+- 근거: 운영 실패 집계 확인과 cause-wrapped SQLSTATE 진단 테스트는 완료했으나, 운영 원인 확인·복구 및 배포 검증은 남아 있다.
+
+### 커밋·푸시·배포
+- 미완료: latest origin/oci 기반 clean worktree에서 전체 검증 전이다.
+
 ## [2026-12-25] 일봉 실패 사유 진단과 통합 배포 검증
 
 ### 목표

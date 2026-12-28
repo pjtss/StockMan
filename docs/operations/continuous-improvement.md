@@ -1,5 +1,20 @@
 # 지속 개선 운영 기준
 
+## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
+
+- 발견일: 2026-12-28
+- 영역/API: `/api/cron/price-detection`, `lib/discord-delivery-retry.ts`, 보호 진단 `/api/debug/price-detection-status`
+- 문제/영향: 운영 보호 진단에서 가격 감지 Discord 큐 `PROCESSING` 89건과 여러 분 연속 `delivery.persistence.database_error`를 확인했다. 전송 결과 저장 실패가 재시도마다 반복돼 알림 전달이 지연될 수 있다.
+- 근본 원인: 운영 DB 저장 실패의 실제 원인은 아직 미확정이다. 진단 분류기는 오류 객체의 최상위 `code`만 확인했으나 ORM이 PostgreSQL 예외를 `cause` 안에 감싸는 경우 SQLSTATE를 놓쳐 원인 종류를 `database_error`로 뭉쳤다.
+- 수정: persistence 오류의 제한된 cause chain에서 claim 손실 marker와 PostgreSQL 5자리 SQLSTATE만 분류한다. 예외 메시지와 내부 cause는 결과·로그에 노출하지 않는다.
+- 재발 자동 감지: `discord-delivery-retry.test.ts`에서 ORM wrapper 내부 SQLSTATE 분류와 오류 원문 비노출을 검사하고 `npm run deploy:verify` 후 보호 운영 진단의 `delivery.persistence.postgres_XXXXX` 집계를 확인한다.
+- 보안 검토: 인증된 read-only 진단의 기존 allowlist는 변경하지 않는다. payload, 종목 코드, webhook URL, SQL 및 예외 원문은 응답에 추가하지 않는다.
+- 검증 근거: 보호 운영 진단 GET은 200으로 응답했고 2026-12-28 09:55~10:15 UTC 사이 89건 PROCESSING이 유지됐으며 10:15 UTC 직전 4회 run은 각각 delivery 10건 전부 persistence DB 실패를 기록했다. focused Vitest 13/13, 전체 `npm run deploy:verify` 통과(2,207 passed/27 skipped, Node test 1, build, typecheck, standalone/Chrome smoke 및 감사).
+- 남은 위험/다음 개선: 운영 SQLSTATE 확인 전에는 DB 저장 실패의 근본 원인을 확정할 수 없다. 배포 후 SQLSTATE를 확인해 실제 스키마/제약/연결 실패를 수정하고, PROCESSING 큐가 재시도되어 SENT 또는 안전한 terminal 상태로 정리되는지 검증한다.
+- 상태: IN_PROGRESS.
+- 다음 조치: 커밋·푸시 및 OCI 배포 후 인증 진단으로 SQLSTATE와 queue 회복을 확인하고 DB 저장 실패의 실제 원인을 수정한다.
+- 커밋·푸시·배포: 전체 검증 완료, commit/push/배포 미완료.
+
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
 
 - 발견일: 2026-12-25

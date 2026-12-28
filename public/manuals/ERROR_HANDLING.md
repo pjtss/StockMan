@@ -1282,6 +1282,15 @@ npm test -- --run
 - **수정**: fundamentals write 트랜잭션에만 `lock_timeout=10s`, `statement_timeout=60s`를 적용하고 PostgreSQL cancellation/lock timeout을 `DATABASE_WRITE_TIMEOUT`으로 분류한다. cron journal은 100개 단위 진행률 및 duration counters를 출력한다.
 - **재발 자동 감지**: transaction timeout 설정 호출을 fundamentals test로 검증하고 `npm run deploy:verify`를 수행한다. 운영 coverage GET, health latency, timer SKIPPED/RUNNING 상태 및 제한된 unit journal을 함께 관측한다.
 - **남은 위험**: wait 원인은 아직 추정이다. 한도 도달 뒤 최대 3회 batch 재시도와 durable item retry가 남으며, 외부 API 지연 원인은 별도 진단이 필요하다.
+# 2026-12-28 — 가격 감지 Discord 결과 저장 오류의 SQLSTATE 누락
+
+- **증상**: 보호 운영 진단에서 가격 감지 큐가 `PROCESSING` 89건으로 누적되고 최근 cron summary가 반복해서 `delivery.persistence.database_error`를 기록했다. queue claim과 scan은 실행됐지만 Discord 결과 저장 실패의 구체 원인은 확인되지 않았다.
+- **근본 원인**: DB 저장 실패 자체는 아직 미확정이다. 현재 분류기는 예외 최상위 객체만 검사하므로 ORM wrapper가 PostgreSQL 오류를 `cause`에 넣으면 안정적인 SQLSTATE를 잃고 일반 DB 오류로 처리한다.
+- **영향 범위**: `PRICE_DETECTION` Discord queue 재시도 결과 분류 및 운영 진단. 전송 성공 여부가 불명확한 SENDING 항목은 기존 정책대로 UNCERTAIN 격리하며 자동 재전송하지 않는다.
+- **수정**: `lib/discord-delivery-retry.ts`가 최대 6단계의 cycle-safe cause chain에서 claim-loss marker와 5자리 SQLSTATE만 분류한다. 오류 메시지·cause 내용은 응답이나 로그에 출력하지 않는다.
+- **재발 자동 감지**: `lib/discord-delivery-retry.test.ts`에서 직접 및 ORM wrapper 내부 SQLSTATE 분류, private error message 비노출, claim-loss 분류를 확인한다. 운영 배포 후 보호 진단 summary의 SQLSTATE별 집계와 queue status/age를 대조한다.
+- **남은 위험**: SQLSTATE 관측 전에는 DB 제약/스키마/connection 중 실제 원인을 특정할 수 없다. 원인 수정 후 89건의 stale PROCESSING 작업이 정상 복구되거나 명시적 terminal 상태로 정리되는지 확인해야 한다.
+
 ## 미국 일봉 underfilled planning이 legacy 원문 payload를 매번 재검사함 (2026-12-14)
 
 - **증상**: US 일봉 underfilled planning이 반복 실행에서 수분 이상 지속됐다. 최근 35개 유효봉을 요구하는 조건과 과거 `raw_payload` 빈 행 조건을 분리한 25종목 read-only profile에서 각각 0/25·100.2ms 및 24/25·1,719.9ms였다. 빈 payload lookup은 25 loops에서 필터 제거 167행, 2,957 shared read blocks를 기록했다. 표본 결과이며 전체 지연의 선형 추정치는 아니다.
