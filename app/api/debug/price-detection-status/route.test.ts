@@ -27,6 +27,7 @@ describe("GET /api/debug/price-detection-status", () => {
       .mockResolvedValueOnce({ rows: [
         { status: "SENDING", attempts: 3, last_error: "Discord HTTP 401 webhook_url_secret", updated_at: new Date("2026-12-17T01:00:00Z") },
         { status: "PROCESSING", attempts: 1, last_error: "discord_delivery_claim_lost_before_send", updated_at: new Date("2026-12-17T00:59:00Z") },
+        { status: "PENDING", attempts: 6, last_error: "i.mapToDriverValue is not a function", updated_at: new Date("2026-12-17T00:58:00Z") },
       ] })
       .mockResolvedValueOnce({ rows: [{ status: "PARTIAL", started_at: new Date("2026-12-17T00:58:00Z"), finished_at: new Date("2026-12-17T00:59:00Z"), duration_ms: 60_000, summary: {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
@@ -49,6 +50,7 @@ describe("GET /api/debug/price-detection-status", () => {
       recentDeliveries: [
         { status: "SENDING", attempts: 3, errorClass: "discord_http_401" },
         { status: "PROCESSING", attempts: 1, errorClass: "claim_lost_before_send" },
+        { status: "PENDING", attempts: 6, errorClass: "drizzle_timestamp_mapper" },
       ],
       recentMessageLogs: [
         { status: "FAILED", httpStatus: 429, errorClass: "discord_http_429" },

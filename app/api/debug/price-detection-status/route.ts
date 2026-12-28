@@ -10,6 +10,7 @@ function safeErrorClass(value: unknown): string | null {
   const message = String(value).slice(0, 500);
   const http = message.match(/\bDiscord HTTP (\d{3})\b/i);
   if (http) return `discord_http_${http[1]}`;
+  if (/mapToDriverValue is not a function/i.test(message)) return "drizzle_timestamp_mapper";
   if (message.startsWith("webhook_missing:")) return "webhook_missing";
   if (message.includes("claim_lost_before_send")) return "claim_lost_before_send";
   if (message.includes("claim_lost_before_outcome_persist")) return "claim_lost_before_outcome_persist";

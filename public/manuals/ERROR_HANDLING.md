@@ -1379,3 +1379,12 @@ npm test -- --run
 - 수정: 기존 sentence boundary 정규식으로 본문을 순회해 첫 세 문장 이후 중단한다. 기존 문장 경계와 출력 상한은 유지한다.
 - 재발 감지: `npm run benchmark:market-rss-summary`에서 문장 분할 microbenchmark와 HTML 정리를 포함한 전체 extractor legacy/current 비교, 결과 parity/checksum, 요약 모듈 회귀 테스트를 실행한다.
 - 영향·위험: 합성 긴 요약에서 문장 추출 비용이 감소했다. 실제 publisher 길이·전체 RSS 종단 개선 폭은 운영 확인이 필요하다.
+
+## 가격 감지 Discord 큐가 매 scan마다 실패하는 경우 (2026-12-28)
+
+- **증상**: 보호 진단에서 운영 queue PENDING 89건이 반복해서 재시도되고, 매 run에서 Discord 전송 실패 10건이 발생했지만 `discord_message_logs`에는 새 항목이 없었다. 결과 persistence는 `persistenceFailed=0`이었다.
+- **근본 원인 판정**: 공식 Discord 설정 확인과 message log 부재는 webhook HTTP 전송 전에 실패했음을 보여 준다. 코드 대조에서 `markDiscordDeliverySending()`이 `updatedAt`을 Drizzle timestamp mapper로 기록한다. 직전 장애가 `i.mapToDriverValue` TypeError였으므로 같은 mapper가 원인일 가능성이 높으나, 운영 원문 오류는 아직 안전 진단에 노출되지 않아 확정하지 않는다.
+- **영향**: 실제 Discord 호출 전에 queue row가 PENDING으로 돌아가고 attempts와 retry schedule이 진행돼 알림이 전달되지 않는다. 정규장 밖에도 이전에 적재된 delivery queue 재시도는 계속 실행된다.
+- **수정 및 재발 방지**: send-start 상태 전환을 millisecond precision, `id + PROCESSING + claimed updated_at` 조건을 유지하는 parameterized node-postgres SQL로 수행한다. 회귀 테스트에서 lease 일치 전이와 lease 손실 fail-closed를 검사한다. 보호 진단은 mapper 오류에 `drizzle_timestamp_mapper`만 반환하고 raw exception/payload/webhook은 노출하지 않는다.
+- **검증**: focused `lib/discord-delivery-queue.test.ts` 6/6 통과. 전체 배포 검증과 새 운영 배포 후 delivery SENT 증가 및 queue 회복을 확인해야 최종 해결로 판정한다.
+- **남은 위험**: `DATABASE_URL`의 localhost 연결이 거부돼 운영 DB 원문 오류를 직접 대조할 수 없었다. 수정이 원인에 맞는지와 queue가 회복됐는지는 다음 production run 이후 확인한다.

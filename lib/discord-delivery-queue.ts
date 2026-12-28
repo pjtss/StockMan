@@ -80,13 +80,15 @@ export async function claimDueDiscordDeliveries(limit = 50, channelKey?: string)
 }
 
 export async function markDiscordDeliverySending(id: number, claimedAt: Date) {
-  const db = getDb();
   const sendingAt = new Date();
-  const rows = await db.update(discordDeliveryQueue)
-    .set({ status: "SENDING", updatedAt: sendingAt })
-    .where(and(eq(discordDeliveryQueue.id, id), eq(discordDeliveryQueue.status, "PROCESSING"), eq(discordDeliveryQueue.updatedAt, claimedAt)))
-    .returning({ id: discordDeliveryQueue.id });
-  if (rows.length !== 1) throw new Error("discord_delivery_claim_lost_before_send");
+  const result = await getPool().query(
+    `UPDATE discord_delivery_queue
+        SET status = 'SENDING', updated_at = date_trunc('milliseconds', $1::timestamptz)
+      WHERE id = $2 AND status = 'PROCESSING' AND updated_at = $3
+      RETURNING id`,
+    [sendingAt, id, claimedAt],
+  );
+  if (result.rowCount !== 1) throw new Error("discord_delivery_claim_lost_before_send");
   return sendingAt;
 }
 
