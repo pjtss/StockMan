@@ -1,0 +1,88 @@
+name: Verify Pull Request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: stockman_test
+          POSTGRES_PASSWORD: stockman_test
+          POSTGRES_DB: stockman_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stockman_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify GNU tar for OCI archive regressions
+        run: |
+          tar_version="$(tar --version)"
+          printf '%s\n' "$tar_version"
+          if [[ "$tar_version" != *"GNU tar"* ]]; then
+            echo "::error::OCI archive regression checks require GNU tar"
+            exit 1
+          fi
+
+      - name: Verify accumulation snapshots on PostgreSQL
+        timeout-minutes: 3
+        env:
+          ACCUMULATION_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
+        run: npx vitest run lib/accumulation-snapshot.integration.test.ts
+
+      - name: Verify SEC disclosure snapshot lookup on PostgreSQL
+        timeout-minutes: 3
+        env:
+          DISCLOSURE_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
+        run: npx vitest run lib/sec-disclosure-snapshot.test.ts lib/disclosure-batch-plan.integration.test.ts lib/disclosure-page-hydration.integration.test.ts lib/disclosure-hydration-query.integration.test.ts
+
+      - name: Verify disclosure overlap lookup on PostgreSQL
+        timeout-minutes: 3
+        env:
+          DISCLOSURE_OVERLAP_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
+        run: npx vitest run lib/disclosure-overlap.integration.test.ts
+
+      - name: Verify bounded candle lookup on PostgreSQL
+        timeout-minutes: 3
+        env:
+          CANDLE_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
+        run: npx vitest run lib/daily-candle-latest-sql.test.ts
+
+      - name: Verify bounded US OBV candle lookup on PostgreSQL
+        timeout-minutes: 3
+        env:
+          CANDLE_TEST_DATABASE_URL: postgresql://stockman_test:stockman_test@127.0.0.1:5432/stockman_test
+        run: npx vitest run lib/us-obv-divergence-scan.integration.test.ts
+
+      - name: Verify delivery
+        timeout-minutes: 15
+        env:
+          NEXT_DIST_DIR: .next-deploy-verify
+        run: npm run deploy:verify
