@@ -12,8 +12,8 @@
 - 검증 근거: 보호 운영 진단 GET은 200으로 응답했고 2026-12-28 09:55~10:15 UTC 사이 89건 PROCESSING이 유지됐으며 10:15 UTC 직전 4회 run은 각각 delivery 10건 전부 persistence DB 실패를 기록했다. focused Vitest 13/13, 전체 `npm run deploy:verify` 통과(2,207 passed/27 skipped, Node test 1, build, typecheck, standalone/Chrome smoke 및 감사).
 - 남은 위험/다음 개선: 운영 SQLSTATE 확인 전에는 DB 저장 실패의 근본 원인을 확정할 수 없다. 배포 후 SQLSTATE를 확인해 실제 스키마/제약/연결 실패를 수정하고, PROCESSING 큐가 재시도되어 SENT 또는 안전한 terminal 상태로 정리되는지 검증한다.
 - 상태: IN_PROGRESS.
-- 다음 조치: 후속 진단 변경을 배포한 뒤 인증 진단으로 실패 단계/예외 모듈 범주를 확인하고 DB 저장 실패의 실제 원인을 수정한다.
-- 커밋·푸시·배포: 첫 진단 SHA `67063c8e`는 Deploy OCI #2053 성공 및 applied SHA/health 확인. 예외 이름 분류 SHA `e62eae2b`도 Deploy OCI #2054 성공, applied SHA와 health 확인. 운영에서 10건 persistence error가 `error_type_typeerror`로 재분류돼 발생 지점 확인이 필요하다. 후속 단계/모듈 분류 변경은 focused 17 tests 및 전체 deploy verify(2,208 passed/27 skipped) 통과, commit/push/deploy 대기.
+- 다음 조치: 후속 진단 변경을 배포한 뒤 인증 진단으로 첫 stack function name을 확인하고 TypeError를 던지는 코드의 원인과 queue 회복을 검증한다.
+- 커밋·푸시·배포: 첫 진단 SHA `67063c8e` Deploy OCI #2053, 예외 이름 분류 SHA `e62eae2b` Deploy OCI #2054, 단계/모듈 분류 SHA `2b2d73aa` Deploy OCI #2055가 모두 성공하고 applied SHA/health가 일치했다. #2055 직후 11:14 UTC 운영 요약은 `outcome_error_type_typeerror` 10건과 PENDING 20/PROCESSING 69였다. 첫 stack function name 분류 변경은 focused test 17개 및 전체 deploy verify(2,208 passed/27 skipped) 통과, commit/push/deploy 대기.
 
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
 

@@ -44,6 +44,9 @@ function persistenceErrorClass(error: unknown): string {
   }
   const stackClass = /discord-delivery-queue\./i.test(stack) ? "queue" : /discord-message\./i.test(stack) ? "message" : /(?:^|[\\/])drizzle-orm(?:[\\/]|$)/i.test(stack) ? "drizzle" : /(?:^|[\\/])pg(?:[\\/]|$)/i.test(stack) ? "pg" : /undici/i.test(stack) ? "fetch" : "unknown";
   if (stackClass !== "unknown") return `error_type_${safeName}_at_${stackClass}`;
+  const firstFrame = stack.split(/\r?\n/).find((line) => /^\s*at\s+/.test(line))?.trim().replace(/^at\s+/, "").split(/\s+\(/, 1)[0] ?? "";
+  const safeFunction = firstFrame.toLowerCase().replace(/[^a-z0-9_$<>.]+/g, "_").slice(0, 32);
+  if (safeFunction && safeFunction !== "<anonymous>") return `error_type_${safeName}_fn_${safeFunction}`;
   return `error_type_${safeName}`;
 }
 

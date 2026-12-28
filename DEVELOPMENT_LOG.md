@@ -22,6 +22,7 @@
 - 후속: commit `67063c8e890eb0a435da56d7b2537c9ebd42fe3`의 Deploy OCI #2053 (`52274318124`) 성공을 확인했다. 운영 `/health-check` SHA 일치, `/api/health` 200/status=ok, `/price-detection` 200이다. 10:27 UTC 신규 scan도 10건 persistence failure를 `database_error`로 기록했고 queue는 PENDING 10/PROCESSING 79여서 원인과 복구는 미완료다. 이에 안전한 Node 연결 코드 및 예외 이름 분류를 추가했다. 후속 운영 관측 대기.
 - 추가 관측: commit `e62eae2b48d7471c2136426b42dc5d204bbeca63` Deploy OCI #2054 성공, `/health-check`와 일치했다. 10:50 UTC scan의 10건 persistence failure가 `error_type_typeerror`로 재분류됐으나 PENDING 10/PROCESSING 79 상태는 그대로다. root cause 확인을 위해 실패 단계와 제한된 stack 모듈 범주를 추가한다.
 - 세 번째 진단 변경 focused test 17/17 및 전체 `npm run deploy:verify` 통과: Vitest 377 files(2,208 passed/27 skipped), Node test 1 passed, typecheck/build/standalone HTTP 및 Chrome desktop/mobile smoke, dependency audit 0건, docs/API/KIS/auth/cron/scope 게이트 통과. 단계·모듈 범주 change commit/push/deploy는 진행 중이다.
+- 세 번째 배포 SHA `2b2d73aa714469449b1a12b43a4a7d6095792b54` 운영 적용 후 11:14 UTC 신규 summary에서 `outcome_error_type_typeerror` 10건을 확인했다. queue는 PENDING 20/PROCESSING 69였고 module path category는 나오지 않아 첫 stack function name 분류를 추가했다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001

@@ -292,12 +292,12 @@ describe("Discord delivery retry worker", () => {
   it("reports only a sanitized error type when no SQLSTATE or known network code exists", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     const cause = Object.assign(new Error("private connection detail"), { name: "Pool Timeout / Secret" });
-    cause.stack = "TypeError: private connection detail\n    at persist (/srv/stockman/lib/discord-delivery-queue.ts:2:1)";
+    cause.stack = "TypeError: private connection detail\n    at persist (/srv/stockman/lib/unmapped-module.ts:2:1)";
     mocks.persistOutcome.mockRejectedValueOnce(Object.assign(new Error("Failed query"), { cause }));
 
     const result = await retryDiscordDeliveries();
 
-    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { outcome_error_type_pool_timeout_secret_at_queue: 1 } });
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { outcome_error_type_pool_timeout_secret_fn_persist: 1 } });
     expect(JSON.stringify(result)).not.toContain("private connection detail");
     expect(JSON.stringify(result)).not.toContain("Failed query");
   });

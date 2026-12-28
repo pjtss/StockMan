@@ -36,7 +36,7 @@ function safeRunSummary(value: unknown) {
     const classes = (delivery as Record<string, unknown>).persistenceErrorClasses;
     if (classes && typeof classes === "object" && !Array.isArray(classes)) {
       for (const [key, item] of Object.entries(classes)) {
-        if (/^(?:snapshot|supersede|outcome)_(?:claim_lost|postgres_[0-9A-Z]{5}|node_(?:econnreset|econnrefused|etimedout|epipe|ehostunreach|enetunreach)|error_type_[a-z0-9_]{1,32}(?:_at_(?:queue|message|drizzle|pg|fetch))?)$/.test(key) && typeof item === "number" && Number.isSafeInteger(item) && item >= 0) output[`delivery.persistence.${key}`] = item;
+        if (/^(?:snapshot|supersede|outcome)_(?:claim_lost|postgres_[0-9A-Z]{5}|node_(?:econnreset|econnrefused|etimedout|epipe|ehostunreach|enetunreach)|error_type_[a-z0-9_]{1,32}(?:(?:_at_(?:queue|message|drizzle|pg|fetch))|(?:_fn_[a-z0-9_$<>.]{1,32}))?)$/.test(key) && typeof item === "number" && Number.isSafeInteger(item) && item >= 0) output[`delivery.persistence.${key}`] = item;
       }
     }
   }
