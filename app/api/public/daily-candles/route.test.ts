@@ -15,6 +15,7 @@ describe("GET /api/public/daily-candles market aliases", () => {
     expect(response.headers.get("server-timing")).toMatch(/^pool;dur=\d+\.\d{2}, db;dur=\d+\.\d{2}, app;dur=\d+\.\d{2}$/);
     const body = JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"));
     expect(body).toMatchObject({ ok: true, market: "US", timeframe: "D", items: [{ code: "AAPL", candles: [{ date: "20261014" }], metadata: { returnedCount: 1 } }] });
+    expect(queryMock.mock.calls[0][0]).toContain("u.daily_active = true");
   });
 
   it("rejects unknown output formats", async () => {
@@ -177,7 +178,16 @@ describe("GET /api/public/daily-candles market aliases", () => {
     expect(query).toContain("COALESCE(u.is_etf, false) = false");
     expect(query).toContain("COALESCE(u.english_name, '') !~*");
     expect(query).toContain("COALESCE(u.name, '') !~*");
+    expect(query).toContain("u.daily_active = true");
     expect(values).toEqual(["NAS", 2, 0]);
+  });
+
+  it("keeps weekly and monthly US history queries independent of daily activity", async () => {
+    for (const timeframe of ["W", "M"]) {
+      queryMock.mockReset().mockResolvedValue({ rows: [{ market: "NAS", code: "AAPL", name: "Apple Inc.", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00.000Z" }] });
+      await GET(new Request(`http://localhost/api/public/daily-candles?market=US&code=AAPL&timeframe=${timeframe}&limit=120`));
+      expect(queryMock.mock.calls[0][0]).not.toContain("u.daily_active = true");
+    }
   });
 
   it("rejects invalid universe page bounds", async () => {

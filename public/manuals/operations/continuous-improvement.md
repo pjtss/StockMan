@@ -1,5 +1,20 @@
 # 지속 개선 운영 기준
 
+### CI-2026-12-29-001 — 미국 일봉 조회의 비활성 종목 제외
+
+- 발견일: 2026-12-29
+- 영역/API: `GET /api/public/daily-candles`, `GET /api/public/daily-export/us`
+- 문제와 사용자 영향: 자동 비활성화 상태가 갱신돼도 미국 일봉 JSON 조회와 gzip 전수 export가 `daily_active`를 무시해 오랫동안 일봉이 없는 종목을 계속 포함했다.
+- 근본 원인: 공개 일봉 route와 압축 export의 미국 보통주 predicate가 `daily_active`를 적용하지 않았다.
+- 우선순위와 이유: 높음. downstream 전수 조회가 장기 미거래 종목을 반복 처리하며 압축 데이터도 같은 문제를 가진다.
+- 측정 근거: route의 US predicate는 `requireDailyActive: false`였고, gzip export eligibility SQL에도 `daily_active` 조건이 없었다.
+- 목표 및 수용 기준: US D 조회 및 압축 export가 active common stocks만 반환한다. W/M 및 KR 동작은 유지한다.
+- 수정 범위: 일봉 route, public daily export eligibility, 관련 회귀 테스트 및 `DEVELOPMENT_LOG.md`.
+- 재발 자동 감지 방법: route tests가 US D와 gzip universe에서 active predicate를 확인하고 W/M 쿼리의 비적용을 확인한다. export eligibility test가 US/KR 조건을 확인한다.
+- 배포 후 비교할 지표: NAS/NYS/AMS D universe 수, JSON/gzip 결과 수, 최신 양수 거래 봉이 없는 active 잔존 수.
+- 상태: IMPLEMENTED
+- 남은 위험: 로컬 전체 배포 게이트와 PR #97 CI는 통과했다. merge API가 required status check `verify` expected 오류로 거부했고, branch protection 조회는 integration 403이라 원인을 직접 확인할 수 없다. `oci` 병합·운영 적용 및 거래소별 데이터 대조 전이다.
+
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 
 - 발견일: 2026-12-28
