@@ -101,16 +101,17 @@
 - 구현 대조에서 `markDiscordDeliverySending()`이 millisecond lease timestamp를 Drizzle update로 기록하는 것을 확인했다. 직전 운영 장애가 같은 Drizzle timestamp mapper `i.mapToDriverValue` TypeError였으므로 유력 원인이지만, `.env.local`의 DATABASE_URL은 localhost를 가리켜 직접 DB 연결은 ECONNREFUSED였고 운영 원문 오류로 확인하지 못했다. 이 send 시작 단계도 lease 조건을 유지하는 parameterized node-postgres SQL로 전환하고, 보호 진단에 `drizzle_timestamp_mapper` 허용 분류와 회귀 테스트를 추가했다.
 - `npm run deploy:verify` 통과: Vitest 377 files(2,212 passed/27 skipped), Node test 3/3, typecheck, production build, standalone HTTP + Chrome desktop/mobile smoke, `npm audit --omit=dev --audit-level=moderate` 0 vulnerabilities, docs/API/delivery-harness/KIS/auth/cron/scope gates 통과. focused queue tests 6/6도 통과했다. 변경 코드는 queue timestamp persistence와 기존 보호 진단의 분류 추가에 한정되며 webhook/secret 값이나 응답 원문을 추가하지 않는다.
 - PR #94의 Deploy OCI #2062 (`52307292275`) 성공. 운영 `/health-check` SHA `98caea8c76c4c11bba3ed17bc72146c872656613`, `/api/health` 200/status=ok, `/price-detection` 200을 확인했다. 13:49~14:06 UTC에 89건 PENDING backlog가 모두 SENT로 회복됐고 scan의 `delivery.persistenceFailed=0`; 13:48 첫 run의 timeout 1건도 후속 retry에서 성공했다. 14:11 UTC 보호 진단은 queue SENT 89, PENDING/FAILED/UNCERTAIN 0건이었다. Discord recentMessageLogs는 HTTP 200/SENT이며 webhook 설정 GET은 DB `configured=true`였다.
-- 운영 관측은 일요일 정규장 외 시간이라 `outside_regular_session`, quote `checked=0`으로 정상 skip됐다. 따라서 실제 장중 현재가/조건 crossing은 production에서 이번 턴에 관측할 수 없었다. evaluator/scan unit tests, 전체 배포 게이트와 운영 delivery 경로는 통과했다. 다음 시장 세션에서는 신규 quote scan과 threshold match를 확인한다.
-- 남은 확인: 다음 정규장 quote/crossing 관측. 원문 오류는 이전 진단에서 `other`였고 운영 DB 직접 조회는 불가했지만, send-start 변경 배포 뒤 89건 delivery가 SENT로 회복됐다.
+- initial post-deploy 관측은 일요일 정규장 외라 `outside_regular_session`, quote `checked=0`으로 정상 skip됐다. 이후 14:30·14:31 UTC 시장시간 run 두 건은 모두 `SUCCESS`: enabled/eligible rule 3개, quote group checked 2, `quoteFailures=0`, `matched=0`, delivery persistence/send failures 0이었다. 조건에 맞는 종목이 없어 신규 alert는 없었고 rule evaluator unit tests가 threshold crossing 동작을 확인한다.
+- PR #95의 Deploy OCI #2063 (`52314340221`) 성공, 운영 `/health-check` SHA `008a58255d2b2e223a294dc6bc079626b74a0c68`, `/api/health` 200/status=ok, `/price-detection` 200을 확인했다. 최종 운영 진단은 queue SENT 89, PENDING/FAILED/UNCERTAIN 0건이며 최근 89개 전송은 HTTP 200/SENT였다.
+- 원문 오류는 이전 진단에서 `other`였고 운영 DB 직접 조회는 불가했지만, send-start SQL 변경 뒤 backlog 전부 SENT, 장중 quote scan 2회 성공 및 queue persistence failure 0으로 복구가 검증됐다. 별도 새 알림이 발생하지 않은 것은 두 live run에서 조건 일치가 없었기 때문이다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001
-- 성과 판정: PARTIAL
-- 근거: send-start timestamp 경로 변경 뒤 89건 backlog가 전부 Discord HTTP 200/SENT가 됐고 outcome persistence failure는 0이다. 다음 market-open quote evaluation은 운영 세션이 닫혀 확인하지 못했다.
+- 성과 판정: IMPROVED
+- 근거: send-start timestamp 경로 변경 뒤 89건 backlog가 전부 Discord HTTP 200/SENT가 됐고 PENDING/FAILED/UNCERTAIN 및 outcome persistence failure는 0이다. 시장시간의 production scan 2회에서 2 quote groups가 실패 없이 조회됐고 3개 eligible rules에서 오탐 없이 완료됐다.
 
 ### 커밋·푸시·배포
-- commit `2a7d39fa` 및 base 동기화 merge 포함 PR #94 (`20b88904`) 필수 `verify` 성공·병합 SHA `98caea8c`; Deploy OCI #2062 성공, applied SHA 및 health 일치. 새 문서 결과 기록 후속 PR/배포는 이 기록 변경의 전달 상태로 남아 있다.
+- commit `2a7d39fa` 및 base 동기화 merge 포함 PR #94 (`20b88904`) 필수 `verify` 성공·병합 SHA `98caea8c`; Deploy OCI #2062 성공. 운영 queue가 모두 회복된 기록 PR #95가 필수 `verify` 통과·병합 SHA `008a5825`를 만들었고 Deploy OCI #2063도 성공, applied SHA와 health가 일치했다. 현재 live scan 증거를 기록하는 문서 follow-up PR/배포가 진행 중이다.
 
 ## [2026-12-25] 일봉 실패 사유 진단과 통합 배포 검증
 
