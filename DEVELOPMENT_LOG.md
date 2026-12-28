@@ -27,10 +27,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-29-001
 - 성과 판정: PARTIAL
-- 근거: 변경 및 회귀 조건을 추가했다. 검증과 배포/운영 결과는 아직 확정 전이다.
+- 근거: 변경과 회귀 조건을 추가하고 전체 deploy:verify를 통과했다. commit `6c18ce02`를 push하고 PR #97을 열었으며, PR workflow 및 운영 적용은 대기 중이다.
 
 ### 커밋·푸시·배포
-- 미실행: commit/push/merge/deploy. 전체 검증을 통과한 격리 topic branch에서 commit/push와 PR/CI를 진행하고, `oci` merge 및 Deploy OCI 실행 후 운영 적용 SHA와 health를 확인한다.
+- commit `6c18ce02` 및 push 완료. PR #97 `Verify Pull Request` workflow가 실행 중이다. `oci` merge, Deploy OCI, 운영 적용 SHA 및 health 확인은 미완료다.
 
 # [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
 
