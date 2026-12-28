@@ -21,6 +21,7 @@
 - `npm run audit:delivery-harness` 통과. `node --test scripts/audit-delivery-harness.test.cjs` 통과(2/2; 정상 연결과 누락 실패를 확인).
 - 최종 `npm run docs:check` 통과: API surface 121 routes/69 public GETs, catalog 479 documents/8 categories, 문서 진입점 36개, migration V210, operational schema 34 tables/2 views 확인.
 - 최종 `npm run deploy:verify` 통과: OCI activation preflight, 전체 Vitest 377개 파일 통과/7개 skip(2,208 passed/27 skipped), Node 내장 테스트 3/3, typecheck, API/KIS/Bearer/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke.
+- PR #90 병합 후 Deploy OCI #2057 성공. activation route probe에서 SHA `22caa8d58aa77e117c7cb6a133fae5b79f324172` 적용을 확인했고, 운영 `https://stockman.r-e.kr/api/health` 응답은 `status: ok`였다.
 - `git diff --check` 통과. 변경은 문서·검증 명령·정적 검사에 한정되며 자격증명 및 앱 런타임 경계 변경은 없다.
 - GitHub API ruleset 조회는 빈 목록을 반환했다. branch protection 조회는 integration 권한으로 403이라 보호 규칙을 확정하지 못했다. 이 불확실성은 자동 감사가 보증하는 범위에 포함하지 않는다.
 
@@ -30,10 +31,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-002
 - 성과 판정: PARTIAL
-- 근거: 최신 운영 기준의 격리 worktree에서 자동 연결 감사, 회귀 테스트, 전체 배포 검증까지 통과했다. 운영 배포와 외부 branch protection 상태 확인은 아직 남았다.
+- 근거: 자동 연결 감사, 회귀 테스트, 전체 배포 검증, PR #90 병합, Deploy OCI #2057 적용 SHA 및 운영 health 확인을 완료했다. PR 사전 검증 workflow와 외부 branch protection 필수 check는 후속 과제로 남았다.
 
 ### 커밋·푸시·배포
-- 미완료: 로그 수치 갱신 뒤 문서/전체 게이트를 재확인하고, 그 결과 후 커밋·푸시 및 운영 health/version 확인을 진행한다.
+- PR #90의 harness commit `3d581727` 및 verification log commit `279082d7`은 병합·배포 완료. 본 후속 변경은 PR 검증 workflow 추가이며 검증·커밋·푸시·배포 전이다.
 
 # [2026-12-28] 가격 감지 Discord 큐 DB 실패 진단
 

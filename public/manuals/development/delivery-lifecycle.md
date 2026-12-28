@@ -57,7 +57,7 @@
 
 ## 규칙과 검증 게이트의 연결
 
-저장소 상시 규칙은 루트 `AGENTS.md`에 두고, 이 문서는 작업 생명주기와 증거 계약을 정의한다. `npm run audit:delivery-harness`는 상시 규칙, 생명주기·배포 문서, 개발 로그 형식, `deploy:verify` 구성, OCI workflow 및 활성화 후 health 검사가 서로 연결되어 있는지 확인한다. 이 감사는 `docs:check`에 포함되며 `deploy:verify`와 OCI 배포 workflow를 통해 실행된다. 검증 도구는 규칙의 존재와 실행 경로를 강제하지만, 요구사항 판단·보안 검토의 품질이나 수동 운영 확인을 자동으로 보증하지 않으므로 해당 근거는 로그에 남긴다.
+저장소 상시 규칙은 루트 `AGENTS.md`에 두고, 이 문서는 작업 생명주기와 증거 계약을 정의한다. `npm run audit:delivery-harness`는 상시 규칙, 생명주기·배포 문서, 개발 로그 형식, `deploy:verify` 구성, PR 검증 workflow, OCI 배포 workflow 및 활성화 후 health 검사가 서로 연결되어 있는지 확인한다. PR workflow는 PostgreSQL 통합 게이트와 `npm run deploy:verify`를 수행하고, OCI workflow도 배포 전에 전체 검증을 수행한다. 이 감사는 `docs:check`에 포함된다. 검증 도구는 규칙의 존재와 실행 경로를 강제하지만, 요구사항 판단·보안 검토의 품질, GitHub branch protection의 필수 status check 설정이나 수동 운영 확인은 자동으로 보증하지 않으므로 해당 근거를 로그에 남긴다.
 
 검사 이름만으로 규칙 전체가 자동 보장된다고 간주하지 않는다. 검사 결과를 근거로 완료를 보고할 때는 이번 범위와 검사 대상이 실제로 겹치는지 확인한다.
 
@@ -67,6 +67,7 @@
 | 외부 API 공개 범위와 인증 정책 | `npm run audit:api-surface` | route inventory/OpenAPI 감사 범위에 한한다. 애플리케이션의 모든 보안 속성을 대신 검증하지 않는다. |
 | 배포 준비 | `npm run deploy:verify` 및 [`deployment-checklist.md`](/manuals/operations/deployment-checklist.md) | 자동 게이트와 체크리스트 항목을 함께 확인한다. 실행만으로 실제 배포·운영 적용이 완료되지는 않는다. |
 | 전달 규칙 연결 | `npm run audit:delivery-harness` (`docs:check` 포함) | 핵심 규칙과 문서·검증·CI·활성화 후 health 연결만 확인한다. 작업 의미 준수 및 GitHub branch protection 설정은 증명하지 않는다. |
+| PR 사전 검증 | `.github/workflows/verify-pull-request.yml` | PostgreSQL 통합 게이트와 `npm run deploy:verify`를 PR에서 실행한다. merge 차단을 보장하려면 `Verify Pull Request / verify`를 필수 status check로 설정하고 실제 branch protection에서 확인해야 한다. |
 | 공식 외부 사실·도메인 분석 | 해당 공식 1차 자료 및 도메인 런북 | 코드 정적 검사로 대체할 수 없으며, 보고서에 출처와 미확인 정보를 남긴다. |
 
 각 자동 검사는 자체 테스트와 CI 연결 여부를 확인한 뒤 규칙의 증거로 인용한다. 검사되지 않는 규칙은 수동 확인 결과와 근거를 작업 로그에 남긴다.

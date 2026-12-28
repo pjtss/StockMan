@@ -60,6 +60,13 @@ export function auditDeliveryHarness(files) {
     /npm run deploy:verify/u,
     /stockman-activate/u,
   ]);
+  requireText(".github/workflows/verify-pull-request.yml", "pre-merge verification gate", [
+    /^name:\s*Verify Pull Request/mu,
+    /^\s*pull_request:\s*$/mu,
+    /npm run deploy:verify/u,
+    /ACCUMULATION_TEST_DATABASE_URL/u,
+    /DISCLOSURE_TEST_DATABASE_URL/u,
+  ]);
   requireText("deploy/oci/stockman-activate", "post-activation health gate", [
     /GET \/api\/health/u,
     /probe_stockman_health/u,
@@ -77,6 +84,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     "package.json",
     "scripts/verify-deploy.mjs",
     ".github/workflows/deploy-oci.yml",
+    ".github/workflows/verify-pull-request.yml",
     "deploy/oci/stockman-activate",
   ].map((file) => [file, read(file)]));
   const failures = auditDeliveryHarness(files);

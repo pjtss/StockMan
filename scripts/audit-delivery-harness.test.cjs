@@ -11,6 +11,7 @@ test("delivery harness accepts connected rules, verification, and deployment wor
     "package.json": '"test": "vitest run && node --test scripts/export-us-screen-results-query.test.cjs scripts/audit-delivery-harness.test.cjs", "docs:check": "npm run audit:delivery-harness", "deploy:verify": "node scripts/verify-deploy.mjs"',
     "scripts/verify-deploy.mjs": 'await run(npm, ["test"]) await run(npm, ["run", "typecheck"]) run(npm, ["run", "build"]) verifyRuntime',
     ".github/workflows/deploy-oci.yml": "branches:\n      - oci\nnpm run deploy:verify\nstockman-activate",
+    ".github/workflows/verify-pull-request.yml": "name: Verify Pull Request\non:\n  pull_request:\nrun: npm run deploy:verify ACCUMULATION_TEST_DATABASE_URL DISCLOSURE_TEST_DATABASE_URL",
     "deploy/oci/stockman-activate": "GET /api/health probe_stockman_health",
   };
   assert.deepEqual(auditDeliveryHarness(files), []);
@@ -26,6 +27,7 @@ test("delivery harness fails when persistent rules or deployment checks are disc
     "package.json": "",
     "scripts/verify-deploy.mjs": "",
     ".github/workflows/deploy-oci.yml": "manual only",
+    ".github/workflows/verify-pull-request.yml": "name: Verify Pull Request",
     "deploy/oci/stockman-activate": "no health check",
   };
   const failures = auditDeliveryHarness(files);
