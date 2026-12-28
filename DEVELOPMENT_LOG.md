@@ -1,3 +1,40 @@
+# [2026-12-28] 전달 하네스 규칙 연결 자동 감사 추가
+
+### 목표
+- 저장소 상시 규칙, 개발 생명주기, 자동 검증 및 운영 배포 후 health 확인이 분리되지 않도록 연결을 자동 감사한다.
+
+### 문제 및 근본 원인
+- 문서에는 검증·배포 흐름이 있었지만, 규칙·개발 로그·검증 명령·CI·활성화 후 health 사이의 참조가 끊겨도 실패시키는 계약 검사가 없었다.
+- 첫 문서 게이트에서 새 개선 과제 ID가 기존 `CI-2026-12-28-001`과 중복된 것을 자동 검출했다. 새 항목 ID를 `CI-2026-12-28-002`로 바꿨다.
+
+### 영향 및 보안 검수
+- 변경은 문서, 테스트 command wiring 및 정적 감사 스크립트에 한정한다. 앱/API 실행 경로, 인증 경계, 자격증명 처리는 바꾸지 않는다.
+- 감사 대상 파일과 workflow에는 secret value를 추가하지 않는다. 자동 감사는 branch protection 같은 외부 GitHub 설정을 증명하지 않는다.
+
+### 반영
+- `scripts/audit-delivery-harness.mjs`가 persistent rules, lifecycle/deployment docs, work log, `docs:check`, `npm test`, `deploy:verify`, OCI workflow 및 activation health의 연결을 검사한다.
+- `docs:check` 및 package test에 정상/연결 누락 회귀 테스트를 연결한다. `deploy:verify`는 `npm test`를 실행해 해당 테스트도 포함한다.
+- lifecycle, deployment verification, deployment checklist에 게이트 범위와 실행 위치를 반영한다.
+
+### 검증
+- `npm ci --no-audit --no-fund` 통과(209 packages 설치); `npm audit --omit=dev --audit-level=moderate` 취약점 0건.
+- `npm run audit:delivery-harness` 통과. `node --test scripts/audit-delivery-harness.test.cjs` 통과(2/2; 정상 연결과 누락 실패를 확인).
+- 최종 `npm run docs:check` 통과: API surface 121 routes/69 public GETs, catalog 479 documents/8 categories, 문서 진입점 36개, migration V210, operational schema 34 tables/2 views 확인.
+- 최종 `npm run deploy:verify` 통과: OCI activation preflight, 전체 Vitest 377개 파일 통과/7개 skip(2,208 passed/27 skipped), Node 내장 테스트 3/3, typecheck, API/KIS/Bearer/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke.
+- `git diff --check` 통과. 변경은 문서·검증 명령·정적 검사에 한정되며 자격증명 및 앱 런타임 경계 변경은 없다.
+- GitHub API ruleset 조회는 빈 목록을 반환했다. branch protection 조회는 integration 권한으로 403이라 보호 규칙을 확정하지 못했다. 이 불확실성은 자동 감사가 보증하는 범위에 포함하지 않는다.
+
+### 다음 개선
+- GitHub branch protection에서 `Deploy OCI` workflow status를 필수 상태 검사로 요구하는 설정이 적용됐는지 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-28-002
+- 성과 판정: PARTIAL
+- 근거: 최신 운영 기준의 격리 worktree에서 자동 연결 감사, 회귀 테스트, 전체 배포 검증까지 통과했다. 운영 배포와 외부 branch protection 상태 확인은 아직 남았다.
+
+### 커밋·푸시·배포
+- 미완료: 로그 수치 갱신 뒤 문서/전체 게이트를 재확인하고, 그 결과 후 커밋·푸시 및 운영 health/version 확인을 진행한다.
+
 # [2026-12-28] 가격 감지 Discord 큐 DB 실패 진단
 
 ### 목표

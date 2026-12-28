@@ -24,6 +24,7 @@
 
 ## 자동 게이트
 
+- [ ] `npm run audit:delivery-harness`가 상시 규칙, 문서, 검증 명령, OCI workflow 및 활성화 후 health 검사의 연결을 통과한다. `docs:check`에서 자동 실행된다.
 - [ ] 전체 테스트 통과
 - [ ] 타입검사 통과
 - [ ] 필수 문서 및 Flyway 검사 통과
