@@ -13,7 +13,7 @@
 - 재발 자동 감지 방법: route tests가 US D와 gzip universe에서 active predicate를 확인하고 W/M 쿼리의 비적용을 확인한다. export eligibility test가 US/KR 조건을 확인한다.
 - 배포 후 비교할 지표: NAS/NYS/AMS D universe 수, JSON/gzip 결과 수, 최신 양수 거래 봉이 없는 active 잔존 수.
 - 상태: IMPLEMENTED
-- 남은 위험: 로컬 전체 배포 게이트와 PR #97 CI는 통과했지만, `oci` 병합·운영 적용 및 거래소별 데이터 대조 전이다.
+- 남은 위험: 로컬 전체 배포 게이트와 PR #97 CI는 통과했다. merge API가 required status check `verify` expected 오류로 거부했고, branch protection 조회는 integration 403이라 원인을 직접 확인할 수 없다. `oci` 병합·운영 적용 및 거래소별 데이터 대조 전이다.
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 

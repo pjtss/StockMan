@@ -30,8 +30,8 @@
 - 근거: 변경과 회귀 조건을 추가하고 전체 deploy:verify를 통과했다. commit `6c18ce02`를 포함한 PR #97을 열었고 GitHub `Verify Pull Request` run #13이 success다. 운영 적용은 병합 후 확인해야 한다.
 
 ### 커밋·푸시·배포
-- commit `6c18ce02` 및 `803fda4f` push 완료. PR #97은 open/mergeable이며 `Verify Pull Request` run #13 success다. `oci` merge, Deploy OCI, 운영 적용 SHA 및 health 확인은 미완료다.
-- GitHub branch protection GET은 integration 권한 403으로 거부되어 필수 status context 설정은 직접 확인하지 못했다. 최신 PR 검증 run #14는 success다.
+- commit `6c18ce02`, `803fda4f`, `9e3721b3` 및 `da2f353f` push 완료. PR #97의 `Verify Pull Request` runs #13–15는 success다. `oci` merge API는 `Required status check "verify" is expected`(HTTP 405)로 거부했다.
+- GitHub branch protection GET은 integration 권한 403으로 거부되어 필수 status context의 출처/설정은 확인하지 못했다. check run `verify`는 head SHA에서 success이므로 branch protection 설정 확인 또는 정합화가 필요하다. 보호를 우회하지 않았다.
 
 # [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
 
