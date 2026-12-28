@@ -272,7 +272,7 @@ describe("Discord delivery retry worker", () => {
 
     const result = await retryDiscordDeliveries();
 
-    expect(result).toMatchObject({ sent: 0, persistenceFailed: 1, persistenceErrorClasses: { postgres_40001: 1 } });
+    expect(result).toMatchObject({ sent: 0, persistenceFailed: 1, persistenceErrorClasses: { outcome_postgres_40001: 1 } });
     expect(JSON.stringify(result)).not.toContain("private database detail");
     expect(mocks.persistOutcome).toHaveBeenCalledOnce();
   });
@@ -284,7 +284,7 @@ describe("Discord delivery retry worker", () => {
 
     const result = await retryDiscordDeliveries();
 
-    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { postgres_23503: 1 } });
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { outcome_postgres_23503: 1 } });
     expect(JSON.stringify(result)).not.toContain("private postgres detail");
     expect(JSON.stringify(result)).not.toContain("Failed query");
   });
@@ -292,11 +292,12 @@ describe("Discord delivery retry worker", () => {
   it("reports only a sanitized error type when no SQLSTATE or known network code exists", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     const cause = Object.assign(new Error("private connection detail"), { name: "Pool Timeout / Secret" });
+    cause.stack = "TypeError: private connection detail\n    at persist (/srv/stockman/lib/discord-delivery-queue.ts:2:1)";
     mocks.persistOutcome.mockRejectedValueOnce(Object.assign(new Error("Failed query"), { cause }));
 
     const result = await retryDiscordDeliveries();
 
-    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { error_type_pool_timeout_secret: 1 } });
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { outcome_error_type_pool_timeout_secret_at_queue: 1 } });
     expect(JSON.stringify(result)).not.toContain("private connection detail");
     expect(JSON.stringify(result)).not.toContain("Failed query");
   });
@@ -311,7 +312,7 @@ describe("Discord delivery retry worker", () => {
     const result = await retryDiscordDeliveries();
 
     expect(mocks.persistOutcome).toHaveBeenCalledOnce();
-    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { claim_lost: 1 } });
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { outcome_claim_lost: 1 } });
   });
 
   it("reports stale SENDING deliveries as uncertain without automatically retrying", async () => {

@@ -27,11 +27,13 @@ function persistenceErrorClass(error: unknown): string {
   const seen = new Set<object>();
   let current: unknown = error;
   let safeName = "error";
+  let stack = "";
   for (let depth = 0; depth < 6 && current && typeof current === "object" && !seen.has(current); depth++) {
     seen.add(current);
     if (current instanceof Error && /claim_lost_before_(?:send|outcome_persist|supersede)/.test(current.message)) return "claim_lost";
     if (current instanceof Error && current.name && current.name !== "Error") {
       safeName = current.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32) || "error";
+      stack = current.stack ?? stack;
     }
     if ("code" in current) {
       const code = (current as { code?: unknown }).code;
@@ -40,13 +42,16 @@ function persistenceErrorClass(error: unknown): string {
     }
     current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
   }
+  const stackClass = /discord-delivery-queue\./i.test(stack) ? "queue" : /discord-message\./i.test(stack) ? "message" : /(?:^|[\\/])drizzle-orm(?:[\\/]|$)/i.test(stack) ? "drizzle" : /(?:^|[\\/])pg(?:[\\/]|$)/i.test(stack) ? "pg" : /undici/i.test(stack) ? "fetch" : "unknown";
+  if (stackClass !== "unknown") return `error_type_${safeName}_at_${stackClass}`;
   return `error_type_${safeName}`;
 }
 
-function countPersistenceFailure(results: { persistenceFailed: number; persistenceErrorClasses: Record<string, number> }, error: unknown) {
+function countPersistenceFailure(results: { persistenceFailed: number; persistenceErrorClasses: Record<string, number> }, error: unknown, phase: "snapshot" | "supersede" | "outcome") {
   results.persistenceFailed++;
   const errorClass = persistenceErrorClass(error);
-  results.persistenceErrorClasses[errorClass] = (results.persistenceErrorClasses[errorClass] ?? 0) + 1;
+  const key = `${phase}_${errorClass}`;
+  results.persistenceErrorClasses[key] = (results.persistenceErrorClasses[key] ?? 0) + 1;
 }
 
 export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
@@ -70,7 +75,7 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
           currentSnapshot = await getMarketRssDeliveryArticleSnapshot(articleId);
         } catch (error) {
           // Do not send an RSS retry when its current translation snapshot cannot be verified.
-          countPersistenceFailure(results, error);
+          countPersistenceFailure(results, error, "snapshot");
           continue;
         }
         if (isMarketRssNotificationSnapshot(storedSnapshot) && !isMarketRssDiscordSourceAllowed(currentSnapshot?.source)) {
@@ -85,7 +90,7 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
             await markDiscordDeliverySuperseded({ id: delivery.id, articleId, claimedAt: delivery.updatedAt });
             results.superseded++;
           } catch (error) {
-            countPersistenceFailure(results, error);
+            countPersistenceFailure(results, error, "supersede");
           }
           continue;
         }
@@ -117,7 +122,7 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
       try {
         await persistDiscordDeliveryOutcome({ id: delivery.id, articleId, status: retryable ? "PENDING" : "FAILED", attempts: delivery.attempts + 1, claimedAt: expectedUpdatedAt, expectedStatus, error: message });
       } catch (error) {
-        countPersistenceFailure(results, error);
+        countPersistenceFailure(results, error, "outcome");
         continue;
       }
       if (retryable) {
@@ -136,7 +141,7 @@ export async function retryDiscordDeliveries(limit = 50, channelKey?: string) {
     } catch (error) {
       // Discord accepted the message; leave SENDING for uncertainty quarantine
       // rather than automatically resending a possible duplicate.
-      countPersistenceFailure(results, error);
+      countPersistenceFailure(results, error, "outcome");
     }
   }
   if (deliveries.length > 0 || results.uncertain > 0) {

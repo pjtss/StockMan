@@ -1291,6 +1291,8 @@ npm test -- --run
 - **재발 자동 감지**: `lib/discord-delivery-retry.test.ts`에서 직접 및 ORM wrapper 내부 SQLSTATE 분류, private error message 비노출, claim-loss 분류를 확인한다. 운영 배포 후 보호 진단 summary의 SQLSTATE별 집계와 queue status/age를 대조한다.
 - **남은 위험**: SQLSTATE 관측 전에는 DB 제약/스키마/connection 중 실제 원인을 특정할 수 없다. 원인 수정 후 89건의 stale PROCESSING 작업이 정상 복구되거나 명시적 terminal 상태로 정리되는지 확인해야 한다.
 - **후속 운영 관측**: 진단 변경 SHA `67063c8e` 배포 후 `/health-check`가 해당 SHA를 반환하고 health는 정상이나, 2026-12-28 10:27 UTC 신규 scan에서도 10건 persistence failure가 `database_error`로 남았다. 따라서 SQLSTATE만으로는 원인 분류가 부족했다. 후속 변경은 allowlisted Node connection code와 sanitized exception name을 추가 분류하고, 원문은 계속 비공개로 둔다.
+- **두 번째 배포 결과**: SHA `e62eae2b` 적용 후 10:50 UTC scan에서 10건이 `error_type_typeerror`로 구체화됐으나 queue는 PENDING 10/PROCESSING 79로 남았다. TypeError의 실제 위치를 구분할 수 없어 queue/message/Drizzle/pg/fetch 범주와 outcome 단계만 추가 관측한다. 서버 journal은 이 진단 요청에서 연결 실패로 읽지 못했다.
+- **후속 변경 검증**: focused 17개 및 전체 deploy verify(2,208 passed/27 skipped, build/typecheck/standalone/Chrome smoke 포함)는 통과했다. 새로운 운영 관측은 후속 SHA 배포 전이므로 원인·복구 상태는 미확정이다.
 
 ## 미국 일봉 underfilled planning이 legacy 원문 payload를 매번 재검사함 (2026-12-14)
 
