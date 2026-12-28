@@ -1,3 +1,37 @@
+## [2026-12-29] 미국 일봉 JSON 및 압축 export에서 비활성 종목 제외
+
+### 목표
+- 미국 일봉 조회와 gzip 전수 export에서 자동 비활성화된 장기 미거래 종목을 제외한다.
+
+### 문제 및 근본 원인
+- `GET /api/public/daily-candles`의 US query predicate와 `GET /api/public/daily-export/us`의 export eligibility가 `daily_active` 상태를 무시했다.
+- 자동화가 계산한 inactive 상태가 공개 일봉 소비 경로에 연결되지 않아 JSON·압축 결과에 오래된 종목이 남았다.
+
+### 영향 및 보안 검수
+- US D 종목 조회 대상과 public gzip export universe만 좁힌다. W/M 및 KR 경로, 인증 및 쓰기 동작은 변경하지 않는다.
+- 인증·자격증명·개인정보를 다루지 않으며 SQL 조건은 고정된 종목 universe 컬럼만 사용한다.
+
+### 반영
+- US D 조회에서 `daily_active=true`를 요구하고 전용 US gzip export eligibility에 동일 조건을 적용한다.
+- route 회귀 테스트는 gzip 및 universe predicate와 W/M 제외를 확인한다. export eligibility 테스트는 US 적용과 KR 미적용을 확인한다.
+- 개선 과제: `docs/operations/continuous-improvement.md`의 CI-2026-12-29-001.
+
+### 검증
+- `npm ci --no-audit --no-fund` 통과(209 packages); focused Vitest 2개 파일·16개 테스트와 `npm run docs:check` 통과.
+- 최종 `npm run deploy:verify` 통과: dependency audit 취약점 0건, 전체 Vitest 378개 파일 통과/7개 skip(2,215 passed/27 skipped), Node 내장 테스트 3/3, typecheck, docs/API/KIS/auth/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke.
+- `git diff --check` 통과. 변경 경로에 secret 또는 사용자 데이터가 없고 인증·쓰기 경로는 수정하지 않았다.
+
+### 다음 개선
+- 배포 후 거래소별 active universe와 gzip/JSON 응답을 대조하고 운영 health 및 적용 SHA를 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-29-001
+- 성과 판정: PARTIAL
+- 근거: 변경 및 회귀 조건을 추가했다. 검증과 배포/운영 결과는 아직 확정 전이다.
+
+### 커밋·푸시·배포
+- 미실행: commit/push/merge/deploy. 전체 검증을 통과한 격리 topic branch에서 commit/push와 PR/CI를 진행하고, `oci` merge 및 Deploy OCI 실행 후 운영 적용 SHA와 health를 확인한다.
+
 # [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
 
 ### 목표

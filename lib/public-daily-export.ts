@@ -156,7 +156,7 @@ const EXPORT_CONFIG: Record<ExportMarket, {
   },
   US: {
     universeTable: "us_common_stock_universe",
-    eligibility: `u.enabled=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`,
+    eligibility: `u.enabled=true AND u.daily_active=true AND u.instrument_type='COMMON_STOCK' AND u.is_etf=false AND u.is_warrant=false AND u.is_derivative=false AND u.is_dr=false AND u.is_leveraged=false AND u.is_inverse=false AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL_WITH_PREFILTER}`,
     // Full format is larger and showed a repeatable one-wave query wall improvement with 800-row batches.
     batchSize: 800,
     // Compact-v2 is the compatibility default and compact-v3 uses the same batch sizes.
@@ -168,6 +168,10 @@ const EXPORT_CONFIG: Record<ExportMarket, {
     firstBatchSize: 250,
   },
 };
+
+export function getPublicDailyExportEligibilitySql(market: ExportMarket) {
+  return EXPORT_CONFIG[market].eligibility;
+}
 
 const backgroundRefreshes = new Map<string, Promise<void>>();
 let backgroundRefreshQueue: Promise<void> = Promise.resolve();
