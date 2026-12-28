@@ -22,8 +22,9 @@
 - 재발 자동 감지 보강: queue test는 `PROCESSING`→`SENDING` millisecond lease 조건 및 claim-loss를, protected route test는 `drizzle_timestamp_mapper`만 노출하고 비밀/원문은 숨기는 것을 검사한다. 전체 검증·PR merge·운영 적용 후 delivery.sent 증가, failure 감소와 queue 회복까지 확인한다.
 - 당시 상태는 IN_PROGRESS였다. 운영 실패가 `markDiscordDeliverySending()`의 실제 mapper error였는지는 이 수정 배포 뒤 첫 새 scan의 분류/결과로 확인하기로 했다. localhost DATABASE_URL 연결 실패로 운영 DB 직접 질의는 하지 않았다.
 - 운영 적용 후 결과: PR #94, Deploy OCI #2062가 성공했고 production SHA `98caea8c76c4c11bba3ed17bc72146c872656613`와 health가 일치했다. 13:49~14:06 UTC에 queue PENDING 89→0, SENT 0→89로 회복했고 latest retries는 Discord HTTP 200/SENT 및 `persistenceFailed=0`이었다. 첫 post-deploy batch의 timeout 1건도 다음 run에서 SENT됐으며 최종 진단에 FAILED/UNCERTAIN 행은 없다.
-- 원인 판정/한계: raw production error는 안전 진단에 없었고 localhost DB 연결도 거부돼 `mapToDriverValue` 직접 일치 증명은 없다. 다만 send-start SQL 배포 직후 반복 성공과 70건 이상의 backlog recovery는 send 경로 수정이 효과 있었음을 검증한다. 2026-12-28 일요일이므로 market session gate가 quote checks를 0건으로 skip했고, live quote/crossing은 다음 KR/US 정규장에 확인한다.
-- 상태: PARTIAL (Discord delivery 경로와 stale retry backlog 회복 완료; market-open quote evaluation 확인 대기).
+- 운영 후속 확인: PR #95의 Deploy OCI #2063이 성공했고 `/health-check` applied SHA는 `008a58255d2b2e223a294dc6bc079626b74a0c68`, `/api/health` `ok`, `/price-detection` 200이다. 14:30·14:31 UTC 두 market-session scans는 `SUCCESS`, rules 3 / eligible 3 / checked quote groups 2 / quoteFailures 0 / matched 0이었다. queue는 SENT 89, PENDING/FAILED/UNCERTAIN 0이며 Discord recent logs는 HTTP 200/SENT다.
+- 원인 판정/한계: raw production error는 안전 진단에 없었고 localhost DB 연결도 거부돼 `mapToDriverValue` 직접 일치 증명은 없다. 하지만 send-start SQL 배포 뒤 89건 backlog가 모두 SENT됐고 시장시간 quote scans가 연속 성공해 send와 quote 경로 회복을 확인했다. 최근 두 scan은 조건 일치가 없어 새 alert was not generated; evaluator tests cover crossing.
+- 상태: IMPROVED (Discord delivery, stale queue recovery, and market-session quote checks verified; production threshold crossing alert had no matching event to observe).
 
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
 
