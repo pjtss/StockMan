@@ -23,7 +23,7 @@
 - 최종 `npm run deploy:verify` 통과: OCI activation preflight, 전체 Vitest 377개 파일 통과/7개 skip(2,208 passed/27 skipped), Node 내장 테스트 3/3, typecheck, API/KIS/Bearer/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke.
 - PR #90 병합 후 Deploy OCI #2057 성공. activation route probe에서 SHA `22caa8d58aa77e117c7cb6a133fae5b79f324172` 적용을 확인했고, 운영 `https://stockman.r-e.kr/api/health` 응답은 `status: ok`였다.
 - `git diff --check` 통과. 변경은 문서·검증 명령·정적 검사에 한정되며 자격증명 및 앱 런타임 경계 변경은 없다.
-- GitHub API ruleset 조회는 빈 목록을 반환했다. branch protection 조회는 integration 권한으로 403이라 보호 규칙을 확정하지 못했다. 이 불확실성은 자동 감사가 보증하는 범위에 포함하지 않는다.
+- GitHub API ruleset은 비어 있었고 `oci` branch protection도 최초에는 없었다. PR workflow check가 추가된 뒤 authenticated REST API로 `oci` 보호를 설정하고 재조회해 `Verify Pull Request / verify` strict required check, PR 필수, admin enforcement, force push/삭제 비활성화를 확인했다(승인 인원 0). 이 외부 설정은 정적 감사만으로 보증하지 않아 API로 별도 확인한다.
 
 ### 다음 개선
 - GitHub branch protection에서 `Deploy OCI` workflow status를 필수 상태 검사로 요구하는 설정이 적용됐는지 확인한다.
@@ -31,10 +31,10 @@
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-002
 - 성과 판정: PARTIAL
-- 근거: 자동 연결 감사, 회귀 테스트, 전체 배포 검증, PR #90 병합, Deploy OCI #2057 적용 SHA 및 운영 health 확인을 완료했다. PR 사전 검증 workflow와 외부 branch protection 필수 check는 후속 과제로 남았다.
+- 근거: 자동 연결 감사, 회귀 테스트, 전체 배포 검증, PR #90 병합, Deploy OCI #2057 적용 SHA 및 운영 health 확인을 완료했다. PR #91에 사전 검증 workflow가 추가됐으며 현재 후속 커밋·배포 검증 중이다.
 
 ### 커밋·푸시·배포
-- PR #90의 harness commit `3d581727` 및 verification log commit `279082d7`은 병합·배포 완료. 본 후속 변경은 PR 검증 workflow 추가이며 검증·커밋·푸시·배포 전이다.
+- PR #90의 harness commit `3d581727` 및 verification log commit `279082d7`은 병합·배포 완료. PR #91의 PR 검증 workflow 및 `oci` branch protection은 후속 변경으로 추가 검증·배포 중이다.
 
 # [2026-12-28] 가격 감지 Discord 큐 DB 실패 진단
 

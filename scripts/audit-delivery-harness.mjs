@@ -26,6 +26,9 @@ export function auditDeliveryHarness(files) {
     /모든 작업 문서화 및 개선 반영/u,
     /npm run deploy:verify/u,
     /Git `commit` 또는 `push`를 진행하기 전에는 항상 빌드·테스트·실행/u,
+    /운영 브랜치 병합 게이트/u,
+    /Verify Pull Request \/ verify/u,
+    /관리자 enforcement/u,
   ]);
   requireText("docs/development/delivery-lifecycle.md", "lifecycle contract", [
     /작업 유형별 산출물/u,
@@ -66,6 +69,7 @@ export function auditDeliveryHarness(files) {
     /npm run deploy:verify/u,
     /ACCUMULATION_TEST_DATABASE_URL/u,
     /DISCLOSURE_TEST_DATABASE_URL/u,
+    /^\s{2}verify:\s*$/mu,
   ]);
   requireText("deploy/oci/stockman-activate", "post-activation health gate", [
     /GET \/api\/health/u,
