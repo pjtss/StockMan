@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 
   try {
     const pool = getPool();
-    const [queueResult, recentResult, runsResult] = await Promise.all([
+    const [queueResult, recentResult, runsResult, messageLogsResult] = await Promise.all([
       pool.query(
         `SELECT status, COUNT(*)::int AS count, MAX(updated_at) AS latest_updated_at
            FROM discord_delivery_queue
@@ -70,6 +70,12 @@ export async function GET(request: Request) {
            FROM automation_runs
           WHERE module_key = 'price-detection'
           ORDER BY started_at DESC, id DESC LIMIT 10`,
+      ),
+      pool.query(
+        `SELECT status, http_status, error_message, updated_at
+           FROM discord_message_logs
+          WHERE channel_key = 'PRICE_DETECTION'
+          ORDER BY created_at DESC, id DESC LIMIT 10`,
       ),
     ]);
 
@@ -94,6 +100,12 @@ export async function GET(request: Request) {
         finishedAt: row.finished_at instanceof Date ? row.finished_at.toISOString() : row.finished_at,
         durationMs: row.duration_ms == null ? null : Number(row.duration_ms),
         summary: safeRunSummary(row.summary),
+      })),
+      recentMessageLogs: messageLogsResult.rows.map((row: Record<string, unknown>) => ({
+        status: ["SENDING", "SENT", "FAILED"].includes(String(row.status)) ? String(row.status) : "UNKNOWN",
+        httpStatus: typeof row.http_status === "number" && Number.isInteger(row.http_status) && row.http_status >= 100 && row.http_status <= 599 ? row.http_status : null,
+        errorClass: safeErrorClass(row.error_message),
+        ageSeconds: row.updated_at == null ? null : Math.max(0, Math.floor((observedAt.getTime() - new Date(String(row.updated_at)).getTime()) / 1000)),
       })),
     }, { headers: { "cache-control": "no-store" } });
   } catch (error) {

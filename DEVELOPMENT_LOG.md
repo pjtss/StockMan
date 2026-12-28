@@ -62,6 +62,7 @@
 - 세 번째 배포 SHA `2b2d73aa714469449b1a12b43a4a7d6095792b54` 운영 적용 후 11:14 UTC 신규 summary에서 `outcome_error_type_typeerror` 10건을 확인했다. queue는 PENDING 20/PROCESSING 69였고 module path category는 나오지 않아 첫 stack function name 분류를 추가했다.
 - SHA `52c0c032c584410ab276b8da654c3b60d0c2d82e` 적용 후 11:39 UTC 신규 summary는 outcome 저장 TypeError 10건, 함수 범주 `i.mapToDriverValue`, queue PENDING 10/PROCESSING 79였다. PRICE_DETECTION은 RSS article 연계 없이 queue outcome만 갱신한다. outcome 저장을 lease 조건을 유지하는 node-postgres parameterized SQL transaction으로 전환하고, PENDING/SENT/FAILED와 선택적 RSS article 갱신을 단일 transaction에 보존했다. queue/retry focused Vitest 18/18 통과. 전체 gate·배포·운영 회복 검증 진행 중이다.
 - 변경 검증: `npm run deploy:verify` 통과. Vitest 377 files(2,210 passed/27 skipped), Node test 1 passed, TypeScript, production build, standalone HTTP + Chrome desktop/mobile smoke, dependency audit(0 vulnerabilities), docs/API catalog, KIS/auth/cron/scope gates 통과.
+- 운영 적용 SHA `544905ca2929bd328f034ff871ee72a8e17eb51c`와 `/health-check`가 일치했고 `/api/health`는 `ok`, `/price-detection`은 200이다. 12:10·12:11 UTC 두 scan의 `delivery.persistenceFailed`가 0으로 바뀌어 DB outcome 오류는 수정됐다. Discord send는 두 run에서 각각 10건 실패 후 재시도됐고 최근 원인 범주는 `other`; queue는 12:12 UTC PENDING 29/PROCESSING 60으로 이동 중이었다. 보호 진단에 최근 `discord_message_logs`의 상태, HTTP code, sanitized error class만 추가해 전송 실패 원인을 분리한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001
