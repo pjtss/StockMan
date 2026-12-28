@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, getPool } from "@/lib/db";
 import { discordDeliveryQueue } from "@/lib/schema";
 import { marketRssArticles } from "@/lib/schema";
 import { sql } from "drizzle-orm";
@@ -133,32 +133,46 @@ export async function persistDiscordDeliveryOutcome(input: {
   expectedStatus: "PROCESSING" | "SENDING";
   error?: string;
 }) {
-  const db = getDb();
   const now = new Date();
-  const queueUpdate: Record<string, unknown> = {
-    status: input.status,
-    attempts: input.attempts,
-    lastError: input.status === "SENT" ? null : input.error || "Discord delivery failed",
-    updatedAt: now,
-    ...(input.status === "SENT" ? { sentAt: now } : {}),
-    ...(input.status === "PENDING" ? {
-      nextAttemptAt: new Date(now.getTime() + getDiscordRetryDelayMs(input.attempts, input.error)),
-    } : {}),
-  };
-  await db.transaction(async (tx) => {
-    const updated = await tx.update(discordDeliveryQueue)
-      .set(queueUpdate)
-      .where(and(eq(discordDeliveryQueue.id, input.id), eq(discordDeliveryQueue.status, input.expectedStatus), eq(discordDeliveryQueue.updatedAt, input.claimedAt)))
-      .returning({ id: discordDeliveryQueue.id });
-    if (updated.length !== 1) throw new Error("discord_delivery_claim_lost_before_outcome_persist");
-    if (input.articleId == null) return;
-    await tx.update(marketRssArticles).set({
-      notificationStatus: input.status === "SENT" ? "SENT" : "FAILED",
-      notificationAttempts: sql`${marketRssArticles.notificationAttempts} + 1`,
-      ...(input.status === "SENT" ? { notifiedAt: now, lastError: null } : { lastError: input.error || "Discord delivery failed" }),
-      updatedAt: now,
-    }).where(eq(marketRssArticles.id, input.articleId));
-  });
+  const nextAttemptAt = input.status === "PENDING"
+    ? new Date(now.getTime() + getDiscordRetryDelayMs(input.attempts, input.error))
+    : null;
+  const lastError = input.status === "SENT" ? null : input.error || "Discord delivery failed";
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const updated = await client.query(
+      `UPDATE discord_delivery_queue
+          SET status = $1,
+              attempts = $2,
+              last_error = $3,
+              updated_at = $4,
+              sent_at = CASE WHEN $1 = 'SENT' THEN $4 ELSE sent_at END,
+              next_attempt_at = CASE WHEN $1 = 'PENDING' THEN $5::timestamptz ELSE next_attempt_at END
+        WHERE id = $6 AND status = $7 AND updated_at = $8
+        RETURNING id`,
+      [input.status, input.attempts, lastError, now, nextAttemptAt, input.id, input.expectedStatus, input.claimedAt],
+    );
+    if (updated.rowCount !== 1) throw new Error("discord_delivery_claim_lost_before_outcome_persist");
+    if (input.articleId != null) {
+      await client.query(
+        `UPDATE market_rss_articles
+            SET notification_status = CASE WHEN $2 = 'SENT' THEN 'SENT' ELSE 'FAILED' END,
+                notification_attempts = notification_attempts + 1,
+                notified_at = CASE WHEN $2 = 'SENT' THEN $3::timestamptz ELSE notified_at END,
+                last_error = $4,
+                updated_at = $3
+          WHERE id = $1`,
+        [input.articleId, input.status, now, lastError],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function markDiscordDeliverySkipped(id: number, reason: string, articleId?: number) {

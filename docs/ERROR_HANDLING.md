@@ -1294,6 +1294,7 @@ npm test -- --run
 - **두 번째 배포 결과**: SHA `e62eae2b` 적용 후 10:50 UTC scan에서 10건이 `error_type_typeerror`로 구체화됐으나 queue는 PENDING 10/PROCESSING 79로 남았다. TypeError의 실제 위치를 구분할 수 없어 queue/message/Drizzle/pg/fetch 범주와 outcome 단계만 추가 관측한다. 서버 journal은 이 진단 요청에서 연결 실패로 읽지 못했다.
 - **후속 변경 검증**: focused 17개 및 전체 deploy verify(2,208 passed/27 skipped, build/typecheck/standalone/Chrome smoke 포함)는 통과했다. 새로운 운영 관측은 후속 SHA 배포 전이므로 원인·복구 상태는 미확정이다.
 - **세 번째 배포 결과**: SHA `2b2d73aa`가 적용됐고 11:14 UTC summary는 outcome 저장 단계 `TypeError` 10건, PENDING 20/PROCESSING 69였다. 모듈 범주는 식별되지 않아 첫 stack frame 함수명만 추가한다. 파일 경로·line·message·stack 원문은 노출하지 않는다.
+- **네 번째 배포 결과와 수정**: SHA `52c0c032` 적용 뒤 11:39 UTC 새 run은 outcome 저장 `TypeError` 10건을 `i.mapToDriverValue` 함수 범주로 분류했다. PRICE_DETECTION delivery는 RSS article 연계가 없는 queue row인데 outcome 갱신에서 Drizzle timestamp mapping 경로가 실패했다. outcome 갱신을 node-postgres parameterized SQL transaction으로 옮겨 timestamp ORM mapper를 통과하지 않도록 하고, lease 조건 및 queue/article 원자성을 유지한다. 운영 queue 회복은 수정 배포 후 확인한다.
 
 ## 미국 일봉 underfilled planning이 legacy 원문 payload를 매번 재검사함 (2026-12-14)
 

@@ -60,6 +60,8 @@
 - 추가 관측: commit `e62eae2b48d7471c2136426b42dc5d204bbeca63` Deploy OCI #2054 성공, `/health-check`와 일치했다. 10:50 UTC scan의 10건 persistence failure가 `error_type_typeerror`로 재분류됐으나 PENDING 10/PROCESSING 79 상태는 그대로다. root cause 확인을 위해 실패 단계와 제한된 stack 모듈 범주를 추가한다.
 - 세 번째 진단 변경 focused test 17/17 및 전체 `npm run deploy:verify` 통과: Vitest 377 files(2,208 passed/27 skipped), Node test 1 passed, typecheck/build/standalone HTTP 및 Chrome desktop/mobile smoke, dependency audit 0건, docs/API/KIS/auth/cron/scope 게이트 통과. 단계·모듈 범주 change commit/push/deploy는 진행 중이다.
 - 세 번째 배포 SHA `2b2d73aa714469449b1a12b43a4a7d6095792b54` 운영 적용 후 11:14 UTC 신규 summary에서 `outcome_error_type_typeerror` 10건을 확인했다. queue는 PENDING 20/PROCESSING 69였고 module path category는 나오지 않아 첫 stack function name 분류를 추가했다.
+- SHA `52c0c032c584410ab276b8da654c3b60d0c2d82e` 적용 후 11:39 UTC 신규 summary는 outcome 저장 TypeError 10건, 함수 범주 `i.mapToDriverValue`, queue PENDING 10/PROCESSING 79였다. PRICE_DETECTION은 RSS article 연계 없이 queue outcome만 갱신한다. outcome 저장을 lease 조건을 유지하는 node-postgres parameterized SQL transaction으로 전환하고, PENDING/SENT/FAILED와 선택적 RSS article 갱신을 단일 transaction에 보존했다. queue/retry focused Vitest 18/18 통과. 전체 gate·배포·운영 회복 검증 진행 중이다.
+- 변경 검증: `npm run deploy:verify` 통과. Vitest 377 files(2,210 passed/27 skipped), Node test 1 passed, TypeScript, production build, standalone HTTP + Chrome desktop/mobile smoke, dependency audit(0 vulnerabilities), docs/API catalog, KIS/auth/cron/scope gates 통과.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001

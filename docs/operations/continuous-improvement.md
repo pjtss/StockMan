@@ -5,8 +5,8 @@
 - 발견일: 2026-12-28
 - 영역/API: `/api/cron/price-detection`, `lib/discord-delivery-retry.ts`, 보호 진단 `/api/debug/price-detection-status`
 - 문제/영향: 운영 보호 진단에서 가격 감지 Discord 큐 `PROCESSING` 89건과 여러 분 연속 `delivery.persistence.database_error`를 확인했다. 전송 결과 저장 실패가 재시도마다 반복돼 알림 전달이 지연될 수 있다.
-- 근본 원인: 운영 DB 저장 실패의 실제 원인은 아직 미확정이다. 진단 분류기가 오류 객체의 최상위 `code`만 확인했으나 ORM이 PostgreSQL 예외를 `cause` 안에 감싸는 경우 SQLSTATE를 놓쳐 원인 종류를 `database_error`로 뭉쳤다. 첫 진단 보강 SHA `67063c8e` 적용 뒤에도 새 scan이 `database_error`를 기록해 현재 예외에 SQLSTATE가 없거나 비표준 형태일 가능성이 확인됐다.
-- 수정: persistence 오류의 제한된 cause chain에서 단계(snapshot/supersede/outcome), claim 손실 marker, PostgreSQL 5자리 SQLSTATE, 허용된 Node 연결 오류 코드, sanitized exception name 및 제한된 내부 모듈 범주만 분류한다. 예외 메시지와 내부 cause/stack 원문은 결과·로그에 노출하지 않는다.
+- 근본 원인: 가격감지 outcome persistence 실행에서 Drizzle timestamp mapper가 TypeError를 냈다. SHA `52c0c032` 적용 뒤 운영 진단이 `outcome_error_type_typeerror_fn_i.maptodrivervalue`를 확인했다. 진단 분류기의 최상위 `code` 한정은 오류 종류를 가린 별도 관측 결함이었다.
+- 수정: persistence 오류의 제한된 cause chain에서 단계(snapshot/supersede/outcome), claim 손실 marker, PostgreSQL 5자리 SQLSTATE, 허용된 Node 연결 오류 코드, sanitized exception name 및 제한된 내부 모듈 범주만 분류한다. outcome 갱신은 node-postgres parameterized SQL transaction으로 전환해 Drizzle timestamp mapper를 우회한다. 예외 메시지와 내부 cause/stack 원문은 결과·로그에 노출하지 않는다.
 - 재발 자동 감지: `discord-delivery-retry.test.ts`에서 ORM wrapper 내부 SQLSTATE·예외 이름·모듈 범주 분류와 원문 비노출을, `route.test.ts`에서 허용된 진단 클래스 allowlist를 검사한다. `npm run deploy:verify` 후 보호 운영 진단의 단계/SQLSTATE/Node 오류/exception type 집계를 확인한다.
 - 보안 검토: 인증된 read-only 진단의 기존 allowlist는 변경하지 않는다. payload, 종목 코드, webhook URL, SQL 및 예외 원문은 응답에 추가하지 않는다.
 - 검증 근거: 보호 운영 진단 GET은 200으로 응답했고 2026-12-28 09:55~10:15 UTC 사이 89건 PROCESSING이 유지됐으며 10:15 UTC 직전 4회 run은 각각 delivery 10건 전부 persistence DB 실패를 기록했다. focused Vitest 13/13, 전체 `npm run deploy:verify` 통과(2,207 passed/27 skipped, Node test 1, build, typecheck, standalone/Chrome smoke 및 감사).
@@ -14,6 +14,8 @@
 - 상태: IN_PROGRESS.
 - 다음 조치: 후속 진단 변경을 배포한 뒤 인증 진단으로 첫 stack function name을 확인하고 TypeError를 던지는 코드의 원인과 queue 회복을 검증한다.
 - 커밋·푸시·배포: 첫 진단 SHA `67063c8e` Deploy OCI #2053, 예외 이름 분류 SHA `e62eae2b` Deploy OCI #2054, 단계/모듈 분류 SHA `2b2d73aa` Deploy OCI #2055가 모두 성공하고 applied SHA/health가 일치했다. #2055 직후 11:14 UTC 운영 요약은 `outcome_error_type_typeerror` 10건과 PENDING 20/PROCESSING 69였다. 첫 stack function name 분류 변경은 focused test 17개 및 전체 deploy verify(2,208 passed/27 skipped) 통과, commit/push/deploy 대기.
+- 후속 원인 관측 및 수정: SHA `52c0c032` 배포 뒤 11:39 UTC 신규 summary는 `outcome_error_type_typeerror_fn_i.maptodrivervalue` 10건, PENDING 10/PROCESSING 79였다. PRICE_DETECTION은 RSS article 테이블을 갱신하지 않고 queue outcome만 저장한다. outcome 갱신을 node-postgres parameterized SQL transaction으로 바꾸어 Drizzle timestamp mapper 경로를 제거하고, lease 조건·retry timestamp·선택적 RSS article 원자 갱신을 유지한다. focused queue/retry tests 18/18 통과. 전체 gate와 수정 배포 후 `persistenceFailed=0`, queue 진전을 확인할 때까지 IN_PROGRESS.
+- 전체 변경 게이트: `npm run deploy:verify` 통과. Vitest 377 files(2,210 passed/27 skipped), Node test 1 passed, build/typecheck/runtime smoke, Chrome desktop/mobile smoke, dependency audit(0), docs/API/KIS/auth/cron/scope 검증 성공.
 
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
 

@@ -1,14 +1,56 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 
-const mocks = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("@/lib/db", () => ({ getDb: mocks.getDb }));
+const mocks = vi.hoisted(() => ({ getDb: vi.fn(), getPool: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getDb: mocks.getDb, getPool: mocks.getPool }));
 
 import { discordDeliveryQueue, marketRssArticles } from "@/lib/schema";
-import { markDiscordDeliverySuperseded } from "./discord-delivery-queue";
+import { markDiscordDeliverySuperseded, persistDiscordDeliveryOutcome } from "./discord-delivery-queue";
+
+describe("persistDiscordDeliveryOutcome", () => {
+  beforeEach(() => {
+    mocks.getDb.mockReset();
+    mocks.getPool.mockReset();
+  });
+
+  it("persists the queue outcome and optional RSS article state in one node-postgres transaction", async () => {
+    const queries: Array<{ text: string; values?: unknown[] }> = [];
+    const client = {
+      query: vi.fn(async (text: string, values?: unknown[]) => {
+        queries.push({ text, values });
+        return { rowCount: text.startsWith("UPDATE discord_delivery_queue") ? 1 : 1, rows: [] };
+      }),
+      release: vi.fn(),
+    };
+    mocks.getPool.mockReturnValue({ connect: vi.fn().mockResolvedValue(client) });
+    const claimedAt = new Date("2026-09-26T03:00:00.123Z");
+
+    await persistDiscordDeliveryOutcome({ id: 7, articleId: 19, status: "PENDING", attempts: 2, claimedAt, expectedStatus: "SENDING", error: "Discord HTTP 503" });
+
+    expect(queries.map((query) => query.text.trim().split(/\s+/).slice(0, 2).join(" "))).toEqual([
+      "BEGIN", "UPDATE discord_delivery_queue", "UPDATE market_rss_articles", "COMMIT",
+    ]);
+    expect(queries[1].values).toMatchObject(["PENDING", 2, "Discord HTTP 503", expect.any(Date), expect.any(Date), 7, "SENDING", claimedAt]);
+    expect(queries[2].values).toEqual([19, "PENDING", expect.any(Date), "Discord HTTP 503"]);
+    expect(client.release).toHaveBeenCalledOnce();
+  });
+
+  it("rolls back and preserves the lease-loss signal when no queue row matches", async () => {
+    const client = {
+      query: vi.fn(async (text: string) => ({ rowCount: text.startsWith("UPDATE discord_delivery_queue") ? 0 : null, rows: [] })),
+      release: vi.fn(),
+    };
+    mocks.getPool.mockReturnValue({ connect: vi.fn().mockResolvedValue(client) });
+
+    await expect(persistDiscordDeliveryOutcome({ id: 7, articleId: null, status: "SENT", attempts: 1, claimedAt: new Date(), expectedStatus: "SENDING" }))
+      .rejects.toThrow("discord_delivery_claim_lost_before_outcome_persist");
+    expect(client.query.mock.calls.map(([text]) => String(text).trim())).toEqual(["BEGIN", expect.stringContaining("UPDATE discord_delivery_queue"), "ROLLBACK"]);
+    expect(client.release).toHaveBeenCalledOnce();
+  });
+});
 
 describe("markDiscordDeliverySuperseded", () => {
-  beforeEach(() => mocks.getDb.mockReset());
+  beforeEach(() => { mocks.getDb.mockReset(); mocks.getPool.mockReset(); });
 
   it("atomically retires the stale queue row and reopens only a failed RSS article without incrementing attempts", async () => {
     const updates: Array<{ table: unknown; values: Record<string, unknown>; condition: unknown }> = [];
