@@ -21,9 +21,9 @@
 - 후속 수정: `markDiscordDeliverySending()`의 timestamp update를 lease 조건 포함 parameterized node-postgres SQL로 바꾸고, protected diagnostics에서 mapper 오류만 안전 분류한다. send-start와 outcome persistence 회귀 테스트 6/6 통과. 원문 오류는 반환하지 않는다.
 - 재발 자동 감지 보강: queue test는 `PROCESSING`→`SENDING` millisecond lease 조건 및 claim-loss를, protected route test는 `drizzle_timestamp_mapper`만 노출하고 비밀/원문은 숨기는 것을 검사한다. 전체 검증·PR merge·운영 적용 후 delivery.sent 증가, failure 감소와 queue 회복까지 확인한다.
 - 당시 상태는 IN_PROGRESS였다. 운영 실패가 `markDiscordDeliverySending()`의 실제 mapper error였는지는 이 수정 배포 뒤 첫 새 scan의 분류/결과로 확인하기로 했다. localhost DATABASE_URL 연결 실패로 운영 DB 직접 질의는 하지 않았다.
-- 운영 적용 후 결과: PR #94, Deploy OCI #2062가 성공했고 production SHA `98caea8c76c4c11bba3ed17bc72146c872656613`와 health가 일치했다. 13:49~14:00 UTC에 queue PENDING 89→18, SENT 0→71로 진행했고 latest retries는 Discord HTTP 200/SENT 및 `persistenceFailed=0`이었다. 첫 post-deploy batch의 timeout 1건도 다음 run에서 SENT됐다. 18 pending은 다음_attempt schedule을 기다리며 dead-letter/UNCERTAIN 증가 없이 남았다.
+- 운영 적용 후 결과: PR #94, Deploy OCI #2062가 성공했고 production SHA `98caea8c76c4c11bba3ed17bc72146c872656613`와 health가 일치했다. 13:49~14:06 UTC에 queue PENDING 89→0, SENT 0→89로 회복했고 latest retries는 Discord HTTP 200/SENT 및 `persistenceFailed=0`이었다. 첫 post-deploy batch의 timeout 1건도 다음 run에서 SENT됐으며 최종 진단에 FAILED/UNCERTAIN 행은 없다.
 - 원인 판정/한계: raw production error는 안전 진단에 없었고 localhost DB 연결도 거부돼 `mapToDriverValue` 직접 일치 증명은 없다. 다만 send-start SQL 배포 직후 반복 성공과 70건 이상의 backlog recovery는 send 경로 수정이 효과 있었음을 검증한다. 2026-12-28 일요일이므로 market session gate가 quote checks를 0건으로 skip했고, live quote/crossing은 다음 KR/US 정규장에 확인한다.
-- 상태: PARTIAL (Discord delivery 경로 운영 회복 완료; stale retry backlog와 market-open quote evaluation 확인 대기).
+- 상태: PARTIAL (Discord delivery 경로와 stale retry backlog 회복 완료; market-open quote evaluation 확인 대기).
 
 ## CI-2026-12-25-003 — Discord 긴 종목명 Unicode 안전 분할
 
