@@ -1290,6 +1290,7 @@ npm test -- --run
 - **수정**: `lib/discord-delivery-retry.ts`가 최대 6단계의 cycle-safe cause chain에서 claim-loss marker와 5자리 SQLSTATE만 분류한다. 오류 메시지·cause 내용은 응답이나 로그에 출력하지 않는다.
 - **재발 자동 감지**: `lib/discord-delivery-retry.test.ts`에서 직접 및 ORM wrapper 내부 SQLSTATE 분류, private error message 비노출, claim-loss 분류를 확인한다. 운영 배포 후 보호 진단 summary의 SQLSTATE별 집계와 queue status/age를 대조한다.
 - **남은 위험**: SQLSTATE 관측 전에는 DB 제약/스키마/connection 중 실제 원인을 특정할 수 없다. 원인 수정 후 89건의 stale PROCESSING 작업이 정상 복구되거나 명시적 terminal 상태로 정리되는지 확인해야 한다.
+- **후속 운영 관측**: 진단 변경 SHA `67063c8e` 배포 후 `/health-check`가 해당 SHA를 반환하고 health는 정상이나, 2026-12-28 10:27 UTC 신규 scan에서도 10건 persistence failure가 `database_error`로 남았다. 따라서 SQLSTATE만으로는 원인 분류가 부족했다. 후속 변경은 allowlisted Node connection code와 sanitized exception name을 추가 분류하고, 원문은 계속 비공개로 둔다.
 
 ## 미국 일봉 underfilled planning이 legacy 원문 payload를 매번 재검사함 (2026-12-14)
 

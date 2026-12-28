@@ -16,9 +16,10 @@
 
 ### 검증 및 후속
 - `npm exec vitest -- run lib/discord-delivery-retry.test.ts`: 1개 파일 13개 테스트 통과.
-- `npm run deploy:verify`: 통과. production dependency audit 0건, Vitest 377 files(2,207 passed/27 skipped), Node test 1 passed, typecheck, production build, standalone HTTP와 Chrome desktop/mobile smoke, 문서/API/KIS/auth/cron/scope 감사 통과.
+- `npm run deploy:verify`: 첫 진단 변경 당시 Vitest 377 files(2,207 passed/27 skipped)로 통과했다. 후속 exception-type 분류 변경도 377 files(2,208 passed/27 skipped), Node test 1 passed, production dependency audit 0건, typecheck, production build, standalone HTTP와 Chrome desktop/mobile smoke, 문서/API/KIS/auth/cron/scope 감사까지 통과했다.
 - 배포 전 인증 read-only daily-cache 진단: KR/US refresh·worker lock 모두 해제. KR 최근 run은 2,124/2,124 성공·failure 0, US 최신 상태 SKIPPED이며 활성 worker lock 없음.
 - commit/push, OCI 배포 및 배포 후 SQLSTATE/queue 회복 확인은 진행 중이다. 운영 원인 분류를 확인한 뒤 DB 저장 실패를 수정하고 queue가 SENT 또는 안전한 terminal 상태로 정리되는지 검증한다.
+- 후속: commit `67063c8e890eb0a435da56d7b2537c9ebd42fe3`의 Deploy OCI #2053 (`52274318124`) 성공을 확인했다. 운영 `/health-check` SHA 일치, `/api/health` 200/status=ok, `/price-detection` 200이다. 10:27 UTC 신규 scan도 10건 persistence failure를 `database_error`로 기록했고 queue는 PENDING 10/PROCESSING 79여서 원인과 복구는 미완료다. 이에 안전한 Node 연결 코드 및 예외 이름 분류를 추가했다. 후속 운영 관측 대기.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-28-001

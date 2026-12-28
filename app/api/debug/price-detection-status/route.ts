@@ -36,7 +36,7 @@ function safeRunSummary(value: unknown) {
     const classes = (delivery as Record<string, unknown>).persistenceErrorClasses;
     if (classes && typeof classes === "object" && !Array.isArray(classes)) {
       for (const [key, item] of Object.entries(classes)) {
-        if ((key === "claim_lost" || key === "database_error" || /^postgres_[0-9A-Z]{5}$/.test(key)) && typeof item === "number" && Number.isSafeInteger(item) && item >= 0) output[`delivery.persistence.${key}`] = item;
+        if ((key === "claim_lost" || /^postgres_[0-9A-Z]{5}$/.test(key) || /^node_(?:econnreset|econnrefused|etimedout|epipe|ehostunreach|enetunreach)$/.test(key) || /^error_type_[a-z0-9_]{1,32}$/.test(key)) && typeof item === "number" && Number.isSafeInteger(item) && item >= 0) output[`delivery.persistence.${key}`] = item;
       }
     }
   }

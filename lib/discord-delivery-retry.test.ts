@@ -289,6 +289,18 @@ describe("Discord delivery retry worker", () => {
     expect(JSON.stringify(result)).not.toContain("Failed query");
   });
 
+  it("reports only a sanitized error type when no SQLSTATE or known network code exists", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const cause = Object.assign(new Error("private connection detail"), { name: "Pool Timeout / Secret" });
+    mocks.persistOutcome.mockRejectedValueOnce(Object.assign(new Error("Failed query"), { cause }));
+
+    const result = await retryDiscordDeliveries();
+
+    expect(result).toMatchObject({ persistenceFailed: 1, persistenceErrorClasses: { error_type_pool_timeout_secret: 1 } });
+    expect(JSON.stringify(result)).not.toContain("private connection detail");
+    expect(JSON.stringify(result)).not.toContain("Failed query");
+  });
+
   it("classifies a lost queue claim without exposing its error message", async () => {
     mocks.claim.mockResolvedValueOnce({ deliveries: [{
       id: 9, externalId: "PRICE_DETECTION:9", channelKey: "PRICE_DETECTION", payload: { content: "test" }, attempts: 0, updatedAt: claimedAt,

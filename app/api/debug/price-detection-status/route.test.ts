@@ -30,7 +30,7 @@ describe("GET /api/debug/price-detection-status", () => {
       ] })
       .mockResolvedValueOnce({ rows: [{ status: "PARTIAL", started_at: new Date("2026-12-17T00:58:00Z"), finished_at: new Date("2026-12-17T00:59:00Z"), duration_ms: 60_000, summary: {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
-        delivery: { claimed: 2, sent: 0, failed: 2, persistenceFailed: 2, persistenceErrorClasses: { postgres_40001: 2, private_detail: 99 }, webhookUrl: "https://secret.test" },
+        delivery: { claimed: 2, sent: 0, failed: 2, persistenceFailed: 2, persistenceErrorClasses: { postgres_40001: 2, node_econnreset: 1, error_type_drizzle_query_error: 3, private_detail: 99 }, webhookUrl: "https://secret.test" },
         privatePayload: "must not be returned",
       } }] });
 
@@ -50,6 +50,8 @@ describe("GET /api/debug/price-detection-status", () => {
         rules: 17, eligibleRules: 17, checked: 16, quoteFailures: 0, matched: 0,
         "delivery.claimed": 2, "delivery.sent": 0, "delivery.failed": 2, "delivery.persistenceFailed": 2,
         "delivery.persistence.postgres_40001": 2,
+        "delivery.persistence.node_econnreset": 1,
+        "delivery.persistence.error_type_drizzle_query_error": 3,
       } }],
     });
     const output = JSON.stringify(body);

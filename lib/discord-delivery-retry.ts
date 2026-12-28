@@ -26,16 +26,21 @@ async function webhookFor(channelKey: string) {
 function persistenceErrorClass(error: unknown): string {
   const seen = new Set<object>();
   let current: unknown = error;
+  let safeName = "error";
   for (let depth = 0; depth < 6 && current && typeof current === "object" && !seen.has(current); depth++) {
     seen.add(current);
     if (current instanceof Error && /claim_lost_before_(?:send|outcome_persist|supersede)/.test(current.message)) return "claim_lost";
+    if (current instanceof Error && current.name && current.name !== "Error") {
+      safeName = current.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32) || "error";
+    }
     if ("code" in current) {
       const code = (current as { code?: unknown }).code;
       if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return `postgres_${code}`;
+      if (typeof code === "string" && ["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE", "EHOSTUNREACH", "ENETUNREACH"].includes(code)) return `node_${code.toLowerCase()}`;
     }
     current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
   }
-  return "database_error";
+  return `error_type_${safeName}`;
 }
 
 function countPersistenceFailure(results: { persistenceFailed: number; persistenceErrorClasses: Record<string, number> }, error: unknown) {
