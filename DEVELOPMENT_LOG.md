@@ -23,7 +23,7 @@
 - 최종 `npm run deploy:verify` 통과: OCI activation preflight, 전체 Vitest 377개 파일 통과/7개 skip(2,208 passed/27 skipped), Node 내장 테스트 3/3, typecheck, API/KIS/Bearer/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke.
 - PR #90 병합 후 Deploy OCI #2057 성공. activation route probe에서 SHA `22caa8d58aa77e117c7cb6a133fae5b79f324172` 적용을 확인했고, 운영 `https://stockman.r-e.kr/api/health` 응답은 `status: ok`였다.
 - `git diff --check` 통과. 변경은 문서·검증 명령·정적 검사에 한정되며 자격증명 및 앱 런타임 경계 변경은 없다.
-- GitHub API ruleset은 비어 있었고 `oci` branch protection도 최초에는 없었다. PR workflow check가 추가된 뒤 authenticated REST API로 `oci` 보호를 설정하고 재조회해 `Verify Pull Request / verify` strict required check, PR 필수, admin enforcement, force push/삭제 비활성화를 확인했다(승인 인원 0). 이 외부 설정은 정적 감사만으로 보증하지 않아 API로 별도 확인한다.
+- GitHub API ruleset은 비어 있었고 `oci` branch protection도 최초에는 없었다. PR workflow Check Run `verify`가 성공한 뒤 authenticated REST API로 `oci` 보호를 설정하고 재조회했다. 처음 workflow 표시명을 status context로 지정해 merge가 거부된 것을 확인했고, API가 반환한 실제 Check Run 이름 `verify`로 context를 수정한 뒤 PR 필수, strict required check, admin enforcement, force push/삭제 비활성화를 다시 확인했다(승인 인원 0). 이 외부 설정은 정적 감사만으로 보증하지 않아 API로 별도 확인한다.
 
 ### 다음 개선
 - GitHub branch protection에서 `Deploy OCI` workflow status를 필수 상태 검사로 요구하는 설정이 적용됐는지 확인한다.

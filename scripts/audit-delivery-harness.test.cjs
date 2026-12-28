@@ -4,7 +4,7 @@ const { test } = require("node:test");
 test("delivery harness accepts connected rules, verification, and deployment workflow", async () => {
   const { auditDeliveryHarness } = await import("./audit-delivery-harness.mjs");
   const files = {
-    "AGENTS.md": "모든 작업 문서화 및 개선 반영 npm run deploy:verify Git `commit` 또는 `push`를 진행하기 전에는 항상 빌드·테스트·실행 운영 브랜치 병합 게이트 Verify Pull Request / verify 관리자 enforcement",
+    "AGENTS.md": "모든 작업 문서화 및 개선 반영 npm run deploy:verify Git `commit` 또는 `push`를 진행하기 전에는 항상 빌드·테스트·실행 운영 브랜치 병합 게이트 Check Run 이름 `verify` 관리자 enforcement",
     "docs/development/delivery-lifecycle.md": "작업 유형별 산출물 단계별 산출물과 게이트 반복 오류 방지 운영 확인",
     "docs/operations/deployment-checklist.md": "npm run deploy:verify 배포 후 health",
     "DEVELOPMENT_LOG.md": "### 목표 ### 검증 ### 다음 개선 커밋·푸시·배포",

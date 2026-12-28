@@ -27,7 +27,7 @@ export function auditDeliveryHarness(files) {
     /npm run deploy:verify/u,
     /Git `commit` 또는 `push`를 진행하기 전에는 항상 빌드·테스트·실행/u,
     /운영 브랜치 병합 게이트/u,
-    /Verify Pull Request \/ verify/u,
+    /Check Run 이름 `verify`/u,
     /관리자 enforcement/u,
   ]);
   requireText("docs/development/delivery-lifecycle.md", "lifecycle contract", [
