@@ -22,7 +22,7 @@
 - 실제 export 확인: gzip HTTP 200, `compact-v4`, 압축 2,295,556 bytes / 해제 JSON 8,234,356 bytes, 6 chunks, ticker 4,831개, 중복 0. 시장별 export 개수가 보호된 daily-active 집계와 모두 일치했다.
 - 남은 위험: 55건 `KIS_EMPTY_RESPONSE`는 상태 판정 수정과 별도다. run의 scope load는 1,853,357ms(약 30분 53초) 걸렸으며 원인은 미확정이다. 다음 run의 stage timer와 read-only host/DB 상태를 대조해 병목 단계를 확인한다. 원인 확인 전 session 종료나 concurrency 증가는 하지 않는다.
 - 판정 원인 수정 상태: DEPLOYED_AND_DATA_VERIFIED; scope-load 성능 원인 조사 pending
-- parity 진단 후속 및 완료: #102와 #103 뒤 parity API가 각각 60초 timeout되어 status update와 protected diagnostic을 종목별 `EXISTS` probe로 전환했다. #104 필수 verify run `52478716645` 및 Deploy OCI #2071/run `52479295750` 성공. 운영 parity HTTP 200/26,598ms, AMS/NAS/NYS mismatch 0; direct gzip download 4,831 unique ticker/0 duplicates와 같은 시장별 active count를 확인했다. DB probe elapsed는 이번 26.6초 요청의 전체 응답 시간이며 개별 SQL latency나 plan 선택을 뜻하지 않는다.
+- parity 진단 후속: #102·#103의 60초 timeout 뒤 status update와 protected diagnostic을 종목별 `EXISTS` probe로 전환했다. #104 필수 verify run `52478716645`, Deploy OCI #2071/run `52479295750` 성공 뒤 parity HTTP 200/26,598ms·AMS/NAS/NYS mismatch 0을 확인했다. 하지만 #2072 뒤 재호출은 62,142ms parallel 및 60,645ms serial에서 HTTP 504였다. 보호 status API는 4,499ms/200, locks false, active 4,831; direct gzip은 4,831 unique/0 duplicate로 재확인했다. predicate 수정·export correctness는 배포 검증됐으나 parity latency 안정성은 미해결이다. 실제 planner와 bounded execution 통계 없이 원인을 단정하거나 새 인덱스를 추가하지 않는다.
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 
