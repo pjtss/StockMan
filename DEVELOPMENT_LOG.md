@@ -21,8 +21,14 @@
 - 최종 `npm run deploy:verify` 통과: dependency audit 취약점 0건, 전체 Vitest 378개 파일 통과/7개 skip(2,215 passed/27 skipped), Node 내장 테스트 3/3, typecheck, docs/API/KIS/auth/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke.
 - `git diff --check` 통과. 변경 경로에 secret 또는 사용자 데이터가 없고 인증·쓰기 경로는 수정하지 않았다.
 
+### 운영 자동화 판정 진단
+- 배포 후 프로젝트 runbook의 CRON 인증 read-only GET 두 건을 실행했다. 비밀값은 요청 헤더로만 사용하고 출력/저장하지 않았다.
+- 최신 US run `536114`(2026-12-28 23:00 UTC)는 `PARTIAL`(4,992개 대상 중 성공 4,937, 실패 55)였지만 `dailyActivityStatus.status=COMPLETED`, `updatedRows.us_common_stock_universe=0`이었다. 직전 run `535943`은 판정 완료 후 52개 상태를 갱신했다.
+- 2026-12-29 00:38 UTC activity parity 집계는 최신 시장일 `20261228` 기준 AMS 248/229 active, NAS 3,049/2,900, NYS 1,714/1,644이며 모든 시장 `mismatchCount=0`, 양방향 불일치 0이었다. 이는 비활성 자동 판정과 DB 상태가 일치함을 확인한다.
+- 별도 수집 장애 신호: 최근 실행 실패 55건과 24시간 집계의 `KIS_EMPTY_RESPONSE`. `daily_active` 판정 실패와 혼동하지 않고 KIS 일봉 수집 실패 원인을 후속 조사한다.
+
 ### 다음 개선
-- 운영 비교는 일봉 universe JSON pageSize=1 및 gzip 응답 200, 미국 export gzip 응답 200을 확인했다. 첫 거래소별 parity 확인은 별도 보호 진단/지표가 필요하며, 운영 health에는 US daily cache `PARTIAL`이 표시되므로 수집 성공률 문제는 별도 범위로 추적한다.
+- 거래소별 activity parity는 모두 0 mismatch로 확인했다. 다음 작업은 US daily run `PARTIAL`의 `KIS_EMPTY_RESPONSE` 55건을 ticker/응답 원문 없이 공식 KIS 결과 분류와 safe failure diagnostics로 분해하고, 복구 후 run status 및 캐시 최신일을 재검증한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-29-001

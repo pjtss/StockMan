@@ -14,7 +14,8 @@
 - 배포 후 비교할 지표: NAS/NYS/AMS D universe 수, JSON/gzip 결과 수, 최신 양수 거래 봉이 없는 active 잔존 수.
 - 상태: IMPLEMENTED
 - 배포/운영 확인: PR #97 `verify` run #17 성공 후 merge SHA `ca05a86a8ff61d96112f67361db6711461227357` 병합. Deploy OCI #2065 (`52412323233`) 성공, `/health-check` SHA 일치, `/api/health` 200/status=ok. 운영 미국 일봉 JSON universe 1개 페이지 및 gzip 응답, 미국 public export gzip 응답 모두 HTTP 200; 첫 JSON 페이지에 `total=4773` 표시.
-- 남은 위험: `/health-check`의 US daily-cache collector 상태가 `PARTIAL`로 표시되어 자동 수집 성공률은 별도 조사 대상이다. 이번 변경은 이미 산출된 `daily_active`를 공개 일봉 query/export가 준수하도록 보장한다. 거래소별 전수 parity 수치는 이번 운영 검증에서 수집하지 않았다.
+- 자동화 판정 진단: 프로젝트 runbook의 인증 read-only API로 최근 US run `536114` (`PARTIAL`, 4,992 eligible / 4,937 success / 55 failures, `dailyActivityStatus=COMPLETED`, updated rows 0)와 이전 run `535943` (updated rows 52)을 확인했다. 2026-12-29 00:38 UTC parity audit의 latest date `20261228` 시장별 eligible/active는 AMS 248/229, NAS 3,049/2,900, NYS 1,714/1,644이고 세 시장 모두 mismatch 및 양방향 불일치 0이다. 따라서 비활성 자동 판정은 계산 결과와 DB 상태가 일치한다.
+- 남은 위험: 최신 일봉 run은 55건 실패로 `PARTIAL`; 최근 24시간 safe error 집계에 `KIS_EMPTY_RESPONSE`가 있다. 이 수집 실패 원인을 별도 후속 과제로 조사한다. 이번 변경은 이미 계산된 `daily_active`를 공개 query/export가 준수하도록 고친다.
 - 상태: DEPLOYED
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
