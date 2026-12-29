@@ -22,16 +22,18 @@
 - `git diff --check` 통과. 변경 경로에 secret 또는 사용자 데이터가 없고 인증·쓰기 경로는 수정하지 않았다.
 
 ### 다음 개선
-- 배포 후 거래소별 active universe와 gzip/JSON 응답을 대조하고 운영 health 및 적용 SHA를 확인한다.
+- 운영 비교는 일봉 universe JSON pageSize=1 및 gzip 응답 200, 미국 export gzip 응답 200을 확인했다. 첫 거래소별 parity 확인은 별도 보호 진단/지표가 필요하며, 운영 health에는 US daily cache `PARTIAL`이 표시되므로 수집 성공률 문제는 별도 범위로 추적한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-29-001
-- 성과 판정: PARTIAL
-- 근거: 변경과 회귀 조건을 추가하고 전체 deploy:verify를 통과했다. commit `6c18ce02`를 포함한 PR #97을 열었고 GitHub `Verify Pull Request` run #13이 success다. 운영 적용은 병합 후 확인해야 한다.
+- 성과 판정: IMPROVED
+- 근거: PR #97의 GitHub 필수 `verify` run #17 success 후 squash merge commit `ca05a86a8ff61d96112f67361db6711461227357`가 `oci`에 적용됐다. Deploy OCI #2065 (`52412323233`)가 success이고 `/health-check` SHA가 merge commit과 일치, `/api/health`가 HTTP 200/status=ok다. 운영 일봉 JSON universe pageSize=1 및 gzip 경로와 US export gzip 경로가 모두 HTTP 200을 반환했다. 응답은 JSON 1페이지 `total=4773`, gzip export `application/gzip`을 확인했다.
 
 ### 커밋·푸시·배포
-- commit `6c18ce02`, `803fda4f`, `9e3721b3` 및 `da2f353f` push 완료. PR #97의 `Verify Pull Request` runs #13–15는 success다. `oci` merge API는 `Required status check "verify" is expected`(HTTP 405)로 거부했다.
-- GitHub branch protection GET은 integration 권한 403으로 거부되어 필수 status context의 출처/설정은 확인하지 못했다. check run `verify`는 head SHA에서 success이므로 branch protection 설정 확인 또는 정합화가 필요하다. 보호를 우회하지 않았다.
+- 배포 상태: 완료
+- 최종 rebased topic SHA `832de6ca5519969d1491438ef738e4e86046c679`의 PR `verify` run #17 success 후 PR #97을 squash merge했다. 앞서 관측한 merge 거부는 PR이 최신 `oci` base보다 뒤처진 상태에서 발생했고, 최신 base에 rebase한 뒤 보호 검사를 우회하지 않고 병합됐다.
+- squash merge commit `ca05a86a8ff61d96112f67361db6711461227357`; Deploy OCI #2065 (`52412323233`) success. 운영 `/health-check` SHA 일치, `/api/health` HTTP 200/status=ok, US daily JSON/GZIP 및 public export GZIP HTTP 200을 확인했다.
+- 보안 검수: 공개 읽기 경로의 고정 `daily_active` 조건만 추가했다. 인증·쓰기 경계, credential, 사용자 데이터는 변경/노출되지 않았다. `/health-check`에 기존 US daily-cache `PARTIAL`이 표시되어 cache collection health는 별도 후속 항목이다.
 
 # [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
 

@@ -13,7 +13,9 @@
 - 재발 자동 감지 방법: route tests가 US D와 gzip universe에서 active predicate를 확인하고 W/M 쿼리의 비적용을 확인한다. export eligibility test가 US/KR 조건을 확인한다.
 - 배포 후 비교할 지표: NAS/NYS/AMS D universe 수, JSON/gzip 결과 수, 최신 양수 거래 봉이 없는 active 잔존 수.
 - 상태: IMPLEMENTED
-- 남은 위험: 로컬 전체 배포 게이트와 PR #97 CI는 통과했다. merge API가 required status check `verify` expected 오류로 거부했고, branch protection 조회는 integration 403이라 원인을 직접 확인할 수 없다. `oci` 병합·운영 적용 및 거래소별 데이터 대조 전이다.
+- 배포/운영 확인: PR #97 `verify` run #17 성공 후 merge SHA `ca05a86a8ff61d96112f67361db6711461227357` 병합. Deploy OCI #2065 (`52412323233`) 성공, `/health-check` SHA 일치, `/api/health` 200/status=ok. 운영 미국 일봉 JSON universe 1개 페이지 및 gzip 응답, 미국 public export gzip 응답 모두 HTTP 200; 첫 JSON 페이지에 `total=4773` 표시.
+- 남은 위험: `/health-check`의 US daily-cache collector 상태가 `PARTIAL`로 표시되어 자동 수집 성공률은 별도 조사 대상이다. 이번 변경은 이미 산출된 `daily_active`를 공개 일봉 query/export가 준수하도록 보장한다. 거래소별 전수 parity 수치는 이번 운영 검증에서 수집하지 않았다.
+- 상태: DEPLOYED
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 
