@@ -9,6 +9,7 @@
 - gzip export를 직접 다운로드하고 압축 해제해 검사했다. HTTP 200, `compact-v4`, 4,831 고유 ticker, 중복 0, 시장별 AMS 236·NAS 2,934·NYS 1,661로 daily-active coverage와 일치했다.
 - 별도 성능 이상: `scopeLoadDurationMs=1,853,357ms`(약 30분 53초). stage timer만으로 원인을 특정할 수 없어 DB lock이나 특정 SQL을 원인이라고 단정하지 않는다. 다음 run에서는 host journal과 read-only DB activity를 함께 확인하고 scope load 하위 단계 계측을 보강한다. 로그 진단이 timeout되면 실행 중 작업을 terminate하거나 서비스를 재시작하지 않는다.
 - PR #104는 activity update와 parity 진단 모두 종목별 `EXISTS` probe로 바꿨다. 필수 verify run `52478716645`, Deploy OCI #2071/run `52479295750` 성공. 배포 뒤 parity GET은 26,598ms에 HTTP 200으로 완료했고 AMS/NAS/NYS의 mismatchCount 및 양방향 mismatch가 모두 0이었다. 이는 API 전체 응답 시간이며 개별 SQL latency나 실제 planner index 선택을 증명하지 않는다.
+- 문서-only Deploy OCI #2072/run `52482941343` 뒤 parity 재호출은 parallel 62,142ms 및 serial 60,645ms에서 HTTP 504였다. 보호 전체 status는 4,499ms/200, refresh·worker lock false, active 4,831이며 gzip 4,831 unique/0 duplicate로 일치했다. 원인은 미확정. 다음 단계는 앱의 실제 parity SQL을 production DB에서 `EXPLAIN` 및 제한된 실행 통계로 측정하는 것이며, 이전 26.6초 응답이나 이번 timeout만으로 planner/index 원인을 확정하지 않는다.
 - 55개 KIS 수집 실패는 activity 판정 후처리 완료와 별개다. safe error aggregate에서 `KIS_EMPTY_RESPONSE`가 관측됐으며 원문 공급자 응답이나 자격증명은 기록하지 않는다.
 
 - US cache warm은 `daily_active` 상태와 무관하게 enabled 공식 `COMMON_STOCK` 전체를 대상으로 한다. `daily_active`는 scanner가 최근 거래량을 기준으로 사용하는 상태이며, worker가 새 봉을 저장한 뒤 재계산한다. 보호된 US debug coverage에서 `eligibleCount`는 전체 수집 대상, `dailyActiveCount`와 `dailyInactiveCount`는 scanner 상태별 수다.
