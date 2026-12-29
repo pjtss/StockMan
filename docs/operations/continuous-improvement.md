@@ -16,6 +16,7 @@
 - 배포/운영 확인: PR #97 `verify` run #17 성공 후 merge SHA `ca05a86a8ff61d96112f67361db6711461227357` 병합. Deploy OCI #2065 (`52412323233`) 성공, `/health-check` SHA 일치, `/api/health` 200/status=ok. 운영 미국 일봉 JSON universe 1개 페이지 및 gzip 응답, 미국 public export gzip 응답 모두 HTTP 200; 첫 JSON 페이지에 `total=4773` 표시.
 - 자동화 판정 진단: 프로젝트 runbook의 인증 read-only API로 최근 US run `536114` (`PARTIAL`, 4,992 eligible / 4,937 success / 55 failures, `dailyActivityStatus=COMPLETED`, updated rows 0)와 이전 run `535943` (updated rows 52)을 확인했다. 2026-12-29 00:38 UTC parity audit의 latest date `20261228` 시장별 eligible/active는 AMS 248/229, NAS 3,049/2,900, NYS 1,714/1,644이고 세 시장 모두 mismatch 및 양방향 불일치 0이다. 따라서 비활성 자동 판정은 계산 결과와 DB 상태가 일치한다.
 - 남은 위험: 최신 일봉 run은 55건 실패로 `PARTIAL`; 최근 24시간 safe error 집계에 `KIS_EMPTY_RESPONSE`가 있다. 이 수집 실패 원인을 별도 후속 과제로 조사한다. 이번 변경은 이미 계산된 `daily_active`를 공개 query/export가 준수하도록 고친다.
+- 후속 로그 배포 상태: PR #99 merge SHA `93c0a63e` Deploy OCI #2067은 active `stockman-us-obv-snapshot` DB snapshot (`DataFileRead`, 499초) 때문에 read-only Flyway preflight에서 실패했다. 기존 정상 코드 SHA `feba699b`와 `/api/health` 200/status=ok가 유지됐다. 원인·안전 조건·다음 조치는 `docs/ERROR_HANDLING.md`의 2026-12-29 항목에 기록한다.
 - 상태: DEPLOYED
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단

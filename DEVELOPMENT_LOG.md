@@ -36,10 +36,12 @@
 - 근거: PR #97의 GitHub 필수 `verify` run #17 success 후 squash merge commit `ca05a86a8ff61d96112f67361db6711461227357`가 `oci`에 적용됐다. Deploy OCI #2065 (`52412323233`)가 success이고 `/health-check` SHA가 merge commit과 일치, `/api/health`가 HTTP 200/status=ok다. 운영 일봉 JSON universe pageSize=1 및 gzip 경로와 US export gzip 경로가 모두 HTTP 200을 반환했다. 응답은 JSON 1페이지 `total=4773`, gzip export `application/gzip`을 확인했다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 완료
+- 배포 상태: 코드 배포 완료, 최신 운영 진단 로그의 activation 실패 및 후속 문서 배포 대기
 - 최종 rebased topic SHA `832de6ca5519969d1491438ef738e4e86046c679`의 PR `verify` run #17 success 후 PR #97을 squash merge했다. 앞서 관측한 merge 거부는 PR이 최신 `oci` base보다 뒤처진 상태에서 발생했고, 최신 base에 rebase한 뒤 보호 검사를 우회하지 않고 병합됐다.
 - squash merge commit `ca05a86a8ff61d96112f67361db6711461227357`; Deploy OCI #2065 (`52412323233`) success. 운영 `/health-check` SHA 일치, `/api/health` HTTP 200/status=ok, US daily JSON/GZIP 및 public export GZIP HTTP 200을 확인했다.
 - 보안 검수: 공개 읽기 경로의 고정 `daily_active` 조건만 추가했다. 인증·쓰기 경계, credential, 사용자 데이터는 변경/노출되지 않았다. `/health-check`에 기존 US daily-cache `PARTIAL`이 표시되어 cache collection health는 별도 후속 항목이다.
+- PR #99의 parity 진단 기록은 Verify run #19 success 후 merge SHA `93c0a63e997238a75baf6fed91806bf15ee15b1f`로 병합됐다. Deploy OCI #2067 (`52420002352`)은 activation의 read-only Flyway preflight가 active `stockman-us-obv-snapshot` holder 1개(`IO/DataFileRead`, age 499초)를 감지해 실패했다. index cleanup은 수행되지 않았으며 `/health-check` SHA는 앞선 정상 배포 `feba699bc17330466294b8656bcfd790574b0604`, `/api/health`는 200/status=ok다.
+- 후속 문서 변경은 `docs/ERROR_HANDLING.md`와 이 로그에 실패 원인 및 안전한 다음 조치를 기록한다. 로컬 `DATABASE_URL`은 localhost이며 운영 DB read-only 접속 경로가 없다. active 499초 holder는 1시간 초과 idle-in-transaction explicit termination 조건 대상이 아니므로 강제 종료/배포 재시도를 하지 않는다.
 
 # [2026-12-28] Codex 전역 프로젝트 전달 하네스 적용
 
