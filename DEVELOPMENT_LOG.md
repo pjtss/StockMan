@@ -24,19 +24,29 @@
 ### 운영 자동화 판정 진단
 - 배포 후 프로젝트 runbook의 CRON 인증 read-only GET 두 건을 실행했다. 비밀값은 요청 헤더로만 사용하고 출력/저장하지 않았다.
 - 최신 US run `536114`(2026-12-28 23:00 UTC)는 `PARTIAL`(4,992개 대상 중 성공 4,937, 실패 55)였지만 `dailyActivityStatus.status=COMPLETED`, `updatedRows.us_common_stock_universe=0`이었다. 직전 run `535943`은 판정 완료 후 52개 상태를 갱신했다.
-- 2026-12-29 00:38 UTC activity parity 집계는 최신 시장일 `20261228` 기준 AMS 248/229 active, NAS 3,049/2,900, NYS 1,714/1,644이며 모든 시장 `mismatchCount=0`, 양방향 불일치 0이었다. 이는 비활성 자동 판정과 DB 상태가 일치함을 확인한다.
+- 이전 activity parity는 계산된 상태와 같은 잘못된 predicate 결과가 일치하는지 확인한 것이며, 판정 로직의 의미적 정확성까지 증명하지 못했다. 그 parity 결론은 철회한다.
+- 2026-12-29 05:17 UTC authenticated read-only status에서 eligible 4,992, daily-active 1,188, 최신일 봉 보유 4,937을 확인했다. 기존 gzip 1,188 ticker와 일치했지만 이 수를 전체 공식 보통주 수로 해석하면 안 된다.
+- 비활성 표본 ACCS를 공개 차트 GET으로 추가 확인했다. 최신 봉 `20261229` volume은 0이지만 최근 7일 창 내 12/22–12/28 양수 거래량 일봉이 4개 있었다. 원인은 `daily_active` 동기화가 종목별 최신 1행 요약 테이블만 검색해 이 이전 거래 봉을 놓친 것이었다.
 - 별도 수집 장애 신호: 최근 실행 실패 55건과 24시간 집계의 `KIS_EMPTY_RESPONSE`. `daily_active` 판정 실패와 혼동하지 않고 KIS 일봉 수집 실패 원인을 후속 조사한다.
 
+### 후속 판정 수정
+- US `recent_activity`를 요약 테이블이 아닌 `us_instrument_universe_candles` D 이력에서 계산하도록 변경한다. 시장별 기준 최신일은 기존 `us_latest_daily_candles` 요약을 사용하고, 최근 7일 범위 내 유효한 양수 거래량 봉이 하나라도 있는 eligible 보통주를 active로 유지한다. KR 쿼리는 그대로 둔다.
+- 회귀 테스트는 US query가 summary latest와 base D history를 모두 사용하고 timeframe/window/volume 조건을 보존하는지 확인한다. deployment checklist와 error handling에 이 root cause 및 운영 readback 절차를 추가한다.
+- 보안 검토: 고정 DB relation/컬럼을 사용하는 내부 SQL만 바뀐다. 공개 응답, 인증/권한, write route, 자격증명 및 개인 데이터는 노출하거나 변경하지 않는다.
+- 검증: 집중 Vitest `lib/daily-activity-status.test.ts` 5/5 통과. `npm run docs:check` 통과. 전체 `npm run deploy:verify` 통과: Vitest 378개 파일(2,215 passed/27 skipped), Node 내장 테스트 3/3, typecheck, docs/API/KIS/auth/cron 게이트, production build, standalone HTTP·Chrome desktop/mobile runtime smoke.
+- 현재 상태: 로컬 검증은 완료했다. PR 필수 `verify`, OCI deployment, 운영 version/health 및 activity 재계산 readback은 아직 미완료이므로 최종 정상 완료로 보고하지 않는다.
+
 ### 다음 개선
-- 거래소별 activity parity는 모두 0 mismatch로 확인했다. 다음 작업은 US daily run `PARTIAL`의 `KIS_EMPTY_RESPONSE` 55건을 ticker/응답 원문 없이 공식 KIS 결과 분류와 safe failure diagnostics로 분해하고, 복구 후 run status 및 캐시 최신일을 재검증한다.
+- 수정 SQL을 `npm run deploy:verify`와 필수 PR `verify`로 검증하고 OCI에 배포한다. 이어서 인증된 수동 US D refresh로 activity 상태를 재계산하고 daily-active count, public D universe, gzip export, 운영 SHA/health를 교차 확인한다.
+- `KIS_EMPTY_RESPONSE` 55건은 activity 판정 오류와 별개인 후속 수집 진단으로 남긴다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-29-001
-- 성과 판정: IMPROVED
-- 근거: PR #97의 GitHub 필수 `verify` run #17 success 후 squash merge commit `ca05a86a8ff61d96112f67361db6711461227357`가 `oci`에 적용됐다. Deploy OCI #2065 (`52412323233`)가 success이고 `/health-check` SHA가 merge commit과 일치, `/api/health`가 HTTP 200/status=ok다. 운영 일봉 JSON universe pageSize=1 및 gzip 경로와 US export gzip 경로가 모두 HTTP 200을 반환했다. 응답은 JSON 1페이지 `total=4773`, gzip export `application/gzip`을 확인했다.
+- 성과 판정: PARTIAL
+- 근거: PR #97 공개 필터는 운영 적용됐지만, 이번 후속 조사에서 activity predicate 자체가 종목별 최신 1행만 검사한다는 별도 결함을 확인하고 수정 중이다. 운영 집계, ACCS 일봉 직접 조회, 집중 테스트와 docs:check가 조사 결과 및 회귀 방지를 뒷받침한다. 전체 배포 검증, OCI 배포, 활동 상태 재계산 및 운영 재조회는 아직 남았다.
 
 ### 커밋·푸시·배포
-- 배포 상태: 완료
+- 기존 public export filter 배포 상태: 완료. 후속 activity-status fix 배포: 미완료.
 - 최종 rebased topic SHA `832de6ca5519969d1491438ef738e4e86046c679`의 PR `verify` run #17 success 후 PR #97을 squash merge했다. 앞서 관측한 merge 거부는 PR이 최신 `oci` base보다 뒤처진 상태에서 발생했고, 최신 base에 rebase한 뒤 보호 검사를 우회하지 않고 병합됐다.
 - squash merge commit `ca05a86a8ff61d96112f67361db6711461227357`; Deploy OCI #2065 (`52412323233`) success. 운영 `/health-check` SHA 일치, `/api/health` HTTP 200/status=ok, US daily JSON/GZIP 및 public export GZIP HTTP 200을 확인했다.
 - 보안 검수: 공개 읽기 경로의 고정 `daily_active` 조건만 추가했다. 인증·쓰기 경계, credential, 사용자 데이터는 변경/노출되지 않았다. `/health-check`에 기존 US daily-cache `PARTIAL`이 표시되어 cache collection health는 별도 후속 항목이다.
