@@ -109,6 +109,36 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
+  it("explains the exact US activity parity query without executing or exposing ticker data", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: {
+      "Node Type": "Aggregate", "Plan Rows": 3, "Total Cost": 1234, Output: ["SECRET_TICKER"], Plans: [
+        { "Node Type": "Index Scan", "Relation Name": "us_instrument_universe_candles", "Index Name": "us_candles_positive_volume_lookup_idx", "Plan Rows": 21, "Total Cost": 88, "Index Cond": ["SECRET_TICKER"], Output: ["SECRET_TICKER"] },
+      ],
+    } }] }] });
+
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=US&activityParityPlanOnly=true"));
+    const body = await response.json();
+    const sql = String(mocks.query.mock.calls[0]?.[0] ?? "");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body).toMatchObject({ ok: true, market: "US", executed: false, explainAnalyze: false, nodes: [
+      { nodeType: "Aggregate", estimatedRows: 3, totalCost: 1234 },
+      { nodeType: "Index Scan", relation: "us_instrument_universe_candles", index: "us_candles_positive_volume_lookup_idx", estimatedRows: 21 },
+    ] });
+    expect(JSON.stringify(body)).not.toMatch(/SECRET_TICKER|Index Cond|Output|Query Text/i);
+    expect(sql).toContain("EXPLAIN (FORMAT JSON)");
+    expect(sql).toContain("c.timeframe='D'");
+    expect(sql).toContain("c.candle_date >= to_char(to_date(ml.latest_date");
+    expect(sql).not.toMatch(/ANALYZE|INSERT|UPDATE|DELETE/i);
+  });
+
+  it("rejects non-US activity parity plans without querying", async () => {
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR&activityParityPlanOnly=true"));
+    expect(response.status).toBe(400);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("returns a compact non-executing plan for the exact US underfilled worker query", async () => {
     mocks.query.mockResolvedValueOnce({ rows: [{ "QUERY PLAN": [{ Plan: {
       "Node Type": "Seq Scan", "Relation Name": "us_common_stock_universe", "Startup Cost": 0.1,

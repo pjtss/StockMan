@@ -171,6 +171,56 @@ export async function GET(request: Request) {
       exportTimings: getRecentPublicDailyExportTimings(market),
     }, { headers: { "cache-control": "no-store" } });
   }
+  if (searchParams.get("activityParityPlanOnly") === "true") {
+    if (market !== "US") return NextResponse.json({ ok: false, error: "US_MARKET_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
+    try {
+      const result = await getPool().query<{ "QUERY PLAN": unknown }>(`EXPLAIN (FORMAT JSON)
+        WITH eligible_universe AS (
+          SELECT u.market, u.code, COALESCE(u.daily_active, false) AS daily_active FROM us_common_stock_universe u
+           WHERE ${MARKET_CONFIG.US.predicate} AND u.market = ANY(ARRAY['NAS','AMS','NYS']::text[])
+        ), market_latest AS (
+          SELECT s.market, MAX(s.candle_date) AS latest_date FROM us_latest_daily_candles s
+           WHERE ${validDailyCandleSql("s")} AND s.market = ANY(ARRAY['NAS','AMS','NYS']::text[]) GROUP BY s.market
+        ), desired_status AS (
+          SELECT u.market, u.code, u.daily_active,
+                 EXISTS (
+                   SELECT 1 FROM us_instrument_universe_candles c
+                    WHERE c.market = u.market AND c.code = u.code AND c.timeframe='D'
+                      AND ${validDailyCandleSql("c")} AND c.volume > 0
+                      AND c.candle_date >= to_char(to_date(ml.latest_date, 'YYYYMMDD') - INTERVAL '7 days', 'YYYYMMDD')
+                 ) AS should_be_active,
+                 ml.latest_date
+            FROM eligible_universe u JOIN market_latest ml ON ml.market = u.market
+        )
+        SELECT market, MAX(latest_date) AS latest_market_date, COUNT(*)::int AS eligible_count,
+               COUNT(*) FILTER (WHERE daily_active)::int AS current_active_count,
+               COUNT(*) FILTER (WHERE daily_active IS DISTINCT FROM should_be_active)::int AS mismatch_count,
+               COUNT(*) FILTER (WHERE daily_active AND NOT should_be_active)::int AS active_without_recent_positive_volume,
+               COUNT(*) FILTER (WHERE NOT daily_active AND should_be_active)::int AS inactive_with_recent_positive_volume
+          FROM desired_status GROUP BY market ORDER BY market`);
+      const raw = result.rows[0]?.["QUERY PLAN"];
+      const document = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const root = Array.isArray(document) ? (document[0] as Record<string, unknown> | undefined)?.Plan : undefined;
+      const nodes: Array<Record<string, unknown>> = [];
+      const visit = (value: unknown) => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return;
+        const node = value as Record<string, unknown>;
+        nodes.push({
+          nodeType: typeof node["Node Type"] === "string" ? node["Node Type"] : null,
+          relation: typeof node["Relation Name"] === "string" ? node["Relation Name"] : null,
+          index: typeof node["Index Name"] === "string" ? node["Index Name"] : null,
+          estimatedRows: Number.isFinite(Number(node["Plan Rows"])) ? Number(node["Plan Rows"]) : null,
+          startupCost: Number.isFinite(Number(node["Startup Cost"])) ? Number(node["Startup Cost"]) : null,
+          totalCost: Number.isFinite(Number(node["Total Cost"])) ? Number(node["Total Cost"]) : null,
+        });
+        if (Array.isArray(node.Plans)) node.Plans.forEach(visit);
+      };
+      visit(root);
+      return NextResponse.json({ ok: true, market, checkedAt: new Date().toISOString(), executed: false, explainAnalyze: false, nodes }, { headers: { "cache-control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, market, error: "DAILY_ACTIVITY_PARITY_PLAN_UNAVAILABLE" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
   if (searchParams.get("activityParityOnly") === "true") {
     const universe = config.universe;
     const cache = market === "US" ? "us_instrument_universe_candles" : config.cache;
