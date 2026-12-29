@@ -4,8 +4,9 @@
 - **근본 원인**: `syncDailyActivityStatus`가 시장 최신일뿐 아니라 종목별 양수 거래량 이력도 1행 요약 테이블 `us_latest_daily_candles`에서 조회했다. 최신 봉 거래량이 0이면 직전 7일에 실제 거래가 있어도 과거 일봉을 검사하지 않았다.
 - **영향**: 정상 거래 이력이 최근 7일 안에 있는 종목이 비활성화되어 US D universe와 압축 export에서 빠진다. 3,823개 전체가 오분류라고 단정할 수 없고 수정 계산 이후 정확한 수를 다시 산출한다.
 - **조치**: 미국 activity 판정의 기준 market latest는 기존 요약 테이블에서 읽고, recent positive-volume 존재 여부는 `us_instrument_universe_candles`의 `timeframe='D'` 원본 행에서 시장 최신일 기준 7일 창으로 조회한다. KR 판정은 유지한다.
-- **재발 자동 감지**: `daily-activity-status.test.ts`에서 요약 최신일과 원본 US D 이력 조회를 분리해 검증한다. 배포 뒤 최신 일봉 run 완료 상태에서 daily-active 수, D universe, gzip 종목 수 및 최근 7일 원본 거래 이력 parity를 읽기 전용으로 대조한다.
-- **검증/배포 상태**: 집중 테스트 5/5와 전체 `npm run deploy:verify`는 통과했다. PR 필수 `verify`, OCI 배포, 운영 SHA/health 및 상태 재계산 확인은 아직 전이며 운영 반영 성공으로 보고하지 않는다.
+- **재발 자동 감지**: `daily-activity-status.test.ts`에서 요약 최신일과 원본 US D 이력 조회를 분리해 검증한다. `daily-cache-status/route.test.ts`에서 보호 parity 진단도 US D history와 동일한 eligible predicate를 사용하는지 확인한다. 배포 뒤 최신 일봉 run 완료 상태에서 daily-active 수, D universe, gzip 종목 수 및 최근 7일 원본 거래 이력 parity를 읽기 전용으로 대조한다.
+- **검증/배포 상태**: 집중 테스트 5/5와 전체 `npm run deploy:verify` 통과. PR #101 필수 `verify` 성공, merge SHA `46072d49e50408f93b1fe3a5f6cc41e6585a9382`, Deploy OCI #2068 성공, 운영 `/api/health` 200/status=ok. run `537030`의 activity 후처리는 `COMPLETED`; active 4,831개와 gzip export 4,831개가 시장별로 일치하고 중복은 0개였다. 일봉 수집은 4,937 성공·55 실패로 `PARTIAL`이며 KIS 수집 실패는 별도 항목이다.
+- **운영 성능 관측 및 다음 조치**: 같은 run의 `scopeLoadDurationMs`는 1,853,357ms였다. 계측만으로 원인을 확정할 수 없고 보호 journal 조회는 timeout됐다. 다음 run에서 read-only host journal과 DB activity를 함께 확보하고, scope load 하위 단계 시간을 계측한다. lock이 held인 동안 배포 activation을 강행하거나 DB session을 종료하지 않는다.
 
 ## US 일봉 전체 유니버스 진단 count가 worker 대상과 다를 때 (2026-12-24)
 
