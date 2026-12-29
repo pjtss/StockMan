@@ -188,17 +188,16 @@ export async function GET(request: Request) {
       }>(`WITH eligible_universe AS (
           SELECT u.market, u.code, COALESCE(u.daily_active, false) AS daily_active FROM ${universe} u
            WHERE ${eligible} AND u.market = ANY($1)
-        ), valid_candles AS (
-          SELECT c.market, c.code, c.candle_date, c.volume
-            FROM ${cache} c JOIN eligible_universe e ON e.market = c.market AND e.code = c.code
-           WHERE ${validDailyCandleSql("c")}${timeframeFilter} AND c.market = ANY($1)
         ), market_latest AS (
-          SELECT market, MAX(candle_date) AS latest_date FROM valid_candles GROUP BY market
+          SELECT s.market, MAX(s.candle_date) AS latest_date FROM ${config.cache} s
+           WHERE ${validDailyCandleSql("s")} AND s.market = ANY($1) GROUP BY s.market
         ), positive_volume_recent AS (
-          SELECT c.market, c.code FROM valid_candles c JOIN market_latest ml ON ml.market = c.market
-           WHERE c.volume > 0
+          SELECT DISTINCT c.market, c.code FROM ${cache} c
+            JOIN eligible_universe e ON e.market = c.market AND e.code = c.code
+            JOIN market_latest ml ON ml.market = c.market
+           WHERE ${validDailyCandleSql("c")}${timeframeFilter} AND c.market = ANY($1)
+             AND c.volume > 0
              AND c.candle_date >= to_char(to_date(ml.latest_date, 'YYYYMMDD') - INTERVAL '7 days', 'YYYYMMDD')
-           GROUP BY c.market, c.code
         ), desired_status AS (
           SELECT u.market, u.code, u.daily_active, (p.code IS NOT NULL) AS should_be_active,
                  ml.latest_date

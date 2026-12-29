@@ -8,6 +8,7 @@
 - manual US D run `537030`은 4,992 대상 중 4,937 성공·55 실패로 `PARTIAL` 종료했다. `dailyActivityStatus.status=COMPLETED`; 보호된 status에서 AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702 active를 확인했다. refresh/worker lock은 모두 해제됐다.
 - gzip export를 직접 다운로드하고 압축 해제해 검사했다. HTTP 200, `compact-v4`, 4,831 고유 ticker, 중복 0, 시장별 AMS 236·NAS 2,934·NYS 1,661로 daily-active coverage와 일치했다.
 - 별도 성능 이상: `scopeLoadDurationMs=1,853,357ms`(약 30분 53초). stage timer만으로 원인을 특정할 수 없어 DB lock이나 특정 SQL을 원인이라고 단정하지 않는다. 다음 run에서는 host journal과 read-only DB activity를 함께 확인하고 scope load 하위 단계 계측을 보강한다. 로그 진단이 timeout되면 실행 중 작업을 terminate하거나 서비스를 재시작하지 않는다.
+- parity 진단 최초 개선 후 운영 read-only 호출은 60초 timeout됐다. 해당 SQL이 latest date를 전체 US D history에서 계산하는 것을 확인해 latest date는 summary table에서 읽고 source history 검사는 market latest 기준 최근 7일 D 행으로 제한했다. PR #103 배포 후 parity 재실행으로 확인한다.
 - 55개 KIS 수집 실패는 activity 판정 후처리 완료와 별개다. safe error aggregate에서 `KIS_EMPTY_RESPONSE`가 관측됐으며 원문 공급자 응답이나 자격증명은 기록하지 않는다.
 
 - US cache warm은 `daily_active` 상태와 무관하게 enabled 공식 `COMMON_STOCK` 전체를 대상으로 한다. `daily_active`는 scanner가 최근 거래량을 기준으로 사용하는 상태이며, worker가 새 봉을 저장한 뒤 재계산한다. 보호된 US debug coverage에서 `eligibleCount`는 전체 수집 대상, `dailyActiveCount`와 `dailyInactiveCount`는 scanner 상태별 수다.

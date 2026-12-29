@@ -10,7 +10,7 @@
 - 측정 근거: route의 US predicate는 `requireDailyActive: false`였고, gzip export eligibility SQL에도 `daily_active` 조건이 없었다.
 - 목표 및 수용 기준: US D 조회 및 압축 export가 active common stocks만 반환한다. W/M 및 KR 동작은 유지한다.
 - 수정 범위: 일봉 route, public daily export eligibility, 관련 회귀 테스트 및 `DEVELOPMENT_LOG.md`.
-- 재발 자동 감지 방법: route tests가 US D와 gzip universe에서 active predicate를 확인하고 W/M 쿼리의 비적용을 확인한다. export eligibility test가 US/KR 조건을 확인한다. 보호 parity test는 US D 원본 history 및 동일 eligible predicate를 사용하고 KR은 기존 summary를 사용하는지 검사한다.
+- 재발 자동 감지 방법: route tests가 US D와 gzip universe에서 active predicate를 확인하고 W/M 쿼리의 비적용을 확인한다. export eligibility test가 US/KR 조건을 확인한다. 보호 parity test는 US D 원본 history 및 동일 eligible predicate를 사용하고, market latest는 summary에서 읽으며 recent history는 7일 범위로 제한하는지 검사한다. KR은 기존 summary 경로를 검사한다.
 - 배포 후 비교할 지표: NAS/NYS/AMS D universe 수, JSON/gzip 결과 수, 최신 양수 거래 봉이 없는 active 잔존 수.
 - 공개 조회 필터 상태: DEPLOYED
 - 배포/운영 확인: PR #97 `verify` run #17 성공 후 merge SHA `ca05a86a8ff61d96112f67361db6711461227357` 병합. Deploy OCI #2065 (`52412323233`) 성공, `/health-check` SHA 일치, `/api/health` 200/status=ok. 운영 미국 일봉 JSON universe 1개 페이지 및 gzip 응답, 미국 public export gzip 응답 모두 HTTP 200; 첫 JSON 페이지에 `total=4773` 표시.
@@ -22,6 +22,7 @@
 - 실제 export 확인: gzip HTTP 200, `compact-v4`, 압축 2,295,556 bytes / 해제 JSON 8,234,356 bytes, 6 chunks, ticker 4,831개, 중복 0. 시장별 export 개수가 보호된 daily-active 집계와 모두 일치했다.
 - 남은 위험: 55건 `KIS_EMPTY_RESPONSE`는 상태 판정 수정과 별도다. run의 scope load는 1,853,357ms(약 30분 53초) 걸렸으며 원인은 미확정이다. 다음 run의 stage timer와 read-only host/DB 상태를 대조해 병목 단계를 확인한다. 원인 확인 전 session 종료나 concurrency 증가는 하지 않는다.
 - 판정 원인 수정 상태: DEPLOYED_AND_DATA_VERIFIED; scope-load 성능 원인 조사 pending
+- parity 진단 후속: PR #102의 history-source parity API를 운영 호출했을 때 60초 timeout됐다. 이 API가 latest date까지 전체 US history로 계산하는 것이 SQL상 확인되어 latest summary + 7일 D history로 범위를 제한했다. PR #103 전체 검증·배포 및 운영 parity 재조회 pending.
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 

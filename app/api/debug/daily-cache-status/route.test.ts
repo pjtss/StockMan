@@ -73,6 +73,8 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[0]?.[0]).toContain("FROM us_instrument_universe_candles c");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("c.timeframe='D'");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("COALESCE(u.english_name, '') !~*");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("FROM us_latest_daily_candles s");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("c.candle_date >= to_char(to_date(ml.latest_date");
   });
 
   it("keeps KR activity parity on the latest daily summary table", async () => {
