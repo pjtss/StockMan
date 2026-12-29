@@ -2,11 +2,19 @@
 
 ## 활동 상태 재조정 결과 확인
 
+### 2026-12-29 US activity predicate 운영 재검증
+
+- Deploy OCI #2068(run `52458775266`)이 성공했고 merge SHA는 `46072d49e50408f93b1fe3a5f6cc41e6585a9382`다. 운영 `/api/health`는 HTTP 200/status=ok를 반환했다.
+- manual US D run `537030`은 4,992 대상 중 4,937 성공·55 실패로 `PARTIAL` 종료했다. `dailyActivityStatus.status=COMPLETED`; 보호된 status에서 AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702 active를 확인했다. refresh/worker lock은 모두 해제됐다.
+- gzip export를 직접 다운로드하고 압축 해제해 검사했다. HTTP 200, `compact-v4`, 4,831 고유 ticker, 중복 0, 시장별 AMS 236·NAS 2,934·NYS 1,661로 daily-active coverage와 일치했다.
+- 별도 성능 이상: `scopeLoadDurationMs=1,853,357ms`(약 30분 53초). stage timer만으로 원인을 특정할 수 없어 DB lock이나 특정 SQL을 원인이라고 단정하지 않는다. 다음 run에서는 host journal과 read-only DB activity를 함께 확인하고 scope load 하위 단계 계측을 보강한다. 로그 진단이 timeout되면 실행 중 작업을 terminate하거나 서비스를 재시작하지 않는다.
+- 55개 KIS 수집 실패는 activity 판정 후처리 완료와 별개다. safe error aggregate에서 `KIS_EMPTY_RESPONSE`가 관측됐으며 원문 공급자 응답이나 자격증명은 기록하지 않는다.
+
 - US cache warm은 `daily_active` 상태와 무관하게 enabled 공식 `COMMON_STOCK` 전체를 대상으로 한다. `daily_active`는 scanner가 최근 거래량을 기준으로 사용하는 상태이며, worker가 새 봉을 저장한 뒤 재계산한다. 보호된 US debug coverage에서 `eligibleCount`는 전체 수집 대상, `dailyActiveCount`와 `dailyInactiveCount`는 scanner 상태별 수다.
 - KR·US daily cache worker는 성공적인 일봉 저장 뒤 `dailyActivityStatus`를 결과 요약에 포함한다. 재조정은 latest valid market date 기준 최근 7일 내 양수 거래량 일봉이 있는 활성 보통주만 유지하며, 양수 거래량이 다시 관측되면 재활성화한다.
 - 배포 SHA와 `/api/health`는 서비스 상태를 보여주지만 `daily_active` 변경 여부를 증명하지 않는다. 인증된 `GET /api/debug/daily-cache-status?market=KR|US`의 `recentRuns[].summary.dailyActivityStatus`를 확인한다. `COMPLETED.updatedRows`에는 바뀐 고정 universe table과 행 수가, `FAILED.errorCode`에는 실패 분류가 나온다. 실패한 후처리는 candle refresh 성공을 실패로 뒤집지 않는다.
 - 진단은 기존 CRON secret 인증을 사용하고 원문 오류·ticker·secret을 반환하지 않는다. 결과가 없거나 필드가 빠진 구버전 run이면 다음 정상 해당 시장 일봉 실행 뒤 다시 조회한다. 0 updated rows는 이미 목표 상태일 수 있으므로 단독으로 failure를 뜻하지 않는다.
-- 실제 DB 상태 parity는 같은 API에 `&activityParityOnly=true`를 붙여 집계 전용 read-only 검사를 수행한다. `markets[]`는 거래소별 latest market date, 공식 활성 보통주 수, 현재 활성 수, 전체 불일치 수, 양수 거래량이 없는데 활성인 수, 양수 거래량이 있는데 비활성인 수만 반환한다. 종목 코드·이름은 반환하지 않으며 CRON 인증이 필수다. 기대 결과는 covered market마다 `mismatchCount=0`이고 두 방향 불일치 수가 0인 것이다. latest valid date가 없는 시장은 응답 배열에서 빠질 수 있으므로 실행 결과와 함께 확인한다.
+- 실제 DB 상태 parity는 같은 API에 `&activityParityOnly=true`를 붙여 집계 전용 read-only 검사를 수행한다. US는 `us_instrument_universe_candles`의 D history로, KR은 기존 latest summary로 최근 양수 거래량 여부를 계산한다. parity의 eligible predicate는 공개 종목 대상과 일치한다. `markets[]`는 거래소별 latest market date, 공식 활성 보통주 수, 현재 활성 수, 전체 불일치 수, 양수 거래량이 없는데 활성인 수, 양수 거래량이 있는데 비활성인 수만 반환한다. 종목 코드·이름은 반환하지 않으며 CRON 인증이 필수다. 기대 결과는 covered market마다 `mismatchCount=0`이고 두 방향 불일치 수가 0인 것이다. latest valid date가 없는 시장은 응답 배열에서 빠질 수 있으므로 실행 결과와 함께 확인한다.
 - 과거 read-only DB 검증 결과는 해당 시점 스냅샷일 뿐 현재 상태를 증명하지 않으므로, 매 배포 후에는 위 API aggregate를 다시 조회한다.
 
 ## 2026-12-16 OCI activation drain 재점검

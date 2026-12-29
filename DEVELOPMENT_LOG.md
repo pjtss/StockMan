@@ -31,13 +31,17 @@
 
 ### 후속 판정 수정
 - US `recent_activity`를 요약 테이블이 아닌 `us_instrument_universe_candles` D 이력에서 계산하도록 변경한다. 시장별 기준 최신일은 기존 `us_latest_daily_candles` 요약을 사용하고, 최근 7일 범위 내 유효한 양수 거래량 봉이 하나라도 있는 eligible 보통주를 active로 유지한다. KR 쿼리는 그대로 둔다.
+- 보호된 `activityParityOnly=true` 진단도 US 원본 D 이력과 공개 대상과 동일한 eligible predicate를 사용하도록 보완한다. KR parity는 기존 KR daily summary를 유지한다. 회귀 테스트는 두 경로의 source relation 및 US timeframe 조건을 검증한다.
 - 회귀 테스트는 US query가 summary latest와 base D history를 모두 사용하고 timeframe/window/volume 조건을 보존하는지 확인한다. deployment checklist와 error handling에 이 root cause 및 운영 readback 절차를 추가한다.
 - 보안 검토: 고정 DB relation/컬럼을 사용하는 내부 SQL만 바뀐다. 공개 응답, 인증/권한, write route, 자격증명 및 개인 데이터는 노출하거나 변경하지 않는다.
 - 검증: 집중 Vitest `lib/daily-activity-status.test.ts` 5/5 통과. `npm run docs:check` 통과. 전체 `npm run deploy:verify` 통과: Vitest 378개 파일(2,215 passed/27 skipped), Node 내장 테스트 3/3, typecheck, docs/API/KIS/auth/cron 게이트, production build, standalone HTTP·Chrome desktop/mobile runtime smoke.
-- 현재 상태: 로컬 검증은 완료했다. PR 필수 `verify`, OCI deployment, 운영 version/health 및 activity 재계산 readback은 아직 미완료이므로 최종 정상 완료로 보고하지 않는다.
+- PR #101 필수 `verify` 통과(run 52458023085), merge commit `46072d49e50408f93b1fe3a5f6cc41e6585a9382`. Deploy OCI #2068(run 52458775266) 성공. 운영 `/api/health`는 HTTP 200/status=ok, US refresh/worker lock은 종료 후 모두 해제됐다.
+- 운영 강제 US D refresh run `537030`은 4,992 대상 중 4,937 성공·55 실패로 `PARTIAL` 종료했다. `dailyActivityStatus`는 `COMPLETED`; 완료 coverage는 AMS active 236/248, NAS 2,934/3,042, NYS 1,661/1,702, 합계 4,831/4,992다. 실패 55건은 KIS 일봉 수집 오류로 activity 판정과 별개다.
+- 배포 후 실제 `GET /api/public/daily-export/us?format=compact-v4` gzip을 내려받아 압축 해제·JSON 파싱했다. HTTP 200, 2,295,556 gzip bytes, 8,234,356 raw bytes, 6 chunks, 고유 ticker 4,831개, 중복 0개. 시장별 AMS 236·NAS 2,934·NYS 1,661로 보호된 daily-active coverage와 정확히 일치한다.
+- 성능 이상: refresh run planning `scopeLoadDurationMs=1,853,357ms`(약 30분 53초), 이후 fetch/save 및 activity 후처리는 완료됐다. 원인은 이 운영 기록만으로 특정할 수 없다. 관련 운영 runbook에 원인 미확정과 다음 read-only 측정 조치를 기록한다. 새 refresh를 중첩하거나 실행 중인 세션을 종료하지 않았다.
 
 ### 다음 개선
-- 수정 SQL을 `npm run deploy:verify`와 필수 PR `verify`로 검증하고 OCI에 배포한다. 이어서 인증된 수동 US D refresh로 activity 상태를 재계산하고 daily-active count, public D universe, gzip export, 운영 SHA/health를 교차 확인한다.
+- US refresh scope loading의 30분 53초 지연을 원인별로 분해한다. 다음 run에서 보호된 planning stage timing과 host/DB read-only 관측을 대조하고, activity SQL·stored scope 조회·DB 대기 중 어느 단계가 시간을 소비했는지 확인한다. 원인 확인 전 concurrency를 올리거나 session을 종료하지 않는다.
 - `KIS_EMPTY_RESPONSE` 55건은 activity 판정 오류와 별개인 후속 수집 진단으로 남긴다.
 
 ### 개선 과제
