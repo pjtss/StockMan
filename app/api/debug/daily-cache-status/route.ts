@@ -496,14 +496,17 @@ export async function GET(request: Request) {
              WHERE s.schemaname = 'public' AND s.tablename = $1
                AND s.attname::text = ANY($2::text[])
              ORDER BY array_position($2::text[], s.attname::text)`, [candleTable, ["market", "code", "timeframe", "candle_date"]]);
-      const timeframeFrequencyResult = await pool.query<{ timeframe: string; frequency: number }>(`SELECT values_by_frequency.value::text AS timeframe,
-                   frequencies.frequency::float8 AS frequency
+      const timeframeFrequencyResult = await pool.query<{ timeframe: string; frequency: number }>(`SELECT timeframe.value,
+                   timeframe.frequency::float8 AS frequency
               FROM pg_stats s
-              CROSS JOIN LATERAL unnest(s.most_common_vals::text::text[]) WITH ORDINALITY AS values_by_frequency(value, ord)
-              JOIN LATERAL unnest(s.most_common_freqs::text::float8[]) WITH ORDINALITY AS frequencies(frequency, ord)
-                USING (ord)
+              CROSS JOIN LATERAL (VALUES
+                (s.most_common_vals[1]::text, s.most_common_freqs[1]),
+                (s.most_common_vals[2]::text, s.most_common_freqs[2]),
+                (s.most_common_vals[3]::text, s.most_common_freqs[3])
+              ) AS timeframe(value, frequency)
              WHERE s.schemaname = 'public' AND s.tablename = $1 AND s.attname = 'timeframe'
-             ORDER BY values_by_frequency.ord`, [candleTable]);
+               AND timeframe.value IS NOT NULL AND timeframe.frequency IS NOT NULL
+             ORDER BY timeframe.frequency DESC`, [candleTable]);
       const extensionResult = await pool.query<{ available: boolean }>(`SELECT to_regclass('pg_stat_statements') IS NOT NULL AS available`);
       let statementStatsStatus: "available" | "unavailable" | "permission_denied" = "unavailable";
       let statementStats: Array<Record<string, unknown>> = [];

@@ -23,6 +23,8 @@
 - 남은 위험: 55건 `KIS_EMPTY_RESPONSE`는 상태 판정 수정과 별도다. run의 scope load는 1,853,357ms(약 30분 53초) 걸렸으며 원인은 미확정이다. 다음 run의 stage timer와 read-only host/DB 상태를 대조해 병목 단계를 확인한다. 원인 확인 전 session 종료나 concurrency 증가는 하지 않는다.
 - 판정 원인 수정 상태: DEPLOYED_AND_DATA_VERIFIED; scope-load 성능 원인 조사 pending
 - parity 진단 후속: #102·#103의 60초 timeout 뒤 status update와 protected diagnostic을 종목별 `EXISTS` probe로 전환했다. #104 필수 verify run `52478716645`, Deploy OCI #2071/run `52479295750` 성공 뒤 parity HTTP 200/26,598ms·AMS/NAS/NYS mismatch 0을 확인했다. 하지만 #2072 뒤 재호출은 62,142ms parallel 및 60,645ms serial에서 HTTP 504였다. 보호 status API는 4,499ms/200, locks false, active 4,831; direct gzip은 4,831 unique/0 duplicate로 재확인했다. predicate 수정·export correctness는 배포 검증됐으나 parity latency 안정성은 미해결이다. 실제 planner와 bounded execution 통계 없이 원인을 단정하거나 새 인덱스를 추가하지 않는다.
+- 운영 원인조사: 보호 `underfilledPredicatePlanOnly` HTTP 200/4.648초 결과는 parity SQL 계획 자체가 아니다. US candle storage catalog GET은 2.162초/200, estimated 2,243,182 rows, 3.61GB total, indexes 15개 valid/ready를 확인했다. parity용 compound lookup 및 positive-volume partial indexes가 이미 존재한다. `pg_stat_statements`는 unavailable, last autoanalyze 2026-12-22 및 7.65% modifications가 기본 추정 224,369 threshold 미만이다. query-level plan/actual execution stats는 없으므로 timeout 원인은 여전히 미확정이며 인덱스/ANALYZE 변경을 적용하지 않았다.
+- 보호 통계 진단 개선: `exportStorageOnly=true`에서 `pg_stats` `anyarray`를 문자열 배열로 cast+unnest하던 timeframe 빈도 조회를 D/W/M 세 슬롯 인덱스 접근으로 바꾸고 null을 제외했다. 테스트가 안전 출력·read-only 쿼리·모든 timeframe 빈도를 계속 보장한다. 이는 진단 쿼리 호환성 개선이며 parity 504의 원인 해결로 판정하지 않는다. focused route tests 41/41, 전체 배포 검증 통과(2,216 passed/27 skipped, Node 3/3, typecheck/build/runtime/browser smoke/audits); 운영 배포 후 same authenticated endpoint의 응답/빈도를 확인한다.
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 
