@@ -173,8 +173,9 @@ export async function GET(request: Request) {
   }
   if (searchParams.get("activityParityOnly") === "true") {
     const universe = config.universe;
-    const cache = config.cache;
-    const eligible = commonStockEligibilitySql(market, "u", { requireDailyActive: false });
+    const cache = market === "US" ? "us_instrument_universe_candles" : config.cache;
+    const timeframeFilter = market === "US" ? " AND c.timeframe='D'" : "";
+    const eligible = config.predicate;
     try {
       const result = await getPool().query<{
         market: string;
@@ -190,7 +191,7 @@ export async function GET(request: Request) {
         ), valid_candles AS (
           SELECT c.market, c.code, c.candle_date, c.volume
             FROM ${cache} c JOIN eligible_universe e ON e.market = c.market AND e.code = c.code
-           WHERE ${validDailyCandleSql("c")} AND c.market = ANY($1)
+           WHERE ${validDailyCandleSql("c")}${timeframeFilter} AND c.market = ANY($1)
         ), market_latest AS (
           SELECT market, MAX(candle_date) AS latest_date FROM valid_candles GROUP BY market
         ), positive_volume_recent AS (

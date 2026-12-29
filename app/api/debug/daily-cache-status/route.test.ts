@@ -70,7 +70,18 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(mocks.query.mock.calls[0]?.[0]).toContain("c.volume > 0");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("INTERVAL '7 days'");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("positive_volume_recent AS");
-    expect(mocks.query.mock.calls[0]?.[0]).not.toContain("EXISTS (SELECT 1 FROM valid_candles");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("FROM us_instrument_universe_candles c");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("c.timeframe='D'");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("COALESCE(u.english_name, '') !~*");
+  });
+
+  it("keeps KR activity parity on the latest daily summary table", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [] });
+    const response = await GET(new Request("https://example.test/api/debug/daily-cache-status?market=KR&activityParityOnly=true"));
+    const sql = String(mocks.query.mock.calls[0]?.[0] ?? "");
+    expect(response.status).toBe(200);
+    expect(sql).toContain("FROM kr_latest_daily_candles c");
+    expect(sql).not.toContain("c.timeframe='D'");
   });
 
   it("measures US daily cache coverage against all eligible official common stocks", async () => {
