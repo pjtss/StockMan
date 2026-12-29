@@ -60,7 +60,24 @@ async function syncDailyActivityStatusUncached(market?: "KR" | "US", poolOverrid
   ] as const).filter(([universe]) => !market || (market === "KR" ? universe.startsWith("kr_") : universe.startsWith("us_")));
   await Promise.all(jobs.map(async ([universe, latestCandles, activityCandles, timeframeFilter, markets]) => {
     const eligible = commonStockEligibilitySql(universe.startsWith("kr_") ? "KR" : "US", "u", { requireDailyActive: false }).replaceAll(" = ", "=").replaceAll(", ", ",");
-    const r = await pool.query(`WITH eligible_universe AS (SELECT u.market,u.code FROM ${universe} u WHERE ${eligible} AND u.market=ANY($1)), valid_latest_candles AS (SELECT c.market,c.candle_date FROM ${latestCandles} c WHERE ${validDailyCandleSql("c")} AND c.market=ANY($1)), market_latest AS (SELECT market,MAX(candle_date) AS candle_date FROM valid_latest_candles GROUP BY market), recent_activity AS (SELECT DISTINCT c.market,c.code FROM ${activityCandles} c JOIN eligible_universe e ON e.market=c.market AND e.code=c.code JOIN market_latest ml ON ml.market=c.market WHERE ${validDailyCandleSql("c")}${timeframeFilter} AND c.market=ANY($1) AND c.volume > 0 AND c.candle_date >= to_char(to_date(ml.candle_date,'YYYYMMDD') - interval '7 days','YYYYMMDD')), desired_status AS (SELECT u.market,u.code,(a.code IS NOT NULL) AS daily_active FROM ${universe} u JOIN market_latest ml ON ml.market=u.market LEFT JOIN recent_activity a ON a.market=u.market AND a.code=u.code WHERE ${eligible} AND u.market=ANY($1)) UPDATE ${universe} u SET daily_active=d.daily_active,updated_at=NOW() FROM desired_status d WHERE u.market=d.market AND u.code=d.code AND u.daily_active IS DISTINCT FROM d.daily_active RETURNING u.daily_active`, [markets]);
+    const r = await pool.query(`WITH eligible_universe AS (
+      SELECT u.market,u.code FROM ${universe} u WHERE ${eligible} AND u.market=ANY($1)
+    ), market_latest AS (
+      SELECT s.market,MAX(s.candle_date) AS candle_date FROM ${latestCandles} s
+       WHERE ${validDailyCandleSql("s")} AND s.market=ANY($1) GROUP BY s.market
+    ), desired_status AS (
+      SELECT e.market,e.code,EXISTS (
+        SELECT 1 FROM ${activityCandles} c
+         WHERE c.market=e.market AND c.code=e.code${timeframeFilter}
+           AND ${validDailyCandleSql("c")} AND c.volume > 0
+           AND c.candle_date >= to_char(to_date(ml.candle_date,'YYYYMMDD') - interval '7 days','YYYYMMDD')
+      ) AS daily_active
+        FROM eligible_universe e JOIN market_latest ml ON ml.market=e.market
+    )
+    UPDATE ${universe} u SET daily_active=d.daily_active,updated_at=NOW()
+      FROM desired_status d
+     WHERE u.market=d.market AND u.code=d.code AND u.daily_active IS DISTINCT FROM d.daily_active
+     RETURNING u.daily_active`, [markets]);
     result[universe] = r.rowCount ?? 0;
   }));
   return result;

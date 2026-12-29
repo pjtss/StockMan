@@ -16,13 +16,13 @@
 - 배포/운영 확인: PR #97 `verify` run #17 성공 후 merge SHA `ca05a86a8ff61d96112f67361db6711461227357` 병합. Deploy OCI #2065 (`52412323233`) 성공, `/health-check` SHA 일치, `/api/health` 200/status=ok. 운영 미국 일봉 JSON universe 1개 페이지 및 gzip 응답, 미국 public export gzip 응답 모두 HTTP 200; 첫 JSON 페이지에 `total=4773` 표시.
 - 후속 진단 및 근본 원인: 2026-12-29 운영 상태에서 eligible 4,992, 현재 active 1,188, 최신일 봉 보유 4,937을 확인했다. active parity는 저장 상태가 동일한 계산 결과와 일치하는지만 확인했으므로 판정 로직 정확성의 증거가 아니었다. `syncDailyActivityStatus`는 시장 최신일은 `us_latest_daily_candles`에서 계산하고, 양수 거래 봉도 같은 종목별 최신 1행 요약에서만 찾았다. 최신 봉 거래량이 0이어도 최근 7일 내 다른 양수 거래 봉이 있으면 활성이어야 하지만 그 과거 봉을 보지 못했다. 비활성 샘플 ACCS는 최신일 `20261229` 거래량 0이었고 12/22–12/28 사이 양수 거래량 봉이 4개였다. 따라서 3,823개 inactive 전체를 정당화했던 이전 해석은 철회하며, 정확한 오분류 수는 수정 SQL 적용 후 parity 재계산으로 산출한다.
 - 후속 조치: 미국 판정의 recent-activity 조회를 전체 US 일봉 원본 테이블의 `timeframe='D'` 행으로 바꿔 시장 최신일 이전 7일 범위 내 양수 거래량 봉을 검사한다. 시장 최신일 집계는 기존 요약 테이블을 유지한다. KR 판정은 변경하지 않는다.
-- 재발 자동 감지: `daily-activity-status.test.ts`에서 최신 1행 summary와 원본 US D history의 조회 분리를 확인하고, 최근 창 조건·D timeframe·양수 거래량 기준을 검증한다. 배포 뒤에는 run 완료 후 daily-active 집계와 D universe 및 압축 export 종목 수를 대조하고, 최근 7일 이력 기준 상태 불일치를 검사한다.
+- 재발 자동 감지: `daily-activity-status.test.ts`에서 최신 1행 summary와 원본 US D history의 조회 분리를 확인하고, 종목별 `EXISTS`, 최근 창 조건·D timeframe·양수 거래량 기준을 검증한다. 보호 parity 테스트도 같은 조건을 유지하는지 확인한다. 배포 뒤에는 run 완료 후 daily-active 집계와 D universe 및 압축 export 종목 수를 대조하고, 최근 7일 이력 기준 상태 불일치를 검사한다.
 - 배포/검증: PR #101 필수 `verify` run `52458023085` 성공, merge SHA `46072d49e50408f93b1fe3a5f6cc41e6585a9382`. Deploy OCI #2068 (`52458775266`) 성공. 운영 `/api/health` HTTP 200/status=ok, 작업 종료 후 US refresh/worker lock 모두 해제.
 - 운영 재계산: run `537030`은 4,992 대상 중 성공 4,937, 실패 55로 `PARTIAL`; activity 후처리는 `COMPLETED`. daily-active는 AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702로 총 4,831.
 - 실제 export 확인: gzip HTTP 200, `compact-v4`, 압축 2,295,556 bytes / 해제 JSON 8,234,356 bytes, 6 chunks, ticker 4,831개, 중복 0. 시장별 export 개수가 보호된 daily-active 집계와 모두 일치했다.
 - 남은 위험: 55건 `KIS_EMPTY_RESPONSE`는 상태 판정 수정과 별도다. run의 scope load는 1,853,357ms(약 30분 53초) 걸렸으며 원인은 미확정이다. 다음 run의 stage timer와 read-only host/DB 상태를 대조해 병목 단계를 확인한다. 원인 확인 전 session 종료나 concurrency 증가는 하지 않는다.
 - 판정 원인 수정 상태: DEPLOYED_AND_DATA_VERIFIED; scope-load 성능 원인 조사 pending
-- parity 진단 후속: PR #102의 history-source parity API를 운영 호출했을 때 60초 timeout됐다. 이 API가 latest date까지 전체 US history로 계산하는 것이 SQL상 확인되어 latest summary + 7일 D history로 범위를 제한했다. PR #103 전체 검증·배포 및 운영 parity 재조회 pending.
+- parity 진단 후속: #102, #103 배포의 parity API 운영 호출이 각각 60초 timeout됐다. #103에서 latest summary와 7일 D history로 제한했지만 충분하지 않았다. 각 eligible 종목별 `EXISTS`로 재작성해 `(market, code, timeframe, candle_date)` lookup index를 사용할 수 있도록 하고 active-status update에도 같은 방식 적용한다. 실제 plan과 운영 latency는 새 배포 뒤 확인한다.
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 

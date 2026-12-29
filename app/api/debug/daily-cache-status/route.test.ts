@@ -69,12 +69,13 @@ describe("GET /api/debug/daily-cache-status server journal option", () => {
     expect(JSON.stringify(body)).not.toMatch(/SECRET_TICKER|code|name|raw_payload/i);
     expect(mocks.query.mock.calls[0]?.[0]).toContain("c.volume > 0");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("INTERVAL '7 days'");
-    expect(mocks.query.mock.calls[0]?.[0]).toContain("positive_volume_recent AS");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("EXISTS (");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("FROM us_instrument_universe_candles c");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("c.timeframe='D'");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("COALESCE(u.english_name, '') !~*");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("FROM us_latest_daily_candles s");
     expect(mocks.query.mock.calls[0]?.[0]).toContain("c.candle_date >= to_char(to_date(ml.latest_date");
+    expect(mocks.query.mock.calls[0]?.[0]).toContain("c.market = u.market AND c.code = u.code");
   });
 
   it("keeps KR activity parity on the latest daily summary table", async () => {
