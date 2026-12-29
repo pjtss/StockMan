@@ -24,15 +24,22 @@ describe("syncDailyActivityStatus", () => {
     expect(text).toContain("COALESCE(u.is_preferred,false)=false");
     expect(text).toContain("COALESCE(u.is_etp,false)=false");
     expect(text).not.toContain("u.daily_active=true");
+    expect(text).toContain("FROM kr_latest_daily_candles c");
+    expect(text).not.toContain("kr_instrument_universe_candles");
     expect(text).toContain("c.high >= GREATEST(c.open, c.low, c.close)");
     expect(text).toContain("UPDATE kr_common_stock_universe");
     expect(text).toContain("c.volume > 0");
   });
 
-  it("restricts US market freshness to active common stocks", async () => {
+  it("checks all recent US daily candles instead of only each symbol's latest candle", async () => {
     const query = vi.fn().mockResolvedValue({ rowCount: 0 });
     await expect(syncDailyActivityStatus("US", { query })).resolves.toEqual({ us_common_stock_universe: 0 });
     const text = query.mock.calls[0][0] as string;
+    expect(text).toContain("FROM us_latest_daily_candles c");
+    expect(text).toContain("FROM us_instrument_universe_candles c");
+    expect(text).toContain("c.timeframe='D'");
+    expect(text).toContain("c.candle_date >= to_char(to_date(ml.candle_date,'YYYYMMDD') - interval '7 days','YYYYMMDD')");
+    expect(text).toContain("SELECT DISTINCT c.market,c.code");
     expect(text).toContain("COALESCE(u.is_etf,false)=false");
     expect(text).toContain("COALESCE(u.is_warrant,false)=false");
     expect(text).toContain("COALESCE(u.is_leveraged,false)=false");

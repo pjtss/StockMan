@@ -5,18 +5,20 @@
 - 발견일: 2026-12-29
 - 영역/API: `GET /api/public/daily-candles`, `GET /api/public/daily-export/us`
 - 문제와 사용자 영향: 자동 비활성화 상태가 갱신돼도 미국 일봉 JSON 조회와 gzip 전수 export가 `daily_active`를 무시해 오랫동안 일봉이 없는 종목을 계속 포함했다.
-- 근본 원인: 공개 일봉 route와 압축 export의 미국 보통주 predicate가 `daily_active`를 적용하지 않았다.
+- 최초 원인: 공개 일봉 route와 압축 export의 미국 보통주 predicate가 `daily_active`를 적용하지 않았다. 후속 확인에서 자동 판정의 원본 데이터 범위에도 오류를 찾았다.
 - 우선순위와 이유: 높음. downstream 전수 조회가 장기 미거래 종목을 반복 처리하며 압축 데이터도 같은 문제를 가진다.
 - 측정 근거: route의 US predicate는 `requireDailyActive: false`였고, gzip export eligibility SQL에도 `daily_active` 조건이 없었다.
 - 목표 및 수용 기준: US D 조회 및 압축 export가 active common stocks만 반환한다. W/M 및 KR 동작은 유지한다.
 - 수정 범위: 일봉 route, public daily export eligibility, 관련 회귀 테스트 및 `DEVELOPMENT_LOG.md`.
 - 재발 자동 감지 방법: route tests가 US D와 gzip universe에서 active predicate를 확인하고 W/M 쿼리의 비적용을 확인한다. export eligibility test가 US/KR 조건을 확인한다.
 - 배포 후 비교할 지표: NAS/NYS/AMS D universe 수, JSON/gzip 결과 수, 최신 양수 거래 봉이 없는 active 잔존 수.
-- 상태: IMPLEMENTED
+- 공개 조회 필터 상태: DEPLOYED
 - 배포/운영 확인: PR #97 `verify` run #17 성공 후 merge SHA `ca05a86a8ff61d96112f67361db6711461227357` 병합. Deploy OCI #2065 (`52412323233`) 성공, `/health-check` SHA 일치, `/api/health` 200/status=ok. 운영 미국 일봉 JSON universe 1개 페이지 및 gzip 응답, 미국 public export gzip 응답 모두 HTTP 200; 첫 JSON 페이지에 `total=4773` 표시.
-- 자동화 판정 진단: 프로젝트 runbook의 인증 read-only API로 최근 US run `536114` (`PARTIAL`, 4,992 eligible / 4,937 success / 55 failures, `dailyActivityStatus=COMPLETED`, updated rows 0)와 이전 run `535943` (updated rows 52)을 확인했다. 2026-12-29 00:38 UTC parity audit의 latest date `20261228` 시장별 eligible/active는 AMS 248/229, NAS 3,049/2,900, NYS 1,714/1,644이고 세 시장 모두 mismatch 및 양방향 불일치 0이다. 따라서 비활성 자동 판정은 계산 결과와 DB 상태가 일치한다.
-- 남은 위험: 최신 일봉 run은 55건 실패로 `PARTIAL`; 최근 24시간 safe error 집계에 `KIS_EMPTY_RESPONSE`가 있다. 이 수집 실패 원인을 별도 후속 과제로 조사한다. 이번 변경은 이미 계산된 `daily_active`를 공개 query/export가 준수하도록 고친다.
-- 상태: DEPLOYED
+- 후속 진단 및 근본 원인: 2026-12-29 운영 상태에서 eligible 4,992, 현재 active 1,188, 최신일 봉 보유 4,937을 확인했다. active parity는 저장 상태가 동일한 계산 결과와 일치하는지만 확인했으므로 판정 로직 정확성의 증거가 아니었다. `syncDailyActivityStatus`는 시장 최신일은 `us_latest_daily_candles`에서 계산하고, 양수 거래 봉도 같은 종목별 최신 1행 요약에서만 찾았다. 최신 봉 거래량이 0이어도 최근 7일 내 다른 양수 거래 봉이 있으면 활성이어야 하지만 그 과거 봉을 보지 못했다. 비활성 샘플 ACCS는 최신일 `20261229` 거래량 0이었고 12/22–12/28 사이 양수 거래량 봉이 4개였다. 따라서 3,823개 inactive 전체를 정당화했던 이전 해석은 철회하며, 정확한 오분류 수는 수정 SQL 적용 후 parity 재계산으로 산출한다.
+- 후속 조치: 미국 판정의 recent-activity 조회를 전체 US 일봉 원본 테이블의 `timeframe='D'` 행으로 바꿔 시장 최신일 이전 7일 범위 내 양수 거래량 봉을 검사한다. 시장 최신일 집계는 기존 요약 테이블을 유지한다. KR 판정은 변경하지 않는다.
+- 재발 자동 감지: `daily-activity-status.test.ts`에서 최신 1행 summary와 원본 US D history의 조회 분리를 확인하고, 최근 창 조건·D timeframe·양수 거래량 기준을 검증한다. 배포 뒤에는 run 완료 후 daily-active 집계와 D universe 및 압축 export 종목 수를 대조하고, 최근 7일 이력 기준 상태 불일치를 검사한다.
+- 남은 위험: 최신 일봉 run은 55건 실패로 `PARTIAL`; 최근 24시간 safe error 집계에 `KIS_EMPTY_RESPONSE`가 있다. 이는 활동 판정 SQL 수정과 별도인 수집 실패 조사 항목이다. 후속 코드 변경은 전체 `npm run deploy:verify`, OCI 배포 및 운영 SHA/health·일봉 activity readback 확인 전까지 미완료다.
+- 판정 원인 수정 상태: LOCALLY_VERIFIED; PR/OCI 배포 및 운영 재계산 pending
 
 ## CI-2026-12-28-001 — Discord 재시도 DB 오류 SQLSTATE 진단
 

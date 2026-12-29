@@ -1,3 +1,12 @@
+## 미국 일봉 활동 상태가 최근 거래 봉을 놓치는 경우 (2026-12-29)
+
+- **증상**: 최근 일주일 안에 거래량이 있는 일봉을 가진 미국 보통주가 `daily_active=false`로 분류된다. 운영에서는 eligible 4,992개, active 1,188개, 최신일 봉 보유 4,937개가 관측됐고, 비활성 표본 ACCS에는 12/22–12/28 양수 거래량 봉 4개와 12/29 거래량 0인 최신 봉이 있었다.
+- **근본 원인**: `syncDailyActivityStatus`가 시장 최신일뿐 아니라 종목별 양수 거래량 이력도 1행 요약 테이블 `us_latest_daily_candles`에서 조회했다. 최신 봉 거래량이 0이면 직전 7일에 실제 거래가 있어도 과거 일봉을 검사하지 않았다.
+- **영향**: 정상 거래 이력이 최근 7일 안에 있는 종목이 비활성화되어 US D universe와 압축 export에서 빠진다. 3,823개 전체가 오분류라고 단정할 수 없고 수정 계산 이후 정확한 수를 다시 산출한다.
+- **조치**: 미국 activity 판정의 기준 market latest는 기존 요약 테이블에서 읽고, recent positive-volume 존재 여부는 `us_instrument_universe_candles`의 `timeframe='D'` 원본 행에서 시장 최신일 기준 7일 창으로 조회한다. KR 판정은 유지한다.
+- **재발 자동 감지**: `daily-activity-status.test.ts`에서 요약 최신일과 원본 US D 이력 조회를 분리해 검증한다. 배포 뒤 최신 일봉 run 완료 상태에서 daily-active 수, D universe, gzip 종목 수 및 최근 7일 원본 거래 이력 parity를 읽기 전용으로 대조한다.
+- **검증/배포 상태**: 집중 테스트 5/5와 전체 `npm run deploy:verify`는 통과했다. PR 필수 `verify`, OCI 배포, 운영 SHA/health 및 상태 재계산 확인은 아직 전이며 운영 반영 성공으로 보고하지 않는다.
+
 ## US 일봉 전체 유니버스 진단 count가 worker 대상과 다를 때 (2026-12-24)
 
 - **증상**: 운영 full-scope run은 4,992개를 처리했지만 debug coverage는 5,011개 또는 4,993개로 나타났다.
