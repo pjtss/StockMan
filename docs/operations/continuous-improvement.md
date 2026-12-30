@@ -9,8 +9,9 @@
 - 수정 범위: 공개/사용자 응답 경로를 `us_common_stock_universe.daily_active=true`의 공식 보통주 집합에 맞춘다. gzip export는 기존 active predicate를 확인하고 테스트 계약을 고정한다. 전체 공식 보통주를 갱신하는 background cache collection은 비활성 종목이 다시 활성화될 수 있도록 전체 eligible 범위를 유지한다.
 - 재발 자동 감지 방법: eligibility helper, 사용자 뉴스, 일봉 JSON·gzip, chart, watchlist, market impact event, KIS search 및 scan/rule 관련 회귀 테스트와 전체 `npm run deploy:verify`를 수행한다. 운영 배포 뒤 주요 JSON 경로와 US gzip을 직접 다운로드·해제하고, 응답 ticker가 보호된 active universe에만 속하는지 비교한다.
 - 보안 검토: 응답은 DB의 ticker·market·daily_active 값으로 제한한다. 비밀정보·사용자 인증정보를 응답에 추가하지 않으며, 기존 보호 진단 경로는 범위에 넣지 않는다. Provider raw payload도 active rows만 남기거나 제거한다.
-- 남은 위험: RSS/SEC 기사 원문 본문 자체에 과거 ticker 문자열이 포함될 수 있다. ticker 필드/종목 연결은 제한하지만 원문 인용을 임의 변경하면 근거가 훼손될 수 있으므로 원문 text는 보존한다. 운영 직접 다운로드와 API별 parity 확인은 배포 후 수행한다.
-- 상태: IN_PROGRESS (focused tests 통과; 전체 검증, PR/CI, 배포 및 운영 확인 pending).
+- 운영 검증: PR #111 verify run 31과 blocker 기록 PR #112 verify run 32 성공. Deploy OCI #2075 (`52651163765`)는 527초 `stockman-us-obv-snapshot` holder로 read-only preflight에서 중단됐고, holder 종료 후 #2076 (`52654416498`)에서 activation 성공. 적용 SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6`, `/api/health` 200/status=ok. Protected activity parity는 AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702 active, mismatch 0. 운영 gzip을 직접 다운로드해 해제한 결과 4,831 unique/duplicate 0이며 시장별 수가 active count와 일치한다.
+- 남은 위험: RSS/SEC 기사 원문 본문 자체에 과거 ticker 문자열이 포함될 수 있다. ticker 필드/종목 연결은 제한하지만 원문 인용을 임의 변경하면 근거가 훼손될 수 있으므로 원문 text는 보존한다.
+- 상태: COMPLETED (full local verification, PR CI, OCI activation, production SHA/health, protected active parity and direct gzip readback verified).
 
 
 ### CI-2026-12-29-001 — 미국 일봉 조회의 비활성 종목 제외
