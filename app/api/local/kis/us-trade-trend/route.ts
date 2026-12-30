@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchKisUsTradeTrend } from "@/lib/kis-us-trade-trend";
+import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +23,20 @@ export async function GET(request: Request) {
   }
 
   try {
+    const eligibility = await getPool().query<{ market: string }>(
+      `SELECT u.market FROM us_common_stock_universe u
+        WHERE UPPER(u.code) = UPPER($1) AND ${commonStockEligibilitySql("US", "u")}
+        ORDER BY CASE u.market WHEN 'NAS' THEN 1 WHEN 'NYS' THEN 2 WHEN 'AMS' THEN 3 ELSE 4 END`,
+      [code],
+    );
+    const marketPriority = (["NAS", "NYS", "AMS"] as const).filter((market) => eligibility.rows.some((row) => row.market === market));
+    if (marketPriority.length === 0) {
+      return NextResponse.json({ ok: false, error: "US_COMMON_STOCK_NOT_FOUND", eligibility: "FAIL_CLOSED" }, { status: 422 });
+    }
     const result = await fetchKisUsTradeTrend({
       code,
       day: dayValue,
-      marketPriority: ["NAS", "NYS", "AMS"],
+      marketPriority,
     });
     if (!result) {
       return NextResponse.json({ ok: false, error: "KIS_TOKEN_UNAVAILABLE" }, { status: 503 });
@@ -36,7 +48,7 @@ export async function GET(request: Request) {
       code: result.code,
       exchange: result.market,
       day: result.day,
-      fallbackOrder: ["NAS", "NYS", "AMS"],
+      fallbackOrder: marketPriority,
       rows: result.trades,
       diagnostics: result.diagnostics,
       collectedAt: new Date().toISOString(),

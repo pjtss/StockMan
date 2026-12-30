@@ -1,7 +1,42 @@
-import { describe, expect, it } from "vitest";
-import { formatTickerInfo } from "./discord-ticker-command";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ activeMarkets: [] as string[], detailCalls: [] as string[] }));
+
+vi.mock("@/lib/instrument-eligibility", () => ({
+  filterActiveUsCommonStockRows: vi.fn(async (rows: unknown[], options: { market?: string }) =>
+    state.activeMarkets.includes(options.market ?? "") ? rows : []),
+}));
+vi.mock("@/lib/kis-us-price-detail", () => ({
+  fetchKisUsPriceDetail: vi.fn(async ({ market }: { market: string }) => {
+    state.detailCalls.push(market);
+    return { ok: true, status: 200, parsed: { rt_cd: "0", output: { rsym: `${market}:ACME`, last: "10" } } };
+  }),
+  getKisUsPriceDetailOutput: (parsed: { output?: unknown }) => parsed.output ?? {},
+}));
+vi.mock("@/lib/us-daily-price-cache", () => ({ loadCachedUsDailyCandlesBulk: vi.fn(async () => new Map()) }));
+
+import { formatTickerInfo, getTickerInfo } from "./discord-ticker-command";
+
+beforeEach(() => {
+  state.activeMarkets = [];
+  state.detailCalls = [];
+});
 
 describe("Discord /ticker message", () => {
+  it("does not request KIS quotes for an inactive US ticker", async () => {
+    await expect(getTickerInfo("ACME")).resolves.toBeNull();
+    expect(state.detailCalls).toEqual([]);
+  });
+
+  it("requests a quote only on the market where the ticker is active", async () => {
+    state.activeMarkets = ["NYS"];
+
+    const result = await getTickerInfo("ACME");
+
+    expect(result?.market).toBe("NYS");
+    expect(state.detailCalls).toEqual(["NYS"]);
+  });
+
   it("formats domestic amounts in Korean currency units and includes quote fields", () => {
     const message = formatTickerInfo({
       ticker: "005930", market: "KOSPI", name: "삼성전자", price: 70000, rate: 1.2,

@@ -1,13 +1,14 @@
 ## 비활성 US 종목이 user-facing 응답에 남는 경우 (2026-12-30)
 
-- **증상**: `daily_active=false`인 미국 ticker가 뉴스, SEC/RSS ticker 필드, 가격 감지 규칙, scanner 응답, 캐시 데이터 또는 압축 다운로드에 노출된다.
-- **근본 원인**: active 상태가 일부 조회 SQL 및 provider/cache 응답 경계에 연결되지 않았다. 규칙 목록의 장기 메모리 cache도 상태 갱신 후 이전 종목을 계속 제공할 수 있다.
+- **증상**: `daily_active=false`인 미국 ticker가 뉴스, SEC/RSS ticker 필드, 가격 감지 규칙, scanner 응답, 캐시 데이터, 압축 다운로드, Discord 직접 quote, KIS market-flow 또는 이전에 저장된 event 응답에 노출된다.
+- **근본 원인**: active 상태가 일부 조회 SQL 및 provider/cache 응답 경계에 연결되지 않았다. Discord `/ticker`는 active check 전에 KIS를 호출했고, persisted event list/detail/history는 materialization 이후 daily-active 변경을 재검증하지 않았다. 규칙 목록의 장기 메모리 cache도 상태 갱신 후 이전 종목을 계속 제공할 수 있다.
 - **영향**: 사용자가 비활성 US ticker를 검색·추적·알림 설정하거나 일괄 다운로드에서 받을 수 있다. 전체 보통주를 유지하는 background refresh scope는 재활성화에 필요하므로 이를 축소하면 복구 경로가 끊긴다.
-- **조치**: 사용자 노출 경로는 `commonStockEligibilitySql("US")` 또는 fail-closed `filterActiveUsCommonStockRows`로 확인한다. display scanner scope는 activeOnly, refresh scope는 전체 eligible common stocks로 분리한다. 압축 파일은 요청 시점 active universe만 내보낸다.
-- **재발 감지**: 관련 route/repository tests에서 active와 inactive fixture를 대조한다. `npm run deploy:verify` 통과 후 운영 API와 gzip URL을 실제로 읽고 gzip을 해제해 ticker unique set을 authenticated active-universe diagnostic과 비교한다. health와 `/health-check` 적용 SHA도 확인한다.
+- **조치**: 사용자 노출 경로는 `commonStockEligibilitySql("US")` 또는 fail-closed `filterActiveUsCommonStockRows`로 확인한다. Discord quote는 거래소별 active 확인을 quote보다 먼저 수행한다. persisted event list/count/detail/history는 현재 active 상태로 제한하고 US history snapshot ticker는 삭제한다. KIS market-flow 및 dev-only local trade-trend는 active market master를 확인하고, info productType의 exchange와 active eligibility를 맞춘다. display scanner scope는 activeOnly, refresh scope는 전체 eligible common stocks로 분리한다. gzip은 요청 시점 active universe만 내보낸다.
+- **재발 감지**: 관련 route/repository tests에서 active/inactive fixture를 대조한다. Discord quote 미호출과 event list/detail/history의 active predicate 회귀 테스트를 유지한다. `npm run deploy:verify` 통과 후 운영 API와 모든 gzip 포맷을 직접 다운로드·해제해 ticker set을 authenticated active-universe diagnostic과 비교한다. health와 `/health-check` 적용 SHA도 확인한다.
 - **운영 검증 결과 (2026-12-30)**: PR #111 Verify run 31, PR #112 run 32, PR #113 run 33 및 Deploy OCI #2076/#2077 성공. 최초 #2075는 `stockman-us-obv-snapshot`의 527초 DB snapshot holder 때문에 read-only preflight에서 중단됐다. #2075 failed job 재시도도 US lock을 1,800초 기다린 뒤 activation을 거부했고 복구 health probe가 실패했으나, 이후 health는 회복했고 #2077 activation이 성공했다. 최종 적용 SHA `3119504e7a28747c308d1d94ec879dc915e4d320`, `/api/health` 200/status=ok. 보호 parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active이며 모든 activity mismatch 0. 운영 gzip 직접 다운로드·해제는 4,829 unique/중복 0이며 시장별 ticker 수가 protected active count와 일치했다.
 - **재발하는 activation 지연**: #2075 재시도에서 `stockman-us-obv-snapshot` cron 요청의 600초 timeout과 `held markets=US` 1,800초 cache-lock timeout을 관측했다. 이 근거만으로 장기 lock의 query 원인은 확정하지 않는다. 서비스/health는 이후 회복했다. 기존 운영 과제 CI-2026-12-17-143에 추가 관측을 기록한다.
 - **남은 위험**: 원문 뉴스/공시 본문에 포함된 과거 ticker 문자열은 source evidence의 일부일 수 있다. 구조화 ticker와 연결 필드는 active-only로 제한하고 원문은 훼손하지 않는다.
+- **재감사 보완 진행**: 2026-12-30 전체 경로 검토에서 Discord `/ticker`, persisted event APIs, KIS market-flow modes 및 local trade-trend의 추가 누락을 찾아 회귀 테스트와 active gate를 추가했다. PR/CI/운영 배포 확인 전에는 완료로 판정하지 않는다.
 
 ## 미국 일봉 활동 상태가 최근 거래 봉을 놓치는 경우 (2026-12-29)
 

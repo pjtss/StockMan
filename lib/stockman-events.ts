@@ -92,6 +92,11 @@ function formatDecimal(value: bigint, scale: number) {
 }
 
 const EXCHANGE_MARKETS = ["NASDAQ", "NAS", "NYSE", "NYS", "AMEX", "AMS"];
+const activePublicEventTickerSql = `(e.ticker IS NULL OR e.ticker ~ '^[0-9]{6}$' OR EXISTS (
+  SELECT 1 FROM us_common_stock_universe active_u
+   WHERE ${commonStockEligibilitySql("US", "active_u")}
+     AND UPPER(active_u.code) = UPPER(e.ticker)
+))`;
 
 /** Stable, non-sensitive error categories safe for the public collection-status API. */
 export function classifyStockmanEventError(error: unknown) {
@@ -361,7 +366,7 @@ export async function listStockmanEvents(options: StockmanEventQuery = {}) {
   const page = options.page ?? 1;
   const pageSize = options.pageSize ?? 50;
   const values: unknown[] = [];
-  const predicates = ["TRUE"];
+  const predicates = [activePublicEventTickerSql];
   const occurredAtSql = stockmanEventOccurredAtSql();
   if (options.hours) {
     const asOf = options.asOf ?? new Date();
@@ -420,7 +425,7 @@ export async function getStockmanEvent(id: number) {
      FROM stockman_events e
      LEFT JOIN LATERAL (SELECT * FROM stockman_event_analyses a0 WHERE a0.event_id=e.id ORDER BY a0.analyzed_at DESC,a0.id DESC LIMIT 1) a ON TRUE
      LEFT JOIN LATERAL (SELECT COALESCE(jsonb_agg(jsonb_build_object('metricKey',m0.metric_key,'amountValue',m0.amount_value::text,'quantityValue',m0.quantity_value::text,'currency',m0.currency,'unit',m0.unit,'asOfDate',m0.as_of_date,'splitAdjustment',m0.split_adjustment,'calculationFormula',m0.calculation_formula,'calculationInputs',m0.calculation_inputs) ORDER BY m0.created_at DESC,m0.id DESC),'[]'::jsonb) AS metrics FROM stockman_event_metrics m0 WHERE m0.event_id=e.id) m ON TRUE
-     WHERE e.id=$1`, [id]);
+     WHERE e.id=$1 AND ${activePublicEventTickerSql}`, [id]);
   if (!event.rows[0]) return null;
   const documents = await pool.query(
     `SELECT id::text AS id,source,external_id AS "externalId",document_type AS "documentType",cik,accession_number AS "accessionNumber",
@@ -441,8 +446,12 @@ export async function getStockmanEvent(id: number) {
 export async function getStockmanEventHistory(id: number) {
   const pool = getPool();
   return pool.query(
-    `SELECT id::text AS id,change_type AS "changeType",before_state AS "beforeState",after_state AS "afterState",reason,"evidence_url" AS "evidenceUrl",changed_at AS "changedAt"
-     FROM stockman_event_history WHERE event_id=$1 ORDER BY changed_at DESC,id DESC`, [id]);
+    `SELECT h.id::text AS id,h.change_type AS "changeType",
+       CASE WHEN e.ticker ~ '^[A-Z]' AND jsonb_typeof(h.before_state)='object' THEN h.before_state - 'ticker' ELSE h.before_state END AS "beforeState",
+       CASE WHEN e.ticker ~ '^[A-Z]' AND jsonb_typeof(h.after_state)='object' THEN h.after_state - 'ticker' ELSE h.after_state END AS "afterState",
+       h.reason,h.evidence_url AS "evidenceUrl",h.changed_at AS "changedAt"
+     FROM stockman_event_history h JOIN stockman_events e ON e.id=h.event_id
+     WHERE h.event_id=$1 AND ${activePublicEventTickerSql} ORDER BY h.changed_at DESC,h.id DESC`, [id]);
 }
 
 export function getStockmanCollectionSourceStatus(input: { moduleKey: string; sourceResults: unknown; submissionCoverage: unknown; rssIngestFailureCount: unknown }) {

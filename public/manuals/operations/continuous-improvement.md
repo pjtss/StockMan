@@ -3,15 +3,16 @@
 ### CI-2026-12-30-001 — US 활성 종목만 사용자 노출
 
 - 발견일: 2026-12-30
-- 영역: US 종목 조회·차트·기초정보·watchlist·뉴스·공시·이벤트·가격 감지·scanner·압축 export
-- 문제와 사용자 영향: 비활성으로 판정된 US ticker가 일부 API, 오래된 가격 규칙, SEC/RSS 구조화 ticker, 캐시 응답 및 scanner 출력에서 계속 노출될 수 있었다.
-- 근본 원인: `daily_active`가 각 user-facing read path에 공통 강제되지 않았고, provider payload와 저장 규칙 경로가 활동 상태와 독립적으로 반환됐다.
-- 수정 범위: 공개/사용자 응답 경로를 `us_common_stock_universe.daily_active=true`의 공식 보통주 집합에 맞춘다. gzip export는 기존 active predicate를 확인하고 테스트 계약을 고정한다. 전체 공식 보통주를 갱신하는 background cache collection은 비활성 종목이 다시 활성화될 수 있도록 전체 eligible 범위를 유지한다.
-- 재발 자동 감지 방법: eligibility helper, 사용자 뉴스, 일봉 JSON·gzip, chart, watchlist, market impact event, KIS search 및 scan/rule 관련 회귀 테스트와 전체 `npm run deploy:verify`를 수행한다. 운영 배포 뒤 주요 JSON 경로와 US gzip을 직접 다운로드·해제하고, 응답 ticker가 보호된 active universe에만 속하는지 비교한다.
+- 영역: US 종목 조회·차트·기초정보·watchlist·뉴스·공시·이벤트·Discord·가격 감지·scanner·KIS market-flow·압축 export
+- 문제와 사용자 영향: 비활성 US ticker가 API, 오래된 가격 규칙, SEC/RSS 구조화 ticker, 캐시/scanner 응답, Discord 직접 quote, 저장된 event list/detail/history, KIS 차트·호가·상세·거래추세에서 노출될 수 있었다.
+- 근본 원인: `daily_active`가 각 user-facing read path와 외부 provider 경계에 공통 강제되지 않았고, materialization 시 검증된 persisted event가 이후 active 상태 변경에 다시 대조되지 않았다.
+- 수정 범위: 공개/사용자 응답 경로와 Discord US quote를 `us_common_stock_universe.daily_active=true`의 공식 보통주 집합에 맞춘다. persisted event list/count/detail/history도 현재 활성 상태를 확인하며 US history snapshot의 이전 ticker 필드는 내보내지 않는다. KIS market-flow와 개발용 local trade-trend는 active master 결과의 거래소만 조회한다. 전체 공식 보통주를 갱신하는 background cache collection은 재활성화를 위해 전체 eligible 범위를 유지한다.
+- 재발 자동 감지 방법: eligibility helper, Discord ticker, persisted event list/detail/history, market-flow 전 모드 및 productType 거래소 선택, 사용자 뉴스, 일봉 JSON·모든 gzip 포맷, chart, watchlist, market impact event, KIS search 및 scan/rule 회귀 테스트와 전체 `npm run deploy:verify`를 수행한다. 운영 배포 뒤 주요 JSON 경로와 US gzip을 직접 다운로드·해제하고 ticker set을 보호된 active universe와 비교한다.
 - 보안 검토: 응답은 DB의 ticker·market·daily_active 값으로 제한한다. 비밀정보·사용자 인증정보를 응답에 추가하지 않으며, 기존 보호 진단 경로는 범위에 넣지 않는다. Provider raw payload도 active rows만 남기거나 제거한다.
 - 운영 검증: PR #111 Verify run 31, PR #112 run 32, PR #113 run 33 성공. Deploy OCI #2075 (`52651163765`) 최초 read-only preflight는 527초 `stockman-us-obv-snapshot` holder로 중단됐고, #2075 재시도는 US cache-lock 1,800초 timeout 및 복구 health probe 실패로 종료됐다. 서비스 health 회복 뒤 Deploy OCI #2076 (`52654416498`)과 #2077 (`52658134870`)가 activation 성공했다. 최종 applied SHA `3119504e7a28747c308d1d94ec879dc915e4d320`, `/api/health` 200/status=ok. Protected activity parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active, mismatch 0. 운영 gzip 직접 다운로드·해제 결과 4,829 unique/duplicate 0이고 시장별 수가 active count와 일치한다.
 - 남은 위험: RSS/SEC 기사 원문 본문 자체에 과거 ticker 문자열이 포함될 수 있다. ticker 필드/종목 연결은 제한하지만 원문 인용을 임의 변경하면 근거가 훼손될 수 있으므로 원문 text는 보존한다.
-- 상태: COMPLETED (full local verification, PR CI, OCI activation, production SHA/health, protected active parity and direct gzip readback verified).
+- 후속 재감사: 기존 PR #111–#114에서 놓친 Discord `/ticker`, persisted event list/detail/history, KIS market-flow 모드 및 local trade-trend 경로를 확인해 수정과 regression tests를 추가했다. 새 코드의 전체 gate·PR CI·OCI 적용·운영 확인을 기다린다.
+- 상태: IN PROGRESS (base active-only surfaces and gzip are deployed and verified; Discord and persisted event follow-up is not yet deployed).
 
 
 ### CI-2026-12-29-001 — 미국 일봉 조회의 비활성 종목 제외

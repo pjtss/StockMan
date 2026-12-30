@@ -5,6 +5,11 @@ const mocks = vi.hoisted(() => ({
   getAccessToken: vi.fn(),
   fetchTimeItemChartPrice: vi.fn(),
   fetchKisUsMinuteChart: vi.fn(),
+  fetchKisUsPeriodPrice: vi.fn(),
+  fetchKisUsSearchInfo: vi.fn(),
+  fetchKisUsPriceDetail: vi.fn(),
+  fetchKisUsAskingPrice: vi.fn(),
+  fetchKisUsTradeTrend: vi.fn(),
   writeKisSignalSnapshot: vi.fn(),
 }));
 
@@ -17,6 +22,11 @@ vi.mock("@/lib/kis-investor-flow", async (importOriginal) => ({
 vi.mock("@/lib/kis-us-trade-trend", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/kis-us-trade-trend")>(),
   fetchKisUsMinuteChart: mocks.fetchKisUsMinuteChart,
+  fetchKisUsPeriodPrice: mocks.fetchKisUsPeriodPrice,
+  fetchKisUsSearchInfo: mocks.fetchKisUsSearchInfo,
+  fetchKisUsPriceDetail: mocks.fetchKisUsPriceDetail,
+  fetchKisUsAskingPrice: mocks.fetchKisUsAskingPrice,
+  fetchKisUsTradeTrend: mocks.fetchKisUsTradeTrend,
 }));
 vi.mock("@/lib/kis-signal-snapshot", () => ({ writeKisSignalSnapshot: mocks.writeKisSignalSnapshot }));
 
@@ -42,24 +52,29 @@ beforeEach(() => {
   mocks.getAccessToken.mockResolvedValue("test-token");
   mocks.fetchTimeItemChartPrice.mockResolvedValue({ ok: true, status: 200, rows: [minuteRow("100000")] });
   mocks.fetchKisUsMinuteChart.mockResolvedValue({ ok: true, status: 200, code: "AAPL", market: "NAS", rows: [], raw: {}, rawText: "{}", diagnostics: { rt_cd: "0", msg_cd: null, msg1: null } });
+  mocks.fetchKisUsPeriodPrice.mockResolvedValue({ ok: true, status: 200, code: "AAPL", market: "NAS", rows: [], raw: {}, rawText: "{}", diagnostics: { rt_cd: "0", msg_cd: null, msg1: null } });
+  mocks.fetchKisUsSearchInfo.mockResolvedValue({ ok: true, status: 200, market: "512", rows: [], raw: {}, diagnostics: { rt_cd: "0", msg_cd: null, msg1: null } });
+  mocks.fetchKisUsPriceDetail.mockResolvedValue({ ok: true, status: 200, code: "AAPL", market: "NAS", rows: [], raw: {}, rawText: "{}", diagnostics: { rt_cd: "0", msg_cd: null, msg1: null } });
+  mocks.fetchKisUsAskingPrice.mockResolvedValue({ ok: true, status: 200, code: "AAPL", market: "NAS", rows: [], raw: {}, rawText: "{}", diagnostics: { rt_cd: "0", msg_cd: null, msg1: null } });
+  mocks.fetchKisUsTradeTrend.mockResolvedValue({ ok: true, status: 200, code: "AAPL", market: "NAS", day: "1", trades: [], raw: {}, rawText: "{}", diagnostics: { rt_cd: "0", msg_cd: null, msg1: null, outputKey: "output2" } });
   mocks.writeKisSignalSnapshot.mockResolvedValue(undefined);
 });
 
 describe("GET /api/kis/market-flow minute chart eligibility", () => {
   it("does not record an empty US minute business-success response as available", async () => {
-    mocks.poolQuery.mockResolvedValue({ rows: [{ code: "AAPL" }] });
+    mocks.poolQuery.mockResolvedValue({ rows: [{ market: "NAS" }] });
     const response = await GET(new Request("http://localhost/api/kis/market-flow?code=US:AAPL&market=US&mode=minute&exchange=NAS"));
 
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ ok: false, error: "KIS_MINUTE_DATA_EMPTY_OR_INVALID", flowStatus: "UNAVAILABLE", rows: [] });
-    expect(mocks.poolQuery).toHaveBeenCalledWith(expect.stringContaining("instrument_type = 'COMMON_STOCK'"), ["NAS", "AAPL"]);
+    expect(mocks.poolQuery).toHaveBeenCalledWith(expect.stringContaining("instrument_type = 'COMMON_STOCK'"), ["AAPL", "NAS"]);
     expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_dr");
     expect(String(mocks.poolQuery.mock.calls[0][0])).toContain("is_inverse");
     expect(mocks.writeKisSignalSnapshot).toHaveBeenCalledWith(expect.objectContaining({ status: "UNAVAILABLE", payload: [] }));
   });
 
   it("returns a successful US chart when only snapshot persistence fails", async () => {
-    mocks.poolQuery.mockResolvedValue({ rows: [{ code: "AAPL" }] });
+    mocks.poolQuery.mockResolvedValue({ rows: [{ market: "NAS" }] });
     mocks.fetchKisUsMinuteChart.mockResolvedValue({ ok: true, status: 200, code: "AAPL", market: "NAS", rows: [{ xymd: "20261112", khms: "093000", open: "100", high: "102", low: "99", last: "101", evol: "10" }], raw: {}, rawText: "{}", diagnostics: { rt_cd: "0", msg_cd: null, msg1: null } });
     mocks.writeKisSignalSnapshot.mockRejectedValue(new Error("snapshot database unavailable"));
 
@@ -86,6 +101,56 @@ describe("GET /api/kis/market-flow minute chart eligibility", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ error: "COMMON_STOCK_UNIVERSE_UNAVAILABLE", eligibility: "FAIL_CLOSED" });
     expect(mocks.fetchKisUsMinuteChart).not.toHaveBeenCalled();
+  });
+
+  it("checks info eligibility against the exchange selected by productType", async () => {
+    mocks.poolQuery.mockResolvedValue({ rows: [] });
+    const response = await GET(new Request("http://localhost/api/kis/market-flow?code=US:AAPL&market=US&mode=info&productType=513"));
+
+    expect(response.status).toBe(422);
+    expect(mocks.poolQuery).toHaveBeenCalledWith(expect.any(String), ["AAPL", "NYS"]);
+    expect(mocks.fetchKisUsSearchInfo).not.toHaveBeenCalled();
+  });
+
+  it("rejects mismatched info exchange and productType", async () => {
+    const response = await GET(new Request("http://localhost/api/kis/market-flow?code=US:AAPL&market=US&mode=info&exchange=NAS&productType=513"));
+
+    expect(response.status).toBe(400);
+    expect(mocks.poolQuery).not.toHaveBeenCalled();
+    expect(mocks.fetchKisUsSearchInfo).not.toHaveBeenCalled();
+  });
+
+  it.each(["daily", "info", "asking", "price-detail", "trade-trend"])("fails closed for inactive US tickers in %s mode before any KIS request", async (mode) => {
+    mocks.poolQuery.mockResolvedValue({ rows: [] });
+
+    const response = await GET(new Request(`http://localhost/api/kis/market-flow?code=US:DEAD&market=US&mode=${mode}`));
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: "US_COMMON_STOCK_NOT_FOUND", eligibility: "FAIL_CLOSED" });
+    expect(mocks.fetchKisUsMinuteChart).not.toHaveBeenCalled();
+    expect(mocks.fetchKisUsPeriodPrice).not.toHaveBeenCalled();
+    expect(mocks.fetchKisUsSearchInfo).not.toHaveBeenCalled();
+    expect(mocks.fetchKisUsPriceDetail).not.toHaveBeenCalled();
+    expect(mocks.fetchKisUsAskingPrice).not.toHaveBeenCalled();
+    expect(mocks.fetchKisUsTradeTrend).not.toHaveBeenCalled();
+  });
+
+  it("uses only the active exchange when a single-market US mode omits exchange", async () => {
+    mocks.poolQuery.mockResolvedValue({ rows: [{ market: "NYS" }] });
+
+    const response = await GET(new Request("http://localhost/api/kis/market-flow?code=US:AAPL&market=US&mode=daily"));
+
+    expect(response.status).toBe(200);
+    expect(mocks.fetchKisUsPeriodPrice).toHaveBeenCalledWith(expect.objectContaining({ code: "AAPL", market: "NYS" }));
+  });
+
+  it("limits trade-trend exchange fallback to active markets", async () => {
+    mocks.poolQuery.mockResolvedValue({ rows: [{ market: "NYS" }] });
+
+    const response = await GET(new Request("http://localhost/api/kis/market-flow?code=US:AAPL&market=US"));
+
+    expect(response.status).toBe(200);
+    expect(mocks.fetchKisUsTradeTrend).toHaveBeenCalledWith({ code: "AAPL", marketPriority: ["NYS"] });
   });
 
   it("validates the selected domestic exchange against the active common-stock master", async () => {

@@ -7,25 +7,32 @@
 - 직전 작업은 US 일봉과 gzip export에 `daily_active=true`를 적용했지만 lookup, 차트, 뉴스/공시, watchlist, 이벤트, 가격 감지 규칙, KIS provider/cache 응답 등 일부 경로가 별도 predicate 또는 raw/cache row를 사용했다.
 - 가격 감지 규칙은 사용자 목록 조회 시 전체 DB 규칙을 반환하고 30초 메모리 cache를 사용해 활동 상태 변경 뒤에도 비활성 규칙을 잠시 노출할 수 있었다.
 - live top-rising eligibility query가 `daily_active` 컬럼 부재 때 약한 predicate로 fallback해 active-only 조건을 우회할 수 있었다.
+- 재감사에서 Discord `/ticker` 직접 조회가 KIS quote 전에 active universe를 검사하지 않았고, 이미 저장된 `stockman_events`는 materialization 이후 종목이 비활성화되어도 목록·상세·history API에 남을 수 있음을 확인했다.
+- 동일 재감사에서 US KIS market-flow의 daily/info/asking/price-detail/trade-trend 모드와 개발용 local trade-trend route가 active 여부를 확인하지 않았고, `info`의 `productType`이 다른 거래소를 지정할 수 있음을 확인했다.
 
 ### 반영
 - 활성 US 보통주 master를 기준으로 instrument lookup/chart/fundamentals/watchlist/market events/market intelligence, SEC·RSS 구조화 ticker, generic/US news, KIS ranking·industry·intraday 응답, AMS scout, top-rising chart와 저장된 daily indicator scope를 필터링한다.
 - 공개 가격 규칙 목록과 scan 실행 쿼리는 현재 active universe를 조회한다. 규칙 목록의 30초 stale cache를 제거했다.
 - SEC/RSS 종목 연결과 stockman event materialization은 daily-active ticker만 선택한다. inactive ticker만 연결된 disclosures는 목록에서 제외한다.
 - KIS provider raw payload는 filtered response/persistence 경로에서 제거한다.
+- Discord `/ticker`는 시장별 active common-stock 확인 후에만 KIS quote 및 캐시를 조회한다. Stockman event list/count/detail/history는 현재 active US ticker로 제한하고, US event history snapshot의 과거 ticker 필드는 반환하지 않는다.
+- US KIS market-flow 모든 조회 모드는 공식 active master를 먼저 확인하며 fallback 거래소를 active markets로 제한한다. `info.productType`과 요청 거래소를 일치 검증하고, 개발용 US trade-trend 직접 조회도 active market만 사용한다.
 - background US daily cache refresh 및 fundamentals refresh는 재활성화를 위해 전체 eligible common-stock universe를 유지한다. 사용자-facing scan scope에만 activeOnly를 적용한다.
 - gzip export는 기존 SQL에서 active predicate를 확인하고 regression contract를 유지한다. JSON 일봉은 D/W/M 모두 active-only로 통일했다.
 
 ### 검증
 - `npm ci` 통과: lockfile 기준 209 packages 설치. npm은 전체 dependency audit에서 high 1건을 알렸으며 이는 설치 중 audit notice다. full `deploy:verify` dependency scope 결과는 별도로 확인한다.
 - focused Vitest: 기본 경로 9 files/99 tests 통과 후 전체 검증이 새 eligibility DB 경계를 사용하지 않는 legacy mocks 및 이전 비활성 허용 assertion 11건을 검출했다. helper를 우회하는 fixture는 pass-through active stub, radar는 active ticker DB fixture, metadata/weekly-monthly 테스트는 active predicate 기대값으로 갱신했다. inactive ticker 뉴스와 bullish RSS active/inactive/KR/null 결과 테스트를 추가했다. 수정 후 8 files/24 tests 통과.
+- 전체 경로 재감사에서 Discord `/ticker`, 저장된 event list/detail/history, KIS market-flow의 일부 모드 및 local trade-trend route가 누락됨을 찾아 fail-closed gate를 추가했다. focused tests 4 files/40 tests 통과 (`lib/discord-ticker-command.test.ts`, `lib/stockman-events-active-eligibility.test.ts`, `app/api/events/route.test.ts`, `app/api/kis/market-flow/route.test.ts`).
 - `npm run typecheck` 통과.
 - 보안 검수: SQL은 parameterized ticker 입력 및 고정된 DB universe 컬럼을 사용한다. 새 인증/쓰기 경로는 만들지 않았고 secret/credential 원문은 출력하거나 변경하지 않았다. public ticker responses only active rows. 원문 기사에 언급된 ticker 문자열은 원문 근거 보존을 위해 수정하지 않는다.
 - `git diff --check` 통과(working-copy line-ending normalization 경고만). `npm run docs:check` 통과: delivery harness, API surface 121 routes/69 public GETs, catalog 479 documents/8 categories, 문서 36 entry points와 migrations 210개 확인. 운영 dependency audit은 0 vulnerabilities; 전체 npm audit은 dev dependency `parse5` high severity DoS 1건을 보고한다(7.0.0–8.1.0, 간접 의존성). production audit 범위에는 포함되지 않는다.
+- 보안 영향: 공개 event API에서 `daily_active=true`만 허용하며 ticker 입력은 기존 parameterized query를 유지한다. Discord KIS quote는 DB 확인을 통과한 market에만 요청한다. event history의 US ticker snapshot은 제거해 과거 inactive ticker를 재노출하지 않는다. 변경된 코드·테스트에 credential 또는 user data가 없다.
 - 1차 `deploy:verify`는 work log header 계약 누락으로 docs 단계에서 실패했고 필수 section/정규 상태를 보완했다. 2차 실행은 docs/API/scope/KIS/cron, production build, standalone HTTP, Chrome desktop/mobile smoke까지 통과했으며 full Vitest 385 files에서 11 fixture/expectation 실패를 드러냈다. 실패 원인은 active DB 조회 경계를 추가한 뒤 test adapter가 DB 결과를 mock하지 않았거나 이전 inactive 허용 assertion이 남아 있던 것이었다. fixture와 active-only expectations를 보완하고, build에서 발견된 top-rising chart union type도 명시했다.
 - 최종 `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, 전체 Vitest 379 files(2,221 passed/27 skipped), Node tests 3/3, typecheck, docs/API/KIS/auth/scope/cron 감사, production build, standalone HTTP 및 Chrome desktop/mobile smoke. `git diff --check` 통과.
 - 운영 변경: PR #111의 Deploy OCI #2075 (`52651163765`) 첫 활성화는 `stockman-us-obv-snapshot` client backend와 parallel worker가 각각 527초 `DataFileRead`로 남아 read-only Flyway preflight에서 안전하게 중단됐다. PR #112의 Deploy OCI #2076 (`52654416498`)은 전체 검증·활성화를 통과했다. #2075 실패 job 재시도는 `cache-lock preflight timed out after 1800s; held markets=US`로 활성화를 거부했고 복구 health probe도 한 차례 실패했다. 이후 공개 health는 회복했다. lock holder를 강제 종료하지 않았다.
 - 최종 운영 검증: 문서 검증 PR #113의 Verify run 33과 Deploy OCI #2077 (`52658134870`)도 성공했다. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 최종 적용 SHA `3119504e7a28747c308d1d94ec879dc915e4d320` 일치를 확인했다. 인증 헤더에만 secret을 사용한 보호 parity GET은 HTTP 200, AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active, 각 시장 mismatch와 양방향 recent-volume mismatch 0을 반환했다. gzip을 직접 다운로드·해제한 결과 HTTP 200/application-gzip, 2,268,025 compressed bytes, 4,829 unique ticker/중복 0, 시장별 AMS 236·NAS 2,933·NYS 1,660으로 protected active counts와 일치했다.
+- 재감사 후속 배포 evidence: PR #114 Verify run 34와 Deploy OCI #2078 retry 성공, 적용 SHA `3992d6719e0f5f0b7efbd55dfaf21bce6381874b`, `/api/health` 200/status=ok. 보호 parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702이며 모든 mismatch 0. 운영 gzip 직접 다운로드·해제는 4,829 unique/0 duplicate로 세 시장 active count와 일치했다. 이번 재감사에서 Discord ticker, persisted event, KIS market-flow 및 local trade-trend 추가 누락을 찾아 후속 코드 수정 중이며, 새 변경의 전체 gate와 배포 검증은 아직 진행 전이다.
 
 ### 근본 원인 재발 자동 감지 및 남은 위험
 - `docs/operations/deployment-checklist.md`와 `docs/ERROR_HANDLING.md`에 active-only surface 및 운영 gzip readback 요구를 추가했다. `continuous-improvement.md`의 CI-2026-12-30-001에서 경로/검증 계약을 관리한다.
@@ -34,11 +41,12 @@
 
 ### 다음 개선
 - provider/cache 데이터 지연 시 fail-closed 결과가 빈 응답으로 나타날 수 있으므로 기존 운영 health/cache run 관찰을 유지한다. 원문 기사 본문에 있는 ticker 문자열은 구조화 ticker 필드와 구분해 보존한다.
+- Discord quote, persisted event API 및 KIS market-flow active-only gate의 CI/배포/운영 확인이 끝나기 전에는 전체 노출 요구를 완료로 판정하지 않는다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-30-001
-- 성과 판정: IMPROVED
-- 근거: local `deploy:verify`, PR #111/run 31, PR #112/run 32, PR #113/run 33이 통과했다. Deploy OCI #2077 성공, 최종 적용 SHA 일치, health 200/status=ok, protected active parity mismatch 0 및 gzip 4,829 unique ticker의 시장별 active count 일치를 직접 확인했다.
+- 성과 판정: PARTIAL
+- 근거: 기존 사용자 경로와 gzip은 PR #111–#114, Verify run 31–34, Deploy OCI #2077 및 #2078 retry에서 운영 적용·대조했다. 추가 재감사에서 Discord 직접 quote, persisted event 목록·상세·history, KIS market-flow 일부 모드와 local trade-trend 경로 누락을 발견해 보완 중이며, 새 변경의 전체 gate·PR CI·OCI 재배포가 완료될 때까지 목표는 IN PROGRESS다.
 
 ### 커밋·푸시·배포
 - 커밋: `d22ccfdc515eb3999e7d58d012b4528ead4471e2` (`fix: expose only active US stocks`), 전체 로컬 전달 게이트 통과 후 생성.

@@ -108,6 +108,12 @@ async function handleGet(request: Request) {
     const requestedExchange = url.searchParams.get("exchange");
     if (!isValidUsExchange(requestedExchange)) return NextResponse.json({ ok: false, error: "INVALID_US_EXCHANGE", expected: "NAS|NYS|AMS" }, { status: 400 });
     const exchange = requestedExchange?.toUpperCase() as "NAS" | "NYS" | "AMS" | undefined;
+    const mode = url.searchParams.get("mode");
+    const productType = url.searchParams.get("productType");
+    const productMarket = productType === "512" ? "NAS" : productType === "513" ? "NYS" : productType === "529" ? "AMS" : null;
+    if (mode === "info" && productType && !productMarket) return NextResponse.json({ ok: false, error: "INVALID_US_PRODUCT_TYPE", expected: "512|513|529" }, { status: 400 });
+    if (mode === "info" && exchange && productMarket && exchange !== productMarket) return NextResponse.json({ ok: false, error: "US_EXCHANGE_PRODUCT_TYPE_MISMATCH" }, { status: 400 });
+    const eligibilityExchange = mode === "info" ? exchange ?? productMarket ?? "NAS" : exchange;
     const requestedPeriod = url.searchParams.get("period");
     if (url.searchParams.get("mode") === "daily" && requestedPeriod !== null && !["0", "1", "2"].includes(requestedPeriod)) return NextResponse.json({ ok: false, error: "INVALID_US_PERIOD", expected: "0|1|2" }, { status: 400 });
     const requestedToDate = url.searchParams.get("toDate");
@@ -116,19 +122,24 @@ async function handleGet(request: Request) {
     const requestedCount = Number(url.searchParams.get("count") ?? "120");
     if (url.searchParams.get("mode") === "minute" && !["1", "5", "10", "15", "30", "60"].includes(requestedMinute)) return NextResponse.json({ ok: false, error: "INVALID_US_MINUTE", expected: "1|5|10|15|30|60" }, { status: 400 });
     if (url.searchParams.get("mode") === "minute" && (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 120)) return NextResponse.json({ ok: false, error: "INVALID_US_COUNT", expected: "1..120" }, { status: 400 });
+    let activeMarkets: Array<"NAS" | "NYS" | "AMS">;
+    try {
+      const universe = await getPool().query<{ market: string }>(
+        `SELECT u.market FROM us_common_stock_universe u
+          WHERE UPPER(u.code) = UPPER($1) AND ${commonStockEligibilitySql("US", "u")}
+            AND ($2::text IS NULL OR u.market = $2)
+          ORDER BY CASE u.market WHEN 'NAS' THEN 1 WHEN 'NYS' THEN 2 WHEN 'AMS' THEN 3 ELSE 4 END`,
+        [code, eligibilityExchange ?? null],
+      );
+      const available = new Set(universe.rows.map((row) => row.market));
+      activeMarkets = (["NAS", "NYS", "AMS"] as const).filter((value) => available.has(value));
+      if (activeMarkets.length === 0) return NextResponse.json({ ok: false, error: "US_COMMON_STOCK_NOT_FOUND", eligibility: "FAIL_CLOSED" }, { status: 422 });
+    } catch {
+      return NextResponse.json({ ok: false, error: "COMMON_STOCK_UNIVERSE_UNAVAILABLE", eligibility: "FAIL_CLOSED" }, { status: 503 });
+    }
+    const selectedExchange = exchange && activeMarkets.includes(exchange) ? exchange : activeMarkets[0];
     if (url.searchParams.get("mode") === "minute") {
-      try {
-        const universe = await getPool().query<{ code: string }>(
-          `SELECT code FROM us_common_stock_universe
-          WHERE market = $1 AND code = $2 AND ${commonStockEligibilitySql("US", undefined)}
-            LIMIT 1`,
-          [exchange ?? "NAS", code],
-        );
-        if (universe.rows.length !== 1) return NextResponse.json({ ok: false, error: "US_COMMON_STOCK_NOT_FOUND", eligibility: "FAIL_CLOSED" }, { status: 422 });
-      } catch {
-        return NextResponse.json({ ok: false, error: "COMMON_STOCK_UNIVERSE_UNAVAILABLE", eligibility: "FAIL_CLOSED" }, { status: 503 });
-      }
-      const result = await fetchKisUsMinuteChart({ code, market: exchange, minute: url.searchParams.get("minute") ?? "1", count: url.searchParams.get("count") ?? "120" });
+      const result = await fetchKisUsMinuteChart({ code, market: selectedExchange, minute: url.searchParams.get("minute") ?? "1", count: url.searchParams.get("count") ?? "120" });
       if (!result) return NextResponse.json({ ok: false, error: "KIS_TOKEN_UNAVAILABLE", source: "KIS", market, code }, { status: 503 });
       const available = result.ok && result.rows.length > 0;
       const error = result.ok && result.rows.length === 0 ? "KIS_MINUTE_DATA_EMPTY_OR_INVALID" : undefined;
@@ -142,27 +153,27 @@ async function handleGet(request: Request) {
       return NextResponse.json({ ...responseResult, source: "KIS", market, mode: "minute", instrument: { code, name: company }, flowStatus: available ? "AVAILABLE" : "UNAVAILABLE", snapshot: { stored: snapshotStored }, ...(!snapshotStored ? { warning: "SIGNAL_SNAPSHOT_WRITE_FAILED" } : {}), collectedAt: new Date().toISOString() }, { status: available ? 200 : 502 });
     }
     if (url.searchParams.get("mode") === "daily") {
-      const result = await fetchKisUsPeriodPrice({ code, market: exchange, period: (url.searchParams.get("period") as "0" | "1" | "2" | null) ?? "0", referenceDate: url.searchParams.get("toDate") ?? "", adjusted: "1" });
+      const result = await fetchKisUsPeriodPrice({ code, market: selectedExchange, period: (url.searchParams.get("period") as "0" | "1" | "2" | null) ?? "0", referenceDate: url.searchParams.get("toDate") ?? "", adjusted: "1" });
       if (!result) return NextResponse.json({ ok: false, error: "KIS_TOKEN_UNAVAILABLE", source: "KIS", market, code }, { status: 503 });
       await writeKisSignalSnapshot({ market, code, signalType: "us_daily_chart", status: result.ok ? "AVAILABLE" : "UNAVAILABLE", payload: result.rows, rawPayload: result.rawText });
       return NextResponse.json({ ...result, source: "KIS", market, mode: "daily", instrument: { code, name: company }, flowStatus: result.ok ? "AVAILABLE" : "UNAVAILABLE", collectedAt: new Date().toISOString() }, { status: result.ok ? 200 : 502 });
     }
     if (url.searchParams.get("mode") === "info") {
-      const exchange = (url.searchParams.get("exchange") ?? "NAS").toUpperCase();
-      const defaultProductType = exchange === "NYS" ? "513" : exchange === "AMS" ? "529" : "512";
-      const result = await fetchKisUsSearchInfo({ code, productType: url.searchParams.get("productType") ?? defaultProductType });
+      const selected = selectedExchange.toUpperCase();
+      const defaultProductType = selected === "NYS" ? "513" : selected === "AMS" ? "529" : "512";
+      const result = await fetchKisUsSearchInfo({ code, productType: productType ?? defaultProductType });
       if (!result) return NextResponse.json({ ok: false, error: "KIS_TOKEN_UNAVAILABLE", source: "KIS", market, code }, { status: 503 });
       await writeKisSignalSnapshot({ market, code, signalType: "us_search_info", status: result.ok ? "AVAILABLE" : "UNAVAILABLE", payload: result.rows });
       return NextResponse.json({ ...result, source: "KIS", market, mode: "info", instrument: { code, name: company }, flowStatus: result.ok ? "AVAILABLE" : "UNAVAILABLE", collectedAt: new Date().toISOString() }, { status: result.ok ? 200 : 502 });
     }
     if (url.searchParams.get("mode") === "asking" || url.searchParams.get("mode") === "price-detail") {
       const detail = url.searchParams.get("mode") === "price-detail";
-      const result = detail ? await fetchKisUsPriceDetail({ code, market: exchange }) : await fetchKisUsAskingPrice({ code, market: exchange });
+      const result = detail ? await fetchKisUsPriceDetail({ code, market: selectedExchange }) : await fetchKisUsAskingPrice({ code, market: selectedExchange });
       if (!result) return NextResponse.json({ ok: false, error: "KIS_TOKEN_UNAVAILABLE", source: "KIS", market, code }, { status: 503 });
       await writeKisSignalSnapshot({ market, code, signalType: detail ? "us_price_detail" : "us_asking_price", status: result.ok ? "AVAILABLE" : "UNAVAILABLE", payload: result.rows, rawPayload: result.rawText });
       return NextResponse.json({ ...result, source: "KIS", market, mode: detail ? "price-detail" : "asking", instrument: { code, name: company }, flowStatus: result.ok ? "AVAILABLE" : "UNAVAILABLE", collectedAt: new Date().toISOString() }, { status: result.ok ? 200 : 502 });
     }
-    const result = await fetchKisUsTradeTrend({ code });
+    const result = exchange ? await fetchKisUsTradeTrend({ code, market: exchange }) : await fetchKisUsTradeTrend({ code, marketPriority: activeMarkets });
     if (!result) return NextResponse.json({ ok: false, error: "KIS_TOKEN_UNAVAILABLE", source: "KIS", market, code }, { status: 503 });
     await writeKisSignalSnapshot({ market, code, signalType: "us_trade_trend", status: result.ok ? "AVAILABLE" : "UNAVAILABLE", payload: result.trades, rawPayload: result.rawText });
     return NextResponse.json({ ok: result.ok, source: "KIS", market, code, instrument: { code, name: company }, flowStatus: result.ok ? "AVAILABLE" : "UNAVAILABLE", collectedAt: new Date().toISOString(), rows: result.trades, diagnostics: result.diagnostics, note: "KIS 해외주식 API는 국내식 외국인·기관·프로그램 투자자별 수급을 제공하지 않으며 체결·호가 데이터만 표시합니다." }, { status: result.ok ? 200 : 502 });
