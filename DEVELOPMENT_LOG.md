@@ -32,7 +32,7 @@
 - 최종 `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, 전체 Vitest 379 files(2,221 passed/27 skipped), Node tests 3/3, typecheck, docs/API/KIS/auth/scope/cron 감사, production build, standalone HTTP 및 Chrome desktop/mobile smoke. `git diff --check` 통과.
 - 운영 변경: PR #111의 Deploy OCI #2075 (`52651163765`) 첫 활성화는 `stockman-us-obv-snapshot` client backend와 parallel worker가 각각 527초 `DataFileRead`로 남아 read-only Flyway preflight에서 안전하게 중단됐다. PR #112의 Deploy OCI #2076 (`52654416498`)은 전체 검증·활성화를 통과했다. #2075 실패 job 재시도는 `cache-lock preflight timed out after 1800s; held markets=US`로 활성화를 거부했고 복구 health probe도 한 차례 실패했다. 이후 공개 health는 회복했다. lock holder를 강제 종료하지 않았다.
 - 최종 운영 검증: 문서 검증 PR #113의 Verify run 33과 Deploy OCI #2077 (`52658134870`)도 성공했다. 운영 `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 최종 적용 SHA `3119504e7a28747c308d1d94ec879dc915e4d320` 일치를 확인했다. 인증 헤더에만 secret을 사용한 보호 parity GET은 HTTP 200, AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active, 각 시장 mismatch와 양방향 recent-volume mismatch 0을 반환했다. gzip을 직접 다운로드·해제한 결과 HTTP 200/application-gzip, 2,268,025 compressed bytes, 4,829 unique ticker/중복 0, 시장별 AMS 236·NAS 2,933·NYS 1,660으로 protected active counts와 일치했다.
-- 재감사 후속 배포 evidence: PR #114 Verify run 34와 Deploy OCI #2078 retry 성공, 적용 SHA `3992d6719e0f5f0b7efbd55dfaf21bce6381874b`, `/api/health` 200/status=ok. 보호 parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702이며 모든 mismatch 0. 운영 gzip 직접 다운로드·해제는 4,829 unique/0 duplicate로 세 시장 active count와 일치했다. 이번 재감사에서 Discord ticker, persisted event, KIS market-flow 및 local trade-trend 추가 누락을 찾아 후속 코드 수정 중이며, 새 변경의 전체 gate와 배포 검증은 아직 진행 전이다.
+- 후속 보완 운영 검증: PR #115 Verify run 35 성공, squash merge SHA `0873e6af8873813ee89809f5e9f5f4402ad4f012`; Deploy OCI #2079 (`52673710504`) 성공. `/health-check`는 해당 SHA를 표시하고 `/api/health`는 HTTP 200/status=ok를 반환했다. 인증된 activity parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active, 각 시장 mismatch 및 양방향 recent-volume mismatch 0이다. 운영 gzip 다섯 형식(`compact`, `compact-v2`, `compact-v3`, `compact-v4`, `full`)을 모두 HTTP 200으로 직접 다운로드·gunzip·JSON parse했다. 각 형식 4,829 unique ticker, 중복 0, AMS 236/NAS 2,933/NYS 1,660으로 보호 active 수와 일치했고 다섯 형식의 ticker set도 동일했다. 전체 `npm run deploy:verify`는 Vitest 380 files 통과/7 skipped, 2,235 passed/27 skipped, Node tests 3/3, typecheck, docs/API/auth/KIS/cron 감사, production build, standalone HTTP와 Chrome desktop/mobile smoke까지 통과했다. 비밀정보는 인증 헤더에서만 사용했으며 출력하지 않았다. Branch protection 직접 설정은 GitHub integration 403으로 확인할 수 없어 검증됐다고 주장하지 않는다.
 
 ### 근본 원인 재발 자동 감지 및 남은 위험
 - `docs/operations/deployment-checklist.md`와 `docs/ERROR_HANDLING.md`에 active-only surface 및 운영 gzip readback 요구를 추가했다. `continuous-improvement.md`의 CI-2026-12-30-001에서 경로/검증 계약을 관리한다.
@@ -41,18 +41,19 @@
 
 ### 다음 개선
 - provider/cache 데이터 지연 시 fail-closed 결과가 빈 응답으로 나타날 수 있으므로 기존 운영 health/cache run 관찰을 유지한다. 원문 기사 본문에 있는 ticker 문자열은 구조화 ticker 필드와 구분해 보존한다.
-- Discord quote, persisted event API 및 KIS market-flow active-only gate의 CI/배포/운영 확인이 끝나기 전에는 전체 노출 요구를 완료로 판정하지 않는다.
+- 배포 후에도 비활성 종목이 노출되는 제보가 있으면 해당 surface의 저장 응답과 cache/provider 경계를 재감사한다. gzip 운영 readback은 모든 포맷과 authenticated active parity를 함께 비교한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-30-001
-- 성과 판정: PARTIAL
-- 근거: 기존 사용자 경로와 gzip은 PR #111–#114, Verify run 31–34, Deploy OCI #2077 및 #2078 retry에서 운영 적용·대조했다. 추가 재감사에서 Discord 직접 quote, persisted event 목록·상세·history, KIS market-flow 일부 모드와 local trade-trend 경로 누락을 발견해 보완 중이며, 새 변경의 전체 gate·PR CI·OCI 재배포가 완료될 때까지 목표는 IN PROGRESS다.
+- 성과 판정: IMPROVED
+- 근거: PR #115 Verify run 35와 Deploy OCI #2079가 성공했고 applied SHA `0873e6af8873813ee89809f5e9f5f4402ad4f012` 및 `/api/health` 200/status=ok를 확인했다. Discord quote, saved event, 모든 KIS market-flow 모드와 local trade-trend를 active master에 연결했다. 다섯 US gzip 형식을 직접 풀어 비교한 결과 모두 4,829 unique/0 duplicate이고 시장별 ticker set과 protected active counts가 일치했다. 재발은 관련 회귀 테스트, full `deploy:verify`, 운영 gzip readback으로 감지한다.
 
 ### 커밋·푸시·배포
 - 커밋: `d22ccfdc515eb3999e7d58d012b4528ead4471e2` (`fix: expose only active US stocks`), 전체 로컬 전달 게이트 통과 후 생성.
 - 푸시/PR/CI: branch `codex/us-active-all-surfaces-20261230` push 완료. PR #111 Verify run 31, blocker 기록 PR #112 run 32, 최종 운영 결과 기록 PR #113 run 33 모두 성공 후 squash merge됐다.
 - OCI 배포: 최초 Deploy OCI #2075 (`52651163765`, SHA `5868dbd200e666dfb16a66cc199f1e767649d06b`)는 read-only preflight snapshot holder로 중단됐다. Deploy OCI #2076 (`52654416498`, SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6`)가 activation에 성공했다. #2075 failed job 재시도는 US daily-cache lock 1,800초 timeout 후 rollback health probe 실패로 종료됐고, 이후 Deploy OCI #2077 (`52658134870`, SHA `3119504e7a28747c308d1d94ec879dc915e4d320`)이 activation 성공했다.
 - 운영 적용/직접 다운로드 확인: 최종 `/health-check` applied SHA `3119504e7a28747c308d1d94ec879dc915e4d320`, `/api/health` HTTP 200/status=ok. 보호 daily activity parity와 운영 gzip을 직접 다운로드·해제한 결과 AMS/NAS/NYS active 수 및 export 수가 각각 236/2,933/1,660으로 일치하고 total 4,829 unique/duplicate 0이다. protected diagnostic credential 원문은 출력하지 않았다. 원격 branch-protection 설정은 연결 도구에 조회 기능이 없어 확인되지 않았다.
+- 전체 경로 재감사 후속 커밋 `2cb875696ab75c9c4716be7692466ad8e5d22d7b`는 PR #115 Verify run 35 성공 후 squash merge됐다. 최종 OCI Deploy #2079 (`52673710504`) 성공, applied SHA `0873e6af8873813ee89809f5e9f5f4402ad4f012`, `/api/health` 200/status=ok. protected parity mismatch 0이며 다섯 gzip 형식 직접 다운로드·압축해제 결과 각각 4,829 unique/0 duplicate, AMS 236/NAS 2,933/NYS 1,660 및 동일 ticker set이다. 후속 전체 `npm run deploy:verify`도 380 files/2,235 tests 통과와 build/type/runtime smoke 성공을 확인했다. 인증값은 환경 파일에서 읽어 헤더에만 전달했으며 출력하지 않았다. Branch protection은 GitHub integration 403으로 직접 확인되지 않았다.
 
 ## [2026-12-29] 미국 일봉 JSON 및 압축 export에서 비활성 종목 제외
 
