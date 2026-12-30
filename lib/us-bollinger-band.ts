@@ -135,7 +135,7 @@ export async function scanStoredUsBollingerBands(options: { policy?: Partial<UsB
     reboundTolerancePercent: Math.max(0, Number(configured.reboundTolerancePercent ?? 0.5)),
   };
   const timeframe = (policy.timeframe ?? "D") as "D" | "W" | "M";
-  const currentUniverse = options.context?.universe ?? await loadStoredUsInstrumentScopes();
+  const currentUniverse = options.context?.universe ?? await loadStoredUsInstrumentScopes({ activeOnly: true });
   const currentUniverseAvailable = currentUniverse.universe.ok === true && currentUniverse.scopes.length > 0;
   const cacheKey = JSON.stringify({ policy, universe: currentUniverse.scopes.map((scope) => `${scope.market}:${scope.code}`).sort() });
   if (!options.context && currentUniverseAvailable && RESULT_CACHE_TTL_MS > 0) {

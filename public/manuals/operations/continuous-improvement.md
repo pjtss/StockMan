@@ -1,5 +1,18 @@
 # 지속 개선 운영 기준
 
+### CI-2026-12-30-001 — US 활성 종목만 사용자 노출
+
+- 발견일: 2026-12-30
+- 영역: US 종목 조회·차트·기초정보·watchlist·뉴스·공시·이벤트·가격 감지·scanner·압축 export
+- 문제와 사용자 영향: 비활성으로 판정된 US ticker가 일부 API, 오래된 가격 규칙, SEC/RSS 구조화 ticker, 캐시 응답 및 scanner 출력에서 계속 노출될 수 있었다.
+- 근본 원인: `daily_active`가 각 user-facing read path에 공통 강제되지 않았고, provider payload와 저장 규칙 경로가 활동 상태와 독립적으로 반환됐다.
+- 수정 범위: 공개/사용자 응답 경로를 `us_common_stock_universe.daily_active=true`의 공식 보통주 집합에 맞춘다. gzip export는 기존 active predicate를 확인하고 테스트 계약을 고정한다. 전체 공식 보통주를 갱신하는 background cache collection은 비활성 종목이 다시 활성화될 수 있도록 전체 eligible 범위를 유지한다.
+- 재발 자동 감지 방법: eligibility helper, 사용자 뉴스, 일봉 JSON·gzip, chart, watchlist, market impact event, KIS search 및 scan/rule 관련 회귀 테스트와 전체 `npm run deploy:verify`를 수행한다. 운영 배포 뒤 주요 JSON 경로와 US gzip을 직접 다운로드·해제하고, 응답 ticker가 보호된 active universe에만 속하는지 비교한다.
+- 보안 검토: 응답은 DB의 ticker·market·daily_active 값으로 제한한다. 비밀정보·사용자 인증정보를 응답에 추가하지 않으며, 기존 보호 진단 경로는 범위에 넣지 않는다. Provider raw payload도 active rows만 남기거나 제거한다.
+- 남은 위험: RSS/SEC 기사 원문 본문 자체에 과거 ticker 문자열이 포함될 수 있다. ticker 필드/종목 연결은 제한하지만 원문 인용을 임의 변경하면 근거가 훼손될 수 있으므로 원문 text는 보존한다. 운영 직접 다운로드와 API별 parity 확인은 배포 후 수행한다.
+- 상태: IN_PROGRESS (focused tests 통과; 전체 검증, PR/CI, 배포 및 운영 확인 pending).
+
+
 ### CI-2026-12-29-001 — 미국 일봉 조회의 비활성 종목 제외
 
 - 발견일: 2026-12-29

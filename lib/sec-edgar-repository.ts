@@ -100,7 +100,7 @@ export async function loadPendingSecRssIssuerCiks(limit = 10) {
         AND substring(a.external_id from 'accession-number=([0-9]{10}-[0-9]{2}-[0-9]{6})') IS NOT NULL
         AND substring(a.link from '/Archives/edgar/data/([0-9]+)/') IS NOT NULL
         AND EXISTS (SELECT 1 FROM us_common_stock_universe u
-          WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+          WHERE ${commonStockEligibilitySql("US", "u")}
             AND UPPER(u.code)=UPPER(company_ticker.ticker)
             AND UPPER(u.market)=ANY(ARRAY['NASDAQ','NAS','NYSE','NYS','AMEX','AMS']::text[]))
         AND NOT EXISTS (SELECT 1 FROM sec_submissions s
@@ -125,7 +125,7 @@ export async function loadPendingSecRssIssuerCandidates(limit = 5, accessionsPer
         AND substring(a.external_id from 'accession-number=([0-9]{10}-[0-9]{2}-[0-9]{6})') IS NOT NULL
         AND substring(a.link from '/Archives/edgar/data/([0-9]+)/') IS NOT NULL
         AND EXISTS (SELECT 1 FROM us_common_stock_universe u
-          WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+          WHERE ${commonStockEligibilitySql("US", "u")}
             AND UPPER(u.code)=UPPER(company_ticker.ticker)
             AND UPPER(u.market)=ANY(ARRAY['NASDAQ','NAS','NYSE','NYS','AMEX','AMS']::text[]))
         AND NOT EXISTS (SELECT 1 FROM sec_submissions s

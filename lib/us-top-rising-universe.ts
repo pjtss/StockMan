@@ -195,26 +195,8 @@ async function loadOfficialEligibility(scopes: UsTopRisingScope[]) {
        JOIN unnest($1::text[], $2::text[]) AS requested(market, code)
          ON u.market = requested.market AND u.code = requested.code
        WHERE ${commonStockEligibilitySql("US", "u")}`;
-  const compatibilityQuery = `SELECT u.market, u.code FROM us_common_stock_universe u
-       JOIN unnest($1::text[], $2::text[]) AS requested(market, code)
-         ON u.market = requested.market AND u.code = requested.code
-       WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}`;
-  let lookupFallbackUsed = false;
   try {
-    let result: { rows: Array<{ market: string; code: string }> };
-    try {
-      result = await getPool().query<{ market: string; code: string }>(query, [pairs.map((pair) => pair.market), pairs.map((pair) => pair.code)]);
-    } catch (error) {
-      // V100 added daily_active. Older production databases can temporarily
-      // report a lower Flyway schema while still having the authoritative
-      // product columns. Do not turn that compatibility case into zero
-      // candidates; omit only the optional activity column and preserve the
-      // common-stock/product fail-closed filters.
-      const message = error instanceof Error ? error.message : String(error);
-      if (!/daily_active|column .* does not exist/i.test(message)) throw error;
-      lookupFallbackUsed = true;
-      result = await getPool().query<{ market: string; code: string }>(compatibilityQuery, [pairs.map((pair) => pair.market), pairs.map((pair) => pair.code)]);
-    }
+    const result = await getPool().query<{ market: string; code: string }>(query, [pairs.map((pair) => pair.market), pairs.map((pair) => pair.code)]);
     const loaded = new Set(result.rows.map((row) => `${row.market}:${row.code}`));
     for (const key of missingKeys) {
       const eligible = loaded.has(key);
@@ -226,16 +208,28 @@ async function loadOfficialEligibility(scopes: UsTopRisingScope[]) {
       if (!oldestKey) break;
       officialEligibilityCache.delete(oldestKey);
     }
-    return { eligibleKeys, lookupFailed: false, lookupFallbackUsed, cacheHits: keys.length - missingKeys.length, cacheMisses: missingKeys.length };
+    return { eligibleKeys, lookupFailed: false, lookupFallbackUsed: false, cacheHits: keys.length - missingKeys.length, cacheMisses: missingKeys.length };
   } catch (error) {
     const diagnostics = safeErrorMetadata(error);
     console.error("[US TOP RISING] official eligibility lookup failed; detection is fail-closed", diagnostics);
-    return { eligibleKeys: new Set<string>(), lookupFailed: true, lookupFallbackUsed, lookupError: diagnostics.errorCode, cacheHits: keys.length - missingKeys.length, cacheMisses: missingKeys.length };
+    return { eligibleKeys: new Set<string>(), lookupFailed: true, lookupFallbackUsed: false, lookupError: diagnostics.errorCode, cacheHits: keys.length - missingKeys.length, cacheMisses: missingKeys.length };
   }
 }
 
 /** Canonical persisted universe used by daily indicators. No live ranking API is called. */
-export async function loadStoredUsInstrumentScopes(): Promise<StoredUsInstrumentScopes> {
+export async function loadStoredUsInstrumentScopes(options: { activeOnly?: boolean } = {}): Promise<StoredUsInstrumentScopes> {
+  if (options.activeOnly) {
+    await syncDailyActivityStatus("US");
+    const db = getDb();
+    if (!db) throw new Error("US_INSTRUMENT_UNIVERSE_DATABASE_UNAVAILABLE");
+    const rows = await db.select({ market: usCommonStockUniverse.market, code: usCommonStockUniverse.code, name: usCommonStockUniverse.name, englishName: usCommonStockUniverse.englishName })
+      .from(usCommonStockUniverse).where(and(sql.raw(commonStockEligibilitySql("US")), inArray(usCommonStockUniverse.market, [...US_EXCHANGES])));
+    const scopes = rows.filter((row) => !EXCLUDED_US_OFFICIAL_NAME.test(`${row.name ?? ""} ${row.englishName ?? ""}`))
+      .map((row, index) => ({ market: row.market, code: row.code, name: row.name, rank: index + 1, changeRate: null, rankingVolume: null, rankingTradeValue: null }));
+    const settings = await loadUsTurnoverFilterSettings();
+    const commonFilterEnabled = settings.globalMinMarketCap > 0 || settings.globalMaxMarketCap > 0;
+    return { scopes, universe: { ok: scopes.length > 0, source: "DB_INTEGRATED_US_ACTIVE_INSTRUMENT_UNIVERSE", markets: US_EXCHANGES.map((market) => ({ market, sourceCount: scopes.filter((item) => item.market === market).length })), availableMarketCount: new Set(scopes.map((item) => item.market)).size, criteria: { exchanges: [...US_EXCHANGES], source: "us_instrument_universe", instrumentType: "COMMON_STOCK", dailyActivityFilter: "DAILY_ACTIVE_TRUE", numericFilters: "NONE", ignoredTurnoverSettings: commonFilterEnabled ? { minMarketCap: settings.globalMinMarketCap, maxMarketCap: settings.globalMaxMarketCap } : null }, error: scopes.length > 0 ? undefined : "NO_ACTIVE_COMMON_STOCKS" } };
+  }
   if (storedScopeCache && storedScopeCache.expiresAt > Date.now()) return storedScopeCache.value;
   if (storedScopeInflight) return storedScopeInflight;
   storedScopeInflight = (async () => {

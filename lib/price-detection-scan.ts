@@ -34,7 +34,7 @@ async function loadEligibleEnabledRules(rules: PriceRule[]): Promise<EligibleRul
   const ids = enabled.map((rule) => Number(rule.id)).filter(Number.isSafeInteger);
   const pool = getPool();
   const krSql = commonStockEligibilitySql("KR", "u", { requireDailyActive: false });
-  const usSql = commonStockEligibilitySql("US", "u", { requireDailyActive: false });
+  const usSql = commonStockEligibilitySql("US", "u");
   const result = await pool.query(
     `SELECT r.id, r.market, r.exchange, r.code, r.name, r.rule_type, r.threshold, r.enabled, r.created_at, r.updated_at
        FROM price_detection_rules r

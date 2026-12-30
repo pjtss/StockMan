@@ -3,6 +3,7 @@ import { getCachedUsTopRisingScopes, loadUsTopRisingScopes } from "@/lib/us-top-
 import { saveUsTopRisingSnapshot } from "@/lib/us-top-rising-snapshot";
 import { intradayMemoryState } from "@/lib/intraday-memory-state";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
+import { filterActiveUsCommonStockRows } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,11 @@ export async function GET() {
     // and original collection time). Hydrate only on a cold process start.
     const cached = getCachedUsTopRisingScopes();
     const result = cached ?? (memoryItems.length === 0 ? await loadUsTopRisingScopes() : null);
-    const items = result ? result.scopes : memoryItems;
+    const sourceItems = result ? result.scopes : memoryItems;
+    const items = await filterActiveUsCommonStockRows<(typeof sourceItems)[number]>(sourceItems, {
+      codeOf: (item) => item.code,
+      marketOf: (item) => item.market,
+    });
     const rateFor = (item: (typeof items)[number]) => {
       const value = "changeRate" in item ? item.changeRate : "rate" in item ? item.rate : null;
       return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -40,7 +45,7 @@ export async function GET() {
     try {
       // Persist only a newly hydrated result, not every UI read of the cache.
       if (!cached && result && items.length > 0) {
-        snapshotId = await saveUsTopRisingSnapshot({ ok: result.universe.ok, markets: result.universe.markets, scopes: result.scopes });
+        snapshotId = await saveUsTopRisingSnapshot({ ok: result.universe.ok, markets: result.universe.markets, scopes: items });
       }
     } catch (error) {
       snapshotError = safeErrorMetadata(error).errorCode;

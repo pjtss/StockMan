@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const database = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }));
+const database = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>>, query: vi.fn() }));
 
 vi.mock("@/lib/db", () => ({
+  getPool: () => ({ query: database.query }),
   getDb: () => ({
     select: () => ({
       from: () => ({
@@ -18,6 +19,7 @@ import { GET } from "./route";
 
 describe("stock news API summary", () => {
   beforeEach(() => {
+    database.query.mockResolvedValue({ rows: [{ market: "NAS", code: "TEST", realtime_symbol: null }] });
     database.rows = [
       {
         id: 1,
@@ -73,5 +75,12 @@ describe("stock news API summary", () => {
     ]);
     expect(JSON.stringify(body.items)).not.toMatch(/<\/?[a-z][^>]*>/i);
     expect(body.items[0]).not.toHaveProperty("normalizedSummary");
+  });
+
+  it("does not serve news for an inactive US ticker", async () => {
+    database.query.mockResolvedValueOnce({ rows: [] });
+    const response = await GET(new Request("http://localhost/api/stock/news?ticker=INACTIVE"));
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({ ok: false, error: "NOT_ACTIVE_COMMON_STOCK" });
   });
 });

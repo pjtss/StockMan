@@ -74,7 +74,7 @@ export async function GET(request: Request) {
     : "us_common_stock_universe";
   const stockEligibility = isKrMarket
     ? commonStockEligibilitySql("KR", "u", { requireDailyActive: false })
-    : `${commonStockEligibilitySql("US", "u", { requireDailyActive: timeframe === "D" })} AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL}`;
+    : `${commonStockEligibilitySql("US", "u")} AND ${US_MASTER_NOT_DEPOSITARY_RECEIPT_SQL}`;
 
   try {
     const timedQuery = async <T extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]) => {

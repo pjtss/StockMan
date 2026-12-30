@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ getCached: vi.fn(), load: vi.fn(), save: vi.fn
 vi.mock("@/lib/us-top-rising-universe", () => ({ getCachedUsTopRisingScopes: mocks.getCached, loadUsTopRisingScopes: mocks.load }));
 vi.mock("@/lib/us-top-rising-snapshot", () => ({ saveUsTopRisingSnapshot: mocks.save }));
 vi.mock("@/lib/intraday-memory-state", () => ({ intradayMemoryState: { snapshot: mocks.snapshot } }));
+vi.mock("@/lib/instrument-eligibility", () => ({ filterActiveUsCommonStockRows: async (rows: unknown[]) => rows }));
 
 import { GET } from "./route";
 

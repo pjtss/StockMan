@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +102,11 @@ export async function GET(request: Request) {
          AND ($3::date IS NULL OR event_date <= $3::date)
          AND ($4::text IS NULL OR market = $4)
          AND ($5::text IS NULL OR ticker = $5)
+         AND (market <> 'US' OR EXISTS (
+           SELECT 1 FROM us_common_stock_universe u
+            WHERE (UPPER(u.code) = UPPER(market_impact_events.ticker) OR UPPER(u.realtime_symbol) = UPPER(market_impact_events.ticker))
+              AND ${commonStockEligibilitySql("US", "u")}
+         ))
          AND ($6::text IS NULL OR status = $6)
          AND ($7::text IS NULL OR event_type = $7)
          AND (

@@ -1,3 +1,12 @@
+## 비활성 US 종목이 user-facing 응답에 남는 경우 (2026-12-30)
+
+- **증상**: `daily_active=false`인 미국 ticker가 뉴스, SEC/RSS ticker 필드, 가격 감지 규칙, scanner 응답, 캐시 데이터 또는 압축 다운로드에 노출된다.
+- **근본 원인**: active 상태가 일부 조회 SQL 및 provider/cache 응답 경계에 연결되지 않았다. 규칙 목록의 장기 메모리 cache도 상태 갱신 후 이전 종목을 계속 제공할 수 있다.
+- **영향**: 사용자가 비활성 US ticker를 검색·추적·알림 설정하거나 일괄 다운로드에서 받을 수 있다. 전체 보통주를 유지하는 background refresh scope는 재활성화에 필요하므로 이를 축소하면 복구 경로가 끊긴다.
+- **조치**: 사용자 노출 경로는 `commonStockEligibilitySql("US")` 또는 fail-closed `filterActiveUsCommonStockRows`로 확인한다. display scanner scope는 activeOnly, refresh scope는 전체 eligible common stocks로 분리한다. 압축 파일은 요청 시점 active universe만 내보낸다.
+- **재발 감지**: 관련 route/repository tests에서 active와 inactive fixture를 대조한다. `npm run deploy:verify` 통과 후 운영 API와 gzip URL을 실제로 읽고 gzip을 해제해 ticker unique set을 authenticated active-universe diagnostic과 비교한다. health와 `/health-check` 적용 SHA도 확인한다.
+- **남은 위험**: 원문 뉴스/공시 본문에 포함된 과거 ticker 문자열은 source evidence의 일부일 수 있다. 구조화 ticker와 연결 필드는 active-only로 제한하고 원문은 훼손하지 않는다.
+
 ## 미국 일봉 활동 상태가 최근 거래 봉을 놓치는 경우 (2026-12-29)
 
 - **증상**: 최근 일주일 안에 거래량이 있는 일봉을 가진 미국 보통주가 `daily_active=false`로 분류된다. 운영에서는 eligible 4,992개, active 1,188개, 최신일 봉 보유 4,937개가 관측됐고, 비활성 표본 ACCS에는 12/22–12/28 양수 거래량 봉 4개와 12/29 거래량 0인 최신 봉이 있었다.

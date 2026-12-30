@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ detailCalls: [] as Array<{ code: string; market: string }> }));
 
+vi.mock("@/lib/db", () => ({ getPool: () => ({ query: async () => ({ rows: [{ market: "NYS", code: "ACME", realtime_symbol: null }] }) }) }));
 vi.mock("@/lib/kis", () => ({ getAccessToken: vi.fn(async () => "test-token") }));
 vi.mock("@/lib/kis-authorization", () => ({ buildKisAuthorization: (token: string) => `Bearer ${token}` }));
 vi.mock("@/lib/kis-request-throttle", () => ({ withKisRequestThrottle: (operation: () => Promise<unknown>) => operation() }));

@@ -1,3 +1,48 @@
+## [2026-12-30] US 비활성 종목의 전체 사용자 노출 차단
+
+### 목표
+- 압축 다운로드와 나머지 사용자 노출 경로에서 비활성 US 종목을 제거하고 활성 US 보통주만 반환한다.
+
+### 문제 및 원인
+- 직전 작업은 US 일봉과 gzip export에 `daily_active=true`를 적용했지만 lookup, 차트, 뉴스/공시, watchlist, 이벤트, 가격 감지 규칙, KIS provider/cache 응답 등 일부 경로가 별도 predicate 또는 raw/cache row를 사용했다.
+- 가격 감지 규칙은 사용자 목록 조회 시 전체 DB 규칙을 반환하고 30초 메모리 cache를 사용해 활동 상태 변경 뒤에도 비활성 규칙을 잠시 노출할 수 있었다.
+- live top-rising eligibility query가 `daily_active` 컬럼 부재 때 약한 predicate로 fallback해 active-only 조건을 우회할 수 있었다.
+
+### 반영
+- 활성 US 보통주 master를 기준으로 instrument lookup/chart/fundamentals/watchlist/market events/market intelligence, SEC·RSS 구조화 ticker, generic/US news, KIS ranking·industry·intraday 응답, AMS scout, top-rising chart와 저장된 daily indicator scope를 필터링한다.
+- 공개 가격 규칙 목록과 scan 실행 쿼리는 현재 active universe를 조회한다. 규칙 목록의 30초 stale cache를 제거했다.
+- SEC/RSS 종목 연결과 stockman event materialization은 daily-active ticker만 선택한다. inactive ticker만 연결된 disclosures는 목록에서 제외한다.
+- KIS provider raw payload는 filtered response/persistence 경로에서 제거한다.
+- background US daily cache refresh 및 fundamentals refresh는 재활성화를 위해 전체 eligible common-stock universe를 유지한다. 사용자-facing scan scope에만 activeOnly를 적용한다.
+- gzip export는 기존 SQL에서 active predicate를 확인하고 regression contract를 유지한다. JSON 일봉은 D/W/M 모두 active-only로 통일했다.
+
+### 검증
+- `npm ci` 통과: lockfile 기준 209 packages 설치. npm은 전체 dependency audit에서 high 1건을 알렸으며 이는 설치 중 audit notice다. full `deploy:verify` dependency scope 결과는 별도로 확인한다.
+- focused Vitest: 기본 경로 9 files/99 tests 통과 후 전체 검증이 새 eligibility DB 경계를 사용하지 않는 legacy mocks 및 이전 비활성 허용 assertion 11건을 검출했다. helper를 우회하는 fixture는 pass-through active stub, radar는 active ticker DB fixture, metadata/weekly-monthly 테스트는 active predicate 기대값으로 갱신했다. inactive ticker 뉴스와 bullish RSS active/inactive/KR/null 결과 테스트를 추가했다. 수정 후 8 files/24 tests 통과.
+- `npm run typecheck` 통과.
+- 보안 검수: SQL은 parameterized ticker 입력 및 고정된 DB universe 컬럼을 사용한다. 새 인증/쓰기 경로는 만들지 않았고 secret/credential 원문은 출력하거나 변경하지 않았다. public ticker responses only active rows. 원문 기사에 언급된 ticker 문자열은 원문 근거 보존을 위해 수정하지 않는다.
+- `git diff --check` 통과(working-copy line-ending normalization 경고만). `npm run docs:check` 통과: delivery harness, API surface 121 routes/69 public GETs, catalog 479 documents/8 categories, 문서 36 entry points와 migrations 210개 확인. 운영 dependency audit은 0 vulnerabilities; 전체 npm audit은 dev dependency `parse5` high severity DoS 1건을 보고한다(7.0.0–8.1.0, 간접 의존성). production audit 범위에는 포함되지 않는다.
+- 1차 `deploy:verify`는 work log header 계약 누락으로 docs 단계에서 실패했고 필수 section/정규 상태를 보완했다. 2차 실행은 docs/API/scope/KIS/cron, production build, standalone HTTP, Chrome desktop/mobile smoke까지 통과했으며 full Vitest 385 files에서 11 fixture/expectation 실패를 드러냈다. 실패 원인은 active DB 조회 경계를 추가한 뒤 test adapter가 DB 결과를 mock하지 않았거나 이전 inactive 허용 assertion이 남아 있던 것이었다. fixture와 active-only expectations를 보완하고, build에서 발견된 top-rising chart union type도 명시했다.
+- 최종 `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, 전체 Vitest 379 files(2,221 passed/27 skipped), Node tests 3/3, typecheck, docs/API/KIS/auth/scope/cron 감사, production build, standalone HTTP 및 Chrome desktop/mobile smoke. `git diff --check` 통과.
+
+### 근본 원인 재발 자동 감지 및 남은 위험
+- `docs/operations/deployment-checklist.md`와 `docs/ERROR_HANDLING.md`에 active-only surface 및 운영 gzip readback 요구를 추가했다. `continuous-improvement.md`의 CI-2026-12-30-001에서 경로/검증 계약을 관리한다.
+- 일부 provider cache나 DB 상태가 최신이 아니면 요청이 fail-closed 또는 빈 결과로 나올 수 있다. 전체 eligible refresh를 유지해 inactive 종목이 거래 재개 후 다시 active가 될 경로는 보존한다.
+- RSS/SEC 원문 본문에 과거 ticker가 남아 있을 수 있지만 구조화 ticker 필드와 사용자 종목 연결은 active-only로 제한한다.
+
+### 다음 개선
+- 새 active-only surface regression tests를 추가하고 전체 deploy verify/PR CI를 통과시킨다. 배포 뒤 주요 API와 gzip을 직접 내려받아 해제하고 운영 active universe와 ticker set parity를 확인한다.
+
+### 개선 과제
+- 개선 과제 ID: CI-2026-12-30-001
+- 성과 판정: PARTIAL
+- 근거: 전체 local delivery gate가 통과했다. PR/CI, 운영 배포와 실제 운영 API/GZIP ticker parity·health 확인이 남아 있다.
+
+### 커밋·푸시·배포
+- 커밋: 미실행.
+- 푸시/PR/CI: 미실행. 필수 `verify` CI 성공 뒤 병합한다.
+- 배포/운영 확인: 미실행. PR 병합 후 공식 OCI 절차로 적용 SHA, `/api/health`, user-facing API 및 gzip 직접 다운로드/해제 ticker parity를 확인한다.
+
 ## [2026-12-29] 미국 일봉 JSON 및 압축 export에서 비활성 종목 제외
 
 ### 목표

@@ -97,7 +97,7 @@ export async function GET(request: Request) {
            SELECT substring(u.source_file FROM '^SEC_EDGAR_SIC:([0-9]{10})$') AS cik
          ) sic_source ON TRUE
          LEFT JOIN sec_xbrl_snapshots x ON x.cik = COALESCE(sec.cik, sic_source.cik)
-        WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+        WHERE ${commonStockEligibilitySql("US", "u")}
           AND UPPER(u.code) = $1 AND u.market = ANY($2::text[])
         ORDER BY u.market`,
       [ticker, US_MARKETS],

@@ -92,7 +92,7 @@ export async function POST(request: Request) {
         let tickerStatus: string | null = null;
         if (ticker) {
           const eligible = await pool.query(`SELECT code, name FROM us_common_stock_universe
-            WHERE UPPER(code) = $1 AND ${commonStockEligibilitySql("US", undefined, { requireDailyActive: false })} LIMIT 1`, [ticker]);
+            WHERE UPPER(code) = $1 AND ${commonStockEligibilitySql("US")} LIMIT 1`, [ticker]);
           if (!eligible.rows[0]) ticker = null;
           else {
             companyName = eligible.rows[0].name;

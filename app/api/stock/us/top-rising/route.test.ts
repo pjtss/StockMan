@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ fetchKisUsTopRisingApi: vi.fn() }));
 vi.mock("@/lib/kis-us-api", () => ({ fetchKisUsTopRisingApi: mocks.fetchKisUsTopRisingApi }));
+vi.mock("@/lib/instrument-eligibility", () => ({ filterActiveUsCommonStockRows: async (rows: unknown[]) => rows }));
 
 import { GET } from "./route";
 
