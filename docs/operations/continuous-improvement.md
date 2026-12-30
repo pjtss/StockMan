@@ -9,7 +9,7 @@
 - 수정 범위: 공개/사용자 응답 경로를 `us_common_stock_universe.daily_active=true`의 공식 보통주 집합에 맞춘다. gzip export는 기존 active predicate를 확인하고 테스트 계약을 고정한다. 전체 공식 보통주를 갱신하는 background cache collection은 비활성 종목이 다시 활성화될 수 있도록 전체 eligible 범위를 유지한다.
 - 재발 자동 감지 방법: eligibility helper, 사용자 뉴스, 일봉 JSON·gzip, chart, watchlist, market impact event, KIS search 및 scan/rule 관련 회귀 테스트와 전체 `npm run deploy:verify`를 수행한다. 운영 배포 뒤 주요 JSON 경로와 US gzip을 직접 다운로드·해제하고, 응답 ticker가 보호된 active universe에만 속하는지 비교한다.
 - 보안 검토: 응답은 DB의 ticker·market·daily_active 값으로 제한한다. 비밀정보·사용자 인증정보를 응답에 추가하지 않으며, 기존 보호 진단 경로는 범위에 넣지 않는다. Provider raw payload도 active rows만 남기거나 제거한다.
-- 운영 검증: PR #111 verify run 31과 blocker 기록 PR #112 verify run 32 성공. Deploy OCI #2075 (`52651163765`)는 527초 `stockman-us-obv-snapshot` holder로 read-only preflight에서 중단됐고, holder 종료 후 #2076 (`52654416498`)에서 activation 성공. 적용 SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6`, `/api/health` 200/status=ok. Protected activity parity는 AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702 active, mismatch 0. 운영 gzip을 직접 다운로드해 해제한 결과 4,831 unique/duplicate 0이며 시장별 수가 active count와 일치한다.
+- 운영 검증: PR #111 Verify run 31, PR #112 run 32, PR #113 run 33 성공. Deploy OCI #2075 (`52651163765`) 최초 read-only preflight는 527초 `stockman-us-obv-snapshot` holder로 중단됐고, #2075 재시도는 US cache-lock 1,800초 timeout 및 복구 health probe 실패로 종료됐다. 서비스 health 회복 뒤 Deploy OCI #2076 (`52654416498`)과 #2077 (`52658134870`)가 activation 성공했다. 최종 applied SHA `3119504e7a28747c308d1d94ec879dc915e4d320`, `/api/health` 200/status=ok. Protected activity parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active, mismatch 0. 운영 gzip 직접 다운로드·해제 결과 4,829 unique/duplicate 0이고 시장별 수가 active count와 일치한다.
 - 남은 위험: RSS/SEC 기사 원문 본문 자체에 과거 ticker 문자열이 포함될 수 있다. ticker 필드/종목 연결은 제한하지만 원문 인용을 임의 변경하면 근거가 훼손될 수 있으므로 원문 text는 보존한다.
 - 상태: COMPLETED (full local verification, PR CI, OCI activation, production SHA/health, protected active parity and direct gzip readback verified).
 
@@ -287,6 +287,7 @@
 - 남은 위험: 운영 날짜 문자열 분포와 실제 실행계획/scan 소요 개선은 배포 후 관측 전이다. 반복 preflight holder의 원 요청은 아직 미확정이다. 성공적인 로컬/CI explain은 production latency를 보장하지 않는다.
 - 검증: 아래 DEVELOPMENT_LOG 날짜 항목에 실행 결과를 갱신한다.
 - 상태: 진행 중; 검증·배포 전.
+- 2026-12-30 운영 재관측: Deploy OCI #2075 failed-job retry에서 `cache-lock preflight timed out after 1800s; held markets=US`가 다시 발생했다. 관련 `us-obv-divergence-snapshot` 요청은 600초 HTTP timeout을 기록했고 activation 복구 health probe가 한 차례 실패했다. 원시 query/특정 SQL 원인은 확인되지 않았다. 이후 운영 health는 회복됐고 Deploy OCI #2077 activation 성공으로 최종 SHA/health도 검증했다. holder 세션은 종료하지 않았다.
 - 다음: 전체 `npm run deploy:verify`, 빌드·테스트·실행, 보안검수 후 OCI 정식 배포. 운영 SHA/health와 다음 자연 스냅샷 query duration·holder 발생을 확인한다.
 
 ## CI-2026-12-17-142 — 가격 감지 Discord 큐 실패 상태 진단
