@@ -39,9 +39,10 @@
 - 근거: 전체 local delivery gate가 통과했다. PR/CI, 운영 배포와 실제 운영 API/GZIP ticker parity·health 확인이 남아 있다.
 
 ### 커밋·푸시·배포
-- 커밋: 미실행.
-- 푸시/PR/CI: 미실행. 필수 `verify` CI 성공 뒤 병합한다.
-- 배포/운영 확인: 미실행. PR 병합 후 공식 OCI 절차로 적용 SHA, `/api/health`, user-facing API 및 gzip 직접 다운로드/해제 ticker parity를 확인한다.
+- 커밋: `d22ccfdc515eb3999e7d58d012b4528ead4471e2` (`fix: expose only active US stocks`), 전체 로컬 전달 게이트 통과 후 생성.
+- 푸시/PR/CI: branch `codex/us-active-all-surfaces-20261230` push 완료. PR #111을 `oci`에 squash merge했고 필수 `Verify Pull Request` run 31 성공.
+- OCI 배포: Deploy OCI run #2075 (`52651163765`, merge SHA `5868dbd200e666dfb16a66cc199f1e767649d06b`)의 사전검증·패키징·업로드는 성공했지만 활성화가 `read-only-flyway-preflight`에서 중단됐다. preflight가 `stockman-us-obv-snapshot` client backend와 parallel worker를 각각 transaction age 527초, `DataFileRead`로 관측해 snapshot cleanup 안전성을 보장할 수 없다고 판단했다. 활성화를 강행하지 않았다.
+- 운영 적용/직접 다운로드 확인: 미완료. 현재 배포 SHA, health, 최신 gzip ticker parity는 확인되지 않았다. 다음 조치는 해당 운영 snapshot holder가 종료된 뒤 문서화된 OCI workflow를 재실행하고, 활성화 성공 시 운영 `/health-check`, `/api/health`와 gzip 직접 다운로드·해제·active ticker set parity를 확인하는 것이다. 원격 branch-protection 설정은 연결 도구에 조회 기능이 없어 확인되지 않았다.
 
 ## [2026-12-29] 미국 일봉 JSON 및 압축 export에서 비활성 종목 제외
 
