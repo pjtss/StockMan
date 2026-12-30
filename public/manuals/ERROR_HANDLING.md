@@ -8,7 +8,7 @@
 - **운영 검증 결과 (2026-12-30)**: PR #111 Verify run 31, PR #112 run 32, PR #113 run 33 및 Deploy OCI #2076/#2077 성공. 최초 #2075는 `stockman-us-obv-snapshot`의 527초 DB snapshot holder 때문에 read-only preflight에서 중단됐다. #2075 failed job 재시도도 US lock을 1,800초 기다린 뒤 activation을 거부했고 복구 health probe가 실패했으나, 이후 health는 회복했고 #2077 activation이 성공했다. 최종 적용 SHA `3119504e7a28747c308d1d94ec879dc915e4d320`, `/api/health` 200/status=ok. 보호 parity는 AMS 236/248, NAS 2,933/3,042, NYS 1,660/1,702 active이며 모든 activity mismatch 0. 운영 gzip 직접 다운로드·해제는 4,829 unique/중복 0이며 시장별 ticker 수가 protected active count와 일치했다.
 - **재발하는 activation 지연**: #2075 재시도에서 `stockman-us-obv-snapshot` cron 요청의 600초 timeout과 `held markets=US` 1,800초 cache-lock timeout을 관측했다. 이 근거만으로 장기 lock의 query 원인은 확정하지 않는다. 서비스/health는 이후 회복했다. 기존 운영 과제 CI-2026-12-17-143에 추가 관측을 기록한다.
 - **남은 위험**: 원문 뉴스/공시 본문에 포함된 과거 ticker 문자열은 source evidence의 일부일 수 있다. 구조화 ticker와 연결 필드는 active-only로 제한하고 원문은 훼손하지 않는다.
-- **재감사 보완 진행**: 2026-12-30 전체 경로 검토에서 Discord `/ticker`, persisted event APIs, KIS market-flow modes 및 local trade-trend의 추가 누락을 찾아 회귀 테스트와 active gate를 추가했다. PR/CI/운영 배포 확인 전에는 완료로 판정하지 않는다.
+- **운영 검증 완료 (2026-12-30)**: PR #115 Verify run 35 및 Deploy OCI #2079 성공. applied SHA `0873e6af8873813ee89809f5e9f5f4402ad4f012`, `/api/health` HTTP 200/status=ok. authenticated activity parity mismatch 0. US gzip 다섯 형식을 직접 다운로드·압축해제해 각각 HTTP 200, 4,829 unique ticker/중복 0, AMS 236/NAS 2,933/NYS 1,660 및 동일 ticker set을 확인했다. `npm run deploy:verify`: Vitest 380 files/2,235 passed, typecheck/build/HTTP/Chrome smoke 통과. 비밀정보는 로그·출력에 포함하지 않았다. RSS/SEC 원문 본문에 포함될 수 있는 과거 ticker는 근거 보존 때문에 남으며 구조화 ticker 필드는 active-only다.
 
 ## 미국 일봉 활동 상태가 최근 거래 봉을 놓치는 경우 (2026-12-29)
 
