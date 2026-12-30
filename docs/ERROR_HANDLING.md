@@ -5,6 +5,7 @@
 - **영향**: 사용자가 비활성 US ticker를 검색·추적·알림 설정하거나 일괄 다운로드에서 받을 수 있다. 전체 보통주를 유지하는 background refresh scope는 재활성화에 필요하므로 이를 축소하면 복구 경로가 끊긴다.
 - **조치**: 사용자 노출 경로는 `commonStockEligibilitySql("US")` 또는 fail-closed `filterActiveUsCommonStockRows`로 확인한다. display scanner scope는 activeOnly, refresh scope는 전체 eligible common stocks로 분리한다. 압축 파일은 요청 시점 active universe만 내보낸다.
 - **재발 감지**: 관련 route/repository tests에서 active와 inactive fixture를 대조한다. `npm run deploy:verify` 통과 후 운영 API와 gzip URL을 실제로 읽고 gzip을 해제해 ticker unique set을 authenticated active-universe diagnostic과 비교한다. health와 `/health-check` 적용 SHA도 확인한다.
+- **운영 검증 결과 (2026-12-30)**: PR #111 verify run 31, PR #112 verify run 32, Deploy OCI #2076 (`52654416498`) 성공. 최초 #2075는 `stockman-us-obv-snapshot`의 527초 DB snapshot holder 때문에 read-only preflight에서 중단됐고 holder 종료 후 #2076에서 activation을 완료했다. 적용 SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6`, `/api/health` 200/status=ok. 보호 parity는 AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702 active이며 모든 mismatch 0. 운영 gzip 직접 다운로드·해제는 4,831 unique/중복 0이며 시장별 ticker 수가 protected active count와 일치했다.
 - **남은 위험**: 원문 뉴스/공시 본문에 포함된 과거 ticker 문자열은 source evidence의 일부일 수 있다. 구조화 ticker와 연결 필드는 active-only로 제한하고 원문은 훼손하지 않는다.
 
 ## 미국 일봉 활동 상태가 최근 거래 봉을 놓치는 경우 (2026-12-29)

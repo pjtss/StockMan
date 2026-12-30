@@ -24,6 +24,8 @@
 - `git diff --check` 통과(working-copy line-ending normalization 경고만). `npm run docs:check` 통과: delivery harness, API surface 121 routes/69 public GETs, catalog 479 documents/8 categories, 문서 36 entry points와 migrations 210개 확인. 운영 dependency audit은 0 vulnerabilities; 전체 npm audit은 dev dependency `parse5` high severity DoS 1건을 보고한다(7.0.0–8.1.0, 간접 의존성). production audit 범위에는 포함되지 않는다.
 - 1차 `deploy:verify`는 work log header 계약 누락으로 docs 단계에서 실패했고 필수 section/정규 상태를 보완했다. 2차 실행은 docs/API/scope/KIS/cron, production build, standalone HTTP, Chrome desktop/mobile smoke까지 통과했으며 full Vitest 385 files에서 11 fixture/expectation 실패를 드러냈다. 실패 원인은 active DB 조회 경계를 추가한 뒤 test adapter가 DB 결과를 mock하지 않았거나 이전 inactive 허용 assertion이 남아 있던 것이었다. fixture와 active-only expectations를 보완하고, build에서 발견된 top-rising chart union type도 명시했다.
 - 최종 `npm run deploy:verify` 통과: production dependency audit 0 vulnerabilities, 전체 Vitest 379 files(2,221 passed/27 skipped), Node tests 3/3, typecheck, docs/API/KIS/auth/scope/cron 감사, production build, standalone HTTP 및 Chrome desktop/mobile smoke. `git diff --check` 통과.
+- 운영 변경: PR #111의 Deploy OCI #2075 (`52651163765`) 첫 활성화는 `stockman-us-obv-snapshot` client backend와 parallel worker가 각각 527초 `DataFileRead`로 남아 read-only Flyway preflight에서 안전하게 중단됐다. holder 종료 후 문서 기록 PR #112의 Deploy OCI #2076 (`52654416498`)이 전체 사전검증·패키징·업로드·활성화를 통과했다.
+- 최종 운영 검증: `/api/health` HTTP 200/status=ok, `/health-check` HTTP 200 및 적용 SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6` 일치를 확인했다. 인증 헤더에만 secret을 사용한 보호 parity GET은 HTTP 200, market latest `20261229`, AMS 236/248, NAS 2,934/3,042, NYS 1,661/1,702 active, 각 시장 mismatch와 양방향 recent-volume mismatch 0을 반환했다. gzip을 직접 다운로드·해제한 결과 HTTP 200/application-gzip, 2,347,547 compressed bytes, 4,831 unique ticker/중복 0, 시장별 AMS 236·NAS 2,934·NYS 1,661로 protected active counts와 일치했다.
 
 ### 근본 원인 재발 자동 감지 및 남은 위험
 - `docs/operations/deployment-checklist.md`와 `docs/ERROR_HANDLING.md`에 active-only surface 및 운영 gzip readback 요구를 추가했다. `continuous-improvement.md`의 CI-2026-12-30-001에서 경로/검증 계약을 관리한다.
@@ -31,18 +33,18 @@
 - RSS/SEC 원문 본문에 과거 ticker가 남아 있을 수 있지만 구조화 ticker 필드와 사용자 종목 연결은 active-only로 제한한다.
 
 ### 다음 개선
-- 새 active-only surface regression tests를 추가하고 전체 deploy verify/PR CI를 통과시킨다. 배포 뒤 주요 API와 gzip을 직접 내려받아 해제하고 운영 active universe와 ticker set parity를 확인한다.
+- provider/cache 데이터 지연 시 fail-closed 결과가 빈 응답으로 나타날 수 있으므로 기존 운영 health/cache run 관찰을 유지한다. 원문 기사 본문에 있는 ticker 문자열은 구조화 ticker 필드와 구분해 보존한다.
 
 ### 개선 과제
 - 개선 과제 ID: CI-2026-12-30-001
-- 성과 판정: PARTIAL
-- 근거: 전체 local delivery gate가 통과했다. PR/CI, 운영 배포와 실제 운영 API/GZIP ticker parity·health 확인이 남아 있다.
+- 성과 판정: IMPROVED
+- 근거: local `deploy:verify`, PR #111/run 31 및 PR #112/run 32가 통과했다. Deploy OCI #2076 성공, 운영 적용 SHA 일치, health 200/status=ok, protected active parity mismatch 0 및 gzip 4,831 unique ticker의 시장별 active count 일치를 직접 확인했다.
 
 ### 커밋·푸시·배포
 - 커밋: `d22ccfdc515eb3999e7d58d012b4528ead4471e2` (`fix: expose only active US stocks`), 전체 로컬 전달 게이트 통과 후 생성.
-- 푸시/PR/CI: branch `codex/us-active-all-surfaces-20261230` push 완료. PR #111을 `oci`에 squash merge했고 필수 `Verify Pull Request` run 31 성공.
-- OCI 배포: Deploy OCI run #2075 (`52651163765`, merge SHA `5868dbd200e666dfb16a66cc199f1e767649d06b`)의 사전검증·패키징·업로드는 성공했지만 활성화가 `read-only-flyway-preflight`에서 중단됐다. preflight가 `stockman-us-obv-snapshot` client backend와 parallel worker를 각각 transaction age 527초, `DataFileRead`로 관측해 snapshot cleanup 안전성을 보장할 수 없다고 판단했다. 활성화를 강행하지 않았다.
-- 운영 적용/직접 다운로드 확인: 미완료. 현재 배포 SHA, health, 최신 gzip ticker parity는 확인되지 않았다. 다음 조치는 해당 운영 snapshot holder가 종료된 뒤 문서화된 OCI workflow를 재실행하고, 활성화 성공 시 운영 `/health-check`, `/api/health`와 gzip 직접 다운로드·해제·active ticker set parity를 확인하는 것이다. 원격 branch-protection 설정은 연결 도구에 조회 기능이 없어 확인되지 않았다.
+- 푸시/PR/CI: branch `codex/us-active-all-surfaces-20261230` push 완료. PR #111은 squash merge되고 필수 Verify run 31 성공. blocker 기록을 담은 PR #112도 verify run 32 성공 후 squash merge됐다.
+- OCI 배포: 최초 Deploy OCI #2075 (`52651163765`, SHA `5868dbd200e666dfb16a66cc199f1e767649d06b`)는 장기 `stockman-us-obv-snapshot` holder 때문에 read-only preflight에서 중단됐다. holder 종료 후 Deploy OCI #2076 (`52654416498`, SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6`)가 전체 검증과 activation에 성공했다.
+- 운영 적용/직접 다운로드 확인: `/health-check` applied SHA `c29cb4d05a54dcd9a2bec12368ea14eb0e07acb6`, `/api/health` HTTP 200/status=ok. 보호 daily activity parity와 운영 gzip 다운로드·해제를 실행해 AMS/NAS/NYS active 수와 gzip ticker set count가 각 236/2,934/1,661로 일치하고 total 4,831 unique/duplicate 0임을 확인했다. protected diagnostic credential 원문은 출력하지 않았다. 원격 branch-protection 설정은 연결 도구에 조회 기능이 없어 확인되지 않았다.
 
 ## [2026-12-29] 미국 일봉 JSON 및 압축 export에서 비활성 종목 제외
 
