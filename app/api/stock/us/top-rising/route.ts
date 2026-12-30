@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchKisUsTopRisingApi } from "@/lib/kis-us-api";
+import { filterActiveUsCommonStockRows } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,10 @@ export async function GET(request: Request) {
 
     const parsed = result.response.parsed as any;
     const output = [parsed?.output, parsed?.output2, parsed?.output1].find(Array.isArray) ?? [];
+    const requestedMarket = url.searchParams.get("excd")?.trim().toUpperCase();
+    const market = ["NAS", "NASDAQ"].includes(requestedMarket ?? "") ? "NAS" : ["NYS", "NYSE"].includes(requestedMarket ?? "") ? "NYS" : ["AMS", "AMEX"].includes(requestedMarket ?? "") ? "AMS" : undefined;
+    const rows = await filterActiveUsCommonStockRows(output, market ? { market } : {});
 
-    return NextResponse.json(output, { status: 200, headers: { "Cache-Control": "no-store, max-age=0" } });
+    return NextResponse.json(rows, { status: 200, headers: { "Cache-Control": "no-store, max-age=0", "X-Stock-Eligibility": "active-common-stock-only" } });
   } catch { return NextResponse.json({ ok: false, error: "US_TOP_RISING_UNAVAILABLE" }, { status: 503 }); }
 }

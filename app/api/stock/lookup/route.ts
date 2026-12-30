@@ -30,7 +30,7 @@ export async function GET(request: Request) {
                 WHERE market = u.market AND code IN (u.code, u.realtime_symbol)
                 ORDER BY fetched_at DESC LIMIT 1
              ) f ON true
-            WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+            WHERE ${commonStockEligibilitySql("US", "u")}
               AND COALESCE(u.is_etf, false) = false AND COALESCE(u.is_warrant, false) = false
               AND COALESCE(u.is_derivative, false) = false AND COALESCE(u.is_dr, false) = false
               AND COALESCE(u.is_leveraged, false) = false AND COALESCE(u.is_inverse, false) = false

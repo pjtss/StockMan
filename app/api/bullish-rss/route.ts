@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { listMarketRssBullishArticles, upsertMarketRssBullishArticles } from "@/lib/market-rss-bullish-repository";
 import { safeErrorMetadata } from "@/lib/error-diagnostics";
+import { filterActiveUsCommonStockRows } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,10 @@ export async function GET(request: Request) {
   }
   try {
     const articles = await listMarketRssBullishArticles({ source, limit });
-    return NextResponse.json({ ok: true, source: source || "ALL", count: articles.length, articles }, { headers: { "Cache-Control": "no-store" } });
+    const usTickerRows = articles.filter((article) => article.ticker && /^(?:(?:NAS|NASDAQ|NYS|NYSE|AMS|AMEX):)?[A-Z][A-Z0-9.-]{0,14}$/i.test(article.ticker));
+    const activeUsTickers = new Set((await filterActiveUsCommonStockRows(usTickerRows, { codeOf: (article) => article.ticker, allowAnyMarketMatch: true })).map((article) => article.ticker?.toUpperCase().replace(/^(?:NAS|NASDAQ|NYS|NYSE|AMS|AMEX):/, "")));
+    const visibleArticles = articles.filter((article) => !article.ticker || /^\d{6}$/.test(article.ticker) || activeUsTickers.has(article.ticker.toUpperCase().replace(/^(?:NAS|NASDAQ|NYS|NYSE|AMS|AMEX):/, "")));
+    return NextResponse.json({ ok: true, source: source || "ALL", count: visibleArticles.length, articles: visibleArticles }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ ok: false, error: safeErrorMetadata(error).errorCode }, { status: 503 });
   }

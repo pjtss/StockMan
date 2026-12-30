@@ -182,11 +182,11 @@ describe("GET /api/public/daily-candles market aliases", () => {
     expect(values).toEqual(["NAS", 2, 0]);
   });
 
-  it("keeps weekly and monthly US history queries independent of daily activity", async () => {
+  it("filters weekly and monthly US history queries to active stocks", async () => {
     for (const timeframe of ["W", "M"]) {
       queryMock.mockReset().mockResolvedValue({ rows: [{ market: "NAS", code: "AAPL", name: "Apple Inc.", candle_date: "20261014", open: 10, high: 12, low: 9, close: 11, volume: 100, fetched_at: "2026-10-14T01:00:00.000Z" }] });
       await GET(new Request(`http://localhost/api/public/daily-candles?market=US&code=AAPL&timeframe=${timeframe}&limit=120`));
-      expect(queryMock.mock.calls[0][0]).not.toContain("u.daily_active = true");
+      expect(queryMock.mock.calls[0][0]).toContain("u.daily_active = true");
     }
   });
 

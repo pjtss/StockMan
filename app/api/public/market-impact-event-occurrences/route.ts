@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/db";
+import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,11 @@ export async function GET(request: Request) {
          CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(e.raw_event -> 'keyDates') = 'array' THEN e.raw_event -> 'keyDates' ELSE '[]'::jsonb END)
            WITH ORDINALITY AS item(value, ordinality)
          WHERE ($4::text IS NULL OR e.market = $4) AND ($5::text IS NULL OR e.ticker = $5)
+           AND (e.market <> 'US' OR EXISTS (
+             SELECT 1 FROM us_common_stock_universe u
+              WHERE (UPPER(u.code) = UPPER(e.ticker) OR UPPER(u.realtime_symbol) = UPPER(e.ticker))
+                AND ${commonStockEligibilitySql("US", "u")}
+           ))
            AND ($6::text IS NULL OR item.value ->> 'status' = $6) AND ($7::text IS NULL OR e.event_type = $7)
        )
        SELECT "eventId", TO_CHAR("eventDate", 'YYYY-MM-DD') AS "eventDate", market, ticker, "companyName", "eventType", "eventKey",

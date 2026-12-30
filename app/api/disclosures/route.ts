@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, asc, count, desc, eq, gte, inArray, lt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { commonStockEligibilitySql, filterActiveUsCommonStockRows } from "@/lib/instrument-eligibility";
 import { filings, marketRssArticles, marketRssFetchSnapshots, secCompanies, secFilingEvents, secSubmissions } from "@/lib/schema";
 import { disclosureCoverageQuery } from "@/lib/disclosure-coverage-query";
 import { disclosureBatchPlan } from "@/lib/disclosure-batch-plan";
@@ -88,9 +89,26 @@ export async function GET(request: Request) {
     const rssSearchWhere = searchQuery ? or(containsText(marketRssArticles.title), containsText(marketRssArticles.summary), containsText(marketRssArticles.content), containsText(marketRssArticles.detectedTicker)) : undefined;
     const filingSearchWhere = searchQuery ? or(containsText(filings.title), containsText(filings.summary), containsText(filings.company), containsText(filings.externalId)) : undefined;
     const secSearchWhere = searchQuery ? or(containsText(secSubmissions.accession), containsText(secSubmissions.cik), containsText(secSubmissions.form), containsText(secSubmissions.primaryDocDescription), containsText(secCompanies.name), sql<boolean>`position(lower(${searchQuery}) in lower(coalesce(array_to_string(${secCompanies.tickers}, ' '), ''))) > 0`, containsText(secFilingEvents.bodyExcerpt)) : undefined;
-    const rssWhere = and(rssWindowWhere, source === "ALL" ? undefined : eq(marketRssArticles.source, source), rssSearchWhere);
+    const activeUsTickerSql = sql<boolean>`(
+      ${marketRssArticles.detectedTicker} IS NULL
+      OR ${marketRssArticles.detectedTicker} ~ '^[0-9]{6}$'
+      OR EXISTS (
+        SELECT 1 FROM us_common_stock_universe u
+         WHERE (UPPER(u.code) = UPPER(${marketRssArticles.detectedTicker}) OR UPPER(u.realtime_symbol) = UPPER(${marketRssArticles.detectedTicker}))
+           AND ${sql.raw(commonStockEligibilitySql("US", "u"))}
+      )
+    )`;
+    const rssWhere = and(rssWindowWhere, activeUsTickerSql, source === "ALL" ? undefined : eq(marketRssArticles.source, source), rssSearchWhere);
     const filingWhere = and(eq(filings.source, "DART"), eq(filings.publishedDateSeoul, date), filingSearchWhere);
-    const secSubmissionWhere = and(eq(secSubmissions.filingDate, date), secSearchWhere);
+    const secSubmissionWhere = and(
+      eq(secSubmissions.filingDate, date), secSearchWhere,
+      sql<boolean>`EXISTS (
+        SELECT 1 FROM sec_companies c CROSS JOIN LATERAL unnest(c.tickers) AS sec_ticker(ticker)
+         JOIN us_common_stock_universe u ON UPPER(u.code) = UPPER(sec_ticker.ticker) OR UPPER(u.realtime_symbol) = UPPER(sec_ticker.ticker)
+        WHERE c.cik = ${secSubmissions.cik}
+          AND ${sql.raw(commonStockEligibilitySql("US", "u"))}
+      )`,
+    );
     const [rssCount, filingCount, secSubmissionCount, coverageRunRows] = await Promise.all([
       includeRss ? tx.select({ total: count() }).from(marketRssArticles).where(rssWhere) : [{ total: 0 }],
       includeFilings ? tx.select({ total: count() }).from(filings).where(filingWhere) : [{ total: 0 }],
@@ -190,12 +208,33 @@ export async function GET(request: Request) {
       }
     }
     timing.mark("rows");
+    const activeRssTickerRows = await filterActiveUsCommonStockRows(
+      rssRows.filter((row) => row.detectedTicker && /^[A-Z][A-Z0-9.-]{0,14}$/i.test(row.detectedTicker)),
+      { codeOf: (row) => row.detectedTicker, allowAnyMarketMatch: true },
+    );
+    const activeRssTickers = new Set(activeRssTickerRows.map((row) => row.detectedTicker?.toUpperCase()));
+    rssRows = rssRows.filter((row) => !row.detectedTicker || !/^[A-Z][A-Z0-9.-]{0,14}$/i.test(row.detectedTicker) || activeRssTickers.has(row.detectedTicker.toUpperCase()));
     const mapRss = (row: RssDisclosureRow) => {
       const { rssTimestampPrecision, rssPublishedDate, ...publicRow } = row;
       const sortBasis = row.publishedAt && rssTimestampPrecision === "INSTANT" ? "PUBLISHED_INSTANT" as const : "UNKNOWN" as const;
-      return { ...publicRow, id: `${row.source}:${row.externalId}`, sourceSnapshotId: row.sourceSnapshotId === null ? null : String(row.sourceSnapshotId), sourceType: "RSS" as const, publishedAt: rssTimestampPrecision === "INSTANT" ? row.publishedAt : null, filedAt: rssPublishedDate, filedAtPrecision: rssTimestampPrecision === "DATE" ? "DATE" as const : "UNKNOWN" as const, sortBasis, companyNames: [], tickers: row.detectedTicker ? [row.detectedTicker] : [], contentStatus: row.content ? "FULL" as const : "METADATA_ONLY" as const };
+      const isUsTicker = Boolean(row.detectedTicker && /^[A-Z][A-Z0-9.-]{0,14}$/i.test(row.detectedTicker));
+      return { ...publicRow, id: `${row.source}:${row.externalId}`, sourceSnapshotId: row.sourceSnapshotId === null ? null : String(row.sourceSnapshotId), sourceType: "RSS" as const, publishedAt: rssTimestampPrecision === "INSTANT" ? row.publishedAt : null, filedAt: rssPublishedDate, filedAtPrecision: rssTimestampPrecision === "DATE" ? "DATE" as const : "UNKNOWN" as const, sortBasis, companyNames: [], tickers: row.detectedTicker && (!isUsTicker || activeRssTickers.has(row.detectedTicker.toUpperCase())) ? [row.detectedTicker] : [], contentStatus: row.content ? "FULL" as const : "METADATA_ONLY" as const };
     };
-    const mapSec = (row: SecDisclosureRow) => ({ id: `SEC:${row.accession}`, source: "SEC", sourceType: "SEC_EDGAR" as const, externalId: row.accession, title: row.primaryDocDescription || row.form, summary: null, content: row.bodyExcerpt || null, contentStatus: row.bodyExcerpt ? "EXCERPT" as const : "METADATA_ONLY" as const, link: row.filingUrl, publishedAt: null, filedAt: row.filingDate, filedAtPrecision: "DATE" as const, sortBasis: "FILED_DATE" as const, fetchedAt: row.fetchedAt, sourceSnapshotId: row.snapshotId, companyNames: row.companyName ? [row.companyName] : [], tickers: row.tickers || [], formType: row.form });
+    const activeSecTickerRows = await filterActiveUsCommonStockRows(
+      secRows.flatMap((row) => (row.tickers ?? []).map((ticker) => ({ accession: row.accession, ticker }))),
+      { codeOf: (row) => row.ticker, allowAnyMarketMatch: true },
+    );
+    const activeSecTickersByAccession = new Map<string, Set<string>>();
+    for (const row of activeSecTickerRows) {
+      const tickers = activeSecTickersByAccession.get(row.accession) ?? new Set<string>();
+      tickers.add(row.ticker.toUpperCase());
+      activeSecTickersByAccession.set(row.accession, tickers);
+    }
+    secRows = secRows.flatMap((row) => {
+      const activeTickers = activeSecTickersByAccession.get(row.accession);
+      return activeTickers?.size ? [{ ...row, tickers: (row.tickers ?? []).filter((ticker) => activeTickers.has(ticker.toUpperCase())) }] : [];
+    });
+    const mapSec = (row: SecDisclosureRow) => ({ id: `SEC:${row.accession}`, source: "SEC", sourceType: "SEC_EDGAR" as const, externalId: row.accession, title: row.primaryDocDescription || row.form, summary: null, content: row.bodyExcerpt || null, contentStatus: row.bodyExcerpt ? "EXCERPT" as const : "METADATA_ONLY" as const, link: row.filingUrl, publishedAt: null, filedAt: row.filingDate, filedAtPrecision: "DATE" as const, sortBasis: "FILED_DATE" as const, fetchedAt: row.fetchedAt, sourceSnapshotId: row.snapshotId, companyNames: row.companyName ? [row.companyName] : [], tickers: (row.tickers || []).filter((ticker) => activeSecTickersByAccession.get(row.accession)?.has(ticker.toUpperCase())), formType: row.form });
     const merged = [
       ...rssRows.map(mapRss),
       ...rssKeys.map(projectDisclosureRssKey),

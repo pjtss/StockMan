@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     const result = await fetchTickerNews(normalizedTicker, { period, exchange: exchange || undefined });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
+    if (error instanceof Error && error.message === "INSTRUMENT_NOT_ELIGIBLE") return NextResponse.json({ ok: false, error: "NOT_ACTIVE_COMMON_STOCK" }, { status: 404, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ ok: false, error: "US_STOCK_NEWS_UNAVAILABLE", ticker, period }, { status: 503 });
   }
 }

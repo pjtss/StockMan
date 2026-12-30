@@ -14,7 +14,7 @@ const MARKET_CONFIGS = {
   US: {
     markets: ["NAS", "NYS", "AMS"],
     universeTable: "us_common_stock_universe",
-    eligibility: commonStockEligibilitySql("US", "u", { requireDailyActive: false }),
+    eligibility: commonStockEligibilitySql("US", "u"),
   },
 } as const;
 

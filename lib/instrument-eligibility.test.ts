@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
-vi.mock("@/lib/db", () => ({ getDb: () => ({ execute: mocks.execute }) }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), query: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getDb: () => ({ execute: mocks.execute }), getPool: () => ({ query: mocks.query }) }));
 
-import { commonStockEligibilitySql, filterActiveKrCommonStockRows, isEligibleKrCommonStock, isEligibleUsCommonStock } from "./instrument-eligibility";
+import { commonStockEligibilitySql, filterActiveKrCommonStockRows, filterActiveUsCommonStockRows, isEligibleKrCommonStock, isEligibleUsCommonStock } from "./instrument-eligibility";
 
 describe("instrument eligibility", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -44,6 +44,23 @@ describe("instrument eligibility", () => {
     const rows = await filterActiveKrCommonStockRows([{ code: "005930" }, { code: "000002" }, { code: "" }]);
     expect(rows).toEqual([{ code: "005930" }]);
     expect(String(mocks.execute.mock.calls[0][0].queryChunks?.map((chunk: any) => chunk.value?.join("") ?? "").join("") ?? mocks.execute.mock.calls[0][0])).toContain("instrument_type = 'COMMON_STOCK'");
+  });
+  it("filters provider rows by active US common stock and exchange, including canonical aliases", async () => {
+    mocks.query.mockResolvedValue({ rows: [{ market: "NAS", code: "AAPL", realtime_symbol: "DAAPL" }, { market: "NYS", code: "MSFT", realtime_symbol: null }] });
+    const rows = await filterActiveUsCommonStockRows([
+      { symb: "AAPL", market: "NASDAQ" },
+      { ticker: "NYS:MSFT" },
+      { code: "INACTIVE", exchange: "NAS" },
+      { code: "AAPL", market: "NYS" },
+      { code: "MSFT" },
+    ]);
+    expect(rows).toEqual([{ symb: "AAPL", market: "NASDAQ" }, { ticker: "NYS:MSFT" }, { code: "MSFT" }]);
+    expect(mocks.query.mock.calls[0][0]).toContain("u.daily_active = true");
+    expect(mocks.query.mock.calls[0][1]).toEqual([["NAS", "NYS"], ["AAPL", "MSFT", "INACTIVE"]]);
+  });
+  it("fails closed when the active US universe cannot be read", async () => {
+    mocks.query.mockRejectedValue(new Error("database unavailable"));
+    await expect(filterActiveUsCommonStockRows([{ code: "AAPL", market: "NAS" }])).rejects.toThrow("database unavailable");
   });
   it("fails closed without retrying a weaker eligibility query when classification schema is unavailable", async () => {
     mocks.execute.mockRejectedValue(new Error("column is_etf does not exist"));

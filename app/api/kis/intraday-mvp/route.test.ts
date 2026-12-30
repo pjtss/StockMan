@@ -6,6 +6,7 @@ import { intradayMemoryState } from "@/lib/intraday-memory-state";
 
 vi.mock("@/lib/scanner-hours", () => ({ isDomesticScannerOpen: async () => true, isUsScannerOpen: async () => true }));
 vi.mock("@/lib/intraday-detection-worker", () => ({ getIntradayWorkerSnapshot: () => ({ status: "RUNNING" }) }));
+vi.mock("@/lib/instrument-eligibility", () => ({ filterActiveUsCommonStockRows: async (rows: unknown[]) => rows }));
 
 describe("intraday MVP result API", () => {
   it("returns only qualified TOP100 candidates with criteria metadata", async () => {

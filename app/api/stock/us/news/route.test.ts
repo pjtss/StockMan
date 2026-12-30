@@ -24,4 +24,11 @@ describe("US stock news API", () => {
     expect(response.status).toBe(400);
     expect(fetchTickerNews).toHaveBeenCalledTimes(1);
   });
+
+  it("returns 404 when the provider layer rejects an inactive ticker", async () => {
+    fetchTickerNews.mockRejectedValueOnce(new Error("INSTRUMENT_NOT_ELIGIBLE"));
+    const response = await GET(new Request("http://localhost/api/stock/us/news?ticker=INACTIVE"));
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({ ok: false, error: "NOT_ACTIVE_COMMON_STOCK" });
+  });
 });

@@ -40,7 +40,7 @@ export function filterActiveSecCommonStocks(rows: SecTickerRow[]): Promise<Eligi
   return filterUsCommonStocks(rows, true);
 }
 
-/** Company identity coverage includes every enabled common stock, including daily-inactive equities. */
+/** Manual issuer identity synchronization retains the enabled master independently of user-facing active ticker data. */
 export function filterEnabledSecCommonStocks(rows: SecTickerRow[]): Promise<EligibleSecCommonStock[]> {
   return filterUsCommonStocks(rows, false);
 }

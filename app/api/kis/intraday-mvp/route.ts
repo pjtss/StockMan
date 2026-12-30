@@ -3,19 +3,29 @@ import { intradayMemoryState } from "@/lib/intraday-memory-state";
 import { getIntradayWorkerSnapshot } from "@/lib/intraday-detection-worker";
 import { isDomesticScannerOpen, isUsScannerOpen } from "@/lib/scanner-hours";
 import { loadIntradayMvpPolicy } from "@/lib/intraday-mvp-policy";
+import { filterActiveUsCommonStockRows } from "@/lib/instrument-eligibility";
 
 export const dynamic = "force-dynamic";
 
 /** Returns qualified candidates and recent in-memory turnover for the US focus pool. */
 export async function GET() {
   const snapshot = intradayMemoryState.snapshot();
+  let current = snapshot.current;
+  try {
+    const usRows = current.filter((item) => ["NAS", "NYS", "AMS"].includes(item.market));
+    const activeUsRows = await filterActiveUsCommonStockRows(usRows, { codeOf: (item) => item.code, marketOf: (item) => item.market });
+    const activeKeys = new Set(activeUsRows.map((item) => `${item.market}:${item.code}`));
+    current = current.filter((item) => !["NAS", "NYS", "AMS"].includes(item.market) || activeKeys.has(`${item.market}:${item.code}`));
+  } catch {
+    return NextResponse.json({ ok: false, error: "COMMON_STOCK_UNIVERSE_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   const policy = await loadIntradayMvpPolicy();
   const [domesticOpen, usOpen] = await Promise.all([
     isDomesticScannerOpen(),
     isUsScannerOpen(),
   ]);
-  const currentTop100 = new Set(snapshot.current.map((item) => `${item.market}:${item.code}`));
-  const currentByKey = new Map(snapshot.current.map((item) => [`${item.market}:${item.code}`, item]));
+  const currentTop100 = new Set(current.map((item) => `${item.market}:${item.code}`));
+  const currentByKey = new Map(current.map((item) => [`${item.market}:${item.code}`, item]));
   const rollingByKey = new Map(snapshot.rollingTurnover.map((entry) => [entry.key, entry]));
   const items = snapshot.candidates
     .filter((candidate) => candidate.mvpTracking && candidate.mvpQualified && currentTop100.has(`${candidate.market}:${candidate.code}`))
@@ -87,7 +97,7 @@ export async function GET() {
     mode: "INTRADAY_MVP_TURNOVER",
     collectedAt: new Date().toISOString(),
     criteria: { source: "TOP100_RISING", windowMinutes: policy.windowMinutes, requiredSamples: policy.requiredSamples, minTurnoverToMarketCapRatio: policy.threshold, minTurnoverToMarketCapPercent: policy.thresholdPercent, bucketMinutes: 1, retainedTurnoverMinutes: 10, retentionSource: "PROCESS_MEMORY", marketCapSource: "KIS_FIXED" },
-    status: { worker, reason: statusReason, detectionEnabled: !explicitKillSwitch, explicitKillSwitch, top100CandidateCount: snapshot.current.length, trackedCandidateCount: tracked, usFocusPoolCount: usFocusItems.length, qualifiedCandidateCount: qualified, message: resolvedStatusMessage },
+    status: { worker, reason: statusReason, detectionEnabled: !explicitKillSwitch, explicitKillSwitch, top100CandidateCount: current.length, trackedCandidateCount: tracked, usFocusPoolCount: usFocusItems.length, qualifiedCandidateCount: qualified, message: resolvedStatusMessage },
     items,
     usFocusItems,
   });

@@ -3,6 +3,7 @@ import { buildKisAuthorization } from "@/lib/kis-authorization";
 import { fetchKisUsPriceDetail, getKisUsPriceDetailOutput } from "@/lib/kis-us-price-detail";
 import { scoreNewsTitle } from "@/lib/news-title-filter";
 import { withKisRequestThrottle } from "@/lib/kis-request-throttle";
+import { filterActiveUsCommonStockRows } from "@/lib/instrument-eligibility";
 
 const BASE_URL = "https://openapi.koreainvestment.com:9443";
 const headers = (token: string, trId: string) => ({
@@ -76,11 +77,15 @@ export async function fetchBreakingNews(options: { date?: string; time?: string 
     FID_NEWS_OFER_ENTP_CODE: "0", FID_COND_MRKT_CLS_CODE: "00", FID_INPUT_ISCD: "", FID_TITL_CNTT: "",
     FID_INPUT_DATE_1: options.date || "", FID_INPUT_HOUR_1: options.time || "", FID_RANK_SORT_CLS_CODE: "", FID_INPUT_SRNO: "", FID_COND_SCR_DIV_CODE: "11801",
   }, "FHKST01011801");
-  return (body.output || []).map((item: Record<string, unknown>) => ({
+  const events = (body.output || []).map((item: Record<string, unknown>) => ({
     id: String(item.cntt_usiq_srno || ""), date: String(item.data_dt || ""), time: String(item.data_tm || ""), title: String(item.hts_pbnt_titl_cntt || ""),
     source: String(item.dorg || ""), providerCode: String(item.news_ofer_entp_code || ""),
     symbols: Array.from({ length: 10 }, (_, index) => ({ ticker: String(item[`iscd${index + 1}`] || "").trim().toUpperCase(), name: String(item[`kor_isnm${index + 1}`] || "").trim() })).filter((item) => item.ticker),
-  })).filter((item: KisBreakingNews) => item.id && item.title);
+  })).filter((item: KisBreakingNews) => item.id && item.title) as KisBreakingNews[];
+  const symbols = events.flatMap((event) => event.symbols.map((symbol) => ({ code: symbol.ticker })));
+  const activeSymbols = await filterActiveUsCommonStockRows(symbols, { allowAnyMarketMatch: true });
+  const activeCodes = new Set(activeSymbols.map((symbol) => symbol.code));
+  return events.map((event) => ({ ...event, symbols: event.symbols.filter((symbol) => activeCodes.has(symbol.ticker)) }));
 }
 
 export async function fetchNewsTitles(ticker: string, options: { date?: string; time?: string; exchange?: string } = {}): Promise<KisNewsTitle[]> {
@@ -106,6 +111,8 @@ function formatDate(date: Date) {
 export async function fetchTickerNews(ticker: string, options: { period?: KisNewsPeriod; exchange?: string; now?: Date } = {}): Promise<KisTickerNewsResult> {
   const normalizedTicker = ticker.trim().toUpperCase();
   if (!isUsTicker(normalizedTicker)) throw new Error("INVALID_US_TICKER");
+  const active = await filterActiveUsCommonStockRows([{ code: normalizedTicker }], { ...(options.exchange ? { market: options.exchange } : { allowAnyMarketMatch: true }) });
+  if (!active.length) throw new Error("INSTRUMENT_NOT_ELIGIBLE");
   const period = options.period || "today";
   const days = period === "today" ? 1 : period === "3d" ? 3 : period === "7d" ? 7 : period === "1m" ? 30 : 0;
   if (!days) throw new Error("INVALID_NEWS_PERIOD");

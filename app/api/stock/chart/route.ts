@@ -168,7 +168,7 @@ async function resolveUsCommonStockExchange(codeWithPrefix: string, requestedExc
   const code = codeWithPrefix.replace(/^US:/i, "").trim().toUpperCase();
   const result = await getPool().query<{ market: string }>(
     `SELECT market FROM us_common_stock_universe
-      WHERE code = $1 AND ${commonStockEligibilitySql("US", undefined, { requireDailyActive: false })}
+      WHERE code = $1 AND ${commonStockEligibilitySql("US")}
         AND market IN ('NAS', 'NYS', 'AMS') AND ($2::text IS NULL OR market = $2)
       ORDER BY market LIMIT 2`,
     [code, requestedExchange],

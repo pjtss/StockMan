@@ -5,7 +5,7 @@ import { commonStockEligibilitySql } from "@/lib/instrument-eligibility";
 export const dynamic = "force-dynamic";
 
 const KR_COMMON_STOCK_ELIGIBILITY = commonStockEligibilitySql("KR", "u", { requireDailyActive: false });
-const US_COMMON_STOCK_ELIGIBILITY = commonStockEligibilitySql("US", "u", { requireDailyActive: false });
+const US_COMMON_STOCK_ELIGIBILITY = commonStockEligibilitySql("US", "u");
 const MARKET_CONFIGS: Record<string, { markets: string[]; universeTable: string; stockEligibility: string }> = {
   KR: { markets: ["KOSPI", "KOSDAQ"], universeTable: "kr_common_stock_universe", stockEligibility: KR_COMMON_STOCK_ELIGIBILITY },
   KOSPI: { markets: ["KOSPI"], universeTable: "kr_common_stock_universe", stockEligibility: KR_COMMON_STOCK_ELIGIBILITY },

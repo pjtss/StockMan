@@ -103,6 +103,6 @@ describe("GET /api/public/us-stock-metadata", () => {
     expect(state.sql).toContain("COALESCE(u.is_derivative, false) = false");
     expect(state.sql).toContain("COALESCE(u.is_leveraged, false) = false");
     expect(state.sql).toContain("COALESCE(u.is_inverse, false) = false");
-    expect(state.sql).not.toContain("daily_active");
+    expect(state.sql).toContain("u.daily_active = true");
   });
 });

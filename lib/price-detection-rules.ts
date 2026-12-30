@@ -6,16 +6,11 @@ export type PriceRuleType = "PRICE_ABOVE" | "PRICE_BELOW" | "CROSS_ABOVE" | "CRO
 export type PriceRuleInput = { market: PriceRuleMarket; exchange: string; code: string; ruleType: PriceRuleType; threshold: number; enabled: boolean };
 export type PriceRule = PriceRuleInput & { id: string; name: string; createdAt: string; updatedAt: string };
 
-const CACHE_TTL_MS = 30_000;
-let cache: { expiresAt: number; rules: PriceRule[] } | null = null;
 let inflight: Promise<PriceRule[]> | null = null;
-let cacheGeneration = 0;
 const MAX_RULES = 500;
 const RULE_TYPES = new Set<PriceRuleType>(["PRICE_ABOVE", "PRICE_BELOW", "CROSS_ABOVE", "CROSS_BELOW", "CHANGE_RATE_ABOVE", "CHANGE_RATE_BELOW"]);
 
 function invalidate() {
-  cache = null;
-  cacheGeneration += 1;
   inflight = null;
 }
 function mapRule(row: Record<string, any>): PriceRule {
@@ -56,7 +51,7 @@ async function resolveEligibleInstrument(input: PriceRuleInput) {
   const result = await pool.query(
     `SELECT u.market, u.code, COALESCE(NULLIF(u.name,''), NULLIF(u.english_name,'')) AS name
        FROM us_common_stock_universe u
-      WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+      WHERE ${commonStockEligibilitySql("US", "u")}
         AND u.market = $1 AND (u.code = $2 OR u.realtime_symbol = $2)
       LIMIT 1`, [input.exchange, input.code]);
   return result.rows[0] ?? null;
@@ -67,24 +62,27 @@ export async function findEligiblePriceRuleExchanges(input: PriceRuleInput): Pro
   if (input.market !== "US") return [];
   const result = await getPool().query(
     `SELECT DISTINCT u.market FROM us_common_stock_universe u
-      WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })}
+      WHERE ${commonStockEligibilitySql("US", "u")}
         AND (u.code = $1 OR u.realtime_symbol = $1)
         AND u.market IN ('NAS','NYS','AMS') ORDER BY u.market`, [input.code]);
   return result.rows.map(row => String(row.market));
 }
 
 export async function getPriceRules() {
-  if (cache && cache.expiresAt > Date.now()) return cache.rules;
   if (inflight) return inflight;
-  const generation = cacheGeneration;
   let promise: Promise<PriceRule[]>;
   promise = getPool().query(
-    `SELECT id, market, exchange, code, name, rule_type, threshold, enabled, created_at, updated_at
-       FROM price_detection_rules ORDER BY updated_at DESC, id DESC`,
+    `SELECT r.id, r.market, r.exchange, r.code, r.name, r.rule_type, r.threshold, r.enabled, r.created_at, r.updated_at
+       FROM price_detection_rules r
+      WHERE r.market = 'KR'
+         OR (r.market = 'US' AND EXISTS (
+           SELECT 1 FROM us_common_stock_universe u
+            WHERE u.market = r.exchange AND (UPPER(u.code) = UPPER(r.code) OR UPPER(u.realtime_symbol) = UPPER(r.code))
+              AND ${commonStockEligibilitySql("US", "u")}
+         ))
+      ORDER BY r.updated_at DESC, r.id DESC`,
   ).then(({ rows }) => {
-    const rules = rows.map(mapRule);
-    if (cacheGeneration === generation) cache = { rules, expiresAt: Date.now() + CACHE_TTL_MS };
-    return rules;
+    return rows.map(mapRule);
   }).finally(() => { if (inflight === promise) inflight = null; });
   inflight = promise;
   return promise;
@@ -135,7 +133,7 @@ export async function resolveEligiblePriceRules(inputs: PriceRuleInput[]) {
     const result = await pool.query(
       `SELECT i.ord, u.market, u.code, ${name} AS name FROM jsonb_to_recordset($1::jsonb) AS i(ord int, exchange text, code text)
          JOIN ${table} u ON ${match} ${fundamentals}
-        WHERE ${commonStockEligibilitySql(market, "u", { requireDailyActive: false })}`,
+        WHERE ${commonStockEligibilitySql(market, "u")}`,
       [JSON.stringify(selected.map(item => ({ ...item, ord: item.index })))],
     );
     for (const row of result.rows) resolved.set(Number(row.ord), { market: row.market, code: row.code, name: row.name });
@@ -208,7 +206,7 @@ export async function findEligiblePriceRuleExchangesBatch(inputs: PriceRuleInput
   const result = await getPool().query(
     `SELECT i.code, array_agg(DISTINCT u.market ORDER BY u.market) AS exchanges
        FROM unnest($1::text[]) AS i(code) JOIN us_common_stock_universe u ON (u.code = i.code OR u.realtime_symbol = i.code)
-      WHERE ${commonStockEligibilitySql("US", "u", { requireDailyActive: false })} AND u.market IN ('NAS','NYS','AMS')
+      WHERE ${commonStockEligibilitySql("US", "u")} AND u.market IN ('NAS','NYS','AMS')
       GROUP BY i.code`, [inputs.map(input => input.code)]);
   return new Map(result.rows.map(row => [String(row.code), row.exchanges.map(String)]));
 }

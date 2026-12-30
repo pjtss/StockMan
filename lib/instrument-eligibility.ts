@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, getPool } from "@/lib/db";
 
 /** 공식 KIS 종목 마스터 기준 공통 거래 대상 판정 모듈. */
 export function isEligibleKrCommonStock(row: { instrumentType?: unknown; isEtp?: unknown; isWarrant?: unknown; isPreferred?: unknown; tradingHaltCode?: unknown; liquidationCode?: unknown; managedIssueCode?: unknown; isSuspended?: unknown }) {
@@ -40,6 +40,59 @@ export async function filterActiveKrCommonStockRows<T>(rows: T[], codeOf: (row: 
     const code = String(codeOf(row) ?? "").trim();
     return code !== "" && eligible.has(code);
   });
+}
+
+function normalizeUsExchange(value: unknown): string | null {
+  const exchange = String(value ?? "").trim().toUpperCase();
+  if (["NAS", "NASDAQ"].includes(exchange)) return "NAS";
+  if (["NYS", "NYSE"].includes(exchange)) return "NYS";
+  if (["AMS", "AMEX", "NYSE AMERICAN", "NYSEAMERICAN"].includes(exchange)) return "AMS";
+  return null;
+}
+
+function normalizeUsSymbol(value: unknown): string {
+  const symbol = String(value ?? "").trim().toUpperCase();
+  return symbol.includes(":") ? symbol.slice(symbol.lastIndexOf(":") + 1) : symbol;
+}
+
+/** Filters user-facing US candidates against the active official common-stock universe; DB errors fail closed. */
+export async function filterActiveUsCommonStockRows<T>(
+  rows: T[],
+  options: { codeOf?: (row: T) => unknown; marketOf?: (row: T) => unknown; market?: unknown; allowAnyMarketMatch?: boolean } = {},
+) {
+  if (rows.length === 0) return [] as T[];
+  const codeOf = options.codeOf ?? ((row: T) => (row as any)?.code ?? (row as any)?.ticker ?? (row as any)?.symb ?? (row as any)?.rsym);
+  const marketOf = options.marketOf ?? ((row: T) => (row as any)?.market ?? (row as any)?.exchange ?? (row as any)?.excd);
+  const candidates = rows.map((row) => ({ row, code: normalizeUsSymbol(codeOf(row)), market: normalizeUsExchange(options.market ?? marketOf(row)) }));
+  const codes = [...new Set(candidates.map(({ code }) => code).filter(Boolean))];
+  if (codes.length === 0) return [] as T[];
+  const markets = [...new Set(candidates.map(({ market }) => market).filter((market): market is string => market !== null))];
+  const result = await getPool().query<{ market: string; code: string; realtime_symbol: string | null }>(
+    `SELECT u.market, UPPER(u.code) AS code, UPPER(u.realtime_symbol) AS realtime_symbol
+       FROM us_common_stock_universe u
+      WHERE ${commonStockEligibilitySql("US", "u")}
+        AND ($1::text[] IS NULL OR u.market = ANY($1::text[]))
+        AND (UPPER(u.code) = ANY($2::text[]) OR UPPER(COALESCE(u.realtime_symbol, '')) = ANY($2::text[]))`,
+    [markets.length ? markets : null, codes],
+  );
+  const activeMarketsByCode = new Map<string, Set<string>>();
+  for (const instrument of result.rows) {
+    const market = normalizeUsExchange(instrument.market);
+    if (!market) continue;
+    for (const code of [instrument.code, instrument.realtime_symbol]) {
+      const symbol = normalizeUsSymbol(code);
+      if (!symbol) continue;
+      const found = activeMarketsByCode.get(symbol) ?? new Set<string>();
+      found.add(market);
+      activeMarketsByCode.set(symbol, found);
+    }
+  }
+  return candidates.filter(({ code, market }) => {
+    if (!code) return false;
+    const activeMarkets = activeMarketsByCode.get(code);
+    if (!activeMarkets) return false;
+    return market ? activeMarkets.has(market) : options.allowAnyMarketMatch ? activeMarkets.size > 0 : activeMarkets.size === 1;
+  }).map(({ row }) => row);
 }
 
 export const eligibilityPolicy = {
